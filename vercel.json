@@ -2,6 +2,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "public",
   "redirects": [
+    {"source":"/athlete-podcasts","destination":"/athlete-podcasts/","permanent":false},
     {"source":"/crazy-idea","destination":"/crazy-idea/","permanent":false},
     {"source":"/deck","destination":"/deck/","permanent":false},
     {"source":"/clubamerica","destination":"/clubamerica/","permanent":false},

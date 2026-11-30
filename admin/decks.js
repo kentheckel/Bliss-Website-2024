@@ -1,4 +1,5 @@
 export const decks = [
+  { title: 'Athlete Podcast Launches', description: 'A paid pilot for athletes, agents and managers', type: 'Presentation', href: '/athlete-podcasts/' },
   { title: 'Luka Dončić', description: 'Content menu & creative strategy', type: 'Presentation', href: '/lukadoncic/' },
   { title: 'Lewis Hamilton', description: 'Channel strategy & content opportunities', type: 'Presentation', href: '/lewishamilton/' },
   { title: 'San Antonio Spurs', description: 'How the Spurs became the #1 social team in the NBA', type: 'Case study', href: '/Spurs/ASFC%20Spurs%20Season%20Story%20Deck%20v5%20-%20Presentation%20Mode.html' },

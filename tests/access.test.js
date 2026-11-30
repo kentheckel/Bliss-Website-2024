@@ -19,7 +19,7 @@ test('password, tampering, expiry, rotation, and fail-closed configuration',()=>
 });
 test('maintenance and permanent private routes cannot be bypassed with direct links',()=>{
  const cookie='asfc_access='+createSession();
- for(const path of ['/','/index.html','/agency/index.html','/deck/',...decks.map(d=>d.href).filter(href=>!['/clubamerica/', '/Spurs/ASFC%20Spurs%20Season%20Story%20Deck%20v5%20-%20Presentation%20Mode.html'].includes(href))]){assert.equal(accessDecision(path),'login',path);assert.equal(accessDecision(path,cookie),'allow',path);}
+ for(const path of ['/','/index.html','/agency/index.html','/deck/',...decks.map(d=>d.href).filter(href=>!['/clubamerica/', '/athlete-podcasts/', '/Spurs/ASFC%20Spurs%20Season%20Story%20Deck%20v5%20-%20Presentation%20Mode.html'].includes(href))]){assert.equal(accessDecision(path),'login',path);assert.equal(accessDecision(path,cookie),'allow',path);}
  for(const path of ['/server/access.js','/.env.local','/foo/.git/config','/tests/access.test.js','/supabase/file.sql','/api/unknown','/%2eenv'])assert.equal(accessDecision(path,cookie),'deny',path);
  assert.equal(accessDecision('/pitch/data/network-stats.json',cookie),'allow');
  assert.equal(accessDecision('/pitch/data/network-stats.json'),'login');
@@ -213,4 +213,12 @@ test('only the Spurs Season Story presentation is public in every maintenance mo
   if (maintenance === undefined) delete process.env.ASFC_MAINTENANCE;
   else process.env.ASFC_MAINTENANCE = maintenance;
  }
+});
+
+test('athlete podcast presentation and its media are available during maintenance', () => {
+ for (const path of ['/athlete-podcasts', '/athlete-podcasts/', '/athlete-podcasts/deck.js', '/athlete-podcasts/assets/late-run-art.webp']) {
+  assert.equal(accessDecision(path), 'allow', path);
+ }
+ assert.equal(accessDecision('/athlete-podcasts-draft/'), 'login');
+ assert.ok(existsSync('public/athlete-podcasts/index.html'));
 });
