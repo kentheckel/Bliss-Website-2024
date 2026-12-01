@@ -1,0 +1,370 @@
+/* The wallpaper opens as its own full-screen Windows 95 program. */
+dialog.bliss95 {
+  --paper: #ddd9cb;
+  --ink: #17221d;
+  --light: #fffdf0;
+  --edge: #6a6b66;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  width: 100dvw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--ink);
+  background: #416ea2 var(--bliss95-art) center / cover no-repeat;
+  font: normal 16px/1.35 Tahoma, "MS Sans Serif", Arial, sans-serif;
+  text-align: left;
+  letter-spacing: normal;
+  touch-action: manipulation;
+}
+.bliss95::backdrop { background: #030811; }
+.bliss95 *, .bliss95 *::before, .bliss95 *::after { box-sizing: border-box; }
+.bliss95 [hidden] { display: none !important; }
+.bliss95 button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 0;
+  text-transform: none;
+  letter-spacing: normal;
+  box-shadow: none;
+  text-align: center;
+}
+.bliss95 button:focus-visible, .bliss95 canvas:focus-visible {
+  outline: 3px solid #ffce50;
+  outline-offset: 3px;
+}
+.bliss95 canvas.bliss95-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  padding: 0;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  background: transparent;
+  image-rendering: pixelated;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+.bliss95 canvas.bliss95-drag { cursor: grabbing; }
+.bliss95-head {
+  position: absolute;
+  z-index: 1;
+  top: max(16px, env(safe-area-inset-top));
+  left: max(18px, env(safe-area-inset-left));
+  right: max(18px, env(safe-area-inset-right));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  pointer-events: none;
+  user-select: none;
+}
+.bliss95-app, .bliss95 button.bliss95-exit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  gap: 9px;
+  padding: 5px 10px 5px 7px;
+  background: var(--paper);
+  border: 2px solid;
+  border-color: #faf9ef #353b37 #353b37 #faf9ef;
+  box-shadow: inset -1px -1px #898a80, inset 1px 1px #e8e6d9, 2px 3px 0 #24344855;
+  font-size: 14px;
+  font-weight: 700;
+}
+.bliss95 button.bliss95-exit { pointer-events: auto; }
+.bliss95-exit span {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 17px;
+  border: 1px solid;
+  border-color: #fff #60665c #60665c #fff;
+  font: bold 17px/14px Arial,sans-serif;
+}
+.bliss95-monitor {
+  position: relative;
+  display: block;
+  width: 20px;
+  height: 15px;
+  border: 2px solid #39433d;
+  background: linear-gradient(148deg,#6db4e7 0 51%,#699832 52% 72%,#405f35 73%);
+  box-shadow: inset 1px 1px #bcd4d2, 1px 1px #a8a498;
+}
+.bliss95-monitor::after { content: ""; position: absolute; bottom: -5px; left: 3px; width: 13px; height: 2px; background: #50554c; }
+.bliss95-place {
+  position: absolute;
+  z-index: 1;
+  left: max(25px, env(safe-area-inset-left));
+  bottom: max(70px, calc(env(safe-area-inset-bottom) + 54px));
+  display: grid;
+  gap: 0;
+  color: #fff7d9;
+  text-shadow: 2px 2px #24391e, 0 1px 9px #213e2e;
+  pointer-events: none;
+  user-select: none;
+  animation: bliss95-arrive 7s both;
+}
+.bliss95-place span { color: inherit; font: bold 12px/1.45 "Courier New", monospace; letter-spacing: .05em; text-transform: uppercase; }
+.bliss95-place strong { color: inherit; font: italic bold clamp(41px,5.4vw,78px)/1 Georgia, "Times New Roman", serif; letter-spacing: -.055em; }
+@keyframes bliss95-arrive { 0% { opacity: 0; transform: translateY(7px); } 11%,74% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+.bliss95-controls {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(17px, env(safe-area-inset-bottom));
+  padding: 7px 10px;
+  color: #fff8df;
+  background: #1b352be8;
+  border: 1px solid #b4c49a9c;
+  box-shadow: 1px 2px 0 #1a302857;
+  font: 13px/1.4 Tahoma, Arial, sans-serif;
+  pointer-events: none;
+  user-select: none;
+}
+.bliss95-key { display: inline-block; margin-right: 3px; padding: 0 3px; color: #fff0b5; font: bold 12px/1.3 "Courier New", monospace; }
+.bliss95-divider { color: #c2c3a3; padding: 0 5px; }
+.bliss95-touch-keys, .bliss95-stick { display: none; }
+.bliss95-navigator {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(17px, env(safe-area-inset-bottom));
+}
+.bliss95 button.bliss95-map-button {
+  display: block;
+  width: 129px;
+  padding: 4px;
+  background: var(--paper);
+  color: #24382c;
+  border: 2px solid;
+  border-color: var(--light) #374738 #374738 var(--light);
+  box-shadow: 2px 3px 0 #27362960;
+  font: bold 12px/1.3 Tahoma, Arial, sans-serif;
+}
+.bliss95-map-button canvas { display: block; width: 100%; height: 75px; image-rendering: pixelated; border: 1px solid; border-color: #4f604c #f1edcf #f1edcf #4f604c; }
+.bliss95-map-button span { display: flex; justify-content: space-between; gap: 4px; padding: 4px 1px 0; }
+.bliss95-map-button b { font: 11px/1.4 "Courier New", monospace; }
+.bliss95-compass {
+  position: absolute;
+  top: 10px;
+  right: 11px;
+  color: #f4e9bd;
+  padding: 1px 3px;
+  background: #273c2b;
+  font: bold 11px/1 "Courier New", monospace;
+  pointer-events: none;
+}
+.bliss95 button.bliss95-near {
+  position: absolute;
+  z-index: 2;
+  bottom: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  color: #fff0cc;
+  background: #26382feF;
+  border: 1px solid #f4d793;
+  padding: 7px 14px 7px 8px;
+  box-shadow: 2px 3px #24382c77;
+  font-size: 15px;
+  font-weight: 700;
+}
+.bliss95-near kbd { color: #263525; background: #f5df96; padding: 3px 6px; font: bold 13px/1 "Courier New",monospace; }
+.bliss95-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: max(15px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(15px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: #102b2945;
+  color: #202b24;
+}
+.bliss95-window {
+  width: min(100%, 490px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 3px;
+  background: var(--paper);
+  border: 2px solid;
+  border-color: #ffffea #454a3d #454a3d #ffffea;
+  box-shadow: inset -1px -1px #939486, 5px 7px 0 #162e3166;
+}
+.bliss95-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 26px;
+  padding: 2px 3px 2px 6px;
+  color: #fff;
+  background: #102c83;
+  font: bold 13px/1.3 Tahoma,Arial,sans-serif;
+}
+.bliss95-caption button, .bliss95-actions button {
+  background: #dddacf;
+  color: #17221b;
+  border: 2px solid;
+  border-color: #fffef0 #4c5045 #4c5045 #fffef0;
+  box-shadow: inset -1px -1px #a3a295;
+}
+.bliss95-caption button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  font: bold 18px/13px Arial,sans-serif;
+}
+.bliss95-sheet { padding: 19px 20px 15px; }
+.bliss95-sheet h2 { margin: 0 0 12px; color: #1a3429; font: bold 29px/1.1 Georgia,"Times New Roman",serif; letter-spacing: -.04em; }
+.bliss95-sheet-head { display: flex; align-items: center; gap: 13px; margin: 0 0 15px; }
+.bliss95-sheet-head h2 { margin: 0; }
+.bliss95-sheet-head p, .bliss95-location { margin: 0 0 4px; color: #526149; font: bold 11px/1.4 "Courier New",monospace; text-transform: uppercase; letter-spacing: .07em; }
+.bliss95-folder {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 28px;
+  margin-top: 3px;
+  background: #eac664;
+  border: 2px solid #716441;
+  box-shadow: inset 2px 2px #ffeb9e, inset -2px -2px #b89950;
+}
+.bliss95-folder::before { content: ""; position: absolute; top: -8px; left: -2px; width: 17px; height: 7px; background: #eac664; border: 2px solid #716441; border-bottom: 0; }
+.bliss95-guide-body { display: grid; grid-template-columns: 122px 1fr; gap: 13px; align-items: stretch; }
+.bliss95-atlas { display: block; width: 100%; height: 100%; min-height: 180px; image-rendering: pixelated; background: #294133; border: 2px solid; border-color: #555d4d #fcfbdf #fcfbdf #555d4d; }
+.bliss95-sheet p.bliss95-guide-copy { margin: 0 0 9px; color: #384434; font: 14px/1.4 Tahoma,Arial,sans-serif; }
+.bliss95-stop-list { display: grid; gap: 5px; }
+.bliss95 button.bliss95-stop {
+  display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 6px; width: 100%; text-align: left;
+  padding: 7px 8px; color: #213126; background: #eae7d9; border: 1px solid; border-color: #fffef2 #98998c #98998c #fffef2;
+}
+.bliss95 button.bliss95-stop:hover, .bliss95 button.bliss95-stop:focus-visible { background: #fff1b7; }
+.bliss95-stop>b { color: #776b46; font: bold 11px/1.3 "Courier New",monospace; }
+.bliss95-stop strong { display: block; font: bold 14px/1.25 Tahoma,Arial,sans-serif; }
+.bliss95-stop small { display: block; margin-top: 2px; color: #5e6656; font: 11px/1.25 "Courier New",monospace; }
+.bliss95-stop-end { color: #415139; font-size: 11px; }
+.bliss95-photo { margin: 12px 0; padding: 5px 5px 3px; background: #fff9e8; border: 1px solid #9c9b87; }
+.bliss95-photo img { display: block; width: 100%; max-height: min(32dvh,220px); object-fit: contain; background: #c6c7b8; }
+.bliss95-photo figcaption { padding: 4px 2px 1px; color: #59604d; font: 11px/1.3 "Courier New",monospace; }
+.bliss95-copy, .bliss95-quote {
+  margin: 12px 0 0; color: #28382b; font: 16px/1.5 Tahoma,Arial,sans-serif;
+}
+.bliss95-quote { color: #354b36; font: italic 17px/1.4 Georgia,serif; }
+.bliss95-notes, .bliss95-address {
+  margin: 14px 0; padding: 13px 15px; color: #3a4538; background: #f9f1cc;
+  border: 1px solid #c5b889; box-shadow: 1px 2px 0 #a7a28a;
+  font: 13px/1.6 "Courier New",monospace;
+}
+.bliss95-notes strong { font-weight: bold; font-size: 12px; }
+.bliss95-notes ol { padding-left: 25px; margin: 6px 0 0; }
+.bliss95-address span { display: inline-block; width: 22px; font-size: 11px; font-weight: bold; color: #7c704f; }
+.bliss95-actions {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px;
+  margin-top: 16px; padding-top: 12px; border-top: 1px solid #aaa99b;
+}
+.bliss95-actions>span { margin-right: auto; color: #5e6656; font: 11px/1.4 "Courier New",monospace; }
+.bliss95-actions button { padding: 5px 10px; min-height: 33px; font-size: 13px; }
+.bliss95-actions button.bliss95-primary-action { background: #ffdf83; font-weight: 700; }
+.bliss95 .bliss95-actions button:active, .bliss95 button.bliss95-exit:active, .bliss95 button.bliss95-map-button:active { border-color: #4c5045 #fffef0 #fffef0 #4c5045; }
+.bliss95-panel-open .bliss95-place { display: none; }
+@media (pointer: coarse), (max-width: 650px) {
+  .bliss95-head { top: max(9px,env(safe-area-inset-top)); left: max(10px,env(safe-area-inset-left)); right: max(10px,env(safe-area-inset-right)); }
+  .bliss95-app, .bliss95 button.bliss95-exit { min-height: 38px; padding: 5px 8px; font-size: 13px; }
+  .bliss95-desktop-keys { display: none; } .bliss95-touch-keys { display: inline; }
+  .bliss95-controls { left: 50%; transform: translateX(-50%); bottom: max(8px,env(safe-area-inset-bottom)); width: max-content; max-width: 92%; padding: 4px 7px; font-size: 11px; }
+  .bliss95-navigator { right: max(12px,env(safe-area-inset-right)); bottom: max(39px,calc(env(safe-area-inset-bottom) + 32px)); }
+  .bliss95 button.bliss95-map-button { width: 100px; }
+  .bliss95-map-button canvas { height: 53px; }
+  .bliss95-map-button span { font-size: 11px; } .bliss95-map-button b { font-size: 10px; }
+  .bliss95-place { left: 17px; bottom: max(157px,calc(env(safe-area-inset-bottom) + 145px)); }
+  .bliss95-place strong { font-size: 45px; }
+  .bliss95-place span { font-size: 10px; }
+  .bliss95-stick {
+    position: absolute; display: block; left: max(16px,env(safe-area-inset-left)); bottom: max(41px,calc(env(safe-area-inset-bottom) + 34px));
+    width: 96px; height: 96px; border-radius: 50%; border: 2px solid #f9eec1a6; background: #203a2b60;
+    box-shadow: inset 0 0 0 5px #263b2e33; touch-action: none; user-select: none; cursor: move;
+  }
+  .bliss95-stick>span { position: absolute; top: 50%; left: 50%; width: 38px; height: 38px; transform: translate(-50%,-50%); border-radius: 50%; border: 2px solid #f8eebdbf; background: #eddcb388; box-shadow: 1px 2px 4px #28382b77; }
+  .bliss95 button.bliss95-near { bottom: max(173px,28%); min-height: 43px; }
+}
+@media (max-width: 440px) {
+  .bliss95-sheet { padding: 14px 12px 13px; }
+  .bliss95-guide-body { grid-template-columns: 76px 1fr; gap: 9px; }
+  .bliss95-stop strong { font-size: 13px; }
+  .bliss95 button.bliss95-stop { grid-template-columns: 18px 1fr auto; gap: 4px; padding: 7px 5px; min-height: 45px; }
+  .bliss95-actions { gap: 5px; }
+}
+@media (max-height: 475px) and (orientation: landscape) {
+  .bliss95-modal { padding: 5px 12px; }
+  .bliss95-sheet { padding: 10px 12px; }
+  .bliss95-sheet-head { margin-bottom: 6px; }
+  .bliss95-atlas { min-height: 130px; }
+  .bliss95-photo img { max-height: 25dvh; }
+  .bliss95-sheet h2 { font-size: 24px; margin-bottom: 6px; }
+  .bliss95-controls { bottom: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bliss95-place { animation: none; }
+  .bliss95, .bliss95 * { scroll-behavior: auto !important; }
+}
+.bliss95-top-actions { display: flex; align-items: start; gap: 6px; }
+.bliss95 button.bliss95-sound { font-weight: 400; padding-inline: 9px; }
+.bliss95 button.bliss95-sound[aria-pressed="true"] { border-color: #55594e #fffef0 #fffef0 #55594e; background: #ebe8db; }
+@media (max-width: 370px) {
+  .bliss95-top-actions { gap: 4px; }
+  .bliss95-app, .bliss95 button.bliss95-exit { font-size: 12px; gap: 4px; }
+}
+.bliss95-sheet p.bliss95-radio-intro { margin: 0 0 12px; color: #43513f; font: 14px/1.4 Tahoma,Arial,sans-serif; }
+.bliss95-receiver {
+  padding: 12px 13px;
+  color: #f6efd8;
+  background: linear-gradient(130deg,#48544b,#2e3c35 60%,#26342e);
+  border: 2px solid;
+  border-color: #768275 #19241d #19241d #768275;
+  box-shadow: 1px 2px 0 #afa994;
+}
+.bliss95-radio-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: bold 10px/1.3 "Courier New",monospace; letter-spacing: .08em; }
+.bliss95-radio-label span { color: #c0c7af; font-size: 9px; }
+.bliss95-tuner {
+  display: flex; align-items: stretch; gap: 13px; margin: 7px 0 9px; padding: 7px 9px;
+  color: #293421; background: #c6d197; border: 2px solid; border-color: #1c291d #8c9b7d #8c9b7d #1c291d;
+}
+.bliss95-frequency { flex: none; margin: auto 0; font: bold 10px/1 "Courier New",monospace; }
+.bliss95-frequency strong { font-size: 24px; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+.bliss95-scale {
+  flex: 1; position: relative; align-self: center; display: flex; align-items: end; justify-content: space-between; height: 23px;
+  background: repeating-linear-gradient(to right,#687751 0 1px,transparent 1px 6px) left top / 100% 6px no-repeat;
+  border-top: 1px solid #6c7958; font: bold 9px/1 "Courier New",monospace;
+}
+.bliss95-scale i { position: absolute; display: block; left: 12.5%; top: -3px; bottom: 6px; width: 2px; background: #a33f25; box-shadow: 1px 0 #e8cd9b; transition: left .18s ease-out; }
+.bliss95-presets { display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 5px; }
+.bliss95-presets button {
+  display: flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 2px;
+  min-height: 33px; color: #e8ebda; background: #515e54;
+  border: 2px solid; border-color: #798578 #18261c #18261c #798578; font-size: 13px; font-weight: 700;
+}
+.bliss95-presets button small { font: 10px/1 "Courier New",monospace; color: #bcc8b6; }
+.bliss95-presets button[aria-pressed="true"] { color: #2b3424; background: #f3ce77; border-color: #393f30 #f6de9d #f6de9d #393f30; }
+.bliss95-presets button[aria-pressed="true"] small { color: #65583c; }
+.bliss95-signal { padding: 12px 13px; margin-top: 9px; background: #f7f0d9; border: 1px solid #c4bca1; }
+.bliss95-signal strong { color: #293d2d; font: bold 21px/1.2 Georgia,"Times New Roman",serif; letter-spacing: -.02em; }
+.bliss95-signal p { margin: 4px 0 0; color: #384538; font: 14px/1.4 Tahoma,Arial,sans-serif; }
+body.motion-off .bliss95-place { animation: none; }
+body.motion-off .bliss95-scale i { transition: none; }
+@media (prefers-reduced-motion: reduce) { .bliss95-scale i { transition: none; } }
+@media (pointer: coarse) { .bliss95-presets button { min-height: 44px; } }
