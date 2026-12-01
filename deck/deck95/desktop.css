@@ -12,7 +12,7 @@ button{font:inherit;color:inherit;cursor:pointer;border-radius:0}
 button:disabled{cursor:default}
 [hidden]{display:none!important}
 a{color:inherit}
-button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid #df9618;outline-offset:2px;z-index:2}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid #df9618;outline-offset:2px}
 .sr-only,.skip-link:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip-link:focus{position:fixed;z-index:150;top:5px;left:5px;background:white;padding:12px}
 .desktop-wallpaper{position:fixed;inset:0;background:linear-gradient(180deg,#17346022,#12466513 55%,#20401418),url("/deck/assets/images/bliss-wallpaper.webp") center 52%/cover no-repeat;pointer-events:none}
