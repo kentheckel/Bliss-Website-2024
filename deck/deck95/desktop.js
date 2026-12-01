@@ -184,7 +184,7 @@
     if (menuOwner === owner && !menu.hidden) { closeMenu(); return; }
     closeMenu();
     const groups = {
-      file:[['Open presentation','restore'],['Choose a presentation…','tracks'],['Browse chapters…','index'],['Contact Kent…','contact'],[],['Close window','close']],
+      file:[['Open presentation','restore'],['Choose a presentation…','tracks'],['Browse chapters…','index'],['Share presentation…','share'],['Contact Kent…','contact'],[],['Close window','close']],
       view:[['Browse chapters…','index'],[document.body.classList.contains('wide-mode')?'Restore window size':'Maximize window','maximize'],['Full screen','fullscreen'],[],[motion?'Reduce motion':'Enable motion','motion'],[sound?'Mute interface sound':'Enable interface sound','sound']],
       go:[['Previous slide','prev','←'],['Next slide','next','→'],['First slide','welcome','Home'],['Last slide','hill-note','End'],[],[touring?'Stop cursor tour':'Take the cursor tour','tour']],
       help:[['Presentation controls…','help'],['About the wallpaper…','hill-note'],['Contact Kent…','contact']],
@@ -232,11 +232,45 @@
       Object.entries(tracks).map(([id,t])=>'<button class="track-choice" data-track="'+id+'"><img alt="" src="'+artDir+t.icon+'.png"><span><strong>'+t.label+'</strong><small>'+descriptions[id]+'</small></span><span class="track-count">'+t.chapters.length+' slides</span></button>').join('')+'</div>', 'tracks');
   }
 
+  function shareUrl(fromSlide) {
+    const url = new URL('https://www.antisocialfriendsclub.com/deck/');
+    if (track !== 'all') url.searchParams.set('audience',track);
+    if (fromSlide && current > 0) url.hash = entries[current][1];
+    return url.href;
+  }
+
+  function sharePresentation(fromSlide = false) {
+    const toggle = current > 0 ? '<div class="share-choices" aria-label="Starting slide"><button class="chrome" data-command="share-start" aria-pressed="'+!fromSlide+'">First slide</button><button class="chrome" data-command="share-slide" aria-pressed="'+fromSlide+'">This slide</button></div>' : '';
+    openDialog('Share — Agency Deck.exe', '<div class="file-label"><img src="'+artDir+'disc.png" alt="">'+tracks[track].label+'</div><h2>Send the deck.</h2>' +
+      toggle+'<label class="share-address">Presentation link<input readonly id="share-address" value="'+shareUrl(fromSlide)+'" spellcheck="false"></label><div class="contact-actions"><button class="open-action" data-command="copy-link">Copy link</button><span role="status" class="copy-result"></span></div>', 'share');
+  }
+
+  async function copyValue(value, selectForCopy, label) {
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+        copied = true;
+      }
+    } catch { /* Use a selectable address if browser clipboard access is unavailable. */ }
+    if (!copied) {
+      const node = selectForCopy();
+      if (node instanceof HTMLInputElement) {node.focus();node.select();}
+      else if (node) {
+        const range = document.createRange();range.selectNodeContents(node);
+        const selection = getSelection();selection.removeAllRanges();selection.addRange(range);
+      }
+      try {copied = document.execCommand('copy');} catch { /* The selected text remains available for manual copy. */ }
+    }
+    const status = menuContents.querySelector('.copy-result');
+    if (status) status.textContent = copied ? label+' copied.' : 'Selected for copying.';
+  }
+
   function contact() {
     openDialog('Inbox — Contact Kent', '<div class="file-label"><img src="' + artDir + 'mail.png" alt="">Antisocial Friends Club</div><h2>Talk to Kent.</h2>' +
       '<p>Tell us what you’re building, who you want to reach, and where your content lives. We’ll figure out where to start.</p>' +
       '<a class="mail-id" href="mailto:' + mail + '">' + mail + '</a><div class="contact-actions"><a class="open-action" href="mailto:' + mail + '?subject=Let%27s%20talk%20about%20ASFC">Write an email</a>' +
-      '<button class="text-action" data-command="copy-mail">Copy address</button></div>', 'contact');
+      '<button class="text-action" data-command="copy-mail">Copy address</button><span class="copy-result" role="status"></span></div>', 'contact');
   }
 
   function minimize() {
@@ -371,9 +405,14 @@
       case 'close': if (current === entries.length-1) enterHill(); else minimize(); break;
       case 'dismiss': dialog.close(); break;
       case 'contact': contact(); break;
-      case 'copy-mail':
-        navigator.clipboard?.writeText(mail).then(()=>{const b=menuContents.querySelector('[data-command="copy-mail"]');if(b)b.textContent='Copied';}).catch(()=>{menuContents.querySelector('.mail-id').focus();});
+      case 'share': case 'share-start': sharePresentation(false); break;
+      case 'share-slide': sharePresentation(true); break;
+      case 'copy-link': {
+        const field = menuContents.querySelector('#share-address');
+        if (field) copyValue(field.value,()=>field,'Link');
         break;
+      }
+      case 'copy-mail': copyValue(mail,()=>menuContents.querySelector('.mail-id'),'Address'); break;
       case 'help':
         openDialog('Help — Presentation controls','<h2>Presentation controls</h2><dl><dt>← / →</dt><dd>Previous or next slide</dd><dt>Home / End</dt><dd>First or last slide</dd><dt>I</dt><dd>Open the chapter index</dd><dt>Esc</dt><dd>Close a menu or dialog</dd></dl><p>Use the desktop folders to jump to case studies or research. On the final slide, try closing the presentation window.</p><button class="chrome" data-command="dismiss">Got it</button>', 'help');
         break;

@@ -192,3 +192,11 @@ body.motion-off *,body.motion-off *::before,body.motion-off *::after{animation-d
 .track-choice small{font:14px/1.35 var(--body);color:#3b4a43;margin-top:3px}
 .track-count{font:12px var(--mono);white-space:nowrap}
 @media(max-width:480px){.track-choice{grid-template-columns:25px 1fr auto;gap:6px;padding:8px}.track-choice img{height:24px;width:24px}.track-choice strong{font-size:16px}.track-choice small{font-size:12px}.track-count{font-size:10px}}
+.dialog-share h2{margin-top:13px}
+.share-choices{display:flex;gap:5px;margin:15px 0}
+.share-choices button{font-size:14px}
+.share-choices button[aria-pressed=true]{background:#d7e2c5;box-shadow:inset 1px 1px #748361;border-color:#738364 #f8faee #f8faee #738364}
+.share-address{display:grid;gap:6px;font:13px var(--mono);margin:16px 0;color:#43553c}
+.share-address input{width:100%;background:#fffff8;color:#102977;border:1px solid;border-color:#74866e #dddccc #dddccc #74866e;padding:9px;font:14px var(--mono)}
+.dialog-share .contact-actions{display:flex;align-items:center;gap:15px}
+.copy-result{font:12px var(--mono);color:#365437}
