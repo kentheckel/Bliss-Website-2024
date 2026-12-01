@@ -368,3 +368,8 @@ body.motion-off .bliss95-place { animation: none; }
 body.motion-off .bliss95-scale i { transition: none; }
 @media (prefers-reduced-motion: reduce) { .bliss95-scale i { transition: none; } }
 @media (pointer: coarse) { .bliss95-presets button { min-height: 44px; } }
+.bliss95-fallback .bliss95-controls, .bliss95-fallback .bliss95-stick,
+.bliss95-fallback .bliss95-compass, .bliss95-fallback .bliss95-atlas,
+.bliss95-fallback .bliss95-map-button canvas { display: none; }
+.bliss95-fallback .bliss95-guide-body { grid-template-columns: 1fr; }
+.bliss95-fallback .bliss95-map-button { min-height: 42px; }

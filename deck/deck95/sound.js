@@ -167,6 +167,18 @@
     });
   }
 
+  function tune() {
+    const s = active;
+    if (!s || !s.noise || document.hidden || s.ctx.state !== 'running') return;
+    const now = s.ctx.currentTime;
+    const staticSource = s.ctx.createBufferSource();
+    staticSource.buffer = s.noise;
+    const dial = filter(s.ctx, 'bandpass', 1040, 1.25);
+    dial.frequency.linearRampToValueAtTime(1800, now + 0.08);
+    voice(s, staticSource, dial, now, 0.008, 0.12, 0.09, -0.12, between(0, 4));
+    tone(s, 780, 1130, now + 0.024, 0.077, 0.033, 0.10);
+  }
+
   function stop() {
     const s = active;
     if (!s) return;
@@ -194,5 +206,5 @@
   }
 
   window.addEventListener('pagehide', stop);
-  window.ASFCSoundscape = Object.freeze({start, setMoving, discovery, stop});
+  window.ASFCSoundscape = Object.freeze({start, setMoving, discovery, tune, stop});
 })();
