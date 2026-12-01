@@ -46,7 +46,7 @@
     }
     const sky=program(
       'attribute vec2 pt;varying vec2 ndc;void main(){ndc=pt;gl_Position=vec4(pt,0.,1.);}',
-      `precision highp float;varying vec2 ndc;uniform sampler2D clouds;uniform vec4 lens;uniform float yaw;
+      `precision highp float;varying vec2 ndc;uniform sampler2D clouds;uniform vec4 lens;uniform float yaw;uniform float altitude;
       void main(){
         float side=ndc.x*lens.x, rise=(ndc.y+lens.y)*lens.z;
         float az=yaw+atan(side),alt=atan(rise/sqrt(1.+side*side));
@@ -55,6 +55,12 @@
         vec3 sky=texture2D(clouds,vec2(u,v)).rgb;
         sky=mix(vec3(.68,.80,.92),sky,smoothstep(-.03,.20,alt));
         sky=mix(sky,vec3(.17,.39,.76),smoothstep(.96,1.25,alt)*.72);
+        for(int i=0;i<3;i++){
+          float j=float(i),crest=.012+.019*sin(az*5.+j*1.4)+.009*cos(az*11.+j)+.007*sin(az*24.+j*.7);
+          float edge=crest+.022-j*.029-altitude/(1650.-j*240.);
+          vec3 ridge=i==0?vec3(.682,.749,.820):i==1?vec3(.620,.686,.769):vec3(.569,.651,.714);
+          sky=mix(sky,ridge,1.-smoothstep(edge-.0012,edge+.0012,alt));
+        }
         gl_FragColor=vec4(sky,1.);
       }`);
     const common=`uniform vec3 eye;uniform vec2 heading;uniform vec3 proj;
@@ -142,7 +148,7 @@
       gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
       gl.useProgram(sky);gl.bindBuffer(gl.ARRAY_BUFFER,quad);attribute(sky,'pt',2,0,0);
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,skyTex);
-      gl.uniform1i(uniform(sky,'clouds'),0);gl.uniform1f(uniform(sky,'yaw'),p.yaw);
+      gl.uniform1i(uniform(sky,'clouds'),0);gl.uniform1f(uniform(sky,'yaw'),p.yaw);gl.uniform1f(uniform(sky,'altitude'),eyeHeight);
       gl.uniform4f(uniform(sky,'lens'),w/(2*focal),-projection[2],h/(2*focal),0);
       gl.drawArrays(gl.TRIANGLES,0,6);
       gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);

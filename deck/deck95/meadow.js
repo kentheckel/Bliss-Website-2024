@@ -4,7 +4,7 @@
   const assets = new URL('.', document.currentScript.src);
   const positions = [[0,-24],[-13,-12],[12,-3],[-3,9],[-22,18],[17,25],[-6,36],[23,45],[-21,55],[4,63],[23,74],[-13,84],[-29,99]];
   const labels = ['Welcome','The opportunity','San Antonio Spurs','The Late Run','Build-A-Bear','The content journey','Working together','PodMonitor','Post Game Analytics','Revenue','The team','Getting started','Our home'];
-  const signWidth = 7.8, faceWidth = 1500, faceHeight = 900, totalHeight = 1135;
+  const signWidth = 7.8, faceWidth = 1500, faceHeight = 900, baseToTop = 1135, totalHeight = 1735;
   const metresPerPixel = signWidth / faceWidth;
   const bounds = {west:-64,east:67,south:-63,north:127};
   let world, live, signStyle, gpuSurface;
@@ -161,9 +161,21 @@
     const skyHeight=focal*1.04,skyTop=horizon-skyHeight+1;
     ctx.imageSmoothingEnabled=true;
     ctx.fillStyle='#3065bf';ctx.fillRect(0,0,w,h);
-    ctx.fillStyle='#bdcdf2';ctx.fillRect(0,Math.max(0,horizon),w,h);
+    ctx.fillStyle='#b7cce8';ctx.fillRect(0,Math.max(0,horizon),w,h);
     if(panX+panW<=sky.width){ctx.drawImage(sky,panX,0,panW,sky.height,0,skyTop,w,skyHeight);}
     else{const a=sky.width-panX,cut=w*a/panW;ctx.drawImage(sky,panX,0,a,sky.height,0,skyTop,cut,skyHeight);ctx.drawImage(sky,0,0,panW-a,sky.height,cut,skyTop,w-cut,skyHeight);}
+    for(let band=0;band<3;band++){
+      ctx.beginPath();
+      for(let x=0;x<=w+4;x+=4){
+        const ray=(x-w*.5)/focal,az=player.yaw+Math.atan(ray);
+        const crest=.012+.019*Math.sin(az*5+band*1.4)+.009*Math.cos(az*11.0+band)+.007*Math.sin(az*24+band*.7);
+        const alt=crest+.022-band*.029-eye/(1650-band*240);
+        const y=horizon-alt*focal*Math.sqrt(1+ray*ray);
+        if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      }
+      ctx.lineTo(w+4,h);ctx.lineTo(0,h);ctx.closePath();
+      ctx.fillStyle=['#aebfd1','#9eafc4','#91a6b6'][band];ctx.fill();
+    }
     const pic=ctx.getImageData(0,0,w,h),pix=new Uint32Array(pic.data.buffer);
     const {horiz,depth}=s;horiz.fill(h);depth.fill(1e4);
     const detail=world.detail,previous=s.previous||(s.previous=new Float32Array(w));previous.fill(.55);
@@ -306,7 +318,7 @@
       const distance=Math.hypot(dx,dz);
       if(distance<minDistance){minDistance=distance;nearest=sign.i;}
       const screenX=w/2+side*focal/d;
-      const topY=elevation(sign.x,sign.z)+totalHeight*metresPerPixel;
+      const topY=elevation(sign.x,sign.z)+baseToTop*metresPerPixel;
       const screenY=horizon-(topY-faceHeight*metresPerPixel*.5-eye)*focal/d;
       const top=horizon-(topY-eye)*focal/d;
       const foot=horizon-(topY-totalHeight*metresPerPixel-eye)*focal/d;
@@ -371,7 +383,7 @@
     s.player.x=sign.x-Math.sin(sign.turn)*startDistance;
     s.player.z=sign.z-Math.cos(sign.turn)*startDistance;
     s.player.yaw=sign.turn;
-    const eye=elevation(s.player.x,s.player.z)+2.12,center=elevation(sign.x,sign.z)+(totalHeight-faceHeight*.51)*metresPerPixel;
+    const eye=elevation(s.player.x,s.player.z)+2.12,center=elevation(sign.x,sign.z)+(baseToTop-faceHeight*.51)*metresPerPixel;
     s.player.pitch=clamp((center-eye)/startDistance+.035,-.2,.37);
     s.current=i;s.aimed=i;s.dirty=true;
   }
@@ -414,7 +426,7 @@
         const a=s.arrival,sign=s.signs[a.i];if(!a.start)a.start=t;
         const f=clamp((t-a.start)/760,0,1),smooth=f*f*(3-2*f),distance=mix(a.startDistance,a.distance,smooth);
         s.player.x=sign.x-Math.sin(sign.turn)*distance;s.player.z=sign.z-Math.cos(sign.turn)*distance;
-        const center=elevation(sign.x,sign.z)+(totalHeight-faceHeight*.51)*metresPerPixel;
+        const center=elevation(sign.x,sign.z)+(baseToTop-faceHeight*.51)*metresPerPixel;
         s.player.pitch=clamp((center-elevation(s.player.x,s.player.z)-2.12)/distance+.035,-.2,.37);
         s.dirty=true;if(f===1)s.arrival=null;
       }
