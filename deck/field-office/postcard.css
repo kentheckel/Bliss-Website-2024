@@ -1,0 +1,73 @@
+@font-face{font-family:VT323;src:url('../assets/fonts/vt323.woff2') format('woff2');font-display:swap}
+:root{color-scheme:light;--paper:#f6edcf;--ink:#273a32;--blue:#122f72;--chrome:#d1d3c7;--mono:"Courier New",Courier,monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{min-height:100%;margin:0}
+body{min-height:100svh;display:grid;align-items:center;justify-items:center;padding:clamp(12px,4vw,48px);background:#147c76;color:var(--ink);font-family:Tahoma,Arial,sans-serif}
+.viewer{width:min(826px,100%);min-width:0;background:var(--chrome);padding:4px;border:2px solid;border-color:#fbfff3 #36473d #36473d #fbfff3;box-shadow:inset -1px -1px #839080,4px 5px 0 #154c47}
+.titlebar,.toolbar,.statusbar{display:flex;align-items:center}
+.titlebar{min-height:26px;gap:7px;background:linear-gradient(90deg,#172e73,#37599a);padding:3px 8px;color:white;font:21px/1 VT323,monospace}
+.titlebar strong{font-weight:normal}
+.filename{margin-left:auto;white-space:nowrap;font:11px/1 var(--mono);color:#eff5ff}
+.app-icon{width:18px;height:14px;position:relative;display:block;border:2px solid #f6e6b4;background:linear-gradient(150deg,#7dc2df 45%,#61a052 46% 72%,#426c3b 73%);box-shadow:1px 1px 0 #192744;transform:rotate(-6deg)}
+.worktop{margin:4px 0;padding:clamp(10px,3.2vw,29px);background:#51625c;border:2px solid;border-color:#748276 #e9eddd #e9eddd #748276;overflow:hidden}
+.postcard{width:100%;font-family:Georgia,'Times New Roman',serif}
+.side{container-type:inline-size;position:relative;background:var(--paper);padding:clamp(9px,2vw,17px);box-shadow:1px 2px 3px #12342ba6}
+.side+.side:not([hidden]){margin-top:10px}
+.front[hidden]+.reverse:not([hidden]){margin-top:0}
+.image-field{position:relative;min-width:0;aspect-ratio:1.69;isolation:isolate;overflow:hidden;background:#b4c9ca}
+.wallpaper{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:center}
+.image-field::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 60px #57471832;background:linear-gradient(0deg,#2b442c65,transparent 27%),linear-gradient(#3e709c18,#cab5740d)}
+.front-title{position:absolute;z-index:2;top:16%;left:7%;right:5%;color:#fff2c9;transform:rotate(-5deg);text-shadow:1px 2px #244544}
+.front-title p{margin:0 0 -1.2% 6%;font:italic 500 clamp(22px,5.4cqw,45px)/1.2 Georgia,serif;letter-spacing:-.055em}
+.front-title h1{margin:0;font:italic 800 clamp(54px,16.4cqw,132px)/1.02 Georgia,serif;letter-spacing:-.09em;white-space:nowrap;-webkit-text-stroke:.6px #41533c;text-shadow:1px 1px #3c5242,2px 2px #3c5242,3px 3px #3c5242,4px 4px #3c5242,5px 5px #3c5242,6px 6px #cabb8c,7px 7px #404e3c}
+.photo-imprint{position:absolute;z-index:2;left:5%;bottom:6%;color:#fff6da;font:italic 500 clamp(13px,3.15cqw,25px)/1.05 Georgia,serif;letter-spacing:-.025em;text-shadow:0 1px 3px #29492d}
+.margin-print{display:flex;justify-content:space-between;gap:6px;align-items:center;padding-top:10px;color:#504e3e;font:600 clamp(8px,1.38cqw,11px)/1.2 var(--mono);letter-spacing:.065em;text-transform:uppercase}
+.reverse{min-height:clamp(270px,49vw,486px);padding:clamp(16px,4vw,35px);background:linear-gradient(112deg,#f8f0d6,#eee2bc);color:#35463a}
+.postal-heading{display:flex;align-items:baseline;justify-content:space-between;gap:7px;border-bottom:2px solid #758472;padding-bottom:10px}
+.postal-heading h2{margin:0;font:italic 600 clamp(30px,6cqw,47px)/.96 Georgia,serif;letter-spacing:-.06em}
+.postal-heading span,.address-label,.date-line{font:600 clamp(9px,1.5cqw,11px)/1.25 var(--mono);letter-spacing:.07em}
+.back-columns{display:grid;grid-template-columns:1.08fr 1fr;gap:clamp(10px,3.8cqw,28px);padding-top:clamp(12px,2.8cqw,21px)}
+.message{padding-right:clamp(10px,3.8cqw,28px);border-right:1px solid #8a9580;font:clamp(14px,2.7cqw,21px)/1.34 Georgia,serif}
+.message p{margin:0 0 .65em}
+.message .salutation,.message .signature{font-style:italic}
+.message .signature{margin-top:1.05em;color:#415a44}
+.address{min-width:0;align-self:stretch;display:flex;flex-direction:column}
+.postage{display:flex;justify-content:flex-end;align-items:center;position:relative;min-height:clamp(77px,14.5cqw,110px);margin:0 0 auto}
+.stamp{width:clamp(59px,13.3cqw,95px);background:#fffae4;padding:4px;transform:rotate(3deg);outline:2px dotted #a29e7f;box-shadow:0 0 0 2px #fffae4}
+.stamp img{display:block;width:100%;height:clamp(52px,10.9cqw,79px);object-fit:cover;object-position:24% 60%;filter:sepia(.32) saturate(.82)}
+.stamp b{display:block;text-align:center;padding-top:3px;color:#304c61;font:700 clamp(5px,1.15cqw,8px)/1 var(--mono);letter-spacing:.03em;white-space:nowrap}
+.cancel{position:absolute;right:clamp(37px,8cqw,68px);top:8px;width:clamp(54px,11cqw,82px);aspect-ratio:1;display:grid;align-content:center;justify-items:center;gap:1px;border:2px solid #96574a;border-radius:50%;color:#96574a;opacity:.78;transform:rotate(-15deg);font:700 clamp(6px,1.25cqw,9px)/1.1 var(--mono);letter-spacing:.055em;text-align:center;box-shadow:inset 0 0 0 2px var(--paper),inset 0 0 0 3px #96574a}
+.cancel i{font:italic bold clamp(7px,1.7cqw,12px)/.96 Georgia,serif;padding:3px 6px;border-block:1px solid #96574a}
+.address p{margin:0}
+.address .address-label{margin-top:18px;color:#697764}
+.address .address-name,.address .address-line{padding:9px 0 3px;border-bottom:1px solid #8a9580;font:italic clamp(16px,3.3cqw,25px)/1.2 Georgia,serif;overflow-wrap:anywhere}
+.address .address-line{font-size:clamp(13px,2.35cqw,18px)}
+.address .date-line{padding-top:13px;color:#657362}
+.toolbar{justify-content:flex-start;gap:6px;padding:2px 2px 5px;flex-wrap:wrap}
+.toolbar :is(button,a){display:inline-flex;align-items:center;min-height:34px;padding:5px 12px;background:#dbddcf;border:1px solid;border-color:#fbfff1 #485644 #485644 #fbfff1;box-shadow:inset -1px -1px #9aa18f;color:#202b23;font:17px/1 VT323,monospace;text-align:center;text-decoration:none;cursor:pointer}
+.toolbar .flip{font-weight:bold}
+.toolbar a{margin-left:auto}
+.toolbar :is(button,a):hover{background:#e8eadd}
+.toolbar :is(button,a):focus-visible{outline:2px solid #133e96;outline-offset:1px}
+.toolbar :is(button,a):active{border-color:#64735c #fbfff1 #fbfff1 #64735c}
+.statusbar{justify-content:space-between;gap:8px;padding:3px 7px;border:1px solid;border-color:#929b86 #f4f7e9 #f4f7e9 #929b86;color:#475548;font:12px/1.2 VT323,monospace}
+@media(max-width:520px){body{padding:7px}.worktop{padding:8px}.side{padding:9px}.reverse{min-height:0;padding:16px}.back-columns{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:10px}.message{font-size:13px;padding-right:10px}.margin-print{font-size:7px;padding-top:7px}.toolbar{gap:4px}.toolbar :is(button,a){font-size:16px;padding:4px 8px;min-height:41px}.image-field{aspect-ratio:1.43}.statusbar{font-size:11px}}
+@media(max-width:340px){.back-columns{grid-template-columns:1fr}.address{border-top:1px solid #a0a48d;padding-top:7px}.message{border:0}.postage{float:right}.toolbar a{margin-left:0}.worktop{padding:5px}.margin-print{letter-spacing:0}}
+@media print{
+  @page{margin:11mm}
+  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  html,body{background:white;display:block;padding:0;min-height:auto}
+  .viewer,.worktop,.postcard{padding:0;border:0;box-shadow:none;background:none;width:100%;margin:0;overflow:visible}
+  .titlebar,.toolbar,.statusbar{display:none}
+  .postcard .side,.postcard .side[hidden]{display:block!important;width:6in;height:4in;margin:0 auto 6mm;padding:.1in;box-shadow:none;outline:1px dashed #b8b8aa;break-inside:avoid}
+  .postcard .side:last-child{margin-bottom:0}
+  .image-field{width:100%;height:3.49in;aspect-ratio:auto}
+  .margin-print{padding-top:.08in;font-size:7.5pt}
+  .postcard .reverse{padding:.18in .23in;min-height:0}
+  .front-title h1{font-size:66pt}
+  .front-title p{font-size:26pt}
+  .photo-imprint{font-size:15pt}
+  .postal-heading h2{font-size:27pt}.back-columns{grid-template-columns:1.1fr 1fr;gap:.18in;padding-top:.13in}.message{font-size:11.5pt;line-height:1.27;border-right:1px solid #8a9580;padding-right:.17in}
+  .message .signature{margin-top:.62em}.address{border:0;padding:0}.address .address-name{font-size:15pt}.address .address-line{font-size:11pt}.address-label,.date-line{font-size:8pt}.stamp{width:.62in}.stamp img{height:.55in}
+}

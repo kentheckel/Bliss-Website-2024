@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#187b76">
+  <title>Postcard from Bliss Hill · Antisocial Friends Club</title>
+  <link rel="stylesheet" href="postcard.css">
+  <script defer src="postcard.js"></script>
+</head>
+<body>
+  <main class="viewer" aria-label="Bliss Hill postcard viewer">
+    <header class="titlebar"><span class="app-icon" aria-hidden="true"></span><strong>Field Office Mail</strong><span class="filename">BLISS.PCD</span></header>
+    <div class="worktop">
+      <article class="postcard" aria-label="Postcard from the far side of Bliss Hill">
+        <section id="front" class="side front" aria-label="Picture side">
+          <div class="image-field">
+            <img class="wallpaper" src="../assets/images/bliss-wallpaper.webp" width="1920" height="1200" alt="The green hillside and cloud-filled sky of the original Bliss wallpaper.">
+            <div class="front-title">
+              <p>Greetings from</p>
+              <h1>Bliss Hill</h1>
+            </div>
+            <div class="photo-imprint">The far side of the wallpaper</div>
+          </div>
+          <footer class="margin-print"><span>Antisocial Friends Club</span><span>Field Office / Postcard No. 01</span></footer>
+        </section>
+        <section id="reverse" class="side reverse" aria-label="Message side">
+          <header class="postal-heading"><h2>Post Card</h2><span>FIELD OFFICE MAIL</span></header>
+          <div class="back-columns">
+            <div class="message">
+              <p class="salutation">Dear explorer,</p>
+              <p>Years ago, Kent went looking for the hill on his desktop. That’s him on the stamp, standing where the picture was taken.</p>
+              <p>You stopped at a fence post and brought a little field office back to life. We thought that deserved a postcard.</p>
+              <p class="signature">Your friends at the Field Office</p>
+            </div>
+            <div class="address">
+              <div class="postage" aria-label="A postage stamp featuring Kent's photo at the real hill">
+                <div class="stamp"><img src="../assets/images/bliss.webp" alt="" width="1920" height="1441"><b>ASFC FIELD POST</b></div>
+                <div class="cancel" aria-hidden="true"><b>BLISS HILL</b><i>FIELD<br>OFFICE</i><b>DISPATCH</b></div>
+              </div>
+              <p class="address-label">DELIVER TO</p>
+              <p class="address-name" id="address-name">A friend of the club</p>
+              <p class="address-line">Somewhere on the internet</p>
+              <p class="date-line" id="date-line" hidden>Issued <time id="issued"></time></p>
+            </div>
+          </div>
+        </section>
+      </article>
+    </div>
+    <nav class="toolbar" aria-label="Postcard controls">
+      <button id="flip" class="flip" type="button" aria-controls="front reverse" hidden>Turn postcard over</button>
+      <button id="print" type="button" hidden>Print both sides</button>
+      <a href="../#bliss">Return to deck</a>
+    </nav>
+    <div class="statusbar" aria-live="polite"><span id="side-label">Front and back</span><span>Antisocial Friends Club</span></div>
+  </main>
+</body>
+</html>

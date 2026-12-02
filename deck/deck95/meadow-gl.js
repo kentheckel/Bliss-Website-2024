@@ -19,11 +19,18 @@
     function upload(type,data){
       const buffer=gl.createBuffer();buffers.push(buffer);gl.bindBuffer(type,buffer);gl.bufferData(type,data,gl.STATIC_DRAW);return buffer;
     }
-    function attribute(p,name,size,stride,offset){
-      const location=gl.getAttribLocation(p,name);
-      if(location<0)return;gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,stride,offset);
+    const attributes=new Map(),uniforms=new Map();
+    function location(cache,p,name,get){
+      let locations=cache.get(p);
+      if(!locations){locations=new Map();cache.set(p,locations);}
+      if(!locations.has(name))locations.set(name,get.call(gl,p,name));
+      return locations.get(name);
     }
-    const uniform=(p,name)=>gl.getUniformLocation(p,name);
+    function attribute(p,name,size,stride,offset){
+      const locationIndex=location(attributes,p,name,gl.getAttribLocation);
+      if(locationIndex<0)return;gl.enableVertexAttribArray(locationIndex);gl.vertexAttribPointer(locationIndex,size,gl.FLOAT,false,stride,offset);
+    }
+    const uniform=(p,name)=>location(uniforms,p,name,gl.getUniformLocation);
     let disposed=false;
     function texture(url,fallback,repeat){
       const tex=gl.createTexture();texturesGL.push(tex);gl.bindTexture(gl.TEXTURE_2D,tex);
@@ -45,7 +52,7 @@
       };img.src=url;return tex;
     }
     const sky=program(
-      'attribute vec2 pt;varying vec2 ndc;void main(){ndc=pt;gl_Position=vec4(pt,0.,1.);}',
+      'attribute vec2 pt;varying vec2 ndc;void main(){ndc=pt;gl_Position=vec4(pt,1.,1.);}',
       `precision highp float;varying vec2 ndc;uniform sampler2D clouds;uniform vec4 lens;uniform float yaw;uniform float altitude;
       void main(){
         float side=ndc.x*lens.x, rise=(ndc.y+lens.y)*lens.z;
@@ -97,12 +104,30 @@
     const quad=upload(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]));
     const skyTex=texture(textures.sky,[104,154,219],false);
     const meadowTex=texture(textures.grain,[128,128,128],true);
-    const step=3,n=241,vertices=new Float32Array(n*n*6),indices=new Uint16Array((n-1)*(n-1)*6);
+    // Keep the original 3 m mesh throughout the walkable meadow. The distant
+    // perimeter needs fewer triangles for its gently rolling silhouette.
+    function gridAxis(nearStart,nearEnd){
+      const axis=[];
+      for(let coordinate=-360;coordinate<=360;){
+        axis.push(coordinate);if(coordinate===360)break;
+        const distance=Math.max(nearStart-coordinate,coordinate-nearEnd,0);
+        const stride=distance>150?15:distance>66?9:distance>18?6:3;
+        const next=coordinate+stride;
+        coordinate=Math.min(360,coordinate<nearStart?Math.min(nearStart,next):next);
+      }
+      return axis;
+    }
+    const xs=gridAxis(-84,87),zs=gridAxis(-78,144),nx=xs.length,nz=zs.length;
+    const heights=new Float32Array(nx*nz),vertices=new Float32Array(nx*nz*6);
+    const indices=new Uint16Array((nx-1)*(nz-1)*6);
+    for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)heights[j*nx+i]=terrainHeight(xs[i],zs[j]);
     let v=0,k=0;
-    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-      const x=(i-(n-1)/2)*step,z=(j-(n-1)/2)*step,h=terrainHeight(x,z);
-      const nx=(terrainHeight(x-1,z)-terrainHeight(x+1,z))*.5,nz=(terrainHeight(x,z-1)-terrainHeight(x,z+1))*.5;
-      const light=Math.max(0,Math.min(1,.61-nx*.79-nz*.46+.16*Math.sin(x*.033+z*.021)+.09*Math.cos(x*.069-z*.031)));
+    for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+      const x=xs[i],z=zs[j],a=j*nx+i,h=heights[a];
+      const west=Math.max(0,i-1),east=Math.min(nx-1,i+1),south=Math.max(0,j-1),north=Math.min(nz-1,j+1);
+      const slopeX=(heights[j*nx+west]-heights[j*nx+east])/(xs[east]-xs[west]);
+      const slopeZ=(heights[south*nx+i]-heights[north*nx+i])/(zs[north]-zs[south]);
+      const light=Math.max(0,Math.min(1,.61-slopeX*.79-slopeZ*.46+.16*Math.sin(x*.033+z*.021)+.09*Math.cos(x*.069-z*.031)));
       const patch=.018*Math.sin(x*.135+z*.083)+.011*Math.cos(z*.267-x*.143);
       const far=Math.min(1,Math.max(0,(Math.hypot(x,z)-122)/121));
       let red=.17+.34*light+patch,green=.33+.31*light+patch*.79,blue=.064+.061*light;
@@ -113,30 +138,39 @@
         const across=Math.abs(x-bx-dz*.4);
         shadow=Math.max(shadow,.30*Math.max(0,Math.min(1,3.95-across))*Math.max(0,1-Math.abs(dz-2.7)/3));
       }
-      vertices.set([x,h,z,red*(1-shadow),green*(1-shadow),blue*(1-shadow*.74)],v);v+=6;
-      if(i<n-1&&j<n-1){
-        const a=j*n+i,b=a+1,c=a+n,d=c+1;
-        indices.set([a,c,b,b,c,d],k);k+=6;
+      vertices[v++]=x;vertices[v++]=h;vertices[v++]=z;
+      vertices[v++]=red*(1-shadow);vertices[v++]=green*(1-shadow);vertices[v++]=blue*(1-shadow*.74);
+      if(i<nx-1&&j<nz-1){
+        const b=a+1,c=a+nx,d=c+1;
+        indices[k++]=a;indices[k++]=c;indices[k++]=b;indices[k++]=b;indices[k++]=c;indices[k++]=d;
       }
     }
     const mesh=upload(gl.ARRAY_BUFFER,vertices),indexBuffer=upload(gl.ELEMENT_ARRAY_BUFFER,indices);
     let seed=7862;
     const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-    const tufts=[],patches=[];
+    const clumpsPerPatch=215,bladesPerClump=3;
+    const tufts=new Float32Array(13*9*clumpsPerPatch*bladesPerClump*3*6),patches=[];
+    let tuftOffset=0;
+    function bladeVertex(x,y,z,offset,height,shade){
+      tufts[tuftOffset++]=x;tufts[tuftOffset++]=y;tufts[tuftOffset++]=z;
+      tufts[tuftOffset++]=offset;tufts[tuftOffset++]=height;tufts[tuftOffset++]=shade;
+    }
     // Each geographic patch can be culled independently of the others.
     for(let iz=-4;iz<=8;iz++)for(let ix=-4;ix<=4;ix++){
-      const x0=ix*16,z0=iz*16,first=tufts.length/6;
-      for(let j=0;j<215;j++){
+      const x0=ix*16,z0=iz*16,first=tuftOffset/6;
+      for(let j=0;j<clumpsPerPatch;j++){
         const xx=x0+rand()*16,zz=z0+rand()*16,base=terrainHeight(xx,zz)-.015,shade=.22+.60*rand();
-        for(let blade=0;blade<3;blade++){
+        for(let blade=0;blade<bladesPerClump;blade++){
           const x=xx+(rand()-.5)*.18,z=zz+(rand()-.5)*.18;
           const height=.065+rand()*.22,width=.012+rand()*.024,lean=(rand()-.5)*.10;
-          tufts.push(x,base,z,-width,0,shade,x,base,z,width,0,shade,x,base,z,lean,height,shade);
+          bladeVertex(x,base,z,-width,0,shade);
+          bladeVertex(x,base,z,width,0,shade);
+          bladeVertex(x,base,z,lean,height,shade);
         }
       }
-      patches.push({x:x0+8,z:z0+8,first,count:tufts.length/6-first});
+      patches.push({x:x0+8,z:z0+8,first,count:tuftOffset/6-first});
     }
-    const sprigs=upload(gl.ARRAY_BUFFER,new Float32Array(tufts));
+    const sprigs=upload(gl.ARRAY_BUFFER,tufts);
     function view(p,eye,heading,projection){
       gl.uniform3fv(uniform(p,'eye'),eye);gl.uniform2fv(uniform(p,'heading'),heading);
       gl.uniform3fv(uniform(p,'proj'),projection);
@@ -145,22 +179,27 @@
       const w=canvas.width,h=canvas.height;
       const eye=[p.x,eyeHeight,p.z],heading=[Math.sin(p.yaw),Math.cos(p.yaw)];
       const projection=[2*focal/w,2*focal/h,1-2*horizon/h];
-      gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
-      gl.useProgram(sky);gl.bindBuffer(gl.ARRAY_BUFFER,quad);attribute(sky,'pt',2,0,0);
-      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,skyTex);
-      gl.uniform1i(uniform(sky,'clouds'),0);gl.uniform1f(uniform(sky,'yaw'),p.yaw);gl.uniform1f(uniform(sky,'altitude'),eyeHeight);
-      gl.uniform4f(uniform(sky,'lens'),w/(2*focal),-projection[2],h/(2*focal),0);
-      gl.drawArrays(gl.TRIANGLES,0,6);
+      gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.activeTexture(gl.TEXTURE0);
       gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
       gl.useProgram(grass);view(grass,eye,heading,projection);
       gl.bindTexture(gl.TEXTURE_2D,meadowTex);gl.uniform1i(uniform(grass,'grain'),0);
       gl.bindBuffer(gl.ARRAY_BUFFER,mesh);attribute(grass,'worldPos',3,24,0);attribute(grass,'tint',3,24,12);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
+      // Fill the untouched depth pixels with sky after drawing opaque ground.
+      // Early depth testing avoids running the cloud/ridge shader under the hill.
+      gl.useProgram(sky);gl.bindBuffer(gl.ARRAY_BUFFER,quad);attribute(sky,'pt',2,0,0);
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,skyTex);
+      gl.uniform1i(uniform(sky,'clouds'),0);gl.uniform1f(uniform(sky,'yaw'),p.yaw);gl.uniform1f(uniform(sky,'altitude'),eyeHeight);
+      gl.uniform4f(uniform(sky,'lens'),w/(2*focal),-projection[2],h/(2*focal),0);
+      gl.drawArrays(gl.TRIANGLES,0,6);
       gl.useProgram(blades);view(blades,eye,heading,projection);gl.uniform1f(uniform(blades,'clock'),time);
       gl.bindBuffer(gl.ARRAY_BUFFER,sprigs);attribute(blades,'worldPos',3,24,0);attribute(blades,'blade',2,24,12);attribute(blades,'value',1,24,20);
+      const viewSlope=w/(2*focal),edgeAllowance=12*Math.hypot(1,viewSlope);
       for(const patch of patches){
         const dx=patch.x-p.x,dz=patch.z-p.z;
-        if(dx*dx+dz*dz>41**2 || dx*heading[0]+dz*heading[1]<-12)continue;
+        const forward=dx*heading[0]+dz*heading[1],side=dx*heading[1]-dz*heading[0];
+        if(dx*dx+dz*dz>41**2||forward<-12||Math.abs(side)>forward*viewSlope+edgeAllowance)continue;
         gl.drawArrays(gl.TRIANGLES,patch.first,patch.count);
       }
       // Other programs may use fewer attributes on the next frame.

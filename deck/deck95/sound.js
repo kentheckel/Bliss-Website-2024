@@ -1,4 +1,4 @@
-/* Bliss Hill's optional sound. The game opens the audio device from its sound button. */
+/* Hill ambience begins inside the gesture that opens the meadow. */
 (() => {
   'use strict';
   let active = null;
@@ -116,6 +116,15 @@
     s.stepTimer = setTimeout(() => step(s), between(395, 490));
   }
 
+  // Some browsers leave resume() pending instead of rejecting a blocked start.
+  // Release the pending context so the visible sound control can retry.
+  function resumeDuringGesture(ctx) {
+    let timer;
+    return Promise.race([
+      ctx.resume(),
+      new Promise(resolve => { timer = setTimeout(resolve, 2500); })
+    ]).finally(() => clearTimeout(timer));
+  }
   async function start() {
     if (active) return active.opening;
     const AudioDevice = window.AudioContext || window.webkitAudioContext;
@@ -127,7 +136,7 @@
     active = s;
     s.opening = (async () => {
       try {
-        await ctx.resume();
+        await resumeDuringGesture(ctx);
         if (active !== s || ctx.state !== 'running') {
           if (active === s) stop();
           return false;
