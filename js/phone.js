@@ -218,7 +218,7 @@ const APP_BODY = {
         return '<div class="phone-pad"><button class="arcade-phone-trash" data-app="passwords"><span aria-hidden="true">📁</span>Passwords</button><button class="arcade-phone-trash" data-app="bliss"><img src="photos/bliss.jpg" width="60" height="45" alt="">bliss.jpg</button></div>';
     },
     bliss() {
-        return '<iframe class="phone-bliss-frame" src="photos/bliss.html" title="Kent at Bliss"></iframe>';
+        return '<iframe class="phone-bliss-frame" src="photos/bliss.html" title="Kent at Bliss and the ASFC contact sheet"></iframe>';
     },
     passwords() {
         return '<div class="phone-pad"><button class="arcade-phone-trash" data-app="passwords_note"><span aria-hidden="true">▤</span>passwords.txt</button></div>';
@@ -229,16 +229,16 @@ const APP_BODY = {
     games() {
         if (!ASFCArcade.isUnlocked()) return ASFCArcade.gateHTML();
         const games = [
-            ["Viral Surfer", "games/viral-surfer/index.html"],
-            ["Minesweeper", "games/minesweeper/index.html"],
-            ["Hangman", "games/hangman/index.html"],
-            ["Pinball", "games/pinball/index.html"]
+            ["Viral Surfer", "games/viral-surfer/index.html", "Jump, duck, collect likes"],
+            ["Minesweeper", "games/minesweeper/index.html", "Flag a field and beat your time"],
+            ["Shadowban", "games/hangman/index.html", "Crack the daily creator term"],
+            ["Pinball", "games/pinball/index.html", "Work both flippers"]
         ];
         return `
             <div class="phone-pad">
-                <button class="arcade-relock" type="button" data-arcade-lock>Lock games</button><p class="phone-lede">Yeah, we built games too. Some play better with a mouse — the full arcade lives on desktop.</p>
+                <button class="arcade-relock" type="button" data-arcade-lock>Lock games</button>
                 <div class="pg-list">
-                    ${games.map(g => `<a class="pg-row" href="${g[1]}"><span>🕹️ ${esc(g[0])}</span><span class="pw-arrow">›</span></a>`).join("")}
+                    ${games.map(([name, url, action]) => `<a class="pg-row" href="${url}"><span><strong>${esc(name)}</strong><br><small>${esc(action)}</small></span><span class="pw-arrow" aria-hidden="true">›</span></a>`).join("")}
                 </div>
             </div>`;
     },

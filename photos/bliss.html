@@ -6,19 +6,124 @@
   <title>bliss.jpg — ASFC Photo Viewer</title>
   <style>
     * { box-sizing: border-box; }
-    html, body { height: 100%; margin: 0; }
-    body { display: flex; flex-direction: column; background: #202421; color: #fff; font: 13px/1.5 Tahoma, Arial, sans-serif; }
-    .photo { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; }
-    img { display: block; width: 100%; height: 100%; object-fit: contain; }
-    footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; padding: 12px 16px; background: #efefed; color: #142520; }
-    p { margin: 0; }
-    a { color: #0049d1; text-underline-offset: 3px; white-space: nowrap; }
-    a:focus-visible { outline: 2px solid #0049d1; outline-offset: 4px; }
-    @media (max-width: 480px) { .photo { padding: 0; } }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; min-height: 100%; }
+    body { background: #202825; color: #f7f4e8; font: 16px/1.4 Tahoma, Arial, sans-serif; }
+    main { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+    .desk { flex: 1; display: grid; place-items: center; padding: clamp(12px, 3.4vw, 32px); }
+    figure { width: min(100%, 54rem); margin: 0; background: #f7f2df; color: #1b2523; box-shadow: 3px 5px 0 #1119; }
+    .face, .reverse { height: clamp(170px, calc(100vh - 180px), 520px); }
+    .face { margin: 10px 10px 0; background: #131916; }
+    .face img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .reverse { display: grid; align-content: center; justify-items: start; overflow: auto; padding: clamp(16px, 6vw, 75px); background: repeating-linear-gradient(0deg, transparent, transparent 29px, #605a3916 30px); }
+    .stamp, .filename, .roll legend, .counter { font-family: 'Courier New', monospace; }
+    .stamp { margin: 0; color: #675835; font-size: .82rem; letter-spacing: .09em; text-transform: uppercase; }
+    h1 { margin: .3em 0; font: bold clamp(24px, 5vw, 44px)/1.08 Georgia, serif; color: #193d32; }
+    .note { max-width: 42ch; margin: .45em 0 0; }
+    figcaption { padding: 10px 15px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .filename { font-size: .94rem; overflow-wrap: anywhere; }
+    button { cursor: pointer; font: inherit; color: inherit; }
+    .flip { border: 1px solid #766d51; box-shadow: 2px 2px 0 #ac9e7b; padding: 6px 12px; background: #fffced; }
+    footer { display: flex; gap: 8px 18px; justify-content: space-between; flex-wrap: wrap; padding: 10px 15px; color: #172d25; background: #efefed; font-size: .92rem; }
+    a { color: #153c98; text-underline-offset: 3px; }
+    :focus-visible { outline: 3px solid #168cc0; outline-offset: 3px; }
+    .roll { margin: 0; padding: 7px 16px 14px; border: 0; }
+    .roll legend { font-size: .88rem; color: #ffd071; }
+    .frames { display: flex; gap: 10px; }
+    .frame { flex: 1; min-width: 0; max-width: 190px; padding: 4px; border: 2px solid #69716a; color: #f3f3dd; background: #17201c; text-align: left; }
+    .frame[aria-pressed="true"] { border-color: #ffd071; }
+    .frame img { display: block; width: 100%; height: clamp(30px, 9vh, 65px); object-fit: cover; background: #111713; }
+    .frame span { display: block; padding: 3px 2px 0; font: .83rem/1.2 'Courier New', monospace; }
+    @media (max-width: 440px) {
+      .desk { padding: 12px 8px; }
+      .reverse { align-content: safe center; }
+      .frame span { font-size: .8rem; }
+      .roll { padding-inline: 8px; }
+    }
   </style>
 </head>
 <body>
-  <main class="photo"><img src="bliss.jpg" alt="Kent with his arms outstretched in front of the real Bliss hill from the Windows XP wallpaper."></main>
-  <footer><p>Kent at Bliss. Yes, the Windows XP hill.</p><a href="bliss.jpg" download="bliss.jpg">Download photo ↓</a></footer>
+  <main>
+    <div class="desk">
+      <figure>
+        <div class="face" id="face"><img id="photo" src="bliss.jpg" alt="Kent with his arms outstretched in front of the real Bliss hill from the Windows XP wallpaper."></div>
+        <div class="reverse" id="reverse" hidden>
+          <p class="stamp">ASFC Photo Lab</p>
+          <h1 id="heading">The wallpaper was real.</h1>
+          <p id="note" class="note"></p>
+        </div>
+        <figcaption>
+          <span class="filename" id="filename">bliss.jpg</span>
+          <button type="button" class="flip" id="flip" hidden aria-controls="reverse">Turn photo over</button>
+        </figcaption>
+      </figure>
+    </div>
+    <fieldset class="roll" hidden id="roll">
+      <legend>Found in the same envelope</legend>
+      <div class="frames" id="frames"></div>
+    </fieldset>
+    <footer><span id="caption" aria-live="polite">Kent at Bliss. Yes, the Windows XP hill.</span><a id="download" href="bliss.jpg" download="bliss.jpg">Download photo</a></footer>
+  </main>
+  <script>
+    const prints = [
+      { file: 'bliss.jpg', src: 'bliss.jpg', label: 'Bliss', title: 'The wallpaper was real.',
+        alt: document.getElementById('photo').alt, caption: 'Kent at Bliss. Yes, the Windows XP hill.',
+        note: 'Of course the guy who put his company inside a fake computer went to see the actual hill. There are two more prints in the envelope.' },
+      { file: 'fourth_and_one.jpg', src: '../agency/assets/cam-fourth-and-one.jpg', label: 'On set', title: 'Fourth and One.',
+        alt: 'Kent, Cam Newton and the crew on the Fourth and One set.', caption: 'On set with Cam Newton and the Fourth and One crew.',
+        note: 'Cam had more than one show in him. Fourth and One gave him a place to talk football. Funky Friday gave him room to follow a conversation somewhere else.' },
+      { file: 'in_the_office.jpg', src: '../agency/assets/kent-nba-finals.jpg', label: 'Courtside', title: 'Office for the day.',
+        alt: 'Kent working courtside at the NBA Finals in a San Antonio jersey.', caption: 'Kent working courtside at the NBA Finals.',
+        note: 'The jersey says San Antonio. The assignment was social. Sometimes the office has very good seats.' }
+    ];
+    const byId = id => document.getElementById(id);
+    const flip = byId('flip');
+    const roll = byId('roll');
+    let selected = 0;
+    let back = false;
+
+    function render() {
+      const print = prints[selected];
+      const photo = byId('photo');
+      if (photo.getAttribute('src') !== print.src) photo.src = print.src;
+      photo.alt = print.alt;
+      byId('face').hidden = back;
+      byId('reverse').hidden = !back;
+      byId('heading').textContent = print.title;
+      byId('note').textContent = print.note;
+      byId('filename').textContent = print.file;
+      byId('caption').textContent = print.caption;
+      byId('download').href = print.src;
+      byId('download').download = print.file;
+      flip.textContent = back ? 'See photo' : 'Turn photo over';
+      for (const [i, button] of Array.from(byId('frames').children).entries()) {
+        button.setAttribute('aria-pressed', String(i === selected));
+      }
+    }
+
+    function openEnvelope() {
+      for (const [i, print] of prints.entries()) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'frame';
+        const thumb = document.createElement('img');
+        thumb.src = print.src;
+        thumb.alt = '';
+        const label = document.createElement('span');
+        label.textContent = print.label;
+        button.append(thumb, label);
+        button.addEventListener('click', () => { selected = i; back = false; render(); });
+        byId('frames').append(button);
+      }
+      roll.hidden = false;
+    }
+
+    flip.addEventListener('click', () => {
+      back = !back;
+      if (roll.hidden) openEnvelope();
+      render();
+    });
+    flip.hidden = false;
+  </script>
 </body>
 </html>

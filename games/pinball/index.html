@@ -8,7 +8,7 @@
   <link rel="icon" type="image/x-icon" href="../../favicon.ico">
   <title>Pinball — Antisocial Friends Club</title>
   <link href="../leaderboard.css?v=20260522a" rel="stylesheet">
-  <link href="pinball.css?v=20260521a" rel="stylesheet">
+  <link href="pinball.css?v=20261202" rel="stylesheet">
 </head>
 <body>
 
@@ -25,16 +25,23 @@
     </div>
 
     <div class="pb-menubar">
-      <span class="menu-item" id="newGameMenu"><u>G</u>ame</span>
-      <span class="menu-item" id="helpMenu"><u>H</u>elp</span>
+      <button type="button" class="menu-item" id="newGameMenu"><u>G</u>ame</button>
+      <button type="button" class="menu-item" id="helpMenu"><u>H</u>elp</button>
       <span class="menu-item"><a href="../../index.html">Back to Desktop</a></span>
     </div>
 
     <div class="pb-body">
 
       <div class="pb-stage">
-        <div class="pb-canvas-wrap">
-          <canvas id="board" width="360" height="540"></canvas>
+        <div class="pb-cabinet">
+          <div class="pb-canvas-wrap">
+            <canvas id="board" width="360" height="540" aria-label="Space Antisocial pinball table. Light all five VIRAL targets for a 2,000-point bonus."></canvas>
+          </div>
+          <div class="pb-pad" aria-label="Table controls">
+            <button type="button" class="btn-95 paddle" id="leftPad" aria-label="Left flipper">L Flip</button>
+            <button type="button" class="btn-95" id="launchBtn">Launch</button>
+            <button type="button" class="btn-95 paddle" id="rightPad" aria-label="Right flipper">R Flip</button>
+          </div>
         </div>
         <aside class="pb-side">
           <div class="pb-stat">
@@ -49,14 +56,13 @@
             <span>Best</span>
             <strong id="bestLcd">0</strong>
           </div>
-          <button class="btn-95" id="launchBtn">Launch Ball</button>
           <button class="btn-95" id="newGameBtn">New Game</button>
           <div class="pb-help">
-            <strong>Controls</strong>
+            <strong>Light V·I·R·A·L for 2,000 points.</strong>
             <ul>
-              <li><kbd>←</kbd> left flipper</li>
-              <li><kbd>→</kbd> right flipper</li>
-              <li><kbd>Space</kbd> launch / nudge</li>
+              <li><kbd>←</kbd> <kbd>→</kbd> or hold the flipper buttons.</li>
+              <li><kbd>Space</kbd> launches. <kbd>P</kbd> pauses.</li>
+              <li>Your first drain within five seconds gets a free relaunch on each ball.</li>
             </ul>
           </div>
         </aside>
@@ -67,7 +73,7 @@
     </div>
 
     <div class="pb-statusbar">
-      <span id="pbStatus">Ready — press Space or Launch Ball</span>
+      <span id="pbStatus" role="status">Ready to launch</span>
       <span class="pb-spacer"></span>
       <span>antisocialfriendsclub.com</span>
     </div>
@@ -91,6 +97,6 @@
   </div>
 
   <script src="../leaderboard.js?v=20260522a"></script>
-  <script src="pinball.js?v=20260522g"></script>
+  <script src="pinball.js?v=20261202"></script>
 </body>
 </html>

@@ -26,9 +26,9 @@ const BEST_KEY = "asfc_viral_surfer_best";
 const GROUND_Y = H - 48;
 const GRAVITY = 0.7;
 const JUMP_V = -13;
-const DUCK_JUMP_V = -10;
+const TICK_MS = 1000 / 60;
 const BASE_SPEED = 4.2;
-const SPEED_RAMP = 0.0008; // per frame
+const SPEED_RAMP = 0.0008; // per unit of distance
 
 // Surfer (the player)
 const surfer = {
@@ -45,55 +45,161 @@ const surfer = {
 const state = {
   running: false,
   speed: BASE_SPEED,
-  distance: 0,        // raw frames * speed
+  paused: false,
+  distance: 0,
   score: 0,
   likes: 0,
   combo: 0,
   comboTimer: 0,
-  best: parseInt(localStorage.getItem(BEST_KEY) || "0", 10),
+  best: readBest(),
   obstacles: [],
   pickups: [],
   bgOffset: 0,
   spawnCooldown: 90,
-  pickupCooldown: 50
+  wave: 0
 };
 
-// --- Input ---
-let pointerJumpQueued = false;
+// The same 60 Hz simulation drives every display. A run has at most one frame scheduled.
+let frameId = null;
+let previousTime = null;
+let elapsed = 0;
+let keyboardDuck = false;
+let duckPointer = null;
+let tapDuckTicks = 0;
+const jumpButton = document.getElementById("jumpButton");
+const duckButton = document.getElementById("duckButton");
+const pauseButton = document.getElementById("pauseButton");
+const surfButton = document.getElementById("surfButton");
+const replayButton = document.getElementById("endPlayAgain");
+const gameWindow = document.querySelector(".vs-window");
+
+function readBest() {
+  try {
+    return Number.parseInt(localStorage.getItem(BEST_KEY), 10) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function syncDuck() {
+  surfer.ducking = state.running && !state.paused &&
+    (keyboardDuck || duckPointer !== null || tapDuckTicks > 0);
+  duckButton.classList.toggle("is-held", surfer.ducking);
+}
+
+function releaseInputs() {
+  keyboardDuck = false;
+  duckPointer = null;
+  tapDuckTicks = 0;
+  syncDuck();
+}
+
+function setPaused(paused) {
+  if (!state.running || state.paused === paused) return;
+  state.paused = paused;
+  releaseInputs();
+  pauseButton.textContent = paused ? "Resume" : "Pause";
+  surfButton.textContent = "Resume surfing";
+  startTip.classList.toggle("hidden", !paused);
+  statusEl.textContent = paused ? "Paused" : "Surfing…";
+  if (paused) {
+    stopClock();
+  } else {
+    startClock();
+    canvas.focus({ preventScroll: true });
+  }
+}
 
 document.addEventListener("keydown", (e) => {
-  if (e.code === "Space" || e.code === "ArrowUp") { jump(); e.preventDefault(); }
-  if (e.code === "ArrowDown") { surfer.ducking = true; e.preventDefault(); }
+  if (e.target.closest("input, textarea, select, [contenteditable=true]") || !endOverlay.classList.contains("hidden") || e.altKey || e.ctrlKey || e.metaKey) return;
+  // A focused control keeps its own Space/Enter activation.
+  if (e.code === "Space" && e.target.closest("button, a")) return;
+  if (!["Space", "ArrowUp", "ArrowDown", "KeyP"].includes(e.code)) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === "KeyP") setPaused(!state.paused);
+  if (e.code === "Space" || e.code === "ArrowUp") jump();
+  if (e.code === "ArrowDown" && state.running && !state.paused) {
+    keyboardDuck = true;
+    syncDuck();
+  }
 });
 document.addEventListener("keyup", (e) => {
-  if (e.code === "ArrowDown") surfer.ducking = false;
+  if (e.code === "ArrowDown") {
+    keyboardDuck = false;
+    syncDuck();
+  }
 });
 canvas.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
   e.preventDefault();
   jump();
 });
-
-document.getElementById("endPlayAgain").addEventListener("click", () => {
-  endOverlay.classList.add("hidden");
-  startGame();
+jumpButton.addEventListener("click", jump);
+duckButton.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || !state.running || state.paused || duckPointer !== null) return;
+  duckPointer = e.pointerId;
+  duckButton.setPointerCapture(e.pointerId);
+  syncDuck();
 });
-document.getElementById("endClose").addEventListener("click", () => endOverlay.classList.add("hidden"));
+function releaseDuck(e) {
+  if (e.pointerId !== duckPointer) return;
+  duckPointer = null;
+  syncDuck();
+}
+duckButton.addEventListener("pointerup", releaseDuck);
+duckButton.addEventListener("pointercancel", releaseDuck);
+duckButton.addEventListener("lostpointercapture", releaseDuck);
+duckButton.addEventListener("click", (e) => {
+  // Keyboard and assistive technology can activate the duck control without a pointer.
+  if (e.detail === 0 && state.running && !state.paused) {
+    tapDuckTicks = 42;
+    syncDuck();
+  }
+});
+pauseButton.addEventListener("click", () => setPaused(!state.paused));
+surfButton.addEventListener("click", () => state.paused ? setPaused(false) : startGame());
+window.addEventListener("blur", () => setPaused(true));
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) setPaused(true);
+});
+
+function closeResults() {
+  endOverlay.classList.add("hidden");
+  gameWindow.inert = false;
+  surfButton.focus({ preventScroll: true });
+}
+replayButton.addEventListener("click", startGame);
+document.getElementById("endClose").addEventListener("click", closeResults);
+endOverlay.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeResults();
+});
 document.getElementById("newGameMenu").addEventListener("click", startGame);
-document.getElementById("helpMenu").addEventListener("click", () => {
-  alert("Tap, click, Space, or ↑ to jump. Hold ↓ to duck. Jump over thumbs-down 👎 haters. Duck under flying ⚠️ copyright strikes. Collect 👍 to build a combo and bank likes. The longer you surf the faster the feed gets.");
+document.getElementById("helpMenu").addEventListener("click", (e) => {
+  const panel = document.getElementById("helpPanel");
+  const show = panel.classList.contains("hidden");
+  panel.classList.toggle("hidden", !show);
+  e.currentTarget.setAttribute("aria-expanded", String(show));
+  if (show) setPaused(true);
 });
 
 function jump() {
   if (!state.running) { startGame(); return; }
-  if (!surfer.alive) return;
+  if (state.paused) { setPaused(false); return; }
   if (surfer.onGround) {
-    surfer.vy = surfer.ducking ? DUCK_JUMP_V : JUMP_V;
+    surfer.vy = JUMP_V;
     surfer.onGround = false;
   }
 }
 
 function startGame() {
+  stopClock();
   state.running = true;
+  state.paused = false;
+  gameWindow.inert = false;
+  releaseInputs();
+  pauseButton.disabled = false;
+  pauseButton.textContent = "Pause";
   state.speed = BASE_SPEED;
   state.distance = 0;
   state.score = 0;
@@ -103,7 +209,8 @@ function startGame() {
   state.obstacles = [];
   state.pickups = [];
   state.spawnCooldown = 60;
-  state.pickupCooldown = 30;
+  state.wave = 0;
+  state.bgOffset = 0;
   surfer.x = 80;
   surfer.y = GROUND_Y;
   surfer.vy = 0;
@@ -113,7 +220,9 @@ function startGame() {
   startTip.classList.add("hidden");
   endOverlay.classList.add("hidden");
   statusEl.textContent = "Surfing…";
+  canvas.focus({ preventScroll: true });
   updateHud();
+  startClock();
 }
 
 function endGame(cause) {
@@ -121,17 +230,17 @@ function endGame(cause) {
   surfer.alive = false;
   if (state.score > state.best) {
     state.best = state.score;
-    localStorage.setItem(BEST_KEY, String(state.best));
+    try { localStorage.setItem(BEST_KEY, String(state.best)); } catch { /* Session best remains usable. */ }
   }
   statusEl.textContent = `Cancelled — ${state.score} pts`;
-  endEmoji.textContent = "👎";
-  endMessage.textContent = randomFrom([
-    "You got rate-limited.",
-    "The algorithm has unsubscribed.",
-    "Your post was buried by the For You page.",
-    "Cancelled. Try posting on Threads.",
-    "Engagement bait detected."
-  ]);
+  releaseInputs();
+  pauseButton.disabled = true;
+  surfButton.textContent = "Surf again";
+  startTip.classList.remove("hidden");
+  endEmoji.textContent = cause === "flyer" ? "⚠️" : "👎";
+  endMessage.textContent = cause === "flyer"
+    ? "Clipped by a flying strike. Hold Duck until it passes your board."
+    : "Hit a downvote. Jump just before its post reaches your board.";
   endScore.textContent = state.score.toLocaleString();
   mountLeaderboard(endLeaderboardEl, {
     game: "viral_surfer",
@@ -143,6 +252,8 @@ function endGame(cause) {
     onSubmitted: refreshSideLeaderboard
   });
   endOverlay.classList.remove("hidden");
+  gameWindow.inert = true;
+  replayButton.focus({ preventScroll: true });
   updateHud();
 }
 
@@ -153,44 +264,26 @@ function updateHud() {
 }
 
 // --- World ---
-function spawnObstacle() {
-  // 60/40 mix of ground haters (jumpable) vs flying haters (duckable).
-  // Both are 👎 — the algorithm only knows one feeling about you.
-  const isFlying = Math.random() < 0.4;
+function spawnWave() {
+  // Teach both silhouettes, then mix them. Each like marks the safe route.
+  const isFlying = state.wave === 1 || (state.wave > 1 && Math.random() < 0.4);
+  const x = W + 24;
   if (isFlying) {
-    state.obstacles.push({
-      kind: "bad",
-      type: "flyer",
-      x: W + 20,
-      y: GROUND_Y - 60, // flies high — must duck
-      w: 36, h: 28,
-      icon: "👎"
-    });
+    state.obstacles.push({ type: "flyer", x, y: GROUND_Y - 62, w: 42, h: 34, icon: "⚠️" });
   } else {
-    const double = Math.random() < 0.18 && state.speed > 5;
-    state.obstacles.push({ kind: "bad", type: "hater", x: W + 20, y: GROUND_Y - 26, w: 26, h: 26, icon: "👎" });
-    if (double) {
-      state.obstacles.push({ kind: "bad", type: "hater", x: W + 50, y: GROUND_Y - 26, w: 26, h: 26, icon: "👎" });
-    }
+    state.obstacles.push({ type: "hater", x, y: GROUND_Y - 29, w: 30, h: 29, icon: "👎" });
   }
-}
-
-function spawnPickup() {
-  // Floating 👍 — sometimes higher (requires jump)
-  const high = Math.random() < 0.5;
   state.pickups.push({
-    kind: "good",
-    x: W + 20,
-    y: high ? GROUND_Y - 80 : GROUND_Y - 30,
-    w: 24, h: 24,
-    icon: "👍",
-    points: high ? 20 : 10
+    kind: "good", x: x + 8, y: GROUND_Y - (isFlying ? 21 : 110),
+    w: 18, h: 18, icon: "👍", points: isFlying ? 10 : 20
   });
+  state.wave++;
 }
 
 function step() {
   state.distance += state.speed;
-  state.score = Math.floor(state.distance / 5);
+  state.score = Math.floor(state.distance / 5) + state.likes;
+  if (tapDuckTicks > 0 && --tapDuckTicks === 0) syncDuck();
   state.speed = Math.min(11, BASE_SPEED + state.distance * SPEED_RAMP);
   state.bgOffset = (state.bgOffset + state.speed) % W;
 
@@ -203,13 +296,9 @@ function step() {
   // Spawn
   state.spawnCooldown--;
   if (state.spawnCooldown <= 0) {
-    spawnObstacle();
-    state.spawnCooldown = Math.max(36, Math.floor(80 - state.speed * 3));
-  }
-  state.pickupCooldown--;
-  if (state.pickupCooldown <= 0) {
-    spawnPickup();
-    state.pickupCooldown = Math.max(45, Math.floor(110 - state.speed * 4) + Math.floor(Math.random() * 40));
+    spawnWave();
+    // Keep enough time for a full jump, landing, and the next input at top speed.
+    state.spawnCooldown = Math.max(54, Math.round(83 - state.speed * 2)) + Math.floor(Math.random() * 15);
   }
 
   // Physics
@@ -251,7 +340,7 @@ function step() {
 }
 
 function surferHitbox() {
-  const h = surfer.ducking ? surfer.h * 0.55 : surfer.h;
+  const h = surfer.ducking && surfer.onGround ? surfer.h * 0.55 : surfer.h;
   return {
     x: surfer.x + 4,
     y: surfer.y - h,
@@ -270,11 +359,29 @@ function boxOverlap(a, b) {
 // --- Render ---
 function draw() {
   // Sky
-  ctx.fillStyle = "#6ec9ff";
-  ctx.fillRect(0, 0, W, GROUND_Y - 6);
+  const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+  sky.addColorStop(0, "#69c9f5");
+  sky.addColorStop(0.68, "#b1e8fa");
+  sky.addColorStop(1, "#ffd4af");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, GROUND_Y);
 
-  // Distant clouds (parallax)
+  // A low striped sun, breakwater, and far-off city frame the surf.
+  ctx.fillStyle = "#ffb670";
+  const sunBands = [[-22, 46], [-33, 68], [-39, 79], [-40, 80], [-37, 74], [-30, 60], [-20, 40]];
+  sunBands.forEach(([offset, width], i) => {
+    ctx.fillRect(W - 136 + offset, 88 + i * 9, width, i < 3 ? 10 : 7);
+  });
   drawClouds();
+  const skyline = [16, 23, 35, 21, 40, 27, 19, 31, 18, 25, 41];
+  ctx.fillStyle = "#88b5bb";
+  const drift = (state.distance * 0.055) % (30 * skyline.length);
+  for (let i = 0; i < Math.ceil(W / 30) + skyline.length; i++) {
+    const height = skyline[i % skyline.length];
+    ctx.fillRect(30 * i - drift, GROUND_Y - 49 - height, 22, height);
+  }
+  ctx.fillStyle = "#75b8ca";
+  ctx.fillRect(0, GROUND_Y - 49, W, 44);
 
   // Ocean / feed
   const grad = ctx.createLinearGradient(0, GROUND_Y - 6, 0, H);
@@ -293,7 +400,7 @@ function draw() {
   }
 
   // Obstacles
-  for (const o of state.obstacles) drawEmojiBox(o);
+  for (const o of state.obstacles) drawHazard(o);
   for (const p of state.pickups) drawEmojiBox(p);
 
   // Surfer
@@ -301,7 +408,7 @@ function draw() {
 
   // Combo display
   if (state.combo > 1) {
-    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillStyle = "#0e3448";
     ctx.font = "bold 18px 'MS Sans Serif', Tahoma";
     ctx.textAlign = "left";
     ctx.fillText(`x${state.combo} combo!`, 12, 28);
@@ -317,7 +424,7 @@ function draw() {
 function drawClouds() {
   ctx.fillStyle = "#ffffff";
   for (let i = 0; i < 4; i++) {
-    const baseX = (i * 220 - state.bgOffset * 0.3) % (W + 220);
+    const baseX = (i * 220 - state.distance * 0.13) % (W + 220);
     const x = baseX < 0 ? baseX + W + 220 : baseX;
     const y = 30 + (i % 2) * 18;
     drawCloud(x, y);
@@ -332,23 +439,47 @@ function drawCloud(x, y) {
   ctx.fill();
 }
 
+function drawHazard(item) {
+  const airborne = item.type === "flyer";
+  const cx = item.x + item.w / 2;
+  // Square anchored posts and suspended striped bars stay distinct without color.
+  ctx.fillStyle = "#16293f";
+  ctx.fillRect(item.x, item.y, item.w, item.h);
+  ctx.fillStyle = airborne ? "#ffd85a" : "#fa7864";
+  ctx.fillRect(item.x + 2, item.y + 2, item.w - 4, item.h - 4);
+  if (airborne) {
+    ctx.fillStyle = "#293248";
+    for (let dx = 4; dx < item.w - 5; dx += 10) ctx.fillRect(item.x + dx, item.y + item.h - 6, 6, 3);
+  }
+  ctx.font = "20px 'Segoe UI Emoji', sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(item.icon, cx, item.y + item.h / 2 - (airborne ? 2 : 0));
+
+  // Keep the action above the collectible arc so the two never hide each other.
+  const label = airborne ? "↓ DUCK" : "↑ JUMP";
+  const y = GROUND_Y - (airborne ? 97 : 148);
+  ctx.fillStyle = "#16293f";
+  ctx.fillRect(cx - 34, y, 68, 20);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 15px monospace";
+  ctx.fillText(label, cx, y + 10);
+}
+
 function drawEmojiBox(item) {
   const cx = item.x + item.w / 2;
   const cy = item.y + item.h / 2;
-  const r = Math.max(item.w, item.h) / 2 + 4;
-  // Opaque backdrop bubble so the thumb pops against the sky/water.
-  ctx.fillStyle = item.kind === "good" ? "#dfffd6" : "#ffd6d6";
-  ctx.strokeStyle = item.kind === "good" ? "#2e8b22" : "#a01818";
+  ctx.fillStyle = "#dcffd5";
+  ctx.strokeStyle = "#23613c";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 11, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  // Emoji on top
-  ctx.font = "26px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
+  ctx.font = "15px 'Segoe UI Emoji', sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(item.icon, cx, cy + 1);
+  ctx.fillText(item.icon, cx, cy);
 }
 
 function drawSurfer() {
@@ -367,7 +498,7 @@ function drawSurfer() {
     // Head
     ctx.fillStyle = "#ffd6a0";
     ctx.beginPath();
-    ctx.arc(cx + 8, baseY - 24, 7, 0, Math.PI * 2);
+    ctx.arc(cx + 8, baseY - 19, 6, 0, Math.PI * 2);
     ctx.fill();
   } else {
     // Legs
@@ -398,14 +529,28 @@ function drawSurfer() {
   }
 }
 
-function loop() {
-  if (state.running && surfer.alive) step();
-  draw();
-  requestAnimationFrame(loop);
+function stopClock() {
+  if (frameId !== null) cancelAnimationFrame(frameId);
+  frameId = null;
+  previousTime = null;
+  elapsed = 0;
 }
 
-function randomFrom(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
+function startClock() {
+  if (frameId === null) frameId = requestAnimationFrame(loop);
+}
+
+function loop(now) {
+  frameId = null;
+  if (!state.running || state.paused) return;
+  if (previousTime !== null) elapsed += Math.min(80, now - previousTime);
+  previousTime = now;
+  while (elapsed >= TICK_MS && state.running) {
+    elapsed -= TICK_MS;
+    step();
+  }
+  draw();
+  if (state.running && !state.paused) startClock();
 }
 
 // --- Leaderboard side panel ---
@@ -423,4 +568,3 @@ function refreshSideLeaderboard() {
 updateHud();
 refreshSideLeaderboard();
 draw();
-loop();

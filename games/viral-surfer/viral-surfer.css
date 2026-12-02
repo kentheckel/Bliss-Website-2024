@@ -84,6 +84,7 @@ body {
   gap: 16px;
 }
 .menu-item { cursor: pointer; padding: 1px 6px; }
+button.menu-item { font: inherit; color: inherit; background: transparent; border: 0; }
 .menu-item:hover { background: var(--blue); color: #fff; }
 .menu-item a { color: inherit; text-decoration: none; }
 
@@ -102,7 +103,7 @@ body {
 }
 .vs-stat {
   flex: 1;
-  min-width: 120px;
+  min-width: 0;
   background: #000;
   color: #00ff80;
   font-family: "Courier New", monospace;
@@ -132,6 +133,7 @@ canvas#board {
   height: auto;
   background: linear-gradient(180deg, #6cf 0%, #2a8 50%, #2a8 100%);
   image-rendering: pixelated;
+  touch-action: manipulation;
 }
 
 .vs-overlay-tip {
@@ -140,7 +142,6 @@ canvas#board {
   display: flex;
   align-items: center;
   justify-content: center;
-  pointer-events: none;
   color: #fff;
   font-size: 18px;
   font-weight: bold;
@@ -158,11 +159,31 @@ canvas#board {
   margin: 0 4px;
 }
 
+.vs-pad {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr auto;
+  gap: 6px;
+}
+.vs-pad button {
+  min-height: 44px;
+  padding: 5px 12px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.vs-pad button:disabled { color: #555; }
+.vs-pad button.is-held {
+  border-color: var(--darker) var(--light) var(--light) var(--darker);
+  background: #aeaeae;
+}
+.vs-overlay-tip button { min-height: 44px; }
 .vs-help {
+  margin: 0;
   background: #fff7cc;
   padding: 6px 10px;
   border: 1px solid #c0a060;
-  font-size: 11px;
+  font-size: 13px;
+  line-height: 1.5;
   text-align: center;
 }
 .vs-help kbd {
@@ -171,6 +192,14 @@ canvas#board {
   padding: 0 4px;
   font-family: "Courier New", monospace;
   font-size: 10px;
+}
+
+@media (max-width: 560px) {
+  body { padding: 6px 4px; }
+  .vs-body { padding: 6px; gap: 8px; }
+  .vs-hud { gap: 4px; }
+  .vs-stat { padding: 3px 6px; flex-direction: column; }
+  .vs-menubar { gap: 4px; }
 }
 
 .vs-statusbar {

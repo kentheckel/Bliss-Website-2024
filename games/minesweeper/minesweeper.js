@@ -10,6 +10,12 @@ const DIFFS = {
 
 let diffKey = "medium";
 let cfg = DIFFS[diffKey];
+let mode = "dig";
+let activeButton;
+let holdTimer;
+let pressOrigin;
+let touchPress = false;
+let heldToFlag = false;
 
 const state = {
   grid: [],          // 2D array of cells
@@ -35,6 +41,8 @@ const endMessage = $("endMessage");
 const endTime = $("endTime");
 const endLeaderboardEl = $("endLeaderboard");
 const msLeaderboardEl = $("msLeaderboard");
+const gameWindow = document.querySelector(".ms-window");
+const bestEl = $("personalBest");
 
 document.querySelectorAll('input[name="diff"]').forEach((r) => {
   r.addEventListener("change", () => {
@@ -48,17 +56,39 @@ document.querySelectorAll('input[name="diff"]').forEach((r) => {
 smileyBtn.addEventListener("click", newGame);
 $("newGameMenu").addEventListener("click", newGame);
 $("endPlayAgain").addEventListener("click", () => {
-  endOverlay.classList.add("hidden");
   newGame();
+  activeButton.focus();
 });
-$("endClose").addEventListener("click", () => endOverlay.classList.add("hidden"));
+function reviewBoard() {
+  endOverlay.classList.add("hidden");
+  gameWindow.inert = false;
+  activeButton.focus();
+}
+$("endClose").addEventListener("click", reviewBoard);
+endOverlay.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") reviewBoard();
+});
 $("helpMenu").addEventListener("click", () => {
-  alert("Left-click reveals a cell. Right-click (or long-press on mobile) plants a flag. Clear all non-mine cells to win. Your time is your score — lower is better.");
+  const details = document.querySelector("#boardInstructions details");
+  details.open = true;
+  details.querySelector("summary").focus();
 });
+$("revealMode").addEventListener("click", () => setMode("dig"));
+$("flagMode").addEventListener("click", () => setMode("flag"));
+
+function setMode(next) {
+  mode = next;
+  $("revealMode").setAttribute("aria-pressed", String(mode === "dig"));
+  $("flagMode").setAttribute("aria-pressed", String(mode === "flag"));
+}
 
 // --- Game logic ---
 function newGame() {
   if (state.timerId) clearInterval(state.timerId);
+  cancelHold();
+  heldToFlag = false;
+  gameWindow.inert = false;
+  state.timerId = null;
   state.grid = [];
   state.revealed = 0;
   state.flagsLeft = cfg.mines;
@@ -73,10 +103,13 @@ function newGame() {
     state.grid.push(row);
   }
   smileyBtn.textContent = "🙂";
-  statusEl.textContent = "Ready — left-click to begin";
+  statusEl.textContent = "Choose your first square. It opens a safe patch.";
   endOverlay.classList.add("hidden");
+  setMode("dig");
+  buildBoard();
   renderBoard();
   updateHud();
+  showPersonalBest();
 }
 
 function plantMines(safeR, safeC) {
@@ -114,46 +147,69 @@ function neighbors(r, c) {
 function startTimer() {
   state.startedAt = Date.now();
   state.timerId = setInterval(() => {
-    state.elapsed = Math.min(999, Math.floor((Date.now() - state.startedAt) / 1000));
-    timeCounterEl.textContent = pad3(state.elapsed);
+    state.elapsed = elapsedSeconds();
+    timeCounterEl.textContent = pad3(Math.min(999, state.elapsed));
   }, 250);
+}
+
+function elapsedSeconds() {
+  return Math.floor((Date.now() - state.startedAt) / 1000);
 }
 
 function reveal(r, c) {
   const cell = state.grid[r][c];
-  if (cell.revealed || cell.flagged || state.status === "won" || state.status === "lost") return;
+  if (cell.flagged || state.status === "won" || state.status === "lost") return;
   if (state.status === "ready") {
     plantMines(r, c);
     state.status = "playing";
     startTimer();
+    statusEl.textContent = "Sweep all safe squares.";
   }
-  if (cell.mine) {
-    cell.revealed = true;
-    cell.exploded = true;
-    lose();
-    return;
+  let stack = [cell];
+  if (cell.revealed) {
+    if (!cell.n) return;
+    const nearby = neighbors(r, c);
+    const flags = nearby.filter(n => n.flagged).length;
+    if (flags !== cell.n) {
+      statusEl.textContent = `This ${cell.n} touches ${flags} flag${flags === 1 ? "" : "s"}. Match the number to sweep around it.`;
+      return;
+    }
+    stack = nearby.filter(n => !n.flagged && !n.revealed);
+    if (!stack.length) return;
+    statusEl.textContent = "Swept around the number.";
   }
   // Flood-fill for 0s
-  const stack = [cell];
   while (stack.length) {
     const cur = stack.pop();
     if (cur.revealed || cur.flagged) continue;
     cur.revealed = true;
+    if (cur.mine) {
+      cur.exploded = true;
+      lose();
+      return;
+    }
     state.revealed++;
-    if (cur.n === 0 && !cur.mine) {
+    if (cur.n === 0) {
       neighbors(cur.r, cur.c).forEach((n) => {
         if (!n.revealed && !n.flagged && !n.mine) stack.push(n);
       });
     }
   }
   if (state.revealed === cfg.rows * cfg.cols - cfg.mines) win();
-  renderBoard();
+  else renderBoard();
 }
 
 function toggleFlag(r, c) {
   const cell = state.grid[r][c];
   if (cell.revealed || state.status === "won" || state.status === "lost") return;
-  if (state.status === "ready") return;
+  if (state.status === "ready") {
+    statusEl.textContent = "Open your first square with Dig before placing flags.";
+    return;
+  }
+  if (!cell.flagged && !state.flagsLeft) {
+    statusEl.textContent = "All flags are placed. Lift one to use it elsewhere.";
+    return;
+  }
   cell.flagged = !cell.flagged;
   state.flagsLeft += cell.flagged ? -1 : 1;
   renderBoard();
@@ -162,6 +218,7 @@ function toggleFlag(r, c) {
 
 function win() {
   state.status = "won";
+  state.elapsed = elapsedSeconds();
   if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
   // Auto-flag remaining mines
   state.grid.flat().forEach((c) => {
@@ -174,11 +231,13 @@ function win() {
   statusEl.textContent = `Swept in ${state.elapsed}s — ${cfg.label}`;
   renderBoard();
   updateHud();
+  savePersonalBest();
   showEnd(true);
 }
 
 function lose() {
   state.status = "lost";
+  state.elapsed = elapsedSeconds();
   if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
   // Reveal all mines, mark misflags.
   state.grid.flat().forEach((c) => {
@@ -188,76 +247,154 @@ function lose() {
   smileyBtn.textContent = "💀";
   statusEl.textContent = `Boom — ${cfg.label} (${state.elapsed}s)`;
   renderBoard();
+  updateHud();
   showEnd(false);
 }
 
 // --- Rendering ---
+function buildBoard() {
+  const fragment = document.createDocumentFragment();
+  boardEl.style.setProperty("--cols", cfg.cols);
+  for (const cell of state.grid.flat()) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.r = cell.r;
+    button.dataset.c = cell.c;
+    button.tabIndex = -1;
+    cell.button = button;
+    fragment.appendChild(button);
+  }
+  boardEl.replaceChildren(fragment);
+  activeButton = state.grid[0][0].button;
+  activeButton.tabIndex = 0;
+}
+
 function renderBoard() {
-  boardEl.style.gridTemplateColumns = `repeat(${cfg.cols}, 26px)`;
-  boardEl.innerHTML = "";
-  for (let r = 0; r < cfg.rows; r++) {
-    for (let c = 0; c < cfg.cols; c++) {
-      const cell = state.grid[r][c];
-      const btn = document.createElement("button");
-      btn.className = "ms-cell";
-      btn.dataset.r = r;
-      btn.dataset.c = c;
-      if (cell.revealed) {
-        btn.classList.add("revealed");
-        if (cell.mine) {
-          btn.classList.add("mine");
-          if (cell.exploded) btn.classList.add("exploded");
-          btn.textContent = "💣";
-        } else if (cell.n > 0) {
-          btn.dataset.n = cell.n;
-          btn.textContent = cell.n;
-        }
-      } else if (cell.flagged) {
-        btn.classList.add("flagged");
-      } else if (cell.misflag) {
-        btn.classList.add("misflag");
+  for (const cell of state.grid.flat()) {
+    const button = cell.button;
+    button.className = "ms-cell";
+    delete button.dataset.n;
+    button.textContent = "";
+    let label = "covered";
+    if (cell.misflag) {
+      button.classList.add("misflag");
+      label = "incorrect flag";
+    } else if (cell.flagged) {
+      button.classList.add("flagged");
+      label = "flagged";
+    } else if (cell.revealed) {
+      button.classList.add("revealed");
+      if (cell.mine) {
+        button.classList.add("mine");
+        if (cell.exploded) button.classList.add("exploded");
+        button.textContent = "💣";
+        label = "mine";
+      } else if (cell.n) {
+        button.dataset.n = cell.n;
+        button.textContent = cell.n;
+        label = `${cell.n} adjacent mine${cell.n === 1 ? "" : "s"}`;
+      } else {
+        label = "clear";
       }
-      attachCellHandlers(btn, r, c);
-      boardEl.appendChild(btn);
     }
+    button.setAttribute("aria-label", `Row ${cell.r + 1}, column ${cell.c + 1}, ${label}`);
   }
 }
 
-function attachCellHandlers(btn, r, c) {
-  btn.addEventListener("mousedown", (e) => {
-    if (state.status === "won" || state.status === "lost") return;
-    if (e.button === 0) smileyBtn.textContent = "😮";
-  });
-  btn.addEventListener("mouseup", () => {
-    if (state.status === "playing" || state.status === "ready") smileyBtn.textContent = "🙂";
-  });
-  btn.addEventListener("click", (e) => {
-    e.preventDefault();
-    reveal(r, c);
-  });
-  btn.addEventListener("contextmenu", (e) => {
-    e.preventDefault();
-    toggleFlag(r, c);
-  });
-  // Long-press flag for mobile
-  let pressTimer = null;
-  btn.addEventListener("touchstart", (e) => {
-    pressTimer = setTimeout(() => {
-      toggleFlag(r, c);
-      pressTimer = null;
-    }, 350);
-  }, { passive: true });
-  btn.addEventListener("touchend", (e) => {
-    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
-  });
-  btn.addEventListener("touchmove", () => {
-    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
-  });
+function cellFromEvent(event) {
+  const button = event.target.closest(".ms-cell");
+  if (!button) return null;
+  return state.grid[Number(button.dataset.r)][Number(button.dataset.c)];
+}
+
+// One stop in the tab order; arrow keys move between squares without leaving the board.
+boardEl.addEventListener("focusin", event => {
+  const cell = cellFromEvent(event);
+  if (!cell) return;
+  activeButton.tabIndex = -1;
+  activeButton = cell.button;
+  activeButton.tabIndex = 0;
+});
+boardEl.addEventListener("keydown", event => {
+  const cell = cellFromEvent(event);
+  if (!cell) return;
+  const offsets = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  const delta = offsets[event.key];
+  heldToFlag = false;
+  if (delta) {
+    event.preventDefault();
+    state.grid[cell.r + delta[0]]?.[cell.c + delta[1]]?.button.focus();
+  } else if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    if (!event.repeat) toggleFlag(cell.r, cell.c);
+  }
+});
+
+boardEl.addEventListener("click", event => {
+  const cell = cellFromEvent(event);
+  if (!cell || heldToFlag) return;
+  if (mode === "flag" && !cell.revealed) toggleFlag(cell.r, cell.c);
+  else reveal(cell.r, cell.c);
+});
+boardEl.addEventListener("contextmenu", event => {
+  const cell = cellFromEvent(event);
+  if (!cell) return;
+  event.preventDefault();
+  if (!touchPress) toggleFlag(cell.r, cell.c);
+});
+
+function cancelHold() {
+  clearTimeout(holdTimer);
+  pressOrigin = null;
+  if (state.status === "playing" || state.status === "ready") smileyBtn.textContent = "🙂";
+}
+
+boardEl.addEventListener("pointerdown", event => {
+  cancelHold();
+  const cell = cellFromEvent(event);
+  touchPress = event.pointerType === "touch" || event.pointerType === "pen";
+  heldToFlag = false;
+  if (!cell || event.button !== 0 || state.status === "won" || state.status === "lost") return;
+  smileyBtn.textContent = "😮";
+  // The first tap and taps in Flag mode have a single, immediate action.
+  if (!touchPress || mode === "flag" || state.status === "ready" || cell.revealed) return;
+  pressOrigin = [event.clientX, event.clientY];
+  holdTimer = setTimeout(() => {
+    heldToFlag = true;
+    toggleFlag(cell.r, cell.c);
+  }, 450);
+});
+boardEl.addEventListener("pointermove", event => {
+  if (pressOrigin && Math.hypot(event.clientX - pressOrigin[0], event.clientY - pressOrigin[1]) > 8) cancelHold();
+});
+window.addEventListener("pointerup", cancelHold);
+window.addEventListener("pointercancel", cancelHold);
+window.addEventListener("blur", cancelHold);
+
+function readPersonalBest() {
+  try {
+    const stored = localStorage.getItem("asfc.minesweeper.best." + diffKey);
+    if (stored !== null && /^\d+$/.test(stored)) return Number(stored);
+  } catch { /* The game still works without storage. */ }
+  return null;
+}
+
+function showPersonalBest() {
+  const best = readPersonalBest();
+  bestEl.textContent = best === null ? "Your best: —" : `Your best: ${best}s`;
+}
+function savePersonalBest() {
+  const best = readPersonalBest();
+  if (best !== null && best <= state.elapsed) return;
+  try {
+    localStorage.setItem("asfc.minesweeper.best." + diffKey, String(state.elapsed));
+    showPersonalBest();
+  } catch { /* Saving a local record is optional. */ }
 }
 
 function updateHud() {
   mineCounterEl.textContent = pad3(Math.max(0, state.flagsLeft));
-  timeCounterEl.textContent = pad3(state.elapsed);
+  timeCounterEl.textContent = pad3(Math.min(999, state.elapsed));
 }
 
 function pad3(n) {
@@ -284,6 +421,8 @@ function showEnd(won) {
     onSubmitted: refreshSideLeaderboard
   });
   endOverlay.classList.remove("hidden");
+  gameWindow.inert = true;
+  $("endPlayAgain").focus();
 }
 
 function refreshSideLeaderboard() {

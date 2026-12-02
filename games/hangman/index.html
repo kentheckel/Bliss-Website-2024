@@ -1,113 +1,74 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="../access.js?v=20260910arcade"></script>
   <script src="../guard.js?v=20260910arcade"></script>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="icon" type="image/x-icon" href="../../favicon.ico">
+  <link rel="icon" href="../../favicon.ico">
   <title>Shadowban — Antisocial Friends Club</title>
-  <link href="../leaderboard.css?v=20260522a" rel="stylesheet">
-  <link href="hangman.css?v=20260521b" rel="stylesheet">
+  <link rel="stylesheet" href="../leaderboard.css?v=20260522a">
+  <link rel="stylesheet" href="hangman.css?v=20261202">
 </head>
 <body>
-
-  <div class="game-window">
-
-    <div class="game-titlebar">
-      <div class="game-title">
-        <span class="title-glyph">█</span>
-        <span>SHADOWBAN.exe</span>
-      </div>
-      <div class="game-controls">
-        <a class="win-btn" href="../../index.html">_</a>
-        <a class="win-btn" href="../../index.html">X</a>
-      </div>
-    </div>
-
-    <div class="game-menubar">
-      <span class="menu-item" id="newGameMenu"><u>N</u>ew Game</span>
-      <span class="menu-item" id="howToPlayMenu"><u>H</u>ow to play</span>
-      <span class="menu-item"><a href="../../index.html">Back to Desktop</a></span>
-    </div>
-
+  <main class="game-window">
+    <header class="game-titlebar">
+      <div class="game-title"><span class="title-glyph" aria-hidden="true">▥</span> SHADOWBAN.exe</div>
+      <div class="game-controls"><a class="win-btn" href="../../index.html" aria-label="Back to desktop">×</a></div>
+    </header>
+    <nav class="game-menubar" aria-label="Game menu">
+      <button type="button" class="menu-item" id="helpButton">How to play</button>
+      <a class="menu-item" href="../../index.html">Back to Desktop</a>
+    </nav>
     <div class="game-body">
-
-      <div class="status-row">
-        <div class="strikes">
-          <span class="strikes-label">Community Strikes</span>
-          <div class="strike-dots" id="strikeDots"></div>
-          <span class="strikes-count" id="strikeCount">0 / 6</span>
+      <div class="mode-bar" role="group" aria-label="Game mode">
+        <button type="button" class="btn-95" id="dailyMode" aria-pressed="true">Daily puzzle</button>
+        <button type="button" class="btn-95" id="freeMode" aria-pressed="false">Free play</button>
+      </div>
+      <section class="monitor" aria-labelledby="clue">
+        <div class="monitor-line"><span id="edition"></span><span aria-hidden="true">● REC</span></div>
+        <div class="monitor-desk" id="category"></div>
+        <h1 id="clue"></h1>
+        <div class="signal-row">
+          <div id="signal" class="signal" aria-hidden="true"></div>
+          <span id="signalText"></span>
         </div>
-        <div class="streak-tag">
-          <span>Streak:</span>
-          <strong id="streakCount">0</strong>
+      </section>
+      <div id="puzzle">
+        <div class="word-row" id="wordRow" role="img" aria-label="Hidden word"></div>
+        <div class="play-tools">
+          <span id="message" role="status">Pick a letter.</span>
+          <button type="button" id="hintButton" class="btn-95">Need a hint?</button>
         </div>
-        <div class="prompt-tag" id="promptTag">CATEGORY: ?</div>
+        <p class="hint" id="hint" hidden></p>
+        <div class="keyboard" id="keyboard" role="group" aria-label="Guess a letter"></div>
       </div>
-
-      <div class="stage" id="stage">
-        <!-- ASCII hangman renders here -->
-      </div>
-
-      <div class="word-row" id="wordRow">
-        <!-- Letter boxes render here -->
-      </div>
-
-      <div class="message" id="message">Guess the term before your channel gets shadowbanned.</div>
-
-      <div class="keyboard" id="keyboard">
-        <!-- A-Z buttons render here -->
-      </div>
-
-      <div class="actions">
-        <button class="btn-95" id="newGameBtn">New Game</button>
-      </div>
-
-    </div>
-
-    <div class="game-statusbar">
-      <span id="statusText">Ready</span>
-      <span class="status-spacer"></span>
-      <span>antisocialfriendsclub.com</span>
-    </div>
-
-  </div>
-
-  <!-- How-to-play modal -->
-  <div class="overlay hidden" id="howToOverlay">
-    <div class="modal-95">
-      <div class="modal-95-titlebar">
-        <span>How to play</span>
-        <button class="win-btn" id="howToClose">X</button>
-      </div>
-      <div class="modal-95-body">
-        <p>You are a creator. The algorithm wants to shadowban you.</p>
-        <p>Guess letters to reveal the social-media term. Wrong guesses earn a <strong>Community Strike</strong>. Six strikes and you're shadowbanned.</p>
-        <p>Hint: the category gives away the vibe.</p>
-        <button class="btn-95" id="howToOk">OK</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Game over modal -->
-  <div class="overlay hidden" id="endOverlay">
-    <div class="modal-95">
-      <div class="modal-95-titlebar">
-        <span id="endTitle">Result</span>
-        <button class="win-btn" id="endClose">X</button>
-      </div>
-      <div class="modal-95-body">
-        <div class="end-emoji" id="endEmoji">📉</div>
-        <p id="endMessage">…</p>
-        <p class="reveal">The term was: <strong id="endWord">—</strong></p>
+      <section id="result" class="result" hidden tabindex="-1" aria-labelledby="resultTitle">
+        <h2 id="resultTitle"></h2><p id="resultSummary"></p>
+        <p id="answer" class="answer" hidden></p>
+        <p id="editorNote" class="note" hidden></p>
+        <div class="actions">
+          <button type="button" class="btn-95" id="review">Reveal recap</button>
+          <button type="button" class="btn-95" id="share">Copy result</button>
+          <button type="button" class="btn-95" id="again">Play another word</button>
+        </div>
+        <div id="copyStatus" role="status"></div>
+        <textarea id="copyFallback" aria-label="Select and copy your result" readonly hidden></textarea>
         <div id="endLeaderboard"></div>
-        <button class="btn-95" id="endPlayAgain">Play Again</button>
-      </div>
+      </section>
     </div>
-  </div>
-
+    <footer class="game-statusbar"><span id="record"></span><span class="status-spacer"></span><span>ASFC Arcade</span></footer>
+  </main>
+  <dialog id="helpDialog" class="modal-95" aria-labelledby="helpTitle">
+    <div class="modal-95-titlebar" id="helpTitle">How to play</div>
+    <div class="modal-95-body">
+      <p>Read the clue, then tap or type letters to uncover the term. Six wrong letters take your channel off the air. Hints are free.</p>
+      <p>Everyone gets the same daily puzzle. It changes at midnight UTC. Free play tracks consecutive solves on this device and lets you submit your streak when the run ends.</p>
+      <form method="dialog"><button class="btn-95" autofocus>OK</button></form>
+    </div>
+  </dialog>
   <script src="../leaderboard.js?v=20260522a"></script>
-  <script src="hangman.js?v=20260521c"></script>
+  <script src="puzzles.js?v=20261202"></script>
+  <script src="hangman.js?v=20261202"></script>
 </body>
 </html>

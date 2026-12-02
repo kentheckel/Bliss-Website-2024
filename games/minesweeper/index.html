@@ -8,7 +8,7 @@
   <link rel="icon" type="image/x-icon" href="../../favicon.ico">
   <title>Minesweeper — Antisocial Friends Club</title>
   <link href="../leaderboard.css?v=20260522a" rel="stylesheet">
-  <link href="minesweeper.css?v=20260521a" rel="stylesheet">
+  <link href="minesweeper.css?v=20261202" rel="stylesheet">
 </head>
 <body>
 
@@ -26,8 +26,8 @@
     </div>
 
     <div class="ms-menubar">
-      <span class="menu-item" id="newGameMenu"><u>G</u>ame</span>
-      <span class="menu-item" id="helpMenu"><u>H</u>elp</span>
+      <button class="menu-item" id="newGameMenu">New game</button>
+      <button class="menu-item" id="helpMenu">Help</button>
       <span class="menu-item"><a href="../../index.html">Back to Desktop</a></span>
     </div>
 
@@ -47,18 +47,29 @@
 
       <div class="ms-frame">
         <div class="ms-hud">
-          <div class="ms-counter" id="mineCounter">010</div>
-          <button class="ms-smiley" id="smileyBtn" title="New game">🙂</button>
-          <div class="ms-counter" id="timeCounter">000</div>
+          <div class="ms-counter" id="mineCounter" title="Flags remaining">024</div>
+          <button class="ms-smiley" id="smileyBtn" aria-label="New game" title="New game">🙂</button>
+          <div class="ms-counter" id="timeCounter" title="Elapsed seconds">000</div>
         </div>
 
+        <div class="ms-tools">
+          <div class="mode-buttons" role="group" aria-label="Tap action">
+            <button class="btn-95" id="revealMode" aria-pressed="true">Dig</button>
+            <button class="btn-95" id="flagMode" aria-pressed="false">Flag</button>
+          </div>
+          <span id="personalBest"></span>
+        </div>
         <div class="ms-board-wrap">
-          <div class="ms-board" id="board"></div>
+          <div class="ms-board" id="board" role="group" aria-label="Minefield" aria-describedby="boardInstructions"></div>
         </div>
       </div>
 
-      <div class="ms-instructions">
-        <strong>Left-click</strong> to reveal · <strong>Right-click</strong> (or long-press) to flag · clear all non-mine cells to win.
+      <div class="ms-instructions" id="boardInstructions">
+        Dig to open a square. Flag suspected mines. Tap a number once its flags are in place to open its neighbors.
+        <details><summary>All controls</summary>
+          Right-click or hold to flag. Use the arrow keys to move, Enter or Space for the selected tool, and F to flag.
+          Each number counts the mines touching it, including diagonals. An incorrect flag can make a number unsafe to open.
+        </details>
       </div>
 
       <div id="msLeaderboard"></div>
@@ -66,7 +77,7 @@
     </div>
 
     <div class="ms-statusbar">
-      <span id="msStatus">Ready</span>
+      <span id="msStatus" role="status">Ready</span>
       <span class="ms-spacer"></span>
       <span>antisocialfriendsclub.com</span>
     </div>
@@ -74,10 +85,10 @@
   </div>
 
   <div class="overlay hidden" id="endOverlay">
-    <div class="modal-95">
+    <div class="modal-95" role="dialog" aria-modal="true" aria-labelledby="endTitle">
       <div class="modal-95-titlebar">
         <span id="endTitle">Result</span>
-        <button class="win-btn" id="endClose">X</button>
+        <button class="win-btn" id="endClose" aria-label="Review board" title="Review board">X</button>
       </div>
       <div class="modal-95-body">
         <div class="end-emoji" id="endEmoji">🙂</div>
@@ -90,6 +101,6 @@
   </div>
 
   <script src="../leaderboard.js?v=20260522a"></script>
-  <script src="minesweeper.js?v=20260521a"></script>
+  <script src="minesweeper.js?v=20261202"></script>
 </body>
 </html>
