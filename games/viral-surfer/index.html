@@ -8,7 +8,7 @@
   <link rel="icon" type="image/x-icon" href="../../favicon.ico">
   <title>Viral Surfer — Antisocial Friends Club</title>
   <link href="../leaderboard.css?v=20260522a" rel="stylesheet">
-  <link href="viral-surfer.css?v=20260521a" rel="stylesheet">
+  <link href="viral-surfer.css?v=20261202" rel="stylesheet">
 </head>
 <body>
 
@@ -25,8 +25,8 @@
     </div>
 
     <div class="vs-menubar">
-      <span class="menu-item" id="newGameMenu"><u>G</u>ame</span>
-      <span class="menu-item" id="helpMenu"><u>H</u>elp</span>
+      <button class="menu-item" id="newGameMenu" type="button">New game</button>
+      <button class="menu-item" id="helpMenu" type="button" aria-controls="helpPanel" aria-expanded="false">Help</button>
       <span class="menu-item"><a href="../../index.html">Back to Desktop</a></span>
     </div>
 
@@ -39,13 +39,18 @@
       </div>
 
       <div class="vs-canvas-wrap">
-        <canvas id="board" width="720" height="320"></canvas>
-        <div class="vs-overlay-tip" id="startTip">Press <kbd>Space</kbd> or tap to surf</div>
+        <canvas id="board" width="720" height="320" tabindex="0" aria-label="Viral Surfer game board. Jump red ground posts and duck under flying strikes."></canvas>
+        <div class="vs-overlay-tip" id="startTip">
+          <button type="button" class="btn-95" id="surfButton">Catch a wave</button>
+        </div>
       </div>
 
-      <div class="vs-help">
-        <strong>Controls:</strong> <kbd>Space</kbd>/<kbd>↑</kbd>/tap = jump · <kbd>↓</kbd> = duck · grab 👍 for combo bonuses · dodge 👎 — jump the ones on the ground, duck the ones in the air.
+      <div class="vs-pad" aria-label="Surf controls">
+        <button type="button" class="btn-95" id="jumpButton">↑ Jump</button>
+        <button type="button" class="btn-95" id="duckButton">↓ Hold to duck</button>
+        <button type="button" class="btn-95" id="pauseButton" disabled>Pause</button>
       </div>
+      <p class="vs-help hidden" id="helpPanel">Jump over ground posts with <kbd>Space</kbd> or <kbd>↑</kbd>. Hold <kbd>↓</kbd> to duck under flying strikes. You can also use the buttons or tap the water to jump. Catch the green likes on each wave to build a combo. Press <kbd>P</kbd> to pause.</p>
 
       <div id="vsLeaderboard"></div>
 
@@ -59,11 +64,11 @@
 
   </div>
 
-  <div class="overlay hidden" id="endOverlay">
+  <div class="overlay hidden" id="endOverlay" role="dialog" aria-modal="true" aria-labelledby="endTitle">
     <div class="modal-95">
       <div class="modal-95-titlebar">
-        <span>Cancelled</span>
-        <button class="win-btn" id="endClose">X</button>
+        <span id="endTitle">Wipeout</span>
+        <button class="win-btn" id="endClose" aria-label="Close results">X</button>
       </div>
       <div class="modal-95-body">
         <div class="end-emoji" id="endEmoji">📉</div>
@@ -76,6 +81,6 @@
   </div>
 
   <script src="../leaderboard.js?v=20260522a"></script>
-  <script src="viral-surfer.js?v=20260522c"></script>
+  <script src="viral-surfer.js?v=20261202"></script>
 </body>
 </html>
