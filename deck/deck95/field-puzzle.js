@@ -1,5 +1,9 @@
 /* The Other Desktop — four working instruments hidden in the landscape. */
-import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
+import {newSurvey, surveyCard, surveyMarkup, mountSurvey} from './scope-survey.js';
+import {createDesk, renderDesk, useDesk, deskBack, wireSplicer} from './desk-os.js';
+import {boardList,postFinder,refreshBoard} from './finders-board.js';
+
+import {newHardware, renderPost, renderRelay, operateHardware, wireCompass} from './field-hardware.js';
 
 (() => {
   'use strict';
@@ -8,30 +12,22 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
   const stationIDs = ['post', 'scope', 'relay', 'desk'];
   const stationNames = ['Fence post', 'Survey scope', 'Field relay', 'Ridge desk'];
   const locations = ['beside sign 01', 'beside sign 06', 'just uphill from sign 09', 'over the ridge behind sign 13'];
-  const bearings = ['North', 'East', 'South', 'West'];
-  const cuts = [1, 3, 4, 2];
-  const symbols = ['Ring','Bars','Cross','Diamond'];
-  function shape(i){return '<i class="fp-shape fp-shape-'+i+'" aria-hidden="true"></i>';}
-  function notches(count){return '<span class="fp-cuts" aria-hidden="true">'+('<i></i>'.repeat(count))+'</span>';}
-  const sights = ['Left', 'Centre', 'Right'];
-  const scopes = ['A hollow ring crowns the mast.', 'Two horizontal bars cross the mast.', 'An upright cross crowns the mast.'];
-  const frames = ['Two fence posts beneath a low cloud', 'One fence post beneath a high cloud', 'One fence post beneath a low cloud'];
   const clue = [
     'A brass dial is set into the fence post beside the first billboard.',
-    'Find the little survey scope beside sign 06, The content journey. Look along its three sightlines.',
-    'Find the green relay uphill from sign 09, Post Game Analytics. Your three sketches fit its three sockets.',
-    'Over the ridge behind sign 13, a desk has come to life. Restore the frame with one fence post beneath a low cloud.'
+    'The telescope stands beside sign 06, The content journey. Look for three ads that Kent slipped among the slide signs.',
+    'Uphill from sign 09, Post Game Analytics, look for an antenna on a green metal box. Bring the three billboard counts.',
+    'The relay printed a work order: three feeds, one panorama. The feed with the highest count ran backwards. Read the hillside from left to right. Find the workbench over the ridge beyond sign 13.'
   ];
   const hints = [
-    'Count the cuts beside each compass point. Set the arrow to the pair, then lift the latch.',
-    'Move the eyepiece to Left, Centre and Right. Sketch the masthead at each stop.',
-    'The sockets are wired right, centre, left. Compare that order with the sketches in your field card.',
-    'Count the posts first. Of the two pictures with one post, choose the one with the cloud closest to its top.'
+    'Point your right hand along the map’s north arrow. The route goes to the left of that arrow first, then follows it.',
+    'Start facing south, then pan west and northwest. The three numbered ads have Kent on them. Magnify each one, read its verb, and count the matching objects.',
+    'Start at SAVE. Its dotted wire bends left to line A. Set A to the number you recorded for SAVE, then trace the other two feeds.',
+    'Check the strip from the relay and the three numbers you wrote down. The largest identifies the reversed feed.'
   ];
-  const solvedNotes = ['Set the post to the double notch. A folded note fell into the grass.', 'Sketched all three mastheads through the survey scope.',
-    'Restored the signal and received the description of the missing photograph.', 'Opened the missing frame at the ridge desk.'];
+  const solvedNotes = ['Read the sideways route plate and pinned two bearings. A folded note dropped beside the post.', 'Recorded the verbs and object counts from Kent’s three roadside ads.',
+    'Fed the three billboard counts into the relay. The printer identified the reversed feed and the workbench beyond slide 13.', 'Opened the missing frame at the ridge desk.'];
   const objectArt = {
-    post: '<i class="fp-fencewire a"></i><i class="fp-fencewire b"></i><i class="fp-postwood"></i><i class="fp-postplate"><span>II</span></i><i class="fp-postband"></i>',
+    post: '<i class="fp-fencewire a"></i><i class="fp-fencewire b"></i><i class="fp-postwood"></i><i class="fp-postplate"><span>N</span></i><i class="fp-postband"></i>',
     scope:'<i class="fp-scopeleg a"></i><i class="fp-scopeleg b"></i><i class="fp-scopeleg c"></i><i class="fp-scopeneck"></i><i class="fp-scopefoot"></i><i class="fp-scopebarrel"></i><i class="fp-scopehood"></i><i class="fp-scopeeye"></i>',
     relay:'<i class="fp-relaypole"></i><i class="fp-relaywhip"></i><i class="fp-relaybox"><b>FIELD RELAY</b><span class="fp-relaylights">● ● ●</span><span class="fp-relaydials">◉ ◉ ◉</span><span class="fp-relayvents"></span></i>',
     desk:'<i class="fp-deskleg a"></i><i class="fp-deskleg b"></i><i class="fp-desktop"></i><i class="fp-tower"><b></b></i><i class="fp-monitor"><span></span></i><i class="fp-keyboard"></i><i class="fp-mouse"></i><i class="fp-desklamp"></i>'
@@ -49,7 +45,7 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
     markup:'<div class="fp-prop fp-prop-note" aria-hidden="true"><i class="fp-note-shadow"></i><i class="fp-note-sheet"><b></b></i><i class="fp-note-tip"></i></div>'
   }));
   const replayKey=storageKey+'.replay';
-  const freshState=()=>({stage:0,mask:0,noteRead:false,finished:'',visitor:''});
+  const freshState=()=>({puzzleVersion:2,run:'',stage:0,splice:null,mask:0,surveyEdition:2,noteRead:false,finished:'',visitor:''});
   const earned=freshState();
   let state=earned,replaying=false;
   let session = null;
@@ -60,10 +56,13 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
     try{
       const raw=JSON.parse(localStorage.getItem(replaying?replayKey:storageKey)||'null');
       if(!raw || !Number.isInteger(raw.stage) || raw.stage<0 || raw.stage>4)return;
+      const run=typeof raw.run==='string'?raw.run:'';
+      if(state.run!==run)Object.assign(state,freshState(),{run});
       const oldStage=state.stage;
       state.stage=Math.max(state.stage,raw.stage);
-      if(raw.stage>=1 && Number.isInteger(raw.mask))state.mask|=raw.mask&7;
+      if(raw.stage>=1 && raw.puzzleVersion===2 && Number.isInteger(raw.mask))state.mask|=raw.mask&7;
       if(state.stage>=2)state.mask=7;
+      if(state.stage===3&&!state.splice&&raw.stage===3&&raw.splice)state.splice=raw.splice;
       state.noteRead=state.noteRead||raw.noteRead===true;
       if(raw.stage===4 && /^\d{4}-\d{2}-\d{2}$/.test(raw.finished))state.finished=raw.finished;
       if(raw.stage===4 && raw.stage>=oldStage)state.visitor=safeName(raw.visitor);
@@ -110,8 +109,9 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
     if(state.stage===4)session?.options.onComplete?.();
   }
   function linkToStation(i){
-    if(!session?.options.onLocate || !stationIDs[i])return '';
-    return action('locate','Locate '+stationNames[i].toLowerCase(),'', 'data-id="'+stationIDs[i]+'"');
+    // A text-only device can read the instruments without the 3D walk.
+    if(!session?.options.textOnly||!stationIDs[i])return '';
+    return action('read-station','Read '+stationNames[i].toLowerCase(),'','data-id="'+stationIDs[i]+'"');
   }
   function serviceLabel(text){return '<p class="fp-label">'+text+'</p>';}
   function liveLine(){return '<p class="fp-feedback" role="status" aria-live="polite">'+escape(session.feedback||'')+'</p>';}
@@ -119,75 +119,49 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
     return '<div class="fp-hints">'+action('hint',session.hint?'Hide hint':'Need a hint?','fp-link','aria-expanded="'+session.hint+'"')+
       (session.hint?'<p class="fp-hint">'+hints[i]+'</p>':'')+'</div>';
   }
-  function cardGrid(){
-    return '<div class="fp-sketches" aria-label="Recorded sightlines">'+sights.map((name,i)=>{
-      const seen=Boolean(state.mask&(1<<i));return '<div><small>'+name+'</small><strong aria-hidden="true">'+(seen?shape(i):'·')+'</strong><span>'+(seen?symbols[i]:'Unseen')+'</span></div>';
-    }).join('')+'</div>';
-  }
+  function cardGrid(){return surveyCard(state.mask);}
   function clueCard(i){
     return '<div class="fp-note">'+serviceLabel('Pencilled on the field card')+'<p>'+clue[i]+'</p>'+linkToStation(i)+'</div>';
   }
   function locateNote(){
-    return session.options.onLocate?action('locate','Look down at the note','fp-primary','data-id="note"'):action('read-note','Pick up the note','fp-primary');
+    if(session.options.textOnly)return action('read-note','Pick up the note','fp-primary');
+    return session.view==='post'?action('look-down','Look down at the note','fp-primary'):'';
   }
   function paperNote(){
     if(!session.unfolded){
       return '<div class="fp-folded" data-paper="folded"><div class="fp-fold-face"><span>Bliss Hill</span><i aria-hidden="true"></i><b>For whoever<br>finds this.</b></div><div class="fp-fold-tab"><h3>A folded field note</h3>'+action('unfold','Unfold the paper','fp-paper-action')+'</div></div>';
     }
-    return '<article class="fp-letter" data-paper="open"><div class="fp-letter-head"><span>ASFC · Field Survey</span><i>Sheet 06</i></div><h3>If you can see the masts,</h3><p>my scope still works. I left it beside the sixth sign. Look through it and sketch what sits on top of each mast.</p>'+
+    return '<article class="fp-letter" data-paper="open"><div class="fp-letter-head"><span>ASFC · Field Survey</span><i>Sheet 06</i></div><h3>Three of those signs are mine.</h3><p>I left a telescope beside the sixth sign. Sweep the ridge. My three ads have absolutely no business being there.</p>'+
       '<div class="fp-letter-sketch" role="img" aria-label="Pencil drawing of a three-legged scope next to sign six."><i class="fp-pencil-ground"></i><i class="fp-pencil-tripod"></i><i class="fp-pencil-tube"></i><span>sign 06</span></div>'+
-      '<p class="fp-hand">Left, middle, right. Keep the sketches.</p><div class="fp-letter-foot">'+linkToStation(1)+action('refold','Fold it back up','fp-link')+'</div></article>';
+      '<p class="fp-hand">Write the big verb. Count the objects beside me. — Kent</p><div class="fp-letter-foot">'+action('refold','Fold it back up','fp-link')+'</div></article>';
   }
   function success(i){
     if(i===0)return '<div class="fp-found fp-post-open">'+serviceLabel('Brass latch / open')+'<h3>Something fell out.</h3><p>A corner of cream paper catches the light in the grass at the foot of the post.</p>'+locateNote()+'</div>';
-    if(i===1)return '<div class="fp-survey-done">'+serviceLabel('Survey roll / three exposures')+'<h3>Three marks on the card.</h3>'+cardGrid()+'<p>The scope case has a brass tag: “Return readings to the relay, uphill of sign 09.”</p>'+linkToStation(2)+'</div>';
-    return '<div class="fp-telex-done">'+serviceLabel('Field relay / transmission received')+'<h3>The printer starts.</h3><div class="fp-printer-slot" aria-hidden="true"></div><blockquote class="fp-telex-strip"><small>BLISS FIELD OFFICE · RX 01</small><b>ONE FENCE POST<br>BENEATH A LOW CLOUD</b><span>Bring the matching frame online.<br>Desk beyond sign 13, over the ridge.</span></blockquote>'+linkToStation(3)+'</div>';
+    if(i===1)return '<div class="fp-survey-done">'+serviceLabel('Field card / advertisement survey')+'<h3>Three ads accounted for.</h3>'+cardGrid()+'<p>The brass plate on the tripod says “Radio service, uphill from sign 09.” Bring the card.</p></div>';
+    return relay();
+  }
+  function hardware(){
+    if(!session.hardware)session.hardware=newHardware();
+    return session.hardware;
   }
   function post(){
-    return '<div class="fp-two"><div class="fp-compass"><div class="fp-compass-ring"></div><div class="fp-needle" style="--angle:'+(session.bearing*90)+'deg"></div>'+
-      bearings.map((b,i)=>action('bearing','<b>'+b.slice(0,1)+'</b>'+notches(cuts[i]),'fp-bearing fp-bearing-'+i,'data-n="'+i+'" aria-label="'+b+', '+cuts[i]+' '+(cuts[i]===1?'cut':'cuts')+'" aria-pressed="'+(session.bearing===i)+'"')).join('')+
-      '</div><div class="fp-copy">'+serviceLabel('Bliss survey / brass latch')+'<h3>Two cuts open the catch.</h3><p>Someone cut four sets of notches around the dial. The arrow turns. The little catch beneath it lifts.</p>'+
-      action('release','Lift the latch','fp-primary')+'</div></div>'+liveLine()+hint(0);
+    return renderPost(hardware(),action,hint,escape(session.feedback));
   }
   function scope(){
-    const i=session.sight;
-    return '<div class="fp-scope-head">'+serviceLabel('Bliss Hill survey scope')+'<h3>Through the eyepiece</h3></div>'+
-      '<div class="fp-lens-housing"><div class="fp-scope-view sight-'+i+'" role="slider" tabindex="0" aria-label="Scope sightline" aria-valuemin="1" aria-valuemax="3" aria-valuenow="'+(i+1)+'" aria-valuetext="'+sights[i]+'. '+scopes[i]+'"><i class="fp-view-mast"><b>'+shape(i)+'</b></i><i class="fp-reticle"></i><span class="fp-lens-mark">'+['L','C','R'][i]+' <em>× 8 · drag to pan</em></span></div></div>'+
-      '<div class="fp-scope-console"><div class="fp-detents" role="group" aria-label="Eyepiece position">'+sights.map((s,n)=>action('pan',s,'','data-n="'+n+'" aria-pressed="'+(i===n)+'"')).join('')+'</div>'+
-      action('sketch',(state.mask&(1<<i))?'Sketched ✓':'Sketch masthead','fp-etch','aria-label="Sketch '+sights[i].toLowerCase()+' masthead"')+'</div>'+
-      '<div class="fp-scope-notes">'+cardGrid()+liveLine()+hint(1)+'</div>';
+    session.survey??=newSurvey();
+    return surveyMarkup()+hint(1);
   }
-  function wireEyepiece(dialog){
-    let touch=null;
-    function aim(at){
-      if(session?.view!=='scope'||state.stage!==1)return;
-      session.sight=Math.min(2,Math.max(0,at));
-      session.feedback='';render('.fp-scope-view');
-    }
-    dialog.addEventListener('keydown',e=>{
-      if(!e.target.matches?.('.fp-scope-view'))return;
-      const stops={ArrowLeft:session.sight-1,ArrowRight:session.sight+1,Home:0,End:2};
-      if(Object.hasOwn(stops,e.key)){e.preventDefault();aim(stops[e.key]);}
-    });
-    dialog.addEventListener('pointerdown',e=>{
-      const lens=e.target.closest?.('.fp-scope-view');
-      if(!lens||e.button!==0||!e.isPrimary)return;
-      touch={id:e.pointerId,x:e.clientX};
-      lens.setPointerCapture?.(e.pointerId);
-    });
-    dialog.addEventListener('pointerup',e=>{
-      if(touch?.id!==e.pointerId)return;
-      const drag=e.clientX-touch.x;touch=null;
-      if(Math.abs(drag)>24)aim(session.sight+(drag<0?1:-1));
-    });
-    dialog.addEventListener('pointercancel',()=>{touch=null;});
+  function inkObservation(i){
+    if(session?.view!=='scope'||state.stage!==1)return;
+    read();const bit=1<<i;
+    if(state.mask&bit)return;
+    state.mask|=bit;store();
+    if(state.mask===7){advance(1);render('heading');}
+    else visitNoise('pencil');
   }
   function relay(){
-    return '<header class="fp-relay-head"><div>'+serviceLabel('ASFC field equipment · R95')+'<h3>Field relay</h3></div><span class="fp-pilot"><i></i> Standby</span></header>'+
-      '<div class="fp-service-tag"><b>Service note</b><p>Someone crossed the outside leads. Match each input to the sightline stamped above its dial.</p></div>'+
-      '<div class="fp-rack"><div class="fp-rack-label">PATCH INPUTS <span>R · C · L</span></div><div class="fp-wheels" role="group" aria-label="Three rotary input dials">'+
-      session.wheels.map((symbol,i)=>action('wheel','<small>'+sights[2-i]+'</small><b style="--turn:'+(symbol*90)+'deg">'+shape(symbol)+'</b><em>'+symbols[symbol]+'</em>','fp-wheel','data-n="'+i+'" aria-label="'+sights[2-i]+' input, '+symbols[symbol]+'. Change shape"')).join('')+
-      '</div></div><div class="fp-service-card">'+cardGrid()+'</div><div class="fp-operation">'+action('transmit','Test the line','fp-transmit')+'</div>'+liveLine()+hint(2);
+    const mode=state.stage>2?'printed':state.stage<2?'early':'ready';
+    return renderRelay(hardware(),action,hint,escape(session.feedback),cardGrid,mode);
   }
   function postcardURL(){
     const url=new URL('field-office/',new URL('.',document.baseURI));
@@ -197,23 +171,46 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
     url.hash=params.toString();return url.href;
   }
   function desk(){
-    if(!session.machine)session.machine=createDesk(state.stage);
-    return renderDesk(session.machine,{stage:state.stage,url:escape(postcardURL()),visitor:escape(state.visitor),feedback:escape(session.feedback)});
+    if(!session.machine||session.machineState!==state||session.machineRun!==state.run){
+      session.machine=createDesk(state.stage,state.splice);session.machineState=state;session.machineRun=state.run;
+    }
+    return renderDesk(session.machine,{stage:state.stage,url:escape(postcardURL()),visitor:escape(state.visitor),suggestedName:state.visitor,feedback:escape(session.feedback)});
   }
   function useComputer(cmd,n){
     const s=session;
     const change=useDesk(s.machine,cmd,n,state.stage);
     if(!change)return;
-    if(change.complete)advance(3);
+    if(change.edited&&state.stage===3){
+      state.splice={strips:[...s.machine.strips],flipped:[...s.machine.flipped]};store();
+    }
+    if(change.complete){advance(3);s.machineState=state;s.machineRun=state.run;}
     if(change.sound)visitNoise('boot');
+    if(change.cue)visitNoise(change.cue);
     s.feedback=change.message||'';
     render(change.focus);
+    if(change.readBoard){
+      const board=s.machine.board;
+      const list=()=>session===s&&s.view==='desk'&&s.machine.app==='board'?s.dialog.querySelector('[data-finders-list]'):null;
+      const update=()=>{const target=list();if(target)target.innerHTML=boardList(board);};
+      const pending=refreshBoard(board);update();void pending.then(update);
+    }
     if(s.machine.phase==='starting'){
       clearTimeout(s.bootTimer);
       s.bootTimer=setTimeout(()=>{
         if(session===s&&s.view==='desk'&&s.machine.phase==='starting')useComputer('skip');
       },720);
     }
+  }
+  async function submitFinder(form){
+    const s=session;
+    if(!s || s.view!=='desk'||s.machine?.app!=='board'||state.stage!==4)return;
+    const board=s.machine.board,fields=new FormData(form);
+    if(board.posting||board.receipt)return;
+    const proof={strips:[...s.machine.strips],flipped:[...s.machine.flipped][0]};
+    const pending=postFinder(board,String(fields.get('finder')||''),String(fields.get('message')||''),proof);
+    render();
+    await pending;
+    if(session===s&&s.view==='desk'&&s.machine.app==='board')render(board.receipt?'[data-fp="desk-refresh"]':'[name="message"]');
   }
   function stepBack(){
     if(session?.view==='desk'&&session.machine){
@@ -223,6 +220,7 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
     close();
   }
   function journal(){
+    if(session.confirmRestart)return '<div class="fp-reset"><h3>Start at the fence post again?</h3><p>You’ll return to the Welcome sign with a fresh field card. '+(earned.stage===4?'Your original postcard and register entry stay saved.':'This clears the clues for this run.')+'</p>'+action('cancel-restart','Keep playing','fp-button')+' '+action('confirm-restart','Start again','fp-primary')+'</div>';
     const title=state.stage===4?'The field card is complete.':'Field notes';
     let rows='';
     for(let i=0;i<Math.min(state.stage,4);i++)rows+='<li><b>'+String(i+1).padStart(2,'0')+'</b><div><strong>'+stationNames[i]+'</strong><p>'+solvedNotes[i]+'</p></div></li>';
@@ -230,10 +228,11 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
       (rows?'<ol class="fp-log">'+rows+'</ol>':'<p>There’s a small brass fitting on a post beside the Welcome sign. It looks like someone expected a visitor.</p>')+
       ((state.mask && state.stage<=3)?cardGrid():'')+(state.stage===1&&!state.noteRead?'<div class="fp-note"><p>There is a loose paper in the grass beside the fence post.</p>'+locateNote()+'</div>':state.stage<4?clueCard(state.stage):
         '<div class="fp-operation"><a class="fp-button fp-primary" data-fp="print" href="'+escape(postcardURL())+'" target="_blank" rel="noopener">Open my discovery postcard</a> '+linkToStation(3)+'</div>')+
-      (replaying?action('leave-replay','End replay · return to my postcard','fp-replay-link'):state.stage===4?action('replay','Replay the mystery','fp-replay-link'):'');
+      (replaying?action('leave-replay','End replay · return to my postcard','fp-replay-link'):'')+
+      (state.stage===4?action('replay','Replay the mystery','fp-replay-link'):action('restart','Restart the mystery','fp-replay-link'));
   }
   function early(i){
-    const descriptions=['','The scope has three stops and a slot for a survey card. The slot is empty.',
+    const descriptions=['','The brass plate reads “Roadside ad survey.” Someone left directions beside the Welcome sign.',
       'The panel has three rotary sockets. The service plate calls for a completed survey card.',
       'The CRT is dark. A brass cable tag under the desk reads FIELD RELAY.'];
     return '<div class="fp-found">'+serviceLabel('Field instrument / '+stationNames[i])+'<h3>'+['','Survey card required.','Awaiting the survey.','Waiting for a signal.'][i]+'</h3><p>'+descriptions[i]+'</p></div>'+clueCard(state.stage);
@@ -244,6 +243,7 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
     if(view==='note')return paperNote();
     const i=stationIDs.indexOf(view);
     if(view==='desk')return desk();
+    if(view==='relay')return relay();
     if(i>state.stage)return early(i);
     if(i<state.stage)return success(i);
     return [post,scope,relay][i]();
@@ -253,11 +253,16 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
     const i=stationIDs.indexOf(view),name=view==='note'?'Folded field note':i<0?'Field notes':stationNames[i];
     d.dataset.view=view;
     const pane=d.querySelector('.fp-paper');
+    s.unbindSurvey?.();s.unbindSurvey=null;
     pane.innerHTML=contents();
+    const survey=pane.querySelector('.sv-survey');
+    if(survey)s.unbindSurvey=mountSurvey(survey,s.survey,()=>state.mask,inkObservation);
     d.querySelector('#fp-window-title').textContent=name+' / Bliss Hill';
     d.querySelector('.fp-count').textContent=state.stage+' of 4 recovered';
     d.querySelector('[data-fp="journal"]').hidden=view==='journal';
-    if(focus==='heading'){
+    if(focus==='heading'&&view==='relay'){
+      d.tabIndex=-1;d.focus({preventScroll:true});
+    }else if(focus==='heading'){
       const h=pane.querySelector('h3')||d.querySelector('#fp-window-title');h.tabIndex=-1;h.focus({preventScroll:true});
     }else if(focus){d.querySelector(focus)?.focus({preventScroll:true});}
   }
@@ -265,12 +270,13 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
     session.feedback=text;render(selector);
   }
   function setView(view){
-    Object.assign(session,{view,feedback:'',hint:false,bearing:0,sight:0,wheels:[3,3,3],unfolded:view==='note'&&state.noteRead});
+    Object.assign(session,{view,feedback:'',hint:false,unfolded:view==='note'&&state.noteRead});
     render('heading');
   }
   function close(){
     const s=session;
     if(!s)return;
+    s.unbindSurvey?.();
     session=null;
     clearTimeout(s.bootTimer);
     if(s.dialog.open)s.dialog.close();
@@ -287,11 +293,18 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
     const same='[data-fp="'+key+'"]'+(b.hasAttribute('data-n')?'[data-n="'+n+'"]':'');
     if(key==='close'){close();return;}
     if(key==='journal'){setView('journal');return;}
-    if(key==='locate'){
-      const callback=s.options.onLocate,id=b.dataset.id;close();callback?.(id);return;
+    if(key==='read-station'&&s.options.textOnly&&stationIDs.includes(b.dataset.id)){setView(b.dataset.id);return;}
+    if(key==='look-down'){const aim=s.options.onLookAtNote;close();aim?.();return;}
+    if(key==='restart'){s.confirmRestart=true;render('[data-fp="cancel-restart"]');return;}
+    if(key==='cancel-restart'){s.confirmRestart=false;render('[data-fp="restart"]');return;}
+    if(key==='confirm-restart'){
+      read();
+      if(earned.stage===4&&!replaying){replaying=true;state=freshState();}
+      Object.assign(state,freshState(),{run:window.crypto?.randomUUID?.()||String(Date.now())});
+      store();s.confirmRestart=false;s.options.onRestart?.();setView('journal');return;
     }
     if(key==='replay'&&state===earned&&earned.stage===4){
-      replaying=true;state=freshState();store();setView('journal');return;
+      replaying=true;state=freshState();store();s.options.onRestart?.();setView('journal');return;
     }
     if(key==='leave-replay'&&replaying){endReplay();setView('journal');return;}
     if(key==='read-note'){setView('note');return;}
@@ -301,22 +314,16 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
     if(key==='refold'){s.unfolded=false;render('[data-fp="unfold"]');return;}
     if(key.startsWith('desk-')&&s.view==='desk'&&s.machine){useComputer(key.slice(5),n);return;}
     if(key==='hint'){s.hint=!s.hint;render(same);return;}
-    if(key==='bearing'){s.bearing=n;s.feedback='';render(same);return;}
-    if(key==='pan'){s.sight=n;s.feedback='';render(same);return;}
-    if(key==='wheel'){s.wheels[n]=(s.wheels[n]+1)%symbols.length;s.feedback='';visitNoise('switch');render(same);return;}
-    if(key==='release'){
-      if(s.bearing!==3){respond('The catch holds. Its two teeth line up with one pair of cuts.',same);return;}
-      advance(0);
-    }else if(key==='sketch'){
-      read();const recorded=Boolean(state.mask&(1<<s.sight));state.mask|=1<<s.sight;store();
-      if(!recorded&&state.mask!==7)visitNoise('pencil');
-      if(state.mask!==7){respond(sights[s.sight]+' sightline recorded. Move the eyepiece to another stop.',same);return;}
-      advance(1);
-    }else if(key==='transmit'){
-      if(!s.wheels.every((symbol,i)=>symbol===2-i)){respond('The lamp stays dark. Trace each socket back to the sightline stamped above its dial.',same);return;}
-      advance(2);
-    }else return;
-    s.feedback='';s.hint=false;render('heading');
+    if((s.view==='post'&&state.stage===0)||(s.view==='relay'&&state.stage===2)){
+      const change=operateHardware(s,key,n);
+      if(change){
+        if(change.sound)visitNoise(change.sound);
+        if(change.complete!==undefined)advance(change.complete);
+        s.feedback=change.feedback||'';
+        if(change.complete!==undefined)s.hint=false;
+        render(change.focus||'heading');return;
+      }
+    }
   }
   function open(view,options={}){
     if(!stationIDs.includes(view)&&view!=='journal'&&view!=='note')return;
@@ -328,8 +335,15 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
     dialog.innerHTML='<div class="fp-caption"><span id="fp-window-title" tabindex="-1"></span>'+action('close','×','fp-x','aria-label="Close instrument"')+'</div><div class="fp-paper"></div><footer class="fp-footer"><small class="fp-count"></small>'+action('journal','Field notes')+action('close','Back to hill')+'</footer>';
     session={dialog,options,previous:document.activeElement};
     parent.append(dialog);
+    wireSplicer(dialog,(cmd,slot)=>{if(session?.view==='desk'&&session.machine)useComputer(cmd,slot);});
+    dialog.addEventListener('input',e=>{
+      if(!e.target.closest?.('[data-finders-form]')||!session?.machine)return;
+      const board=session.machine.board;
+      if(e.target.name==='finder')board.draftName=e.target.value;
+      if(e.target.name==='message')board.draftMessage=e.target.value;
+    });
     dialog.addEventListener('click',onAction);
-    wireEyepiece(dialog);
+    wireCompass(dialog,()=>session,render);
     dialog.addEventListener('keydown',e=>{
       e.stopPropagation();
       if(e.key==='Escape'){e.preventDefault();stepBack();}
@@ -340,6 +354,7 @@ import {createDesk, renderDesk, useDesk, deskBack} from './desk-os.js';
     dialog.addEventListener('submit',e=>{
       e.preventDefault();e.stopPropagation();
       if(!session||state.stage!==4)return;
+      if(e.target.matches('[data-finders-form]')){void submitFinder(e.target);return;}
       const value=safeName(new FormData(e.target).get('visitor'));read();state.visitor=value;store();
       respond(value?'Signature saved. Your postcard is ready to open.':'Signature removed. Your postcard is ready to open.','[data-fp="print"]');
     });

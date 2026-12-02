@@ -1,0 +1,106 @@
+/* The two objects are close-ups of their hardware, with the hill visible around them. */
+dialog.fp-window[open][data-view=post]{width:min(620px,calc(100vw - 18px));border:0;padding:0 3px;background:none;box-shadow:none}
+dialog.fp-window[open][data-view=post] .fp-paper{padding:0;border:0;background:transparent}
+dialog.fp-window[open][data-view=post] .fp-caption{height:24px}
+.rh-latch{position:relative;color:#2a342a;padding:14px clamp(10px,3vw,22px) 10px;border:4px ridge #a88f5e;border-radius:7px 10px 6px 6px;background:radial-gradient(ellipse at 13% 3%,#e7d5a4,transparent 55%),repeating-linear-gradient(3deg,transparent 0 6px,#71593613 6.6px,transparent 7.3px),linear-gradient(115deg,#c5ad76,#e2d0a0 62%,#b29c6b);box-shadow:0 7px 0 #695338,0 11px 20px #151e1880,inset 0 0 13px #745a3660}
+.rh-latch-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #82764e;color:#3b3928;text-align:center;padding-bottom:9px}
+.rh-latch-head>div>span,.rh-legs,.rh-service>strong,.rh-maker>span,.rh-maker>small,.rh-rack-title,.rh-tags,.rh-wheel,.rh-output,.rh-pocket>span,.rh-tape>small,.rh-tape>span{font-family:'IBM Plex Mono','Courier New',monospace}
+.rh-latch-head>div>span{font-size:9px;font-weight:bold;letter-spacing:.15em}
+.fp-window .rh-latch h3{color:#383b2c!important;font:700 clamp(22px,4vw,30px)/1 Georgia,serif!important;margin:1px 0!important;letter-spacing:-.025em!important}
+.rh-screw{position:relative;display:block;flex:none;width:14px;height:14px;border:1px solid #443f2d;border-radius:100%;background:radial-gradient(at 30% 20%,#ddcc98,#998a64 55%,#564e38);box-shadow:0 1px 1px #f7e7b29c,0 -1px 2px #544f39}
+.rh-screw::after{content:'';position:absolute;left:15%;right:15%;top:40%;height:2px;background:#494532;box-shadow:0 1px #e3d5a2;transform:rotate(-27deg)}
+.rh-latch-tray{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:center;gap:10px;margin:12px 0 4px}
+.rh-route-plate{border:1px solid #9c8558;background:linear-gradient(150deg,#d3c799,#d6c392 54%,#c6b685);padding:7px 10px 10px;border-radius:3px;box-shadow:inset 1px 1px #f2dfab,inset -1px -1px #b1a073}
+.rh-map{display:block;width:100%;height:auto}
+.rh-contours{fill:none;stroke:#807c50;stroke-width:1;opacity:.55}
+.rh-route{fill:none;stroke:#764d28;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.rh-map-icons{fill:#c9b780;stroke:#3d4835;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.rh-map-labels text,.rh-map-north text{fill:#2f3b2c;font:700 12px 'IBM Plex Mono','Courier New',monospace;letter-spacing:.06em}
+.rh-map-north path{fill:none;stroke:#364737;stroke-width:2.1}.rh-map-north text{font-size:18px}
+.fp-window .rh-route-plate p{font:italic 13px/1.33 Georgia,serif!important;color:#3e422f;border-top:1px solid #a89970;padding-top:6px}
+.rh-legs{list-style:none;padding:0;margin:8px 0 0!important;display:grid;gap:3px;font-size:11px;font-weight:700}
+.rh-legs li{display:grid;grid-template-columns:14px 1fr auto;gap:4px;align-items:center;opacity:.7}
+.rh-legs li.current,.rh-legs li.pinned{opacity:1}.rh-legs span{font-size:10px;border:1px solid #7a7753;text-align:center}.rh-legs b{padding-inline:6px;background:#504a36;color:#fff0c3}
+.rh-dial-plate{display:grid;justify-items:center;align-content:center;gap:7px}
+.rh-compass{position:relative;width:min(100%,193px);aspect-ratio:1;border-radius:50%;touch-action:none;cursor:grab;border:5px ridge #b8a270;background:radial-gradient(circle at 35% 27%,#f2efcc,#d8cd9e 62%,#ac9b67 80%);box-shadow:inset 0 0 0 2px #786e50,inset 0 0 11px #6b674680,1px 3px 6px #51492e77}
+.rh-compass:active{cursor:grabbing}.rh-compass-lines{position:absolute;inset:7%;border-radius:50%;background:repeating-conic-gradient(from -.6deg,#5e6044 0deg 1.2deg,transparent 1.2deg 7.5deg);mask-image:radial-gradient(circle,transparent 62%,#000 63%);pointer-events:none}
+.rh-needle{position:absolute;top:23%;bottom:23%;left:45.5%;width:9%;background:linear-gradient(90deg,#803e29 0 50%,#bb6841 50%) top / 100% 50% no-repeat,linear-gradient(90deg,#8a876c 0 50%,#60624c 50%) bottom / 100% 50% no-repeat;clip-path:polygon(50% 0,100% 52%,50% 100%,0 48%);transform:rotate(var(--pointer));pointer-events:none}
+.rh-pivot{position:absolute;inset:46%;border-radius:50%;background:radial-gradient(at 30% 20%,#fff1c4,#9d8855 70%);border:1px solid #726241;pointer-events:none}
+.fp-window .rh-compass .rh-bearing{position:absolute;display:grid;place-items:center;min-height:0;aspect-ratio:1;width:22%;padding:0;border:1px solid transparent;border-radius:50%;box-shadow:none;background:transparent;color:#3d4332;font:700 clamp(14px,3vw,18px)/1 Georgia,serif}
+.fp-window .rh-compass .rh-bearing[aria-pressed=true]{background:#f1dea0;color:#632d22;border-color:#8a7951}.fp-window .rh-compass .rh-bearing:hover{background:#e8d9ab}
+.rh-bearing-0{top:1%;left:39%}.rh-bearing-1{top:39%;right:1%}.rh-bearing-2{bottom:1%;left:39%}.rh-bearing-3{top:39%;left:1%}
+.fp-window .rh-dial-plate .rh-pin{min-height:33px;padding:5px 11px;color:#eee6c9;font:700 12px/1 'IBM Plex Mono',monospace;background:linear-gradient(#6b6852,#494c3b);border:2px outset #a69c75;border-radius:4px;box-shadow:0 2px 1px #625538}
+.fp-window .rh-dial-plate .rh-pin:hover{background:#61674e}.fp-window .rh-dial-plate .rh-pin:active{background:#4c503f;border-style:inset}
+.fp-window .rh-latch .rh-latch-response{margin:8px 0 0;min-height:19px;color:#363f2c;font:italic 13px/1.35 Georgia,serif}
+.fp-window .rh-latch .fp-hints{padding:3px 0 0;border-color:#a29166;margin-top:2px}.fp-window .rh-latch .fp-link{min-height:26px}
+.fp-window[data-view=post] .fp-post-open{padding:25px;background:#e5d5a8;box-shadow:0 3px 0 #84734f}
+
+/* The articulated field box has a lid, a real hinge, and a recessed chassis. */
+dialog.fp-window[open][data-view=relay]{width:min(790px,calc(100vw - 16px));padding:0 3px 5px;border:0;border-radius:0;background:transparent;box-shadow:none;overflow-y:auto;user-select:none;-webkit-user-select:none;cursor:default;color:#ecedd7}
+dialog.fp-window[open][data-view=relay]::backdrop{background:radial-gradient(ellipse at 48% 50%,#2539274d,#18261fe0)}
+.fp-window[open][data-view=relay] .fp-caption{height:1px;min-height:0;width:1px;position:absolute;overflow:hidden;clip-path:inset(50%);padding:0}.fp-window[open][data-view=relay] .fp-caption .fp-x{display:none}
+.fp-window[open][data-view=relay] .fp-paper{padding:0;background:none;border:0;overflow:visible}
+.fp-window[open][data-view=relay] .fp-footer{width:max-content;max-width:100%;margin:7px auto 0;padding:3px 5px;gap:7px;color:#eee9cc;background:#263226ba;border-radius:3px}
+.fp-window[open][data-view=relay] .fp-footer .fp-count{color:#fff4cf}.fp-window[open][data-view=relay] .fp-footer .fp-button{color:#fcf5d5;background:#39453c;border:1px solid #c6c4aa}
+.rh-enclosure{display:grid;grid-template-columns:minmax(0,.62fr) 16px minmax(0,1fr);align-items:stretch;position:relative;filter:drop-shadow(4px 11px 7px #111b16a0);padding:5px 2px 9px}
+.rh-case-lid,.rh-case-body{position:relative;isolation:isolate;border:6px ridge #63715c;border-radius:18px 17px 14px 16px;background-color:#5b6b54;background-image:url('field-enamel.webp'),linear-gradient(125deg,#6d7759,#4b5947);background-blend-mode:soft-light,normal;box-shadow:inset 0 0 0 4px #303d31,inset 0 0 0 6px #89917a,0 4px 0 #333c30}
+.rh-case-lid{align-self:center;padding:23px 15px 19px;transform:perspective(900px) rotateY(7deg);transform-origin:right center}
+.rh-case-body{padding:17px 16px 15px}
+.rh-bolts{position:absolute;inset:0;pointer-events:none}.rh-bolts .rh-screw{position:absolute;width:11px;height:11px}
+.rh-bolts .rh-screw:nth-child(1){left:4px;top:4px}.rh-bolts .rh-screw:nth-child(2){right:4px;top:4px;transform:rotate(53deg)}.rh-bolts .rh-screw:nth-child(3){left:4px;bottom:4px;transform:rotate(26deg)}.rh-bolts .rh-screw:nth-child(4){right:4px;bottom:4px;transform:rotate(83deg)}
+.rh-hinge{position:relative;display:flex;align-self:stretch;align-items:center;justify-content:space-around;flex-direction:column;margin:30% -4px;z-index:2;pointer-events:none}
+.rh-hinge i{height:23%;width:100%;border-block:2px solid #333c31;border-radius:4px;background:linear-gradient(90deg,#30382b,#90937a 23%,#475347 46%,#a5a38b 53%,#454e3f 83%,#2d342b);box-shadow:0 2px 1px #252d25}
+.rh-maker{border:2px solid #a19e78;background:#304638;border-radius:4px;padding:9px 7px;text-align:center;box-shadow:0 0 0 2px #3c483a,inset 0 0 0 1px #6f8067,1px 3px 2px #2a332c}
+.rh-maker>span,.rh-maker>small{display:block;color:#dedcbb;font-size:9px;letter-spacing:.08em;font-weight:700}
+.fp-window .rh-maker h3{margin:6px 0!important;font:800 clamp(21px,3.2vw,36px)/.95 Archivo,Arial,sans-serif!important;letter-spacing:-.055em!important;color:#e2dfc1!important;text-transform:uppercase}
+.rh-service,.rh-pocket{position:relative;color:#3d4737;background:linear-gradient(120deg,#c4ba92,#e4dbad 70%,#ccbd90);box-shadow:1px 2px 2px #2c382eab;transform:rotate(-1.2deg);margin:17px 4px 0;padding:8px}
+.rh-service::before{content:'';width:38%;height:8px;position:absolute;top:-4px;left:30%;background:#b4afa0b0;border-inline:2px dotted #959182}
+.rh-service>strong,.rh-pocket>span{display:block;font-size:9px;line-height:1.2;text-transform:uppercase;letter-spacing:.06em}
+.fp-window .rh-case-lid .rh-service p:not(.fp-label){font:italic 15px/1.3 Georgia,serif;margin:6px 0 0;color:#354535}
+.rh-pocket{transform:rotate(.5deg);margin-top:14px;padding:7px 6px;background:linear-gradient(110deg,#d9d4a8,#cdc69d)}
+.fp-window .rh-pocket .sv-log{margin:3px 0 0;padding:3px 0 1px;border:0;background:none}.rh-pocket .sv-log>div{padding:1px 3px}.rh-pocket .sv-log span{font:11px/1.18 Arial,sans-serif}
+.rh-vents{margin:17px 20% 0;height:14px;background:repeating-linear-gradient(0deg,transparent 0 1px,#303d31 1px 3px,#89927b 3px 4px,transparent 4px 6px);border-radius:5px}
+.rh-tray{padding:10px 9px 8px;background:linear-gradient(125deg,#2b332e,#40483a 60%,#262e27);border:3px inset #77806c;border-radius:9px;box-shadow:inset 0 3px 6px #12201980;color:#dedfc8}
+.rh-rack-title{display:flex;align-items:center;justify-content:space-between;padding:1px 1px 9px;font-size:11px;letter-spacing:.055em}
+.rh-lamp{display:inline-flex;align-items:center;gap:5px;letter-spacing:.025em;font-size:9px}
+.rh-lamp i{position:relative;width:13px;height:13px;border:2px solid #1d211b;box-shadow:0 1px 0 #90917c,inset 1px 1px 2px #eee1a1;border-radius:50%;background:radial-gradient(at 36% 28%,#cfa357,#775b33)}
+.rh-online .rh-lamp i{background:radial-gradient(at 34% 28%,#ecffc1,#9cda66 55%,#58804b);box-shadow:0 0 5px #a5de76}.rh-fault .rh-lamp i{background:radial-gradient(at 34% 28%,#ffc2a4,#d26140 65%,#933b2f)}
+.rh-terminals,.rh-dials{margin-inline:3px}
+.rh-tags{display:grid;grid-template-columns:repeat(3,1fr);justify-items:center;gap:0}
+.rh-tags b{display:block;width:max-content;color:#453e30;background:#d9caaa;border:1px solid #8e8269;border-radius:2px;padding:1px 7px;font-size:10px;line-height:1.5;letter-spacing:.06em}
+.rh-wiring{display:block;width:100%;height:clamp(68px,9vw,91px);margin-top:1px;overflow:visible}
+.rh-dials{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));justify-items:stretch;padding:5px 2px 4px;background:linear-gradient(90deg,#545e4d,#68705d 43%,#4b584a);border:2px inset #828a71;border-radius:5px}
+.fp-window .rh-dials .rh-wheel{display:flex;flex-direction:column;min-width:0;gap:3px;align-items:center;padding:2px 0 3px;border:0;background:none!important;box-shadow:none!important;color:#f4eccf}
+.fp-window .rh-dials .rh-wheel small{font:600 9px/1.1 'IBM Plex Mono','Courier New',monospace;letter-spacing:.1em}.fp-window .rh-dials .rh-wheel:disabled,.fp-window .rh-output .rh-lever:disabled{opacity:1;cursor:default}
+.rh-knob{display:block;position:relative;width:clamp(37px,6.2vw,54px);height:auto;aspect-ratio:1;border-radius:50%;border:2px solid #171f19;background:radial-gradient(circle at 36% 30%,#73786a,#3b433a 59%,transparent 62%),repeating-conic-gradient(#787d6e 0deg 7deg,#323a31 9deg 15deg);box-shadow:1px 3px 2px #1a211a,inset 0 0 0 1px #737b6c}
+.rh-knob::after{content:'';position:absolute;width:8%;height:22%;left:46%;top:8%;transform-origin:50% 191%;transform:rotate(var(--dial));border-radius:2px;background:#ece3bd;box-shadow:0 0 0 1px #3a3a31}
+.rh-wheel strong{min-width:24px;border:1px inset #8e937c;background:#232c23;color:#e8deb2;font:700 16px/1.1 'IBM Plex Mono','Courier New',monospace;text-align:center}
+.rh-output{display:grid;grid-template-columns:minmax(74px,.37fr) minmax(0,1fr);gap:10px;align-items:start;margin-top:12px}
+.fp-window .rh-output .rh-lever{display:flex;flex-direction:column;gap:5px;align-items:center;min-height:55px;padding:5px 3px;border:2px outset #8e8c76;border-radius:5px;background:linear-gradient(120deg,#555e4e,#3b473d)!important;color:#eee5c8;font:700 9px/1.25 'IBM Plex Mono','Courier New',monospace;text-transform:uppercase;letter-spacing:.05em}
+.rh-switch-handle{display:block;width:28px;height:20px;border-radius:4px;border:2px solid #2b3026;box-shadow:0 0 0 1px #898b73;background:linear-gradient(#9b6949 0 14%,#9d5638 15% 67%,#ca8262 70%,#663b2e 80% 100%);transform:perspective(40px) rotateX(-14deg)}
+.rh-online .rh-switch-handle{transform:perspective(40px) rotateX(18deg);background:linear-gradient(#74432e,#b56848 35%,#a45c3f 86%,#6b4937)}
+.rh-printbox{text-align:center;padding:1px 0}
+.rh-printbox>b{font-size:8px;letter-spacing:.12em;color:#c7c9af}
+.rh-printslot{display:block;margin-top:4px;height:8px;border:2px inset #79816c;border-radius:4px;background:#171f1a}
+.rh-tape{position:relative;width:94%;margin:-2px auto 1px;text-align:left;padding:8px 10px 9px;border-inline:3px dotted #9d9d7b;background:linear-gradient(#aba787,#e2dcc0 9%,#f1e9c8 90%,#d8d2b1);color:#314035;box-shadow:1px 3px 3px #111a12a0;transform-origin:top;animation:rh-feed .65s ease-out both}
+.rh-tape small,.rh-tape b,.rh-tape span{display:block}.rh-tape small{font-size:8px;letter-spacing:.04em}.rh-tape b{font-size:12px;line-height:1.15;margin:6px 0;letter-spacing:.035em}
+.fp-window .rh-tape p{font:13px/1.4 'Courier New',monospace!important;color:#314035}.rh-tape span{margin-top:5px;font-size:10px}
+@keyframes rh-feed{from{clip-path:inset(0 0 97% 0)}to{clip-path:inset(0 0 0 0)}}
+.fp-window[data-view=relay] .rh-feedback{margin:8px 0 0;color:#f2c493;font:13px/1.35 'Courier New',monospace}
+.fp-window[data-view=relay] .rh-tray .fp-hints{border-color:#77826d;margin-top:6px;padding:3px 0 0}
+.fp-window[data-view=relay] .rh-tray .fp-hints .fp-link{color:#e9e9cf;background:none;min-height:24px}.fp-window[data-view=relay] .rh-tray .fp-hints .fp-hint{color:#eee9c9}
+@media(max-width:620px){
+  .rh-enclosure{grid-template-columns:minmax(0,1fr);max-width:410px;margin:auto;gap:0;padding-bottom:4px}
+  .rh-case-lid{transform:none;display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.2fr);gap:4px 9px;padding:10px 12px 9px;margin:0 9px -2px;border-radius:11px 11px 5px 5px;border-width:4px}
+  .rh-case-lid .rh-maker{align-self:center;padding:6px 3px}.rh-maker>span,.rh-maker>small{font-size:7px}.fp-window .rh-maker h3{font-size:19px!important;margin:3px 0!important}
+  .rh-service{margin:0;padding:6px;align-self:center}.rh-service>strong{font-size:7px}.fp-window .rh-case-lid .rh-service p:not(.fp-label){font-size:13px}
+  .rh-pocket{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:3px;margin:0;padding:4px 6px}.rh-pocket .sv-log{flex:1}.rh-pocket>span{max-width:46px;font-size:7px}
+  .rh-case-lid .rh-vents,.rh-hinge{display:none}.rh-case-body{padding:12px 11px;border-radius:12px;border-width:5px}.rh-tray{padding:7px}.rh-dials{padding-block:3px}.rh-output{margin-top:7px}
+}
+@media(max-width:430px){
+  .rh-latch{padding:9px 7px 7px}.rh-latch-tray{grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:6px;margin-top:7px}.rh-route-plate{padding:3px 5px 5px}
+  .fp-window .rh-route-plate p{font-size:12px!important}.rh-legs{font-size:10px}.fp-window .rh-dial-plate .rh-pin{font:700 10px/1.1 monospace}
+  .rh-map-labels text{font-size:15px}.rh-map-north text{font-size:19px}.rh-latch-head>div>span{font-size:8px}
+}
+@media(max-height:550px) and (min-width:621px){.rh-case-lid{padding-block:13px}.rh-case-body{padding-block:10px}.rh-wiring{height:57px}.rh-output{margin-top:6px}.rh-knob{width:34px}.rh-tray{padding-block:5px}}
+@media(prefers-reduced-motion:reduce){.rh-tape{animation:none}}

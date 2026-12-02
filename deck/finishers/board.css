@@ -1,0 +1,31 @@
+@font-face{font-family:FieldType;src:url(../assets/fonts/vt323.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box}
+html{min-height:100%;background:#167577}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;align-items:center;justify-items:center;padding:clamp(12px,4vw,44px);font:16px/1.4 Arial,sans-serif;color:#1b2525}
+main{width:min(100%,790px);border:2px solid;border-color:#fff #253a36 #253a36 #fff;background:#d5d6cb;padding:3px;box-shadow:6px 7px 0 #124a48}
+.caption{display:flex;align-items:center;gap:8px;padding:3px 8px;background:#132c75;color:#fff;font:22px/1 FieldType,"Courier New",monospace}
+.terminal{width:17px;height:13px;border:2px solid #b4c8b7;background:#153f3c;position:relative}
+.terminal:after{content:"";position:absolute;left:2px;bottom:2px;width:5px;border-top:2px solid #f7e8a9}
+.panel{padding:clamp(12px,3vw,26px)}
+header{padding-bottom:18px}
+header p,footer{font:17px/1.15 FieldType,"Courier New",monospace}
+header p{color:#36564e;text-transform:uppercase;margin:0 0 6px;letter-spacing:.06em}
+h1{font:normal clamp(37px,7vw,60px)/1 Georgia,serif;letter-spacing:-.045em;margin:0 0 8px;color:#243f36}
+.sheet{overflow-x:auto;max-height:56vh;min-height:160px;background:#fbf9e9;border:2px solid;border-color:#5e6f65 #fff #fff #5e6f65}
+table{width:100%;border-collapse:collapse;font-size:14px;text-align:left;table-layout:fixed}
+th{position:sticky;top:0;background:#e3e5d8;color:#344538;border-bottom:1px solid #9aab9b;font-weight:600}
+th,td{padding:9px 11px;vertical-align:top;overflow-wrap:anywhere}
+th:first-child{width:64px}th:nth-child(2){width:27%}
+td{border-bottom:1px solid #dde0c9}
+td:first-child{font:18px/1.05 FieldType,"Courier New",monospace;color:#547063}
+td:nth-child(2){font-weight:bold}
+#placeholder{padding:10px 11px;color:#5a6656}
+nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap}
+nav div{display:flex;gap:6px}
+a,button{font:17px/1.2 FieldType,"Courier New",monospace;color:#142d2a}
+button{border:2px solid;border-color:white #53665a #53665a white;background:#dedfd3;padding:5px 12px;cursor:pointer}
+button:active{border-color:#53665a white white #53665a}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px dashed #132c75;outline-offset:2px}
+footer{display:flex;justify-content:space-between;padding:3px 8px;border:1px inset #f0f0e2;color:#37574a}
+[hidden]{display:none!important}
+@media(max-width:500px){body{align-items:start;padding-top:28px}th,td{padding:8px 6px}th:first-child{width:42px}th:nth-child(2){width:27%}}

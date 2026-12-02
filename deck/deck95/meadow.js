@@ -584,13 +584,15 @@
     resetMotion(s);s.arrival=null;s.mapOpen=true;s.el.classList.add('map-open');
     s.map.hidden=false;s.el.querySelector('.meadow-fieldbar').inert=true;
     s.viewport.inert=true;
-    const buttons=s.map.querySelectorAll('[data-travel]');
+    const buttons=s.map.querySelectorAll('[data-map-sign]');
     buttons.forEach(b=>{
-      const i=Number(b.dataset.travel);b.classList.toggle('here',i===s.current);
+      const i=Number(b.dataset.mapSign);b.classList.toggle('here',i===s.current);
       b.classList.toggle('visited',collected.has(i));
       if(i===s.current)b.setAttribute('aria-current','location');else b.removeAttribute('aria-current');
     });
     const count=s.map.querySelector('[data-map-count]');count.textContent=collected.size+' / 13 opened';
+    s.map.querySelectorAll('.marked').forEach(b=>b.classList.remove('marked'));
+    s.map.querySelector('[data-map-direction]').textContent=s.ctx?'Select a sign for its walking direction.':'Select a sign to read its slide.';
     chart(s);s.map.querySelector('[data-map-close]').focus({preventScroll:true});
   }
   function hideMap(s){
@@ -601,10 +603,10 @@
   function mapMarkup(){
     const pins=positions.map(([x,z],i)=>{
       const [u,v]=mapPoint(x,z);
-      return '<button class="meadow-pin" data-travel="'+i+'" style="left:'+u*100+'%;top:'+v*100+'%" aria-label="Go to '+labels[i]+'">'+number(i)+'</button>';
+      return '<button class="meadow-pin" data-map-sign="'+i+'" style="left:'+u*100+'%;top:'+v*100+'%" aria-label="Show bearing to '+labels[i]+'">'+number(i)+'</button>';
     }).join('');
-    const list=labels.map((name,i)=>'<button class="map-row" data-travel="'+i+'"><small>'+number(i)+'</small><span>'+name+'</span><b aria-hidden="true">↗</b></button>').join('');
-    return '<section class="meadow-atlas" role="dialog" aria-modal="true" aria-labelledby="map-title" hidden><div class="atlas-window"><div class="atlas-caption"><span>Bliss Hill / Map.hlp</span><button data-map-close aria-label="Close sign map">×</button></div><div class="atlas-page"><header><div><small>ANTISOCIAL FRIENDS CLUB</small><h2 id="map-title">Sign map</h2></div><div class="atlas-tools"><span data-map-count></span><button type="button" data-journal>Field notes ↗</button></div></header><div class="atlas-spread"><div class="atlas-paper"><canvas class="meadow-contours" width="390" height="590" aria-hidden="true"></canvas>'+pins+'<span class="map-north">↑ N</span></div><div class="atlas-directory">'+list+'</div></div><p><i></i> Your position <span>Choose a sign to stand in front of it.</span></p></div></div></section>';
+    const list=labels.map((name,i)=>'<button class="map-row" data-map-sign="'+i+'"><small>'+number(i)+'</small><span>'+name+'</span><b aria-hidden="true">↗</b></button>').join('');
+    return '<section class="meadow-atlas" role="dialog" aria-modal="true" aria-labelledby="map-title" hidden><div class="atlas-window"><div class="atlas-caption"><span>Bliss Hill / Map.hlp</span><button data-map-close aria-label="Close sign map">×</button></div><div class="atlas-page"><header><div><small>ANTISOCIAL FRIENDS CLUB</small><h2 id="map-title">Sign map</h2></div><div class="atlas-tools"><span data-map-count></span><button type="button" data-journal>Field notes</button></div></header><div class="atlas-spread"><div class="atlas-paper"><canvas class="meadow-contours" width="390" height="590" aria-hidden="true"></canvas>'+pins+'<span class="map-north">↑ N</span></div><div class="atlas-directory">'+list+'</div></div><p><i></i> Your position <span data-map-direction aria-live="polite">Select a sign for its walking direction.</span></p></div></div></section>';
   }
   const preferenceMemory=new Map();
   function preference(key,fallback){
@@ -641,9 +643,17 @@
     updateDragControl(s);
     s.controls.showModal();s.controls.querySelector('[data-controls-close]').focus({preventScroll:true});
   }
+  // These three roadside prints are visible from the survey telescope at sign 06.
+  const adLocations=[[-15.75,4.91],[-30.90,31.93],[-18.58,65.53]];
   function createProps(s,layer){
-    return (window.ASFCFieldPuzzle?.objects||[]).map(data=>{
-      const el=document.createElement('div');el.className='meadow-world-object';el.dataset.worldObject=data.id;
+    const game=window.ASFCFieldPuzzle;
+    if(!game)return [];
+    const boards=adLocations.map(([x,z],i)=>({
+      id:'ad-'+(i+1),x,z,width:8.7,height:5.2,scenery:true,
+      markup:'<div class="meadow-road-ad"><img alt="" draggable="false" src="'+new URL('odd-boards/'+number(i)+'.webp',assets).href+'"><b aria-hidden="true">'+String(i+1)+'</b></div>'
+    }));
+    return [...game.objects,...boards].map(data=>{
+      const el=document.createElement('div');el.className='meadow-world-object';if(data.scenery)el.dataset.roadAd=data.id;else el.dataset.worldObject=data.id;
       el.innerHTML=data.markup;el.hidden=true;
       // A common 160px drawing width keeps the prop artwork steady at every zoom.
       el.style.width='160px';el.style.height=(160*data.height/data.width)+'px';
@@ -674,7 +684,8 @@
       prop.el.style.transform='translate3d('+(x*sx).toFixed(2)+'px,'+(y*sy).toFixed(2)+'px,0) scale('+((width*sx)/160).toFixed(5)+','+((width*sy)/160).toFixed(5)+')';
       prop.el.style.zIndex=String(1000-Math.round(d*3));
       prop.el.style.clipPath=reveal<prop.height-.01?'inset(0 0 '+((1-reveal/prop.height)*100).toFixed(1)+'% 0)':'none';
-      const off=Math.abs(side/d),inReach=dist<8.4&&off<.65,aimed=dist<17&&off<.14;
+      if(prop.scenery)continue;
+      const off=Math.abs(side/d),inReach=dist<7.5&&off<.65,aimed=dist<interactionRange(prop.id)&&off<.14;
       if(inReach||aimed){
         const cost=off*13+dist*.36;
         if(cost<best){best=cost;match=prop;}
@@ -687,20 +698,17 @@
     }
   }
   function drawMeadow(s){render(s);drawProps(s);}
-  function locateProp(s,id){
-    const prop=s.props.find(item=>item.id===id);
-    if(!prop)return;
-    if(!s.ctx){openField(s,id);return;}
-    resetMotion(s);s.arrival=null;
-    // Stand on the downhill side so the object is visible above its own footing.
-    const angle=id==='desk'?Math.PI*.78:0;
-    const range=id==='desk'?6.7:4.8;
-    s.player.x=clamp(prop.x-Math.sin(angle)*range,bounds.west,bounds.east);
-    s.player.z=clamp(prop.z-Math.cos(angle)*range,bounds.south,bounds.north);
-    const dist=Math.hypot(prop.x-s.player.x,prop.z-s.player.z);
-    s.player.yaw=Math.atan2(prop.x-s.player.x,prop.z-s.player.z);
-    s.player.pitch=clamp((prop.base+prop.height*.57-elevation(s.player.x,s.player.z)-2.12)/Math.max(1,dist)+.035,-.44,.5);
-    s.dirty=true;drawMeadow(s);s.viewport.focus({preventScroll:true});
+  function interactionRange(id){return id==='post'||id==='note'?17.5:8.5;}
+  function inspectProp(s,id){
+    const prop=s.props.find(item=>item.id===id&&!item.scenery);
+    if(!prop || (prop.available&&!prop.available()))return;
+    if(Math.hypot(s.player.x-prop.x,s.player.z-prop.z)>interactionRange(id)){
+      const status=s.el.querySelector('[data-walk-status]');
+      status.hidden=false;status.textContent='Walk closer to inspect the '+prop.name.toLowerCase()+'.';
+      clearTimeout(s.noticeTimer);s.noticeTimer=setTimeout(()=>{status.hidden=true;},2400);
+      return;
+    }
+    openField(s,id);
   }
   async function openField(s,id){
     const game=window.ASFCFieldPuzzle||await fieldInstruments;
@@ -708,13 +716,25 @@
     if(s.mapOpen)hideMap(s);
     resetMotion(s);s.arrival=null;s.fieldOpen=true;
     const options={
-      parent:s.el,
+      parent:s.el,textOnly:!s.ctx,
+      onRestart:()=>{
+        if(live!==s||!s.ctx)return;
+        resetMotion(s);faceSign(s,0,false);drawMeadow(s);
+      },
+      onLookAtNote:()=>{
+        const note=s.props.find(p=>p.id==='note');
+        if(!note||live!==s||!s.ctx)return;
+        const dx=note.x-s.player.x,dz=note.z-s.player.z,range=Math.hypot(dx,dz);
+        if(range>interactionRange('note'))return;
+        s.player.yaw=Math.atan2(dx,dz);
+        s.player.pitch=clamp((note.base+note.height*.5-elevation(s.player.x,s.player.z)-2.12)/Math.max(1,range),-.46,.57);
+        s.dirty=true;drawMeadow(s);
+      },
       sound:kind=>{if(s.sound)window.ASFCSoundscape?.fieldCue(kind);},
       onClose:()=>{
         s.fieldOpen=false;s.dirty=true;
         if(live===s&&!s.controls.open&&!s.mapOpen)s.viewport.focus({preventScroll:true});
-      },
-      onLocate:target=>{if(live===s)locateProp(s,target);}
+      }
     };
     if(id==='journal')game.journal(options);else game.open(id,options);
   }
@@ -763,10 +783,14 @@
       else if(e.target.closest('[data-controls]'))openControls(s);
       else if(e.target.closest('[data-field-interact]')&&s.focusProp)openField(s,s.focusProp.id);
       else if(e.target.closest('[data-journal]'))openField(s,'journal');
-      else if(e.target.closest('[data-travel]')){
-        const i=Number(e.target.closest('[data-travel]').dataset.travel);
+      else if(e.target.closest('[data-map-sign]')){
+        const i=Number(e.target.closest('[data-map-sign]').dataset.mapSign);
         if(!s.ctx){openSlide(s,i);return;}
-        hideMap(s);faceSign(s,i);drawMeadow(s);
+        const [x,z]=positions[i],dx=x-s.player.x,dz=z-s.player.z;
+        const distance=Math.round(Math.hypot(dx,dz));
+        const direction=['north','northeast','east','southeast','south','southwest','west','northwest'][mod(Math.round(Math.atan2(dx,dz)/(Math.PI/4)),8)];
+        s.map.querySelectorAll('[data-map-sign]').forEach(b=>b.classList.toggle('marked',Number(b.dataset.mapSign)===i));
+        s.map.querySelector('[data-map-direction]').textContent=distance<3?'You are at sign '+number(i)+'.':'Sign '+number(i)+' is '+distance+' m '+direction+' of you.';
       }
     });
     const movement=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
@@ -814,7 +838,7 @@
       if(!s.drag||e.pointerId!==s.drag.id)return;
       const drag=s.drag;s.drag=null;
       if(drag.travel>=7)return;
-      if(drag.object)openField(s,drag.object);
+      if(drag.object)inspectProp(s,drag.object);
       else if(drag.sign!==undefined)openSlide(s,Number(drag.sign));
     });
     on(viewport,'pointercancel',()=>{s.drag=null;});
@@ -867,7 +891,7 @@
     if(live)return;
     const el=document.createElement('dialog');
     el.className='meadow';el.setAttribute('aria-label','Bliss Hill, walkable agency deck');
-    el.innerHTML='<div class="meadow-viewport" tabindex="0" aria-label="Walk with W A S D or the arrow keys. Drag to look. Press E to inspect, M for the sign map, J for field notes, or H for controls."><canvas class="meadow-ground" aria-hidden="true"></canvas><div class="meadow-signs" aria-hidden="true"></div></div><button class="meadow-inspect" data-field-interact hidden><kbd>E</kbd><span>Inspect</span></button><div class="meadow-location"><span>Antisocial Friends Club</span><strong>Bliss Hill</strong></div><div class="meadow-bearing" aria-hidden="true"><i>↑</i><b>N</b></div><div class="meadow-pad" aria-hidden="true"><i class="meadow-knob"></i></div><footer class="meadow-fieldbar"><button class="meadow-read" data-open-slide><i class="meadow-window-icon" aria-hidden="true"></i><span data-open-label></span></button><span class="meadow-current" data-current></span><span class="meadow-help"><span>WASD to walk · Drag to look · Click to inspect</span><em>Thumbpad to walk · Drag to look · Tap to inspect</em></span><button class="meadow-map-toggle" data-map><i aria-hidden="true">▦</i> Sign map</button><button class="meadow-controls-toggle" type="button" data-controls>Controls</button><button class="meadow-audio" data-sound aria-pressed="false" aria-label="Enable hill sound"><i aria-hidden="true">♪</i><span>Sound off</span></button></footer>'+mapMarkup()+controlsMarkup();
+    el.innerHTML='<div class="meadow-viewport" tabindex="0" aria-label="Walk with W A S D or the arrow keys. Drag to look. Press E to inspect, M for the sign map, J for field notes, or H for controls."><canvas class="meadow-ground" aria-hidden="true"></canvas><div class="meadow-signs" aria-hidden="true"></div></div><span class="meadow-walk-status" data-walk-status role="status" hidden></span><button class="meadow-inspect" data-field-interact hidden><kbd>E</kbd><span>Inspect</span></button><div class="meadow-location"><span>Antisocial Friends Club</span><strong>Bliss Hill</strong></div><div class="meadow-bearing" aria-hidden="true"><i>↑</i><b>N</b></div><div class="meadow-pad" aria-hidden="true"><i class="meadow-knob"></i></div><footer class="meadow-fieldbar"><button class="meadow-read" data-open-slide><i class="meadow-window-icon" aria-hidden="true"></i><span data-open-label></span></button><span class="meadow-current" data-current></span><span class="meadow-help"><span>WASD to walk · Drag to look · Click to inspect</span><em>Thumbpad to walk · Drag to look · Tap to inspect</em></span><button class="meadow-map-toggle" data-map><i aria-hidden="true">▦</i> Sign map</button><button class="meadow-controls-toggle" type="button" data-controls>Controls</button><button class="meadow-audio" data-sound aria-pressed="false" aria-label="Enable hill sound"><i aria-hidden="true">♪</i><span>Sound off</span></button></footer>'+mapMarkup()+controlsMarkup();
     document.body.append(el);el.showModal();
     const viewport=el.querySelector('.meadow-viewport'),canvas=el.querySelector('.meadow-ground');
     const s=live={el,viewport,canvas,scenes,onReturn,ctx:null,still:matchMedia('(prefers-reduced-motion: reduce)').matches||document.body.classList.contains('motion-off'),cssW:viewport.clientWidth,cssH:viewport.clientHeight,
@@ -891,7 +915,7 @@
     if(live!==s)return;live=null;
     if(s.fieldOpen)window.ASFCFieldPuzzle?.close();
     s.soundGeneration++;if(s.sound||s.soundPending)window.ASFCSoundscape?.stop();
-    cancelAnimationFrame(s.raf);s.abort.abort();s.el.close();s.el.remove();s.onReturn(index);
+    clearTimeout(s.noticeTimer);cancelAnimationFrame(s.raf);s.abort.abort();s.el.close();s.el.remove();s.onReturn(index);
   }
   window.ASFCMeadow=Object.freeze({open,active:()=>!!live});
 })();

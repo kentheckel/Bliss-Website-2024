@@ -63,7 +63,6 @@ dialog.fp-window[data-view=desk]{
 @keyframes do-boot{from{width:10%}to{width:100%}}
 .fp-window .do-button.do-skip{min-height:25px;padding:3px 7px;font-size:11px}
 .do-desktop{display:flex;flex-direction:column;background:#337f7f;color:#151918;font:13px/1.3 Arial,sans-serif}
-.do-restored{background:#669365 url('ridge-frames.png') 100% 50%/300% 100% no-repeat}
 .do-workarea{min-height:0;position:relative;flex:1}
 .do-shortcuts{position:absolute;inset:7px auto auto 7px;display:grid;grid-auto-flow:row;align-content:start;gap:4px;max-height:100%;grid-template-rows:repeat(3,minmax(0,auto))}
 .fp-window .do-shortcut{display:flex;justify-content:flex-start;align-items:center;flex-direction:column;max-width:88px;min-height:55px;padding:4px 3px;background:transparent;border:1px solid transparent;box-shadow:none;color:white;
@@ -81,19 +80,6 @@ dialog.fp-window[data-view=desk]{
 .do-window{position:absolute;z-index:1;inset:9px 11px auto 18%;max-height:calc(100% - 18px);overflow:auto;overscroll-behavior:contain;padding:3px;background:#c3c3bd;color:#171817;border:2px solid;border-color:#f6f6ee #393a38 #393a38 #f6f6ee;box-shadow:2px 3px 0 #17313155}
 .do-titlebar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;padding:1px 2px 1px 6px;background:#153c80;color:#fff;font:700 13px/1.16 Arial,sans-serif}
 .fp-window .do-button.do-x{height:19px;min-height:19px;min-width:21px;padding:0 4px;font:bold 15px/1 Arial,sans-serif}
-.do-path{display:flex;align-items:center;gap:9px;margin:4px 2px;padding:4px 7px;border:1px inset #ccc;background:#f3f3ed;font:11px/1.2 'Courier New',monospace}
-.do-path b{font:12px Arial,sans-serif;color:#444}
-.do-files{background:#fafbf3;border:2px inset #d2d1ce;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 4px;gap:3px}
-.fp-window .do-file{display:flex;flex-direction:column;align-items:center;gap:5px;padding:5px;min-width:0;border:1px solid transparent;background:transparent;box-shadow:none;font:11px/1.2 'Courier New',monospace}
-.fp-window .do-file:hover,.fp-window .do-file:focus-visible{background:#dce6ee;border-color:#627b8d}
-.do-bitmap{width:100%;aspect-ratio:12/7;background-image:url('ridge-frames.png');background-size:300% 100%;background-repeat:no-repeat;image-rendering:pixelated}
-.do-bitmap-0{background-position:0% 50%}.do-bitmap-1{background-position:50% 50%}.do-bitmap-2{background-position:100% 50%}
-.do-file .do-bitmap{border:2px outset #ccc;max-width:107px}
-.do-statusline{padding:3px 5px;border:1px inset #ccc;margin-top:4px;font:11px/1.2 Arial,sans-serif}
-.do-window-image{width:min(330px,82%);inset:auto 8% auto auto;top:5px;max-height:calc(100% - 10px)}
-.do-imageview{padding:5px;margin:4px 0;background:#444c4f;border:2px inset #b1b2ac}
-.do-imageview .do-bitmap{max-height:min(23dvh,164px);max-width:100%;width:auto;height:auto}
-.do-frame-controls{display:flex;justify-content:space-between;gap:4px;padding:0 2px}
 .fp-window .do-default{font-weight:bold;outline:1px solid #303b38;outline-offset:-2px}
 .fp-window .fp-paper .do-response{padding:0 5px;color:#663e24;font:12px/1.3 Arial,sans-serif}
 .do-response:not(:empty){margin:5px 0}
@@ -127,17 +113,73 @@ dialog.fp-window[data-view=desk]{
 .do-separator{margin:2px 3px;border-top:1px solid #898b80;border-bottom:1px solid #eeeeea}
 @media(max-width:540px){
  .do-window{inset:5px 4px auto;max-height:calc(100% - 11px)}.do-glass{height:clamp(313px,49dvh,390px)}
- .do-window-image{width:auto}.do-machine{padding:12px 11px 8px}.do-crt-bezel{padding:7px}
- .do-window-image .do-imageview .do-bitmap{max-height:min(23dvh,143px)}
- .fp-window .do-file{font-size:10px;padding:4px 1px}.do-bios{padding:17px;gap:15px;font-size:12px}
- .do-chin{margin-top:7px;min-height:29px}.do-files{padding:6px 2px}.do-shortcuts{inset:5px auto auto 5px}
+ .do-machine{padding:12px 11px 8px}.do-crt-bezel{padding:7px}
+ .do-bios{padding:17px;gap:15px;font-size:12px}
+ .do-chin{margin-top:7px;min-height:29px}.do-shortcuts{inset:5px auto auto 5px}
 }
 @media(max-height:530px){
  .do-glass{height:max(184px,calc(100dvh - 156px))}.do-machine{padding-block:7px 4px}
  .do-chin{margin-top:4px}.do-crt-bezel{padding-block:4px}.do-bios{gap:7px;padding:11px 16px}
  .do-glass .do-shortcuts{display:flex;flex-direction:row}.do-vendor{padding-bottom:5px}
  .do-post-log{gap:0}.do-window{inset:4px 6px auto;max-height:calc(100% - 8px)}
- .do-window-image{left:auto;right:3%}.do-imageview .do-bitmap{max-height:85px}
 }
 @media(prefers-reduced-motion:reduce){.do-post-log span,.do-load-track i{animation:none}}
 .motion-off .do-post-log span,.motion-off .do-load-track i{animation:none}
+
+/* The recovered picture is the desktop's own wallpaper once the feed locks. */
+.do-restored{background:#317579 url('../assets/images/bliss-wallpaper.webp') center/cover no-repeat}
+.do-shortcuts{grid-template-rows:repeat(4,minmax(0,auto));grid-auto-flow:column}
+.do-shortcut .do-icon-board,.do-start-menu .do-icon-board{height:21px;width:24px;background:repeating-linear-gradient(#f2e9ca 0px 4px,#b1a888 4px 5px);border:2px solid #635b45;box-shadow:inset 4px 0 #927746,1px 1px #243b38}
+.do-window-photos,.do-window-board{inset:6px 6px auto 13%;max-height:calc(100% - 12px)}
+.do-splicer{padding:6px;background:#d7d7cb}
+.do-splice-cap,.do-bench-bottom,.do-splice-tools,.do-mail-actions,.fb-actions{display:flex;align-items:center;gap:5px}
+.do-splice-cap{justify-content:space-between;margin-bottom:4px;padding:3px 5px;background:#29332f;color:#eff3de;font:11px/1.25 'Courier New',monospace}
+.do-film{display:flex;position:relative;isolation:isolate;align-items:stretch;border:3px inset #b6b6a9;padding:5px 2px;background:#18231e;touch-action:pan-y}
+.fp-window .do-film .do-piece{display:flex;flex:1;min-width:0;flex-direction:column;gap:0;align-items:stretch;padding:0;margin:0;background:#202820;border:1px solid #364137;color:#e8e6c7;box-shadow:none;touch-action:pan-y;user-select:none;cursor:grab}
+.fp-window .do-film .do-piece:active{cursor:grabbing}
+.fp-window .do-film .do-piece[aria-pressed=true]{border-color:#ffe381;box-shadow:0 0 0 1px #ffe381;position:relative;z-index:1}
+.do-film-picture{display:block;aspect-ratio:8/13;width:100%;max-height:clamp(75px,23dvh,156px);background-image:url('../assets/images/bliss-wallpaper.webp');background-repeat:no-repeat;background-size:300% 100%;background-position:calc(var(--section) * 50%) center;transform:scaleX(var(--mirror));pointer-events:none}
+.do-piece span{font:700 10px/1.2 'Courier New',monospace;padding:3px 2px;background:repeating-linear-gradient(90deg,#b0aa86 0px 4px,#333d32 4px 9px) left top/100% 2px no-repeat;letter-spacing:.08em}
+.do-splice-tools{margin:5px 0;justify-content:center;flex-wrap:wrap}
+.fp-window .do-splice-tools .do-button,.fp-window .do-bench-bottom .do-button{font-size:12px;min-height:27px;padding:3px 6px}
+.fp-window .fp-paper .do-bench-help{margin:6px 0;color:#2e372d;font:12px/1.22 Arial,sans-serif}
+.do-bench-bottom{justify-content:space-between}
+.do-mail-actions{align-items:stretch;flex-wrap:wrap;margin-top:5px}
+.do-mail-actions .do-letter{margin:0}
+.do-newmail{position:absolute;bottom:7px;right:7px;z-index:2;display:flex;align-items:center;gap:8px;padding:7px 9px;background:#fff8c5;color:#1d302d;border:1px solid #685d41;box-shadow:2px 2px 0 #1a393a66;font:12px/1.2 Arial,sans-serif;animation:do-notify .25s ease-out}
+.do-newmail b,.do-newmail span{display:block}.do-newmail b{margin-bottom:3px}
+.do-transmit{position:absolute;inset:0;isolation:isolate;overflow:hidden;background:#132d32;color:#fff}
+.do-air-picture{position:absolute;inset:0;background:#368cc6 url('../assets/images/bliss-wallpaper.webp') center/cover no-repeat}
+.do-air-picture img{width:100%;height:100%;display:block;object-fit:cover;object-position:center 48%;animation:do-receive-photo 2.6s ease both}
+.do-air-caption{position:absolute;bottom:0;left:0;right:0;padding:22px 15px 12px;background:linear-gradient(0deg,#091b1cf5,#10272ac9 64%,transparent);animation:do-caption 1.45s ease-out both}
+.fp-window .fp-paper .do-air-caption small{font:700 10px/1.25 'Courier New',monospace;letter-spacing:.1em;color:#d8efbc}
+.fp-window .fp-paper .do-air-caption h3{color:#fff;font:700 23px/1.03 Arial,sans-serif;margin:3px 0 4px;letter-spacing:-.03em}
+.fp-window .fp-paper .do-air-caption p{font:13px/1.3 Arial,sans-serif;margin:0 0 7px;color:#f2f5e5;max-width:390px}
+.do-live-bug{position:absolute;z-index:2;right:9px;top:8px;display:flex;align-items:center;gap:5px;padding:4px 6px;background:#152c2bd8;color:#fff;font:700 10px/1 'Courier New',monospace}
+.do-live-bug i{width:7px;height:7px;background:#f56150;border-radius:50%}
+.do-scan-shutter{position:absolute;z-index:3;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#d5ecd6aa 0px 1px,#203d39aa 1px 4px);animation:do-tune-in .75s ease-out both}
+@keyframes do-tune-in{0%{opacity:.85;transform:scaleY(.035)}40%{opacity:.36;transform:scaleY(1)}100%{opacity:0;transform:scaleY(1)}}
+@keyframes do-receive-photo{0%,28%{opacity:0}100%{opacity:1}}
+@keyframes do-caption{0%,35%{opacity:0;transform:translateY(4px)}100%{opacity:1;transform:none}}
+@keyframes do-notify{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.fb-app{padding:6px;font:13px/1.3 Arial,sans-serif;color:#1e2a25}
+.fb-app header{display:flex;align-items:center;gap:9px;padding:7px;background:#21483e;color:#fff}
+.fb-app header i{display:grid;place-items:center;width:30px;height:32px;background:#f5eccd;color:#324437;border:1px solid #909179;font:bold 21px Georgia,serif}
+.fp-window .fb-app header h3{color:#fcf5d9;font:bold 18px/1.1 Arial,sans-serif;letter-spacing:-.03em;margin:0}
+.fp-window .fp-paper .fb-app header p{color:#e7e6d2;font:12px/1.2 Arial,sans-serif;margin:3px 0 0}
+.fb-form{display:grid;gap:4px;margin:6px 0;background:#e9e9db;padding:6px;border:1px inset #ccc}
+.fb-form label{display:grid;grid-template-columns:54px 1fr;align-items:start;gap:4px;color:#243426;font:12px/1.3 Arial,sans-serif}
+.fb-form input,.fb-form textarea{width:100%;min-width:0;max-width:100%;background:#fffef5;border:2px inset #bbb;resize:vertical;padding:4px 5px;color:#18271d;font:16px Arial,sans-serif}
+.fb-form>div,.fb-actions{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.fp-window .fp-paper .fb-form small{font:11px/1.22 Arial,sans-serif;color:#445744}
+.fb-actions{padding:4px 0}.fb-actions a{font:12px/1.3 Arial,sans-serif;color:#134185;text-decoration:underline}
+.fp-window .fp-paper .fb-app .fb-count,.fp-window .fp-paper .fb-app .fb-offline,.fp-window .fp-paper .fb-app .fb-stamped{font:12px/1.25 Arial,sans-serif;margin:4px 0;color:#3b4a3e}
+.fp-window .fp-paper .fb-app .fb-offline{color:#773a24}
+.fp-window .fp-paper .fb-app .fb-stamped{padding:5px;border:1px dashed #53715c;background:#e3e9cd}
+.fb-entries{list-style:none;margin:3px 0;padding:0;word-break:break-word;background:#fffae6;border:2px inset #bcbda7;color:#293b31}
+.fb-entries li{display:grid;grid-template-columns:3.4em 1fr;gap:5px;padding:6px;border-bottom:1px dotted #b5b69e}.fb-entries li:last-child{border-bottom:0}
+.fb-number{font:700 12px/1.3 'Courier New',monospace;color:#59664f}.fp-window .fp-paper .fb-entries p{margin:2px 0;font:13px/1.25 Arial,sans-serif;color:#293b31}
+@media(max-width:540px){.do-window-photos,.do-window-board{inset:4px 3px auto;max-height:calc(100% - 8px)}.do-film-picture{max-height:clamp(75px,20dvh,120px)}.do-bench-help{font-size:11px}.do-air-caption{padding:17px 11px 8px}}
+@media(prefers-reduced-motion:reduce){.do-air-picture img,.do-air-caption,.do-newmail{animation:none}.do-scan-shutter{display:none}}
+.motion-off .do-air-picture img,.motion-off .do-air-caption,.motion-off .do-newmail{animation:none}.motion-off .do-scan-shutter{display:none}
+.do-field-tally{margin:5px 0 8px;padding:4px 7px;background:#efe5c1;border:1px dashed #a5a187;font:12px/1.4 'Courier New',monospace}.do-field-tally summary{cursor:pointer}.do-field-tally>div{padding-top:4px}

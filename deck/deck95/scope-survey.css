@@ -1,0 +1,66 @@
+/* An optical instrument and a working paper field card. */
+dialog.fp-window[data-view=scope]:has(.sv-survey){
+  width:min(830px,calc(100vw - 24px));max-height:calc(100dvh - 16px);overflow:auto;
+  scrollbar-width:thin;background:linear-gradient(110deg,#25352e,#37463c 52%,#26362d);
+  color:#f1e9d1;border:2px solid #617060;border-radius:15px;
+  box-shadow:inset 2px 2px #97a38c,inset -4px -4px #14241e,0 16px 50px #101e1bcf;
+}
+.fp-window[data-view=scope]:has(.sv-survey) .fp-caption{position:absolute;top:8px;right:9px;z-index:3;width:auto;height:auto;background:none;padding:0}
+.fp-window[data-view=scope]:has(.sv-survey) #fp-window-title{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.fp-window[data-view=scope]:has(.sv-survey) .fp-paper{background:none;border:0;padding:10px clamp(8px,2.3vw,20px) 5px;box-shadow:none;overflow:visible}
+.fp-window[data-view=scope]:has(.sv-survey) .fp-footer{color:#e3ddc5;background:none;border:0}
+.sv-name{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding:0 32px 6px 2px}
+.sv-name>span,.sv-book-label,.sv-readout,.sv-holder,.sv-slots small{font:600 10px/1.2 'IBM Plex Mono',monospace;letter-spacing:.09em}
+.fp-window .sv-name h3{font:italic 23px/1.1 Georgia,serif;margin:0;color:#f8efd3}
+.sv-name>span{color:#d2d6bb}
+.sv-housing{background:#15231e;border:1px solid #121d18;border-bottom-color:#909c82;border-radius:20px;box-shadow:inset 0 0 0 3px #4b574a;padding:6px 6px 3px}
+.sv-lens{display:block;position:relative;height:clamp(160px,36dvh,335px);border:2px solid #17201d;border-radius:16px;overflow:hidden;background:#668b62;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;isolation:isolate}
+.sv-lens:active{cursor:grabbing}.sv-lens:focus-visible{outline:2px solid #e5c976;outline-offset:1px}
+.sv-glass,.sv-objects,.sv-vignette,.sv-crosshair{position:absolute;inset:0;pointer-events:none}
+.sv-film{position:absolute;left:0;top:0;display:flex;transform-origin:0 0;will-change:transform;pointer-events:none}
+.sv-scene{width:25%;height:100%;flex:none;background:url('../assets/images/bliss-wallpaper.webp') center/100% 100% no-repeat}
+.sv-reflect{transform:scaleX(-1)}
+.sv-sign{position:absolute;left:0;top:0;transform-origin:top left;display:block;pointer-events:none}
+.sv-sign[hidden]{display:none}
+.sv-print{position:absolute;inset:0 0 auto;aspect-ratio:1248/684;background:#897e62;box-shadow:0 0 0 1px #796345,0 1px 1px #3b3a27;overflow:hidden}
+.sv-print img{width:100%;height:100%;display:block;object-fit:fill}
+.sv-pole{position:absolute;top:36%;bottom:0;width:2.3%;min-width:1px;background:linear-gradient(90deg,#65553c,#a0885e);box-shadow:1px 0 #51492f55}
+.sv-first{left:15%}.sv-last{right:15%}
+.sv-odd .sv-print{aspect-ratio:3/1;box-shadow:0 0 0 1px #544e43,0 2px 1px #51543d}
+.sv-odd .sv-pole{top:40%;width:2.1%;background:linear-gradient(90deg,#464e45,#a0a794)}
+.sv-post-id{position:absolute;top:62%;left:50%;transform:translate(-50%,0);font:600 clamp(5px,.65vw,10px)/1 'IBM Plex Mono',monospace;background:#384238;color:#fff6d2;padding:.18em .28em;white-space:nowrap}
+.sv-odd .sv-post-id{top:68%;font:bold clamp(8px,.85vw,12px)/1 'IBM Plex Mono',monospace;background:#ede8ca;color:#262d24;border:1px solid #555a45}
+.sv-vignette{z-index:120;border-radius:inherit;box-shadow:inset 0 0 30px 5px #12211b9c;background:radial-gradient(ellipse 78% 95% at center,transparent 42%,#252c1e16 65%,#14221d9e 92%)}
+.sv-crosshair{z-index:121;inset:50% auto auto 50%;width:48px;height:48px;transform:translate(-50%,-50%);opacity:.88;background:linear-gradient(#e9f4d8,#e9f4d8) left center/14px 1px no-repeat,linear-gradient(#e9f4d8,#e9f4d8) right center/14px 1px no-repeat,linear-gradient(#e9f4d8,#e9f4d8) top center/1px 14px no-repeat,linear-gradient(#e9f4d8,#e9f4d8) bottom center/1px 14px no-repeat;filter:drop-shadow(0 1px 1px #122113)}
+.sv-readout{z-index:122;position:absolute;bottom:8px;left:11px;right:11px;display:flex;justify-content:space-between;color:#f3f6dc;text-shadow:0 1px 3px #172916,1px 1px 1px #172916;font-size:11px}
+.sv-rig{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px 2px}
+.sv-pan-keys,.sv-power{display:flex;gap:3px}
+.fp-window .sv-rig button{display:grid;place-items:center;min-width:34px;min-height:31px;margin:0;padding:3px 9px;color:#ebecd9;border-radius:4px;border:1px solid;border-color:#7d8978 #18241b #18241b #778370;background:#3a493b;box-shadow:inset 0 -2px #253325;font:700 16px/1 Arial,sans-serif}
+.fp-window .sv-rig button:active{background:#273627;box-shadow:none}.sv-holder{text-align:center;color:#e1debc;font-size:10px;text-transform:uppercase}
+.fp-window .sv-instructions{margin:5px 2px 8px;font:13px/1.25 Archivo,Arial,sans-serif;color:#eee9d8}
+.sv-book{border-radius:2px;border-left:5px solid #849170;border-block:1px solid #857f61;background:repeating-linear-gradient(0deg,transparent 0 22px,#73764e12 22px 23px),linear-gradient(110deg,#f2e9cf,#e7ddbd);color:#28392b;padding:8px 12px 4px;box-shadow:1px 2px 1px #1b281c}
+.sv-book-label{display:flex;justify-content:space-between;align-items:center;color:#52604a;margin-bottom:4px}
+.sv-slots,.sv-log{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.fp-window .sv-slots button{background:#faf5de;border:1px solid #a5a381;border-bottom:2px solid #879274;border-radius:1px;box-shadow:none;color:#293d30;display:flex;gap:3px;flex-direction:column;align-items:flex-start;padding:5px 7px;min-height:36px;min-width:0;text-align:left}
+.sv-slots small,.sv-log small{color:#5d6b55;font-size:9px;letter-spacing:.07em}
+.sv-slots b{font:italic 14px/1.15 Georgia,serif}.sv-slots button[aria-pressed=true]{outline:2px solid #4c6952;outline-offset:-2px}
+.sv-slots button[data-recorded=true]{background:#e1e8c9}.sv-slots button[data-recorded=true] b{font:700 12px/1.15 'IBM Plex Mono',monospace}
+.sv-entry{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin:8px 0 4px}
+.sv-entry label{font:600 11px/1.2 Archivo,Arial,sans-serif;color:#384634}
+.sv-entry select,.sv-entry button{font:600 13px/1.2 Archivo,Arial,sans-serif;color:#2c3b2e}
+.sv-entry select{display:block;width:100%;min-height:31px;border-radius:0;border:1px solid #89957e;background:#fff9e7;margin-top:3px}
+.fp-window .sv-entry button{padding:5px 12px;min-height:32px;background:#334e3e;color:#faf4dd;border:1px solid #233d2d;border-radius:1px}
+.fp-window .sv-feedback{margin:4px 0 1px;font:13px/1.26 Archivo,Arial,sans-serif;color:#3b4b37}.sv-feedback:empty{display:none}
+.fp-window .sv-log{padding:8px 4px;background:#e9e6c9;color:#283b2e;border:1px solid #a8ab83}
+.sv-log>div{display:flex;flex-direction:column;gap:2px;padding:0 5px}
+.sv-log>div+div{border-left:1px solid #b8b895}.sv-log small,.sv-log b{font-family:'IBM Plex Mono',monospace}.sv-log b{font-size:13px}.sv-log span{font:12px/1.2 Archivo,Arial,sans-serif}
+.fp-window[data-view=scope] .sv-survey+.fp-hints{margin-top:5px}
+@media(max-width:520px){
+ .sv-name{gap:4px;align-items:flex-start;flex-direction:column}.sv-name>span{font-size:9px}.fp-window .sv-name h3{font-size:20px}
+ .sv-lens{height:clamp(160px,31dvh,220px)}.sv-housing{padding:4px 4px 2px}.sv-rig{padding-inline:3px}.sv-rig button{min-width:32px}
+ .sv-holder{max-width:100px}.sv-book{padding:7px}.sv-slots{gap:3px}.fp-window .sv-slots button{padding:5px;min-height:42px}
+ .sv-entry{gap:4px}.sv-entry label{font-size:10px}.fp-window .sv-entry button{padding:5px 7px}.sv-feedback{font-size:12px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .sv-lens{height:145px}.sv-name{margin-top:1px}.sv-name>span{font-size:9px}.sv-rig button{min-height:26px}
+}

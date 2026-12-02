@@ -90,3 +90,14 @@ html:has(dialog.meadow[open]),body:has(dialog.meadow[open]){overflow:hidden;over
 @media(max-width:780px){.meadow-current{display:none}}
 @media(max-width:680px){.meadow-fieldbar{gap:4px}.meadow-help{max-width:calc(100% - 128px);text-align:right}.meadow-fieldbar button{padding:3px 6px;font-size:17px}.meadow-fieldbar .meadow-read{margin-right:auto}.meadow-fieldbar .meadow-audio{margin-left:0}.meadow-audio span{display:none}.meadow-fieldbar .meadow-audio{min-width:33px}.meadow-inspect{bottom:calc(var(--bar-height) + 62px);left:auto;right:12px;max-width:calc(100% - 130px);transform:none}.meadow-inspect kbd{display:none}.meadow-inspect span{text-align:left}}
 @media(max-width:372px){.meadow-fieldbar{gap:3px}.meadow-fieldbar .meadow-read i{display:none}}
+
+/* The field map gives walking bearings. Orange marks the chosen destination. */
+.meadow-atlas .marked{outline:2px solid #a54d22;outline-offset:-2px}
+.meadow-walk-status{position:absolute;z-index:3;left:50%;bottom:calc(var(--bar-height) + 54px);transform:translateX(-50%);max-width:90vw;padding:6px 12px;background:#213a32ed;border:1px solid #e9e3c5;color:#fffbea;font:15px/1.3 Archivo,Arial,sans-serif;pointer-events:none;text-align:center}
+.meadow-walk-status[hidden]{display:none}
+.meadow-world-object[data-road-ad]{pointer-events:none}
+.meadow-road-ad{position:relative;width:100%;height:100%;pointer-events:none}
+.meadow-road-ad::before,.meadow-road-ad::after{content:"";position:absolute;top:34%;bottom:0;width:4px;background:linear-gradient(90deg,#987451,#735432 70%,#493c2a)}
+.meadow-road-ad::before{left:20%}.meadow-road-ad::after{right:20%}
+.meadow-road-ad img{position:relative;z-index:1;display:block;width:100%;height:auto;aspect-ratio:3/1;border:1px solid #695340;background:#e7dfbe}
+.meadow-road-ad>b{position:absolute;z-index:1;top:57%;right:15%;padding:0 2px;background:#39372a;color:#fff9d4;font:700 5px/1.2 monospace}

@@ -1,3 +1,5 @@
+@import url('./scope-survey.css');
+@import url('./field-hardware.css');
 @import url('./desk-os.css');
 /* The four field instruments share the sun-faded paint and hardware of the signs. */
 .fp-prop{position:relative;width:100%;height:100%;container-type:inline-size;pointer-events:none;isolation:isolate;user-select:none}
@@ -237,3 +239,4 @@ dialog.fp-window[data-view=relay]{width:min(550px,calc(100vw - 20px));padding:9p
 @media(max-width:460px){.fp-window .fp-scope-head{display:block}.fp-window .fp-scope-head h3{font-size:24px;margin:2px 0 0}.fp-lens-housing{width:min(100%,38dvh)}.fp-scope-console{gap:5px}.fp-window .fp-scope-console .fp-detents button{padding:6px 8px}.fp-letter{padding:17px 17px 13px}.fp-letter-head{font-size:9px}.fp-window .fp-letter p:not(.fp-label){font-size:17px}.fp-window[data-view=note] .fp-footer .fp-count{font-size:10px}.fp-window[data-view=relay] .fp-paper{padding-inline:3px}.fp-window[data-view=relay]{padding-inline:8px}}
 @media(prefers-reduced-motion:reduce){.fp-letter,.fp-telex-strip{animation:none}}
 .fp-window .fp-lens-housing .fp-scope-view{cursor:grab;touch-action:pan-y;user-select:none}.fp-window .fp-lens-housing .fp-scope-view:active{cursor:grabbing}.fp-window .fp-lens-housing .fp-scope-view:focus-visible{outline:3px solid #d8c16e;outline-offset:2px}
+.fp-window .fp-reset{padding:1rem}.fp-window .fp-reset p{margin:.8rem 0 1.3rem}

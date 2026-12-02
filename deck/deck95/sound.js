@@ -202,6 +202,14 @@
       voice(s, noise, color, t, Math.min(0.025, duration / 4), duration, gain, pan, between(0, 4));
     }
     switch (kind) {
+      case 'restored':
+        friction(0, 480, 1450, 0.16, 0.09, 0);
+        [261.63,392,523.25,659.25].forEach((pitch,i)=>tone(s,pitch,pitch,now+0.16+i*0.095,0.42,i===3?0.055:0.04,(i-1)*0.1,'triangle'));
+        break;
+      case 'mail':
+        tone(s,784,784,now,0.15,0.047,-0.06,'sine');
+        tone(s,1046.5,1046.5,now+0.13,0.26,0.052,0.08,'sine');
+        break;
       case 'boot':
         tone(s, 880, 880, now + 0.06, 0.105, 0.032, 0, 'square', 0.006);
         break;
