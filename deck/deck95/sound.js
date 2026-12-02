@@ -188,6 +188,40 @@
     tone(s, 780, 1130, now + 0.024, 0.077, 0.033, 0.10);
   }
 
+  function fieldCue(kind) {
+    const s = active;
+    if (!s?.noise || document.hidden || s.ctx.state !== 'running') return;
+    const now = s.ctx.currentTime;
+    function friction(delay, band, endBand, duration, gain, pan) {
+      const noise = s.ctx.createBufferSource();
+      noise.buffer = s.noise;
+      const color = filter(s.ctx, 'bandpass', band, 0.8);
+      const t = now + delay;
+      color.frequency.setValueAtTime(band, t);
+      color.frequency.exponentialRampToValueAtTime(endBand, t + duration);
+      voice(s, noise, color, t, Math.min(0.025, duration / 4), duration, gain, pan, between(0, 4));
+    }
+    switch (kind) {
+      case 'boot':
+        tone(s, 880, 880, now + 0.06, 0.105, 0.032, 0, 'square', 0.006);
+        break;
+      case 'paper':
+        friction(0, 1250, 3200, 0.14, 0.19, -0.18);
+        friction(0.1, 2450, 1000, 0.22, 0.14, 0.14);
+        break;
+      case 'pencil':
+        friction(0, 2450, 3800, 0.078, 0.12, 0.06);
+        friction(0.086, 3600, 2100, 0.095, 0.115, -0.05);
+        break;
+      case 'switch':
+        friction(0, 1750, 530, 0.039, 0.17, 0);
+        tone(s, 238, 126, now, 0.042, 0.036, 0, 'triangle', 0.003);
+        break;
+      default:
+        tune();
+    }
+  }
+
   function stop() {
     const s = active;
     if (!s) return;
@@ -215,5 +249,5 @@
   }
 
   window.addEventListener('pagehide', stop);
-  window.ASFCSoundscape = Object.freeze({start, setMoving, discovery, tune, stop});
+  window.ASFCSoundscape = Object.freeze({start, setMoving, discovery, tune, fieldCue, stop});
 })();

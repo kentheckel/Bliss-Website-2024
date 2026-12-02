@@ -318,9 +318,8 @@
     return signStyle;
   }
   const number=i=>String(i+1).padStart(2,'0');
-  function printSlide(s,sign){
-    if(sign.printed)return;
-    const screen=sign.el.querySelector('.meadow-print');
+  function printFallback(s,sign,screen){
+    if(screen.shadowRoot)return;
     const root=screen.attachShadow({mode:'open'});
     root.adoptedStyleSheets=[printedStyle()];
     const page=document.createElement('div');page.className='printed';
@@ -331,7 +330,34 @@
       if(v.poster)still.src=v.poster;still.alt='';v.replaceWith(still);
     });
     copy.querySelectorAll('img[loading]').forEach(image=>image.loading='eager');
-    page.append(copy);root.append(page);sign.printed=true;
+    page.append(copy);root.append(page);
+  }
+  const signArt=new Map();
+  function artworkFor(i){
+    if(!signArt.has(i)){
+      const image=new Image();
+      image.className='meadow-art';image.alt='';image.draggable=false;
+      image.src=new URL('sign-prints/'+number(i)+'.webp',assets).href;
+      signArt.set(i,image);
+    }
+    return signArt.get(i);
+  }
+  function printSlide(s,sign){
+    if(sign.printed)return;
+    sign.printed=true;
+    const screen=sign.el.querySelector('.meadow-print');
+    // A single painted face stays stable as its projected angle changes.
+    // Reuse the decoded image when returning from its interactive slide.
+    const art=artworkFor(sign.i);
+    const fallback=()=>{
+      art.onload=art.onerror=null;signArt.delete(sign.i);
+      if(screen.isConnected)printFallback(s,sign,screen);
+    };
+    screen.append(art);
+    if(!art.complete){
+      art.onload=()=>{art.onload=art.onerror=null;};
+      art.onerror=fallback;
+    }else if(!art.naturalWidth)fallback();
   }
   function makeSign(layer,i){
     const [x,z]=positions[i];
@@ -342,60 +368,109 @@
     layer.append(el);
     return {i,x,z,turn,el,printed:false};
   }
+  // Each side of the camera frustum is a linear inequality along a board.
+  // Intersect the source interval before projecting; a corner can be behind
+  // the viewer while the remainder of that board still fills the screen.
+  function clipSignSpan(span,left,right){
+    if(left<0 && right<0)return false;
+    if(left<0)span.start=Math.max(span.start,left/(left-right));
+    else if(right<0)span.end=Math.min(span.end,left/(left-right));
+    return span.start<span.end;
+  }
+  function signCrop(sign,start,end){
+    if(!sign.surface){
+      const surface=document.createElement('div');
+      surface.style.cssText='position:absolute;top:0;bottom:0;width:'+faceWidth+'px;pointer-events:none';
+      while(sign.el.firstChild)surface.append(sign.el.firstChild);
+      sign.el.append(surface);sign.el.style.overflow='hidden';sign.surface=surface;
+    }
+    if(start!==sign.cropStart||end!==sign.cropEnd){
+      sign.cropStart=start;sign.cropEnd=end;
+      sign.el.style.width=(end-start)+'px';sign.surface.style.left=(-start)+'px';
+    }
+  }
+  // The GPU walk otherwise evaluates the analytic terrain for every sample.
+  // Cache a smooth metre grid covering the walkable space for occlusion rays.
+  const clipGridWidth=Math.ceil(bounds.east-bounds.west)+3;
+  const clipGrid=new Float32Array(clipGridWidth*(Math.ceil(bounds.north-bounds.south)+3)).fill(NaN);
+  function clipGridValue(index,x,z){
+    let height=clipGrid[index];
+    if(Number.isNaN(height))clipGrid[index]=height=elevation(x,z);
+    return height;
+  }
+  function clipHeight(x,z){
+    if(world)return ground(x,z);
+    const ix=Math.floor(x),iz=Math.floor(z),u=x-ix,v=z-iz;
+    const at=(iz-bounds.south+1)*clipGridWidth+ix-bounds.west+1;
+    const a=clipGridValue(at,ix,iz),b=clipGridValue(at+1,ix+1,iz);
+    const c=clipGridValue(at+clipGridWidth,ix,iz+1),d=clipGridValue(at+clipGridWidth+1,ix+1,iz+1);
+    return mix(mix(a,b,u),mix(c,d,u),v);
+  }
+  function clipSignToGround(sign,player,eye,ux,uz){
+    const previous=sign.groundClip;
+    if(previous && previous.x===player.x && previous.z===player.z && previous.ux===ux)return previous.exposed;
+    const footprint=[];
+    let exposed=false;
+    for(let k=8;k>=0;k--){
+      const offset=(k/8-.5)*signWidth,wx=sign.x+ux*offset,wz=sign.z+uz*offset;
+      let bottom=totalHeight;
+      for(let step=1;step<=32;step++){
+        const t=step/32,land=clipHeight(mix(player.x,wx,t),mix(player.z,wz,t));
+        bottom=Math.min(bottom,(sign.topY-eye-(land-eye-.045)/t)/metresPerPixel);
+      }
+      exposed=exposed||bottom>0;
+      footprint.push((k*12.5)+'% '+(clamp(bottom,0,totalHeight)/totalHeight*100).toFixed(2)+'%');
+    }
+    const shape='polygon(0 0,100% 0,'+footprint.join(',')+')';
+    if(!previous||previous.shape!==shape)sign.surface.style.clipPath=shape;
+    sign.groundClip={x:player.x,z:player.z,ux,shape,exposed};
+    return exposed;
+  }
   function positionSigns(s){
     const {sin,cos,focal,horizon,eye,w,h}=s.projection;
-    const sx=s.cssW/w,sy=s.cssH/h;
-    let aimed=null, score=Infinity, nearest=null, minDistance=Infinity;
+    const sx=s.cssW/w,sy=s.cssH/h,sideSlope=(w*.5+1)/focal;
+    const span={start:0,end:1};
+    let aimed=null,score=Infinity,nearest=null,minDistance=Infinity;
     for(const sign of s.signs){
-      const dx=sign.x-s.player.x,dz=sign.z-s.player.z;
-      const d=dx*sin+dz*cos,side=dx*cos-dz*sin;
-      const distance=Math.hypot(dx,dz);
+      const dx=sign.x-s.player.x,dz=sign.z-s.player.z,distance=Math.hypot(dx,dz);
       if(distance<minDistance){minDistance=distance;nearest=sign.i;}
-      const screenX=w/2+side*focal/d;
-      const topY=sign.topY??=(elevation(sign.x,sign.z)+baseToTop*metresPerPixel);
-      const screenY=horizon-(topY-faceHeight*metresPerPixel*.5-eye)*focal/d;
-      const top=horizon-(topY-eye)*focal/d;
-      const foot=horizon-(topY-totalHeight*metresPerPixel-eye)*focal/d;
-      const radius=focal*signWidth/2/Math.max(d,1);
-      const outside=d<.6||distance>210||screenX+radius<0||screenX-radius>w||top>h||foot<0;
-      const sampleX=clamp(Math.round(screenX),0,w-1);
-      const buried=!s.gpu&&!outside&&top>=0&&s.depth[clamp(Math.ceil(top)+1,0,h-1)*w+sampleX]<d-2;
-      const visible=!outside&&!buried;
-      if(sign.el.hidden===visible)sign.el.hidden=!visible;
-      if(!visible)continue;
-      printSlide(s,sign);
+      if(distance>210){sign.el.hidden=true;continue;}
+      const d=dx*sin+dz*cos,side=dx*cos-dz*sin;
       let ux=Math.cos(sign.turn),uz=-Math.sin(sign.turn);
-      // These boards are printed on both sides.
+      // Present the same legible print from either face of the board.
       if(dx*uz-dz*ux>0){ux=-ux;uz=-uz;}
       const du=(ux*sin+uz*cos)*metresPerPixel,su=(ux*cos-uz*sin)*metresPerPixel;
-      const d0=d-du*faceWidth/2,side0=side-su*faceWidth/2;
-      if(d0<=.15 || d0+du*faceWidth<=.15){sign.el.hidden=true;continue;}
-      const a=(w/2*du+su*focal)*sx/d0,b=horizon*du*sy/d0;
-      const tx=(w/2*d0+side0*focal)*sx/d0,ty=(horizon*d0-(topY-eye)*focal)*sy/d0;
+      const dl=d-du*faceWidth/2,dr=d+du*faceWidth/2;
+      const sl=side-su*faceWidth/2,sr=side+su*faceWidth/2;
+      const topY=sign.topY??=(elevation(sign.x,sign.z)+baseToTop*metresPerPixel);
+      const top=(topY-eye)*focal,bottom=(topY-totalHeight*metresPerPixel-eye)*focal;
+      span.start=0;span.end=1;
+      if(!clipSignSpan(span,dl-.15,dr-.15) ||
+         !clipSignSpan(span,dl*sideSlope+sl,dr*sideSlope+sr) ||
+         !clipSignSpan(span,dl*sideSlope-sl,dr*sideSlope-sr) ||
+         !clipSignSpan(span,(h+1-horizon)*dl+top,(h+1-horizon)*dr+top) ||
+         !clipSignSpan(span,(horizon+1)*dl-bottom,(horizon+1)*dr-bottom)){
+        sign.el.hidden=true;continue;
+      }
+      const projectedLeft=mix(sl,sr,span.start)/mix(dl,dr,span.start);
+      const projectedRight=mix(sl,sr,span.end)/mix(dl,dr,span.end);
+      if(Math.abs(projectedRight-projectedLeft)*focal*sx<.2){sign.el.hidden=true;continue;}
+      // Small, distant boards need no dynamic crop. Crop close-ups in source
+      // space so WebKit never receives a plane passing through W=0.
+      const crop=Math.min(dl,dr)<.5 || focal*signWidth>Math.min(dl,dr)*w*1.25;
+      const start=crop?span.start*faceWidth:0,end=crop?span.end*faceWidth:faceWidth;
+      signCrop(sign,start,end);
+      if(!clipSignToGround(sign,s.player,eye,ux,uz)){sign.el.hidden=true;continue;}
+      const d0=dl+du*start,side0=sl+su*start;
+      const a=(w*.5*du+su*focal)*sx/d0,b=horizon*du*sy/d0;
+      const tx=(w*.5+side0*focal/d0)*sx,ty=(horizon-top/d0)*sy;
       sign.el.style.transform='matrix3d('+[a,b,0,du/d0,0,focal*metresPerPixel*sy/d0,0,0,0,0,1,0,tx,ty,0,1].join(',')+')';
       sign.el.style.zIndex=String(1000-Math.round(d*3));
-      // Mask the legs as the terrain rises in front of the sign.
-      const clip=sign.groundClip;
-      const updateDistance=distance<25?.45:1.1;
-      if(!clip || clip.ux!==ux || Math.abs(clip.x-s.player.x)+Math.abs(clip.z-s.player.z)>updateDistance){
-        const footprint=[];
-        const heightAt=world?ground:elevation;
-        for(let k=8;k>=0;k--){
-          const offset=(k/8-.5)*signWidth,wx=sign.x+ux*offset,wz=sign.z+uz*offset;
-          let lowest=totalHeight;
-          for(let sample=1;sample<=18;sample++){
-            const t=sample/18;
-            const land=heightAt(mix(s.player.x,wx,t),mix(s.player.z,wz,t));
-            const lineY=eye+(land-eye-.045)/t;
-            lowest=Math.min(lowest,(topY-lineY)/metresPerPixel);
-          }
-          footprint.push((k*12.5)+'% '+(clamp(lowest,0,totalHeight)/totalHeight*100).toFixed(1)+'%');
-        }
-        const shape='polygon(0 0,100% 0,'+footprint.join(',')+')';
-        if(!clip || shape!==clip.shape)sign.el.style.clipPath=shape;
-        sign.groundClip={x:s.player.x,z:s.player.z,ux,shape};
-      }
-      const off=Math.abs(screenX-w*.5)/w;
+      if(sign.el.hidden)sign.el.hidden=false;
+      printSlide(s,sign);
+      const center=(span.start+span.end)*.5,aimDepth=mix(dl,dr,center);
+      const off=Math.abs(mix(sl,sr,center)*focal/aimDepth)/w;
+      const screenY=horizon-(topY-faceHeight*metresPerPixel*.5-eye)*focal/aimDepth;
       if(distance<24 && off<.30 && screenY>-.25*h && screenY<1.12*h){
         const cost=off*36+distance*.085;
         if(cost<score){score=cost;aimed=sign.i;}
@@ -581,6 +656,7 @@
     const {sin,cos,focal,horizon,eye,w,h}=s.projection,sx=s.cssW/w,sy=s.cssH/h;
     let match=null,best=Infinity;
     for(const prop of s.props){
+      if(prop.available&&!prop.available()){prop.el.hidden=true;continue;}
       const dx=prop.x-s.player.x,dz=prop.z-s.player.z,d=dx*sin+dz*cos,side=dx*cos-dz*sin;
       const dist=Math.hypot(dx,dz);
       if(d<.45||dist>112){prop.el.hidden=true;continue;}
@@ -633,7 +709,7 @@
     resetMotion(s);s.arrival=null;s.fieldOpen=true;
     const options={
       parent:s.el,
-      sound:()=>{if(s.sound)window.ASFCSoundscape?.tune();},
+      sound:kind=>{if(s.sound)window.ASFCSoundscape?.fieldCue(kind);},
       onClose:()=>{
         s.fieldOpen=false;s.dirty=true;
         if(live===s&&!s.controls.open&&!s.mapOpen)s.viewport.focus({preventScroll:true});

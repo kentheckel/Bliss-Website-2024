@@ -16,6 +16,7 @@ dialog.meadow{position:fixed;inset:0;width:100%;height:100%;width:100dvw;height:
 .meadow-nameplate small{margin-left:auto;color:#e6e2bc;letter-spacing:.13em;font:500 17px/1 'IBM Plex Mono',monospace}
 .meadow-nameplate::before,.meadow-nameplate::after{content:"";width:9px;height:9px;flex:none;border-radius:50%;background:#c0bba0;box-shadow:inset 2px 2px #f7e5b2,1px 2px #101f18}
 .meadow-print{position:absolute!important;inset:68px 9px 8px!important;pointer-events:none;overflow:hidden;background:#a4b579 url('../assets/images/bliss-wallpaper.webp') 52% 56%/cover}
+.meadow-print>.meadow-art{display:block;width:100%;height:100%;max-width:none;pointer-events:none;user-select:none;-webkit-user-drag:none}
 .meadow-sign .post{position:absolute;top:47px;bottom:0;width:61px;background:repeating-linear-gradient(88deg,#81633e 0px,#8e7048 5px,#967b4f 11px,#846843 15px,#80613d 27px,#967852 37px);border-left:8px solid #ad9062;border-right:11px solid #513f29;box-shadow:inset 0 95px 35px #3e352855}
 .meadow-sign .post.left{left:184px}.meadow-sign .post.right{right:184px}
 .meadow-location,.meadow-bearing{position:absolute;top:max(18px,env(safe-area-inset-top));z-index:2;pointer-events:none;user-select:none;color:#fffbeb;text-shadow:0 2px 5px #213b4277}
