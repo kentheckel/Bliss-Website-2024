@@ -3,6 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { accessDecision } from '../server/access.js';
 import handler from '../api/session.js';
+import thumbnailCollection from '../api/thumbnailworkshop-collection.js';
 const root = path.resolve('public');
 const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ico':'image/x-icon','.pdf':'application/pdf','.mp3':'audio/mpeg','.mp4':'video/mp4','.webp':'image/webp','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf'};
 // Mirror the exact-path redirects Vercel applies from vercel.json so local and production match.
@@ -14,6 +15,9 @@ http.createServer(async(req,res)=>{
     const decision = accessDecision(url.pathname,req.headers.cookie);
     if(decision==='deny'){res.writeHead(404);return res.end('Not found');}
     if(decision==='login'||decision==='spurs-login'){res.writeHead(307,{Location:(decision==='spurs-login'?'/access/spurs.html':'/access/')+'?next='+encodeURIComponent(url.pathname+url.search)});return res.end();}
+    if (['/thumbnailworkshop/api/collection', '/api/thumbnailworkshop-collection'].includes(url.pathname)) {
+      return await thumbnailCollection(req, res);
+    }
     if(url.pathname==='/api/session'){
       let body='';for await (const chunk of req){body+=chunk;if(body.length>2048){res.writeHead(413);return res.end();}}
       try{req.body=body?JSON.parse(body):null;}catch{res.writeHead(400);return res.end();}

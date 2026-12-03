@@ -48,10 +48,10 @@ export function accessDecision(pathname, cookie = '') {
   try { path = decodeURIComponent(pathname).toLowerCase(); } catch { return 'deny'; }
   const parts = path.split('/').filter(Boolean);
   if (parts.some(p => p.startsWith('.') || p.includes('\\')) || ['server','scripts','tests','supabase','node_modules'].includes(parts[0]) || (/\.(?:sql|md|ts)$/.test(path) || /^\/(?:package(?:-lock)?|vercel)\.json$/.test(path))) return 'deny';
-  if (['/access', '/access/', '/access/index.html', '/access/access.css', '/access/access.js', '/api/session', '/favicon.ico', '/access/spurs.html', '/access/spurs.js', '/js/contact-link.js'].includes(path)) return 'allow';
+  if (['/access', '/access/', '/access/index.html', '/access/access.css', '/access/access.js', '/api/session', '/api/thumbnailworkshop-collection', '/favicon.ico', '/access/spurs.html', '/access/spurs.js', '/js/contact-link.js'].includes(path)) return 'allow';
   if (parts[0] === 'api') return 'deny';
   // These decks and their assets are public, including while the site is in maintenance.
-  if (['clubamerica', 'spurs2026', 'hornets', 'utah', 'allthesmokeoctober', 'texasam', 'giro', 'crazy-idea'].includes(parts[0])) return 'allow';
+  if (['clubamerica', 'spurs2026', 'hornets', 'utah', 'allthesmokeoctober', 'texasam', 'giro', 'crazy-idea', 'thumbnailworkshop'].includes(parts[0])) return 'allow';
   // Only this self-contained Spurs deck is public; other Spurs routes keep their access checks.
   if (path === '/spurs/asfc spurs season story deck v5 - presentation mode.html') return 'allow';
   if (hasSession(cookie)) return 'allow';

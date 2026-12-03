@@ -1,7 +1,11 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "public",
+  "rewrites": [
+    {"source":"/thumbnailworkshop/api/collection","destination":"/api/thumbnailworkshop-collection"}
+  ],
   "redirects": [
+    {"source":"/thumbnailworkshop","destination":"/thumbnailworkshop/","permanent":false},
     {"source":"/crazy-idea","destination":"/crazy-idea/","permanent":false},
     {"source":"/deck","destination":"/deck/","permanent":false},
     {"source":"/clubamerica","destination":"/clubamerica/","permanent":false},
