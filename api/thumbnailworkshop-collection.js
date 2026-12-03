@@ -3,6 +3,8 @@ import RULES from "../server/thumbnailworkshop/series-rules.json" with { type: "
 const REST = "https://lyvbgeaqrfwijulxpiae.supabase.co/rest/v1/";
 const PUBLIC_KEY = "sb_publishable_K7WJa0BIDnR4s_gp8zD3lg_WE5BNRG_";
 
+const showKey = (row) =>
+  row.name.toLowerCase() + "|" + (row.channel_name || "").toLowerCase();
 const seedByKey = new Map(
   SEED.shows.map((show) => [
     show.show.toLowerCase() + "|" + show.channel.toLowerCase(),
@@ -81,27 +83,28 @@ async function officialEpisodes(pl, previous, show) {
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
     .slice(0, 3);
 }
-async function namedEpisodes(id, rule, now) {
-  if (!id || !rule) return [];
+async function podcastEpisodes(id, now, rule) {
+  if (!id) return [];
   const params = new URLSearchParams({
     select:
       "youtube_video_id,title,view_count,published_at,duration_seconds" +
-      (rule.field === "description" ? ",description" : ""),
+      (rule?.field === "description" ? ",description" : ""),
     podcast_id: "eq." + id,
     format: "eq.episode",
     duration_seconds: "gt.0",
     published_at: "lte." + now.toISOString(),
     order: "published_at.desc",
-    limit: "24",
+    limit: rule ? "24" : "3",
+    ...(!rule && { in_podcast_playlist: "is.true" }),
   });
   const r = await fetch(REST + "youtube_videos?" + params, {
     headers: { apikey: PUBLIC_KEY },
     signal: AbortSignal.timeout(9000),
   });
   if (!r.ok) return [];
-  const match = new RegExp(rule.pattern, "i");
+  const match = rule && new RegExp(rule.pattern, "i");
   return (await r.json())
-    .filter((v) => match.test((v[rule.field] || "").slice(0, 1200)))
+    .filter((v) => !match || match.test((v[rule.field] || "").slice(0, 1200)))
     .slice(0, 3)
     .map((v) => ({
       id: v.youtube_video_id,
@@ -112,30 +115,34 @@ async function namedEpisodes(id, rule, now) {
     }));
 }
 async function fetchCollection() {
+  const previous = lastFeed || SEED;
   const [newest] = await publicRows({
     select: "week_ending",
     chart: "eq.podcast_shows_us",
     order: "week_ending.desc",
     limit: "1",
   });
-  if (!newest) throw Error("Chart unavailable");
+  const weeks = [
+    ...new Set([newest?.week_ending, previous.week].filter(Boolean)),
+  ];
+  for (const week of weeks) {
+    const edition = await refreshWeek(week);
+    if (edition) return edition;
+  }
+  throw Error("No complete chart available");
+}
+
+async function refreshWeek(week) {
   const now = new Date(),
-    week = newest.week_ending,
     rows = await publicRows({
       chart: "eq.podcast_shows_us",
       week_ending: "eq." + week,
       order: "rank.asc",
       limit: "100",
       select:
-        "rank,podcast_id,name,channel_name,external_playlist_id,youtube_channel_id,podcasts(thumbnail_url,episodes_playlist_id,youtube_videos(youtube_video_id,title,view_count,published_at,duration_seconds))",
-      "podcasts.youtube_videos.format": "eq.episode",
-      "podcasts.youtube_videos.duration_seconds": "gt.0",
-      "podcasts.youtube_videos.in_podcast_playlist": "is.true",
-      "podcasts.youtube_videos.published_at": "lte." + now.toISOString(),
-      "podcasts.youtube_videos.order": "published_at.desc",
-      "podcasts.youtube_videos.limit": "3",
+        "rank,podcast_id,name,channel_name,external_playlist_id,youtube_channel_id,podcasts(thumbnail_url,episodes_playlist_id)",
     });
-  if (rows.length !== 100) throw Error("Incomplete chart");
+  if (rows.length !== 100) return null;
   const shows = [],
     lookup = new Map(
       (lastFeed?.shows || []).map((s) => [
@@ -143,6 +150,14 @@ async function fetchCollection() {
         s,
       ]),
     );
+  // Only advance to a newer chart when every position can be matched to its show.
+  const knownShow = (row) =>
+    lookup.get(showKey(row)) || seedByKey.get(showKey(row));
+  const playlistFor = (row) =>
+    row.external_playlist_id ||
+    knownShow(row)?.playlist ||
+    row.podcasts?.episodes_playlist_id;
+  if (rows.some((row) => !playlistFor(row))) return null;
   let retained = 0,
     idx = 0;
   async function readNext() {
@@ -165,17 +180,13 @@ async function fetchCollection() {
           (!r.external_playlist_id || old.playlist === r.external_playlist_id)
             ? old
             : null,
-        pl = r.external_playlist_id || prev?.playlist;
-      let episodes =
-        pl && p?.episodes_playlist_id === pl
-          ? p.youtube_videos.map((v) => ({
-              id: v.youtube_video_id,
-              title: v.title,
-              date: v.published_at,
-              views: v.view_count,
-              duration: v.duration_seconds,
-            }))
-          : [];
+        pl = playlistFor(r);
+      let episodes = [];
+      if (pl && p?.episodes_playlist_id === pl) {
+        try {
+          episodes = await podcastEpisodes(r.podcast_id, now);
+        } catch {}
+      }
       let source = "PodMonitor";
       if (
         !episodes.length ||
@@ -199,7 +210,7 @@ async function fetchCollection() {
         (!episodes.length || now - Date.parse(episodes[0].date) > 21 * 86400000)
       ) {
         try {
-          const named = await namedEpisodes(r.podcast_id, RULES[pl], now);
+          const named = await podcastEpisodes(r.podcast_id, now, RULES[pl]);
           if (
             named.length &&
             (!episodes.length ||
@@ -215,7 +226,7 @@ async function fetchCollection() {
         source = prev.source;
         retained++;
       }
-      if (!episodes.length) throw Error("Unresolved show");
+      if (!episodes.length) continue;
       shows[i] = {
         rank: r.rank,
         show: r.name,
@@ -228,7 +239,8 @@ async function fetchCollection() {
       };
     }
   }
-  await Promise.all(Array.from({ length: 5 }, readNext));
+  await Promise.all(Array.from({ length: 10 }, readNext));
+  if (shows.filter(Boolean).length !== 100) return null;
   return { week, asOf: now.toISOString().slice(0, 10), retained, shows };
 }
 
@@ -260,14 +272,13 @@ export default async function handler(request, response) {
       request.method === "HEAD" ? undefined : JSON.stringify(lastFeed),
     );
   } catch {
+    // Serve the last verified complete collection with its original week and capture date.
+    const saved = lastFeed || SEED;
     response.setHeader("Cache-Control", "no-store");
-    response.writeHead(503);
     response.end(
       request.method === "HEAD"
         ? undefined
-        : JSON.stringify({
-            error: "The full podcast chart is temporarily unavailable.",
-          }),
+        : JSON.stringify({ ...saved, retained: saved.shows.length }),
     );
   }
 }
