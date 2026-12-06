@@ -263,7 +263,7 @@
     const face=el('div','ob-card oc-card'+(opts.compact?' oc-compact':''));
     face.dataset.subject=card.id;face.dataset.edition=card.campaignFinish;face.dataset.finish=card.campaignFinish;
     const head=el('div','oc-face-head');
-    head.append(el('span','','Odd Atlas'),el('span','',card.number));
+    head.append(el('span','','WikiTCG'),el('span','',card.number));
     const foot=el('div','oc-face-foot');foot.append(el('span','','Story Archive'),el('span','',finishName(card.campaignFinish)));
     const details=el('div','oc-face-body');
     details.append(el('div','oc-face-title ob-card-name',card.title),el('p','oc-face-note',card.printLead));
@@ -271,9 +271,9 @@
   }
   function creditLine(card) {
     const p=el('p','oc-credit'),m=standardMetadata.get(card.id);
-    if(card.campaignFinish){p.textContent='Original Odd Atlas illustration.';return p;}
+    if(card.campaignFinish){p.textContent='Original WikiTCG illustration.';return p;}
     if(!m)return null;
-    if(!m.creditUrl){p.textContent='Original Odd Atlas signal diagram.';return p;}
+    if(!m.creditUrl){p.textContent='Original WikiTCG signal diagram.';return p;}
     p.append(document.createTextNode(m.artist+' · '),link(m.lic,m.licenseUrl || m.creditUrl,true),document.createTextNode(' · '),
       link('Original file',m.creditUrl,true),document.createTextNode(' · Resized for card display.'));
     return p;

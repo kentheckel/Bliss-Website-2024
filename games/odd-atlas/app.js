@@ -213,7 +213,7 @@
       story.render(main,api);
     }
     syncSound();
-    document.title=`${pages.find(p=>p[0]===page)[2]} · Odd Atlas`;
+    document.title=`${pages.find(p=>p[0]===page)[2]} · WikiTCG`;
     if(active && active!==page) {window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});}
     active=page;
     if(engine.peekReward()) queueMicrotask(showRewards);
@@ -333,7 +333,7 @@
   function openGuide(tab='') {
     const body=$('#guide-content');
     const readership=window.ODD_READERSHIP;
-    body.innerHTML=topBar('Odd Atlas')+`<div class="guide-inner"><h2 id="guide-title">Field guide</h2>
+    body.innerHTML=topBar('WikiTCG')+`<div class="guide-inner"><h2 id="guide-title">Field guide</h2>
     <details ${tab==='odds'?'open':''}><summary>How pulls work</summary>
       <p>We ranked the original 36 articles by English Wikipedia pageviews. The ${cards.filter(c=>!c.source&&!c.packOnly&&c.rarity==='Mythic').length} most read are Mythic. Each eligible Common article has twelve times the draw weight of an eligible Mythic.</p>
       <table class="odds-table"><thead><tr><th>Readership rank</th><th>Rarity</th><th>Draw weight</th></tr></thead><tbody>${oddsRows()}</tbody></table>
@@ -349,8 +349,8 @@
       <label for="save-code">Save code</label><textarea id="save-code" class="save-area" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Create a code or paste a saved one"></textarea>
       <div class="small-btns"><button class="btn btn-line" id="export-code">Copy current save</button><button class="btn btn-line" id="restore-code">Restore a save</button></div>
       <p class="save-msg" role="status" id="save-msg"></p></details>
-    <details><summary>About Odd Atlas</summary><p>An independent collecting game based on real Wikipedia articles. Card texts are original summaries. The artwork includes original AI illustrations and animated alternate prints. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open an owned card in your binder to read the original article.</p></details>
-    <div class="guide-foot"><p>Odd Atlas · The collector’s field guide</p></div></div>`;
+    <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Card texts are original summaries. The artwork includes original AI illustrations and animated alternate prints. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open an owned card in your binder to read the original article.</p></details>
+    <div class="guide-foot"><p>WikiTCG · The collector’s field guide</p></div></div>`;
     body.querySelector('[data-close]').onclick=()=>guideDialog.close();
     const code=$('#save-code'), message=$('#save-msg'),restore=$('#restore-code');
     accountPanel();

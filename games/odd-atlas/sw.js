@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "atlas-6.0.0-night-inventory.1";
+const edition = "atlas-6.0.0-night-inventory.2";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition;
@@ -36,12 +36,12 @@ const files = [
   "campaign-art/uranium-glass.webp", "campaign-art/wrapper-1.svg", "campaign-art/wrapper-2.svg", "campaign-art/wrapper-3.svg",
   "campaign.js", "campaign.css", "campaign-collection.js", "campaign-collection.css",
   "campaign-act1.js", "campaign-act2.js", "campaign-act3.js",
-  "./", "account.js", "exchange.js", "counter.js", "pocket.js", "decks.js", "expansion.css", "transit-catalog.js", "stranded-page.js", "stranded-page.css", "assets/packs/transit.webp", "manifest.webmanifest", "base.css", "app.js", "catalog.js", "engine.js",
+  "./", "account.js", "exchange.js", "counter.js", "pocket.js", "decks.js", "expansion.css", "transit-catalog.js", "stranded-page.js", "stranded-page.css", "assets/packs/transit-wikitcg.svg", "manifest.webmanifest", "base.css", "app.js", "catalog.js", "engine.js",
   "exclusive-catalog.js", "packs.js", "pack-room.js", "pack-room.css", "hunts.js", "hunts.css",
   "chapter-two.js", "celebration.js", "celebration.css",
-  ...["nightglass", "workshop", "detour"].map(id => "assets/packs/" + id + ".webp"),
+  ...["nightglass", "workshop", "detour"].map(id => "assets/packs/" + id + "-wikitcg.svg"),
   "notes-natural.js", "notes-inventions.js", "notes-field.js",
-  "binder.js", "binder.css", "living-art.js", "living-art.css", "story.js", "story.css", "assets/pack.webp",
+  "binder.js", "binder.css", "living-art.js", "living-art.css", "story.js", "story.css", "assets/pack-wikitcg.svg",
   "tear.js", "tear.css", "pack-stack.js", "pack-stack.css",
   "assets/letter.webp", "assets/chart.svg", "assets/icon-192.png",
   "assets/icon-512.png", "assets/apple-touch-icon.png",
@@ -63,7 +63,7 @@ async function validate(url, response) {
     const tags = html.match(/<meta\b[^>]*>/gi) || [];
     return tags.some(tag =>
       /\bname\s*=\s*["']application-name["']/i.test(tag) &&
-      /\bcontent\s*=\s*["']Odd Atlas["']/i.test(tag)
+      /\bcontent\s*=\s*["'](?:WikiTCG|Odd Atlas)["']/i.test(tag)
     );
   }
   if (url.endsWith(".js")) return /^(text|application)\/(x-)?(javascript|ecmascript)$/.test(type);
@@ -71,7 +71,7 @@ async function validate(url, response) {
   if (url.endsWith(".webmanifest")) {
     if (type === "text/html") return false;
     const manifest = await response.clone().json();
-    return manifest.name === "Odd Atlas" && manifest.display === "standalone";
+    return ["WikiTCG", "Odd Atlas"].includes(manifest.name) && manifest.display === "standalone";
   }
   if (url.endsWith(".svg")) return type === "image/svg+xml";
   if (url.endsWith(".png")) return type === "image/png";

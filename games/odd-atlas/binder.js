@@ -149,7 +149,7 @@
     const fullArt = finish === 'Full Art' && fullArtIds.includes(id);
     const editionKey = fullArt ? 'Full Art' : illustrator ? 'Illustrator' : archive ? 'Archive' : holographic ? 'Holographic' : 'Standard';
     const set = sets().find(item => item.id === card.set);
-    const name = set?.title || 'Odd Atlas';
+    const name = set?.title || 'WikiTCG';
     const face = el('div', 'ob-card' + (holographic ? ' ob-holographic' : '') + (illustrator ? ' ob-illustrator' : '') + (archive ? ' ob-archive' : '') + (fullArt ? ' ob-fullart' : '') + (opts.compact ? ' ob-compact' : ''));
     face.dataset.finish = editionKey;
     face.dataset.subject = id;
@@ -427,7 +427,7 @@
     const details = el('div', 'ob-details');
     const head = el('header', 'ob-article-head');
     const set = sets().find(item => item.id === card.set);
-    const setLabel = el('div', 'ob-detail-set', (set?.title || 'Odd Atlas') + ' · № ' + serial(card));
+    const setLabel = el('div', 'ob-detail-set', (set?.title || 'WikiTCG') + ' · № ' + serial(card));
     setLabel.prepend(glyph(card.set));
     const title = el('h2', 'ob-detail-title', card.title);
     title.id = 'ob-inspector-heading';

@@ -1,4 +1,4 @@
-/* Odd Atlas · Act III. Registered by the Story Mode loader. */
+/* WikiTCG · Act III. Registered by the Story Mode loader. */
 (function () {
   "use strict";
 

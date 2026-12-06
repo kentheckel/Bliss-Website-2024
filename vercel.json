@@ -5,6 +5,8 @@
     {"source":"/thumbnailworkshop/api/collection","destination":"/api/thumbnailworkshop-collection"}
   ],
   "redirects": [
+    {"source":"/games/wikitcg","destination":"/games/odd-atlas/","permanent":false},
+    {"source":"/games/wikitcg/","destination":"/games/odd-atlas/","permanent":false},
     {"source":"/games/odd-atlas","destination":"/games/odd-atlas/","permanent":false},
     {"source":"/thumbnailworkshop","destination":"/thumbnailworkshop/","permanent":false},
     {"source":"/crazy-idea","destination":"/crazy-idea/","permanent":false},

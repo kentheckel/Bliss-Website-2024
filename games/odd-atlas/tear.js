@@ -20,7 +20,7 @@
     });
   }
 
-  function mount(container, { onTear, sound, seed, art = 'assets/pack.webp', title = 'Midnight Edition' } = {}) {
+  function mount(container, { onTear, sound, seed, art = 'assets/pack-wikitcg.svg', title = 'Midnight Edition' } = {}) {
     const root = document.createElement('div');
     root.className = 'ot-tear';
     root.innerHTML = `<div class="ot-stage">

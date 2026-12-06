@@ -70,7 +70,7 @@
     const completed = Array.from({length:36},(_,i)=>cleared(i+1)).filter(Boolean).length;
     const next = Array.from({length:36},(_,i)=>i+1).find(n=>!cleared(n)) || 36;
     const head = el('header','cw-head');
-    head.append(el('span','cw-kicker','Odd Atlas · Story campaign'),el('h1','', 'Night Inventory'),el('p','','The museum has closed. Your shift begins.'));
+    head.append(el('span','cw-kicker','WikiTCG · Story campaign'),el('h1','', 'Night Inventory'),el('p','','The museum has closed. Your shift begins.'));
     head.append(link(completed===36?'Revisit the last room':getRoom(next).started?'Resume chapter '+next:'Enter chapter '+next,rootRoute+'/'+next,'cw-primary'));
     page.append(head);
     const meter = el('progress','cw-meter');
