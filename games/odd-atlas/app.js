@@ -148,7 +148,8 @@
     else location.hash=name;
   }
   function home() {
-    const count=cards.filter(c=>engine.owned(c.id)).length;
+    const count=window.OACampaignCollection.subjectCount(cards,engine.owned);
+    const subjectTotal=window.OACampaignCollection.subjectCount(cards);
     const setArts=['aurora','ammonite','astrolabe','cube','greatwave','theremin'];
     const current = room.get(selectedPack);
     const progress=sets.filter(set=>setArts.some(id=>byId.get(id)?.set===set.id)).map((set,i)=>{
@@ -158,7 +159,7 @@
     }).join('');
     main.innerHTML=`
       <div class="pagehead"><div><h1>Pack room</h1><p>Tear a wrapper. Turn the stack. See what made it through the post.</p></div>
-      <div class="collection-count" aria-label="${count} of ${cards.length} articles collected">${icon('cards',17)} <b>${count} / ${cards.length}</b><span>collected</span></div></div>
+      <div class="collection-count" aria-label="${count} of ${subjectTotal} articles collected">${icon('cards',17)} <b>${count} / ${subjectTotal}</b><span>collected</span></div></div>
       ${engine.storageAvailable?'':'<p class="save-warning">This browser can only save for this session. Copy your save code in the field guide before closing.</p>'}
       <div class="desk-layout">
         ${room.shelf(current,icon)}
@@ -196,10 +197,12 @@
       else a.removeAttribute('aria-current');
     });
     if(page==='packs') home();
+    else if(location.hash==='#binder/campaign') { main.onclick=null; window.OACampaignCollection.render(main,api); }
+    else if(/^#story\/campaign(?:\/|$)/.test(location.hash)) window.OACampaign.render(main);
     else if(page==='binder') binder.render(main,api);
     else if(location.hash==='#story/chapters') {
       main.onclick=null;
-      main.innerHTML='<div class="pagehead"><h1>Story chapters</h1></div><section class="chapter-library"></section>';
+      main.innerHTML='<div class="pagehead"><h1>Story chapters</h1></div><a class="cw-campaign-link" href="#story/campaign">Night Inventory · Story campaign</a><section class="chapter-library"></section>';
       for (const [n,title] of ['The last showing','The night post','Return to Sender'].entries()) {
         const b=document.createElement('button');b.type='button';b.className='btn btn-line';
         b.textContent=['I','II','III'][n]+' · '+title;b.onclick=()=>{state.story.selectedChapter=n+1;engine.save();location.hash='story';};
@@ -340,7 +343,7 @@
       <p>Your first pack includes a special finish. Four articles have animated Illustrator Editions, with a 1 in 12 chance when one of those articles is drawn. Six others have edge-to-edge Full Art prints, with a 1 in 16 chance. Ordinary pulls that miss those treatments roll a 1 in 8 chance of a holographic finish.</p>
       <p>Story puzzles award exclusive stamped cards. Completing any original set of six reveals another article. File all 36 original articles to finish the Midnight Index. Every article counts once, whichever finish you discover first.</p></details>
     <details ${tab==='save'?'open':''}><summary>Save or transfer your collection</summary><div data-account-panel></div>
-      <p><strong>${engine.storageAvailable?'Automatic saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${cards.filter(c=>engine.owned(c.id)).length} of ${cards.length} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
+      <p><strong>${engine.storageAvailable?'Automatic saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
       <p>Your account keeps your binder, decks, pocket, and story together, including the exact card in an unfinished pack. Open this address with the same account on another device.</p>
       <p>You can also keep a private backup code or restore an earlier collection.</p>
       <label for="save-code">Save code</label><textarea id="save-code" class="save-area" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Create a code or paste a saved one"></textarea>

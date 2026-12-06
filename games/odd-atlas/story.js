@@ -214,7 +214,7 @@
   const evidenceLantern=()=>`<button class="os-evidence" type="button" data-os-act="inspect" data-val="magiclantern"><img src="./assets/cards/magiclantern.webp" alt=""><span><small>Final cabinet · Archive Edition</small><b>Magic Lantern</b></span><span class="os-inspect">Inspect</span></button>`;
   function chapterNav(selected,api){
     const delivery=Object.values(api.state.rewards||{}).some(v=>v&&!v.seen);
-    return `<nav class="os-chapters" aria-label="Story chapters"><div>${[[1,'The last showing'],[2,'The night post'],[3,'Return to Sender']].map(([i,name])=>`<button type="button" data-os-chapter="${i}" aria-pressed="${i===selected}"><small>Chapter ${['I','II','III'][i-1]}</small><b>${name}</b></button>`).join('')}</div>${delivery?'<button type="button" class="os-reward-link" data-os-delivery>Open your archive delivery</button>':''}</nav>`;
+    return `<a class="cw-campaign-link" href="#story/campaign">Night Inventory · Enter campaign →</a><nav class="os-chapters" aria-label="Story chapters"><div>${[[1,'The last showing'],[2,'The night post'],[3,'Return to Sender']].map(([i,name])=>`<button type="button" data-os-chapter="${i}" aria-pressed="${i===selected}"><small>Chapter ${['I','II','III'][i-1]}</small><b>${name}</b></button>`).join('')}</div>${delivery?'<button type="button" class="os-reward-link" data-os-delivery>Open your archive delivery</button>':''}</nav>`;
   }
   function render(container, api) {
     const state = api.state.story;

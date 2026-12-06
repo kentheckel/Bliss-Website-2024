@@ -1,0 +1,256 @@
+(() => {
+  'use strict';
+
+  const rootRoute = '#story/campaign';
+  const collectionRoute = '#binder/campaign';
+  const acts = ['I', 'II', 'III'];
+  const pending = new Map();
+  let renderToken = 0;
+
+  function el(tag, cls, text) {
+    const element = document.createElement(tag);
+    if (cls) element.className = cls;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+  function button(label, action, cls = 'cw-action') {
+    const b = el('button', cls, label);
+    b.type = 'button';
+    b.onclick = action;
+    return b;
+  }
+  function link(label, url, cls = 'cw-back') {
+    const a = el('a', cls, label);
+    a.href = url;
+    return a;
+  }
+  function external(label, url) {
+    const a = link(label, url, 'cw-source');
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return a;
+  }
+  const story = () => window.OddEngine.state.story;
+  const key = n => 'niRoom' + n;
+  const cleared = n => story()['niCleared' + n] === true;
+  const available = n => n === 1 || cleared(n - 1);
+  const getRoom = n => story()[key(n)] || {step:0};
+  function change(n, fields) {
+    story()[key(n)] = {...getRoom(n), ...fields};
+    window.OddEngine.save();
+  }
+  const normalized = s => String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' ');
+  function chapter(n) { return window.OACampaignChapters?.find(c => c.n === n); }
+  async function loadAct(act) {
+    if (chapter((act-1)*12+1)) return;
+    if (!pending.has(act)) pending.set(act, new Promise((resolve,reject) => {
+      const s = document.createElement('script');
+      s.src = './campaign-act'+act+'.js';
+      s.onload = resolve;
+      s.onerror = () => { pending.delete(act); s.remove(); reject(new Error('chapter file unavailable')); };
+      document.head.append(s);
+    }));
+    await pending.get(act);
+  }
+  function draw(host, n = 0) {
+    host.onclick = null;
+    host.replaceChildren();
+    const page = el('article','oa-campaign');
+    page.dataset.act = String(n ? Math.ceil(n/12) : 1);
+    page.dataset.chapter = String(n);
+    host.append(page);
+    const nav = el('nav','cw-nav');
+    nav.setAttribute('aria-label','Campaign navigation');
+    nav.append(link(n ? '← Campaign' : '← Stories',n ? rootRoute : '#story/chapters'),link('Story collection',collectionRoute));
+    page.append(nav);
+    return page;
+  }
+  function index(host) {
+    const page = draw(host);
+    const completed = Array.from({length:36},(_,i)=>cleared(i+1)).filter(Boolean).length;
+    const next = Array.from({length:36},(_,i)=>i+1).find(n=>!cleared(n)) || 36;
+    const head = el('header','cw-head');
+    head.append(el('span','cw-kicker','Odd Atlas · Story campaign'),el('h1','', 'Night Inventory'),el('p','','The museum has closed. Your shift begins.'));
+    head.append(link(completed===36?'Revisit the last room':getRoom(next).started?'Resume chapter '+next:'Enter chapter '+next,rootRoute+'/'+next,'cw-primary'));
+    page.append(head);
+    const meter = el('progress','cw-meter');
+    meter.max=36; meter.value=completed; meter.setAttribute('aria-label',completed+' of 36 chapters filed');
+    page.append(el('p','cw-status',completed+' / 36 stories filed'),meter);
+    const shelves = el('div','cw-acts');
+    for(let act=0;act<3;act++){
+      const section=el('section','cw-act');
+      section.append(el('h2','','Act '+acts[act]));
+      const slots=el('div','cw-chapters');
+      for(let j=1;j<=12;j++){
+        const n=act*12+j, number=String(n).padStart(2,'0');
+        const accessible=available(n), isDone=cleared(n);
+        const item=accessible?link(number,rootRoute+'/'+n,'cw-chapter'):el('span','cw-chapter',number);
+        item.dataset.status=isDone?'filed':accessible?'open':'locked';
+        item.setAttribute('aria-label','Chapter '+n+', '+(isDone?'filed':accessible?'available':'locked'));
+        if(isDone)item.append(el('small','','✓'));
+        slots.append(item);
+      }
+      section.append(slots); shelves.append(section);
+    }
+    page.append(shelves);
+  }
+  function addNotebook(parent,c,room) {
+    const records = story().niRecords || {};
+    if(!c.sources?.length && !Object.keys(records).length) return;
+    const box=el('details','cw-notebook');
+    box.open=!!room.notebook;
+    box.ontoggle=()=>{if(box.isConnected && !!getRoom(c.n).notebook!==box.open) change(c.n,{notebook:box.open});};
+    box.append(el('summary','','Field notebook · sources & saved exhibits'));
+    if(Object.keys(records).length) {
+      const journal=el('section','cw-evidence');
+      journal.append(el('h3','','Keepsakes'));
+      Object.values(records).forEach(record=>journal.append(el('p','',record)));
+      box.append(journal);
+    }
+    for(const source of c.sources || []){
+      const row=el('section','cw-evidence');
+      row.append(external(source.label || 'Open source',source.url));
+      if(source.pin && source.pin!==source.url)row.append(external('Recorded source',source.pin));
+      if(source.evidence){
+        const d=el('details','cw-saved');
+        d.append(el('summary','','Read saved exhibit'),el('p','',source.evidence));row.append(d);
+      }
+      box.append(row);
+    }
+    parent.append(box);
+  }
+  function orderControl(host,step,api,wrong) {
+    const choices=api.state.order || step.items.slice();
+    if(!api.state.order && choices.length>1 && choices.every((v,i)=>v===step.order[i])) choices.push(choices.shift());
+    const list=el('ol','cw-order');
+    function render(){
+      list.replaceChildren();
+      choices.forEach((value,i)=>{
+        const li=el('li','');
+        li.append(el('span','',value));
+        for(const [delta,name] of [[-1,'↑'],[1,'↓']]){
+          const b=button(name,()=>{
+            const j=i+delta;
+            [choices[i],choices[j]]=[choices[j],choices[i]];
+            api.save({order:choices.slice()});render();
+            list.children[j]?.querySelector('button:not(:disabled)')?.focus();
+          });
+          b.disabled=i+delta<0||i+delta>=choices.length;
+          b.setAttribute('aria-label','Move '+value+(delta<0?' up':' down'));li.append(b);
+        }
+        list.append(li);
+      });
+    }
+    render();host.append(list,button('Check order',()=>choices.every((v,i)=>v===step.order[i])?api.done():wrong(),'cw-primary'));
+  }
+  function scene(host,c) {
+    const n=c.n,room=getRoom(n),stepIndex=room.step||0, finished=stepIndex>=c.steps.length;
+    const page=draw(host,n);
+    const header=el('header','cw-scene');
+    header.append(el('p','cw-kicker','Act '+acts[Math.ceil(n/12)-1]+'  /  Chapter '+String(n).padStart(2,'0')),el('h1','',c.title));
+    page.append(header);
+    if(finished) {
+      const binder=window.OACampaignCollection;
+      const fileClear=state=>{
+        state.story['niCleared'+n]=true;
+        const keep={12:'Two-address ticket · One object can have two destinations.',24:'Glass contact seal · Both routes have a returned receipt.',35:'Duplex seal · Keep the thing. Keep the way to hear it.'}[n];
+        if(keep)state.story.niRecords={...state.story.niRecords,[n]:keep};
+      };
+      if(!binder.getReward(n,'clear')) {
+        if(!binder.grant(n,'clear',fileClear)) {
+          page.append(el('p','cw-feedback','Your last action is saved. The reward could not be filed on this device.'),button('Retry filing',()=>scene(host,c)));
+          return;
+        }
+      }
+      if(!cleared(n)){fileClear(window.OddEngine.state);window.OddEngine.save();}
+      header.append(el('p','cw-status','Chapter filed'));
+      page.append(el('p','cw-prose',c.ending));
+      if(n===36 && story().niEndingText){
+        page.append(el('blockquote','cw-prose',story().niEndingText));
+        const earlier=Object.entries(story().niEndings||{}).filter(([id])=>id!==story().niEnding);
+        if(earlier.length){
+          const archive=el('details','cw-notebook');archive.append(el('summary','','Revisit your other ending'));
+          earlier.forEach(([,text])=>archive.append(el('p','cw-evidence',text)));page.append(archive);
+        }
+      }
+      const reward=el('div','cw-reward');
+      reward.append(el('span','cw-kicker','Filed · '+(binder.getReward(n,'clear')?.title || 'Story edition')),link(n%12===0?'View finale reward and act pack':'View your story edition',collectionRoute));
+      page.append(reward);
+      const nav=el('div','cw-nav');
+      nav.append(link(n<36?'Enter chapter '+(n+1):'Return to campaign',n<36?rootRoute+'/'+(n+1):rootRoute,'cw-primary'),button('Replay chapter',()=>{change(n,{step:0,board:{},hint:0,started:true,notice:''});scene(host,c);}));
+      page.append(nav);return;
+    }
+    const step=c.steps[stepIndex];
+    if(c.scene)page.append(el('p','cw-prose',c.scene));
+    if(c.goal)page.append(el('p','cw-goal',c.goal));
+    addNotebook(page,c,room);
+    const panel=el('section','cw-controls');
+    panel.append(el('p','cw-step','Action '+(stepIndex+1)+' of '+c.steps.length),el('h2','',step.prompt));
+    page.append(panel);
+    if(room.notice)panel.prepend(el('p','cw-reward',room.notice));
+    const feedback=el('p','cw-feedback');
+    feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
+    function wrong(){feedback.textContent=step.feedback || 'That doesn’t fit. Your other progress is saved. Try another move.';}
+    const valid=()=>page.isConnected && (getRoom(n).step||0)===stepIndex;
+    const api={
+      state:room.board||{},
+      save(obj){if(valid()){api.state=obj;change(n,{board:obj,started:true});}},
+      award(){if(valid() && n%3===0)window.OACampaignCollection.grant(n,'discovery');},
+      chooseEnding(choice,text){if(valid()&&n===36){story().niEndings={...story().niEndings,[choice]:text};story().niEnding=choice;story().niEndingText=text;story()['niEndingSeen'+choice]=true;window.OddEngine.save();}},
+      done(){
+        if(!valid())return;
+        const nextRoom={...getRoom(n),step:stepIndex+1,board:{},started:true,notice:''};
+        if(step.bonus){
+          const binder=window.OACampaignCollection;
+          nextRoom.notice='Discovery filed · Find your special edition in the story collection.';
+          if(!binder.getReward(n,'discovery')){
+            if(!binder.grant(n,'discovery',state=>{state.story[key(n)]=nextRoom;})){
+              feedback.textContent='The discovery could not be filed. Retry this action to keep your card.';return;
+            }
+          } else { change(n,nextRoom); }
+        } else { change(n,nextRoom); }
+        scene(host,c);
+        host.querySelector('.cw-controls h2, .cw-scene h1')?.scrollIntoView({block:'nearest'});
+      }
+    };
+    if(step.custom){
+      const board=el('div','cw-board');
+      panel.append(board);step.custom(board,api);
+    }else if(step.order){orderControl(panel,step,api,wrong);}
+    else if(step.choices){
+      const options=el('div','cw-choices');
+      step.choices.forEach(v=>options.append(button(v,()=>v===step.correct?api.done():wrong())));
+      panel.append(options);
+    }else if(step.answers){
+      const form=el('form','cw-form'),input=el('input','');
+      input.setAttribute('aria-label',step.prompt);input.autocomplete='off';input.maxLength=180;
+      input.value=api.state.draft||'';input.onchange=()=>api.save({draft:input.value});
+      const submit=el('button','cw-primary','Check');submit.type='submit';
+      form.onsubmit=e=>{e.preventDefault();step.answers.some(a=>normalized(a)===normalized(input.value))?api.done():wrong();};form.append(input,submit);panel.append(form);
+    }
+    panel.append(feedback);
+    const hints=el('section','cw-tools');
+    let count=room.hint||0;
+    const showHints=()=>{
+      hints.replaceChildren();
+      if(count>0) hints.append(el('p','cw-hint',c.hints[count-1]));
+      if(count<c.hints.length)hints.append(button(count?'Next hint':'Ask for a hint',()=>{count++;change(n,{hint:count});showHints();}));
+    };
+    showHints();page.append(hints);
+  }
+  async function render(host){
+    const token=++renderToken;
+    const requested=location.hash.split('/')[2];
+    const n=Number(requested);
+    if(!Number.isInteger(n)||n<1||n>36||!available(n)){index(host);return;}
+    if(!chapter(n)){
+      const page=draw(host,n);page.append(el('p','cw-status','Opening the room…'));
+      try{await loadAct(Math.ceil(n/12));}
+      catch{if(page.isConnected)page.append(button('Try again',()=>render(host)));return;}
+    }
+    if(token!==renderToken||location.hash!==rootRoute+'/'+n)return;
+    const c=chapter(n);
+    if(c)scene(host,c);
+  }
+  window.OACampaign={render};
+})();

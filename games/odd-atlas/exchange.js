@@ -5,6 +5,7 @@
   const prices={Common:[1,1,1,1,1,2,2,3],Uncommon:[5,8,12,18,22],Rare:[45,75,120,160,200],Mythic:[400,700,1000,1500]};
   const cash=cents=>'$'+(cents/100).toFixed(2);
   function price(card,finish) {
+    if (card.campaignCompanion && Object.hasOwn(multiplier,finish)) return card.campaignValue * multiplier[finish];
     if (!Object.hasOwn(multiplier,finish) || !prices[card.rarity]) return 0;
     const hash=Array.from(card.id).reduce((n,c)=>(31*n+c.charCodeAt(0))>>>0,1);
     const tier=prices[card.rarity];
