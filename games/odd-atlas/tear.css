@@ -1,0 +1,86 @@
+.ot-tear {
+  width: 100%;
+  color: #f4f3ee;
+  text-align: center;
+}
+.ot-stage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: var(--od-stage-height, clamp(245px, 46dvh, 390px));
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ot-stage::before {
+  content: '';
+  position: absolute;
+  inset: 4% 8%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #a7b8a50c 0%, transparent 69%);
+  pointer-events: none;
+}
+.ot-print {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 88%;
+  width: auto;
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+  pointer-events: none;
+}
+.ot-print.ot-drawn { visibility: hidden; }
+.ot-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ot-hit {
+  position: absolute;
+  height: 56px;
+  touch-action: none;
+  cursor: grab;
+}
+.ot-hit:active { cursor: grabbing; }
+.ot-hit.ot-inactive { pointer-events: none; }
+.ot-instruction {
+  margin: .15rem auto .32rem;
+  color: #d1d2cd;
+  font: 400 .9rem/1.5 var(--ob-sans, system-ui, sans-serif);
+}
+.ot-choices {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+.ot-choices button {
+  min-width: 90px;
+  min-height: 44px;
+  background: transparent;
+  color: #d8d9d5;
+  border: 0;
+  border-radius: 5px;
+  padding: .4rem .8rem;
+  text-decoration: underline;
+  text-decoration-color: #737871;
+  text-underline-offset: .28em;
+  font: 500 .84rem/1.2 var(--ob-sans, system-ui, sans-serif);
+  cursor: pointer;
+}
+.ot-choices button:hover { color: #fff; }
+.ot-choices button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.ot-choices button:disabled { color: #777b76; cursor: default; text-decoration: none; }
+.ot-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

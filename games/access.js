@@ -3,7 +3,7 @@
 (() => {
   const key = 'asfc-arcade-unlocked-v1';
   const password = 'touchgrass';
-  const paths = new Set(['hangman', 'minesweeper', 'pinball', 'viral-surfer'].flatMap(game => [`/games/${game}/`, `/games/${game}/index.html`]));
+  const paths = new Set(['hangman', 'minesweeper', 'pinball', 'viral-surfer', 'odd-atlas'].flatMap(game => [`/games/${game}/`, `/games/${game}/index.html`]));
   window.ASFCArcade = {
     note: `ARCADE PASSWORD: ${password}\n\nFor the Games folder.\nApparently this was worth keeping.\n\nOpen Games and enter the password to play.`,
     isUnlocked() { try { return sessionStorage.getItem(key) === '1'; } catch { return false; } },

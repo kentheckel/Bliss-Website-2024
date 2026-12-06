@@ -1,5 +1,16 @@
 'use strict';
 (() => {
+  const originalPhoneGames = APP_BODY.games;
+  APP_BODY.games = function () {
+    const view = document.createElement('template');
+    view.innerHTML = originalPhoneGames();
+    const list = view.content.querySelector('.pg-list');
+    if (list) {
+      list.insertAdjacentHTML('afterbegin',
+        '<a class="pg-row" href="games/odd-atlas/"><span><strong>Odd Atlas</strong><br><small>Collect Wikipedia cards and solve story puzzles</small></span><span class="pw-arrow" aria-hidden="true">›</span></a>');
+    }
+    return view.innerHTML;
+  };
   function refresh() {
     const modal = document.getElementById('ModalGames');
     const host = modal.querySelector('.arcade-gate-host');

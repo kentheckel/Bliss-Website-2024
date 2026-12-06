@@ -1,0 +1,386 @@
+(() => {
+  'use strict';
+
+  const marker = 'oddAtlasReward';
+  const cards = () => window.ODD_CARDS || [];
+  const sets = () => window.ODD_SETS || [];
+  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  let active;
+  let deferred;
+  let restoringHistory = false;
+  let pullToast;
+  const seenPulls = new Map();
+
+  function particles(surface, size) {
+    if (reduced() || !surface) return;
+    const layer = el('div', 'oc-particles oc-particles-' + size);
+    layer.setAttribute('aria-hidden', 'true');
+    const big = size === 'mastery';
+    const amount = big ? 66 : size === 'story' ? 25 : 14;
+    for (let i = 0; i < amount; i++) {
+      const chip = el('i', '');
+      const side = i % 2 ? 1 : -1;
+      const rand = Math.random;
+      chip.style.setProperty('--left', (50 + side * (big ? (22 + rand()*24) : 8 + rand()*18)) + '%');
+      chip.style.setProperty('--top', ((big ? 9 : 22) + rand() * (big ? 30 : 32)) + '%');
+      chip.style.setProperty('--dx', -side * (big ? 20 + rand()*145 : 8 + rand()*39) + 'px');
+      chip.style.setProperty('--dy', (big ? 120 + rand()*210 : 39 + rand()*75) + 'px');
+      chip.style.setProperty('--spin', (side * (75 + rand()*150)) + 'deg');
+      chip.style.setProperty('--delay', rand() * (big ? .55 : .22) + 's');
+      chip.style.setProperty('--duration', (big ? 1.18 + rand()*.7 : .72 + rand()*.32) + 's');
+      layer.append(chip);
+    }
+    surface.append(layer);
+    window.setTimeout(() => layer.remove(), big ? 2700 : 1500);
+  }
+
+  function newPull({ pull, pack, api, anchor }) {
+    if (!pull?.isNew || !pack?.faceUp || !anchor?.isConnected || api.owned(pull.id)) return;
+    const current = pack.cards[pack.index];
+    if (current?.id !== pull.id || current.finish !== pull.finish) return;
+    const card = cards().find(item => item.id === pull.id);
+    const set = sets().find(item => item.id === card?.set);
+    if (!set) return;
+    let seen = seenPulls.get(pack.ticket);
+    if (!seen) {
+      seen = new Set();
+      seenPulls.set(pack.ticket, seen);
+      if (seenPulls.size > 12) seenPulls.delete(seenPulls.keys().next().value);
+    }
+    if (seen.has(pack.index)) return;
+    seen.add(pack.index);
+    const members = cards().filter(item => item.set === set.id);
+    const dealt = new Set(pack.cards.slice(0, pack.index + 1).map(item => item.id));
+    const count = members.filter(item => api.owned(item.id) || dealt.has(item.id)).length;
+    const room = anchor.closest('.os-room') || anchor.querySelector('.os-room') || anchor;
+    const strip = room.querySelector('.os-hint');
+    pullToast?.();
+    const prior = strip?.textContent;
+    const label = el('span', 'oc-pull-count', count + ' of ' + members.length + ' · ' + set.title);
+    label.setAttribute('role', 'status');
+    if (strip) strip.replaceChildren(label);
+    else { label.classList.add('oc-pull-floating'); room.append(label); }
+    particles(room.querySelector('.os-stage') || room, 'pull');
+    const clear = () => {
+      if (strip?.contains(label)) strip.textContent = prior;
+      else label.remove();
+      if (pullToast === clear) pullToast = undefined;
+    };
+    pullToast = clear;
+    window.setTimeout(clear, reduced() ? 2500 : 2900);
+  }
+
+  const stamp = {
+    mastery: '<circle cx="50" cy="42" r="25"/><circle cx="50" cy="42" r="20"/><path d="m34 62-6 25 15-7 8 9 3-23m11-4 6 24-14-7-6 9"/><path d="m50 25 4 12 13 1-10 8 3 13-10-7-11 7 4-13-10-8 13-1z"/>',
+    story: '<path d="M15 30h70v44H15z"/><path d="m16 32 34 27 34-27m-68 40 24-23m44 23L61 50"/><circle cx="50" cy="56" r="8" fill="currentColor"/><path d="m47 56 2 2 4-5" stroke="#212020"/>'
+  };
+
+  function rewardBack(mastery) {
+    const back = el('div', 'oc-back');
+    back.setAttribute('aria-hidden', 'true');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.5');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.innerHTML = mastery ? stamp.mastery : stamp.story;
+    const emblem = el('span', 'oc-back-emblem');
+    emblem.append(svg);
+    back.append(el('span', 'oc-back-series', 'Special collections'), emblem, el('span', 'oc-back-name', mastery ? 'Set seal' : 'Story archive'), el('span', 'oc-back-imprint', 'Odd Atlas'));
+    return back;
+  }
+
+  function setStrip(members) {
+    const strip = el('div', 'oc-set-strip');
+    strip.setAttribute('role', 'list');
+    strip.setAttribute('aria-label', 'Articles in the completed set');
+    for (const card of members) {
+      const tile = el('div', 'oc-set-stamp');
+      tile.setAttribute('role', 'listitem');
+      const img = el('img', '');
+      img.src = card.image;
+      img.alt = card.title;
+      img.draggable = false;
+      tile.append(img);
+      strip.append(tile);
+    }
+    return strip;
+  }
+
+  function visibleRect(rect) {
+    return rect && rect.width > 18 && rect.height > 18 && rect.top >= 0 && rect.left >= 0 &&
+      rect.bottom <= window.innerHeight + 2 && rect.right <= window.innerWidth + 2;
+  }
+  function binderTarget() {
+    for (const nav of document.querySelectorAll('.nav-link[data-page="binder"]')) {
+      const rect = nav.getBoundingClientRect();
+      if (visibleRect(rect)) {
+        const icon = nav.querySelector('svg');
+        const box = icon?.getBoundingClientRect() || rect;
+        return { nav, icon, x: box.left + box.width / 2, y: box.top + box.height/2 };
+      }
+    }
+    return { x: window.innerWidth / 2, y: window.innerHeight - 35 };
+  }
+
+  function acquireHistory() {
+    try {
+      if (!history.state?.[marker]) history.pushState({ ...(history.state || {}), [marker]: true }, '', location.href);
+    } catch { /* A native dialog can also be dismissed using Escape or Close. */ }
+  }
+  function releaseHistory(after) {
+    if (!history.state?.[marker]) { after(); return; }
+    restoringHistory = true;
+    let done = false;
+    function restored() {
+      if (done) return;
+      done = true;
+      window.removeEventListener('popstate', restored);
+      restoringHistory = false;
+      after();
+    }
+    window.addEventListener('popstate', restored, { once: true });
+    try { history.back(); } catch { restored(); }
+    // An embedded host can withhold navigation events.
+    window.setTimeout(restored, 700);
+  }
+
+  function otherModal(engine) {
+    return Array.from(document.querySelectorAll('dialog[open]')).some(dialog =>
+      dialog.id !== 'pack-dialog' || Boolean(engine.state.pending)
+    );
+  }
+
+  function showRewards(api, { after } = {}) {
+    const engine = window.OddEngine;
+    if (!engine?.peekReward || !api || active) return Boolean(active);
+    const reward = engine.peekReward();
+    if (!reward) return false;
+    const card = cards().find(item => item.id === reward.id);
+    if (!card || !api.owned(card.id)) return false;
+    if (restoringHistory || otherModal(engine)) { deferred = { api, after }; return false; }
+    deferred = undefined;
+    const mastery = card.source === 'mastery';
+    const grand = card.completesSet === 'midnight-index';
+    const origin = grand ? { id: 'midnight-index', title: 'Midnight Index' } : sets().find(item => item.id === card.completesSet);
+    const required = mastery && origin ? cards().filter(item => grand ? !item.source && !item.packOnly : item.set === origin.id) : [];
+    const members = required.filter(item => api.owned(item.id));
+    const goal = required.length;
+    const montage = grand ? [...new Set(members.map(item => item.set))].map(id => members.find(item => item.set === id)) : members;
+    const returnFocus = document.activeElement;
+    const dialog = el('dialog', 'oc-ceremony ' + (mastery ? 'oc-mastery' : 'oc-story'));
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'oc-heading');
+    const close = el('button', 'oc-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close and file in binder');
+    const center = el('div', 'oc-center');
+    const heading = el('header', 'oc-heading');
+    const kicker = el('p', 'oc-kicker', grand ? 'Album complete' : mastery ? 'Set complete' : 'Story reward');
+    const title = el('h2', 'oc-title', mastery && origin ? origin.title : 'From the archive');
+    title.id = 'oc-heading';
+    heading.append(kicker, title);
+    if (mastery && goal) heading.append(el('p', 'oc-total', members.length + ' of ' + goal + ' articles collected'), setStrip(montage));
+    const plinth = el('div', 'oc-plinth');
+    const stage = el('div', 'oc-stage');
+    const surface = el('button', 'oc-surface-hit');
+    surface.type = 'button';
+    surface.setAttribute('aria-label', 'Turn your reward card face up');
+    const folded = el('span', 'oc-turner');
+    const reverse = el('span', 'oc-side oc-reverse');
+    const back = rewardBack(mastery);
+    reverse.append(back);
+    const obverse = el('span', 'oc-side oc-obverse');
+    folded.append(reverse, obverse);
+    stage.append(surface, folded);
+    plinth.append(stage);
+    const actions = el('div', 'oc-commands');
+    const read = el('button', 'oc-minor', 'Read entry');
+    read.type = 'button';
+    read.hidden = true;
+    const primary = el('button', 'oc-main', 'Turn card');
+    primary.type = 'button';
+    actions.append(read, primary);
+    const live = el('span', 'oc-sr');
+    live.setAttribute('role', 'status');
+    center.append(heading, plinth, actions);
+    dialog.append(close, center, live);
+    document.body.append(dialog);
+    let flipped = false, filing = false, retired = false, reader = null, flight;
+    let timer;
+    const session = { key: reward.key, retire, api, after };
+    active = session;
+
+    function openArticle() {
+      if (!flipped || filing || retired || reader) return;
+      reader = window.OddBinder.inspect(card.id, api, 'Archive', { onDismiss(rect) {
+        reader = null;
+        if (!retired && !filing) file(rect);
+      } }) || null;
+    }
+    function reveal() {
+      if (filing || retired) return;
+      if (flipped) { openArticle(); return; }
+      flipped = true;
+      obverse.append(window.OddBinder.cardFace(card.id, 'Archive', { interactive: false }));
+      folded.getBoundingClientRect();
+      dialog.classList.add('oc-up');
+      surface.setAttribute('aria-label', 'Read ' + card.title);
+      read.hidden = false;
+      primary.textContent = 'File in binder';
+      live.textContent = card.title + '. Archive Edition.';
+      api.signal?.('foil');
+      particles(plinth, 'story');
+    }
+    function retire() {
+      if (retired) return;
+      retired = true;
+      if (timer) clearTimeout(timer);
+      flight?.cancel();
+      if (reader) { const dismiss = reader; reader = null; dismiss(); }
+      window.removeEventListener('popstate', backNavigation);
+      window.removeEventListener('storage', checkOtherWindow);
+      dialog.removeEventListener('close', nativeClose);
+      if (dialog.open && dialog.close) dialog.close();
+      dialog.remove();
+      if (active === session) active = undefined;
+      if (returnFocus?.isConnected) returnFocus.focus?.({ preventScroll: true });
+    }
+
+    function complete(target) {
+      if (retired) return;
+      if (document.hidden) {
+        const resume = () => {
+          if (document.hidden) return;
+          document.removeEventListener('visibilitychange', resume);
+          if (!retired) complete(target);
+        };
+        document.addEventListener('visibilitychange', resume);
+        return;
+      }
+      // Holdings were granted by the engine before the seal appeared. Only
+      // acknowledge this exact pending ceremony, once its exit reaches the binder.
+      engine.dismissReward(reward.key);
+      retire();
+      if (target?.nav?.isConnected && !reduced()) {
+        target.nav.animate?.([{ filter:'brightness(1)' }, { filter:'brightness(1.55)' }, { filter:'brightness(1)' }], { duration: 460 });
+      }
+      const follow = () => {
+        after?.();
+        const next = deferred || { api, after };
+        deferred = undefined;
+        showRewards(next.api, { after: next.after });
+      };
+      if (engine.peekReward()) follow();
+      else releaseHistory(follow);
+    }
+
+    function file(readerRect) {
+      if (retired || filing) return;
+      if (reader) { const dismiss = reader; reader = null; dismiss(); return; }
+      filing = true;
+      close.disabled = read.disabled = primary.disabled = surface.disabled = true;
+      const target = binderTarget();
+      const currentRect = stage.getBoundingClientRect();
+      const from = visibleRect(readerRect) ? readerRect : currentRect;
+      const fly = el('div', 'oc-fly');
+      fly.setAttribute('aria-hidden', 'true');
+      fly.inert = true;
+      fly.style.left = from.left + 'px';
+      fly.style.top = from.top + 'px';
+      fly.style.width = from.width + 'px';
+      fly.style.height = from.height + 'px';
+      fly.append((flipped ? obverse.firstElementChild : back).cloneNode(true));
+      if (target.icon && !reduced()) {
+        const landing = el('span', 'oc-landing');
+        landing.setAttribute('aria-hidden', 'true');
+        landing.style.left = target.x + 'px';
+        landing.style.top = target.y + 'px';
+        landing.append(target.icon.cloneNode(true));
+        dialog.append(landing);
+      }
+      dialog.append(fly);
+      dialog.classList.add('oc-filing');
+      const dx = target.x - from.left - from.width / 2;
+      const dy = target.y - from.top - from.height / 2;
+      const small = Math.min(.25, 20 / Math.max(50, from.width));
+      api.signal?.('file');
+      if (reduced() || !fly.animate) {
+        timer = window.setTimeout(() => complete(target), reduced() ? 0 : 220);
+        return;
+      }
+      const tilt = dx < 0 ? -6 : 6;
+      flight = fly.animate([
+        { transform:'translate(0,0) rotate(0deg) scale(1)', opacity:1 },
+        { offset:.25, transform:'translate(0,-12px) rotate(' + (-tilt*.35) + 'deg) scale(1.065)', opacity:1 },
+        { offset:.72, transform:'translate(' + dx*.73 + 'px,' + (dy*.67-16) + 'px) rotate(' + tilt + 'deg) scale(.38)', opacity:1 },
+        { transform:'translate(' + dx + 'px,' + dy + 'px) rotate(0deg) scale(' + small + ')', opacity:.04 }
+      ], {duration:680, easing:'cubic-bezier(.35,.02,.25,1)', fill:'forwards'});
+      flight.finished.then(() => complete(target)).catch(() => {});
+    }
+
+    function backNavigation() {
+      if (!history.state?.[marker] && !retired && !filing) file();
+    }
+    function nativeClose() {
+      if (!retired && !filing) {
+        if (dialog.showModal && !dialog.open) dialog.showModal();
+        file();
+      }
+    }
+    function checkOtherWindow(event) {
+      if (event.key !== 'odd-atlas.collection.v1' && event.key !== null) return;
+      if (engine.peekReward()?.key === reward.key && api.owned(card.id)) return;
+      retire();
+      const next = () => { after?.(); showRewards(api, { after }); };
+      if (engine.peekReward()) next();
+      else releaseHistory(next);
+    }
+    window.addEventListener('popstate', backNavigation);
+    window.addEventListener('storage', checkOtherWindow);
+    dialog.addEventListener('cancel', event => { event.preventDefault(); file(); });
+    dialog.addEventListener('close', nativeClose);
+    dialog.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); file(); }
+      else if (event.key === 'Tab') {
+        const focusable = Array.from(dialog.querySelectorAll('button, a[href]')).filter(node => !node.hidden && !node.disabled && !node.closest('.oc-fly'));
+        if (event.shiftKey && document.activeElement === focusable[0]) { event.preventDefault(); focusable.at(-1)?.focus(); }
+        else if (!event.shiftKey && document.activeElement === focusable.at(-1)) { event.preventDefault(); focusable[0]?.focus(); }
+      }
+    });
+    primary.onclick = () => flipped ? file() : reveal();
+    close.onclick = () => file();
+    surface.onclick = reveal;
+    read.onclick = openArticle;
+    acquireHistory();
+    if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open','');
+    primary.focus({ preventScroll: true });
+    particles(dialog, mastery ? 'mastery' : 'story');
+    if (mastery) api.signal?.('foil');
+    return true;
+  }
+
+  document.addEventListener('close', () => {
+    if (deferred && !active && !restoringHistory) {
+      const request = deferred;
+      queueMicrotask(() => showRewards(request.api, { after: request.after }));
+    }
+  }, true);
+  window.addEventListener('pagehide', () => {
+    if (!active) return;
+    deferred = { api: active.api, after: active.after };
+    active.retire();
+  });
+  window.addEventListener('pageshow', () => {
+    if (deferred) showRewards(deferred.api, { after: deferred.after });
+  });
+  window.OddCelebration = { showRewards, newPull };
+})();

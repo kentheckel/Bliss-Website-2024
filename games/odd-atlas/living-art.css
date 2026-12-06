@@ -1,0 +1,79 @@
+/* The original image stays in place. Only the paper inside each stationary
+   feathered stencil samples the moving copy, including the edges of the wings. */
+.oa-living {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  container-type: size;
+}
+
+.oa-living-sheet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* Match the source image's object-fit: cover, including its centered crop. */
+  width: max(100cqw, 133.333333cqh);
+  aspect-ratio: 4 / 3;
+  transform: translate(-50%, -50%);
+}
+.oa-living-patch, .oa-living-texture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.oa-living-patch {
+  -webkit-mask: var(--oa-stencil) center / 100% 100% no-repeat;
+  mask: var(--oa-stencil) center / 100% 100% no-repeat;
+}
+.oa-living-texture {
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* A resting moth folds its wings toward the thorax in unison. The near-
+   mirrored movement retains a slight asymmetry at the tips and hindwing tails. */
+.oa-left-wing {
+  transform-origin: 49.6% 22%;
+  animation: oa-left-flex 5.9s ease-in-out infinite;
+}
+.oa-right-wing {
+  transform-origin: 50.4% 22%;
+  animation: oa-right-flex 5.9s ease-in-out infinite;
+}
+@keyframes oa-left-flex {
+  0%, 13%, 100% { transform: none; }
+  53% { transform: skewY(1.3deg) scaleX(.954); }
+}
+@keyframes oa-right-flex {
+  0%, 17%, 100% { transform: none; }
+  56% { transform: skewY(-1.15deg) scaleX(.960); }
+}
+
+/* Two overlapping planes travel at different rates. The mountain silhouettes,
+   lake and etched trees remain on the stationary print beneath the stencils. */
+.oa-curtain {
+  transform-origin: 50% 57%;
+  animation: oa-curtain-flow 7.5s ease-in-out infinite alternate;
+}
+.oa-fold {
+  transform-origin: 57% 44%;
+  animation: oa-upper-flow 11s ease-in-out infinite alternate;
+}
+@keyframes oa-curtain-flow {
+  from { transform: scale(1.014) skewX(.55deg); }
+  to { transform: scale(1.042, 1.022) skewX(-1.6deg) translateX(.35%); }
+}
+@keyframes oa-upper-flow {
+  from { transform: scale(1.018) skewX(-.7deg); }
+  to { transform: scale(1.065, 1.035) skewX(2.1deg) translateX(-.45%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oa-living { display: none; }
+}
+@supports not (width: 1cqh) {
+  .oa-living { display: none; }
+}

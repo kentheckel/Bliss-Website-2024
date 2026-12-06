@@ -1,0 +1,193 @@
+.os-room, .os-room * { box-sizing: border-box; }
+.os-room {
+  --os-paper: #f2f1eb;
+  --os-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --os-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  width: 100%;
+  padding: 0 0 3px;
+  color: var(--os-paper);
+  text-align: center;
+}
+.os-status-line { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 33px; }
+.os-title { color: #f1f0e9; margin: 0; font: 500 clamp(24px, 5.8vw, 31px)/1.06 var(--os-serif); letter-spacing: -.043em; }
+.os-count {
+  display: inline-flex; align-items: center; min-height: 22px; margin-top: 3px; padding: 2px 7px;
+  border: 1px solid #555658; border-radius: 20px; color: #cfcfce;
+  font: 500 .7rem/1 var(--os-mono); white-space: nowrap;
+}
+.os-count[hidden] { display: none; }
+.os-stage {
+  position: relative;
+  container-type: size;
+  isolation: isolate;
+  width: 100%;
+  height: var(--od-stage-height, clamp(245px, 46dvh, 390px));
+  margin: 4px auto 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  cursor: grab;
+}
+.os-stage:active { cursor: grabbing; }
+.os-stage.os-busy { cursor: default; }
+.os-stage .os-table {
+  position: absolute; inset: 5% 7% 2%; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 49%, #c9cec70b 0, transparent 67%);
+}
+.os-anchor {
+  position: absolute; z-index: 2; top: 50%; left: 50%;
+  width: min(84cqw, 65cqh, 310px);
+  transform: translate(-50%, -50%) translateY(var(--os-stack-y, 0px)) rotate(var(--os-turn-z, 0deg)) scale(var(--os-scale, 1));
+  transform-origin: center;
+}
+.os-deck { position: relative; width: 100%; aspect-ratio: 5/7; perspective: 1050px; }
+.os-pile, .os-sheet, .os-side, .os-back, .os-deck-shadow {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  border-radius: 5% / 3.58%;
+}
+.os-deck-shadow {
+  pointer-events: none;
+  background: #020203a8; filter: blur(10px);
+  transform: translate3d(var(--os-shadow-offset, 0px), 7px, -26px) scale(var(--os-shadow-scale, 1), .97);
+}
+.os-pile {
+  transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
+  transform: translateY(var(--os-roll-lift, 0px)) rotateX(var(--os-roll-pitch, 0deg)) rotateY(var(--os-roll, 0deg));
+  transform-origin: 50% 52%;
+}
+.os-sheet {
+  --os-step-x: calc(var(--os-fan, 1) * var(--os-depth, 0) * 1.72px);
+  --os-step-y: calc(var(--os-lift, 1) * var(--os-depth, 0) * .69px);
+  --os-step-angle: calc(var(--os-fan, 1) * var(--os-depth, 0) * 1.14deg);
+  transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
+  transform-origin: 45% 77%;
+  transform: translate3d(calc(var(--os-step-x) + var(--os-x, 0px)), calc(var(--os-step-y) + var(--os-y, 0px)), var(--os-z, 0px))
+             rotateZ(calc(var(--os-step-angle) + var(--os-skew, 0deg)));
+}
+.os-sheet-edge {
+  position: absolute; top: 2.4%; bottom: 2.4%; left: 0; width: 1.7px;
+  background: linear-gradient(to right,#aaa99f,#f7f4e9 48%,#8c8d86); pointer-events: none;
+  transform: translateX(-50%) rotateY(-90deg);
+}
+.os-sheet-edge.os-edge-right { left: auto; right: 0; transform: translateX(50%) rotateY(90deg); }
+/* Once the deck is down, keep the physical fan in ordinary 2D paint order.
+   WebKit and Chromium can sort coplanar card artwork and nested paper edges
+   differently during a three-dimensional hold. Depth is only needed to roll. */
+.os-reading .os-pile { transform: none; transform-style: flat; -webkit-transform-style: flat; }
+.os-room.os-reading .os-sheet {
+  z-index: var(--os-face-rank, 1); transform-style: flat; -webkit-transform-style: flat;
+  transform-origin: 55% 77%;
+  transform: translate(calc(-1 * (var(--os-step-x) + var(--os-x, 0px))), calc(var(--os-step-y) + var(--os-y, 0px)))
+             rotate(calc(-1 * (var(--os-step-angle) + var(--os-skew, 0deg))));
+  transition: transform .19s cubic-bezier(.22,.75,.29,1);
+}
+.os-reading .os-sheet-edge, .os-reading .os-reverse { display: none; }
+.os-reading .os-sheet .os-front { transform: none; -webkit-backface-visibility: visible; backface-visibility: visible; }
+
+.os-room.os-reading .os-sheet.os-held { transition: none; }
+.os-room.os-reading .os-sheet.os-flying { transition: transform .22s cubic-bezier(.52,.05,.8,.34); }
+.os-back {
+  overflow: hidden;
+  border: 1px solid #c4c0ad;
+  background:
+    linear-gradient(143deg, #e4dfc30a 7%, transparent 19% 56%, #e4dfc30b 74%, transparent 91%),
+    repeating-linear-gradient(127deg, transparent 0 2.2px, #dfdac907 2.5px 2.8px, transparent 3.1px 4.4px),
+    #202221;
+  color: #cfcbb8;
+  box-shadow: inset 0 0 0 1px #161815, inset 0 0 0 2px #7b7d70, 0 5px 14px #07070733;
+}
+.os-back-under::before { content: ''; position: absolute; inset: 3.2%; border: 1px solid #bab7a387; border-radius: 3.2% / 2.3%; }
+.os-engraving { display: block; width: 100%; height: 100%; }
+.os-back-foil {
+  color: #d7d9ce;
+  border-color: #bdcfcc;
+  background: linear-gradient(117deg, #24292a 5%, #2b3237 25%, #353039 46%, #2a3332 68%, #25282b 95%);
+}
+.os-back-foil .os-engraving { filter: drop-shadow(.3px .4px 0 #b2e7de54); }
+.os-back-illustrator {
+  color: #d2cadc; border-color: #c7bacd;
+  background: radial-gradient(ellipse at 30% 12%, #3b3542 0, transparent 65%), #25252c;
+}
+.os-back-full {
+  color: #d9c7b3; border-color: #c2ad95;
+  background: radial-gradient(ellipse at 76% 82%, #3e332f 0, transparent 60%), linear-gradient(120deg,#20232b, #302a2a 55%,#242329);
+}
+.os-back-archive {
+  color: #d0c39d; border-color: #c5b98c; background: linear-gradient(135deg,#39362c,#252621 64%);
+}
+.os-side {
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
+  pointer-events: none;
+}
+.os-reverse { transform: rotateY(0deg) translateZ(.28px); }
+.os-front {
+  transform: rotateY(180deg) translateZ(.65px);
+  background: #d4d3c9; border: 1px solid #b7b6ad;
+}
+.os-front:has(> .ob-card) { background: none; border: 0; }
+.os-front > .ob-card { width: 100%; height: 100%; }
+.os-sleeve {
+  position: absolute; z-index: 3; top: 50%; left: 50%; pointer-events: none;
+  width: min(76cqw, 50.443cqh); aspect-ratio: 642/1120;
+  transform: translate(-50%, -50%) translateY(var(--os-sleeve-y,0px)) rotate(var(--os-sleeve-turn,0deg));
+  filter: drop-shadow(2px 6px 7px #06080857);
+}
+.os-sleeve[hidden] { display: none; }
+.os-wrapper { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.os-actions { display: flex; gap: 9px; width: min(100%, 398px); justify-content: center; }
+.os-read {
+  border: 1px solid #656665; border-radius: 9px; padding: 10px 13px; min-height: 46px;
+  background: #222224; color: #e3e3dd; cursor: pointer; touch-action: manipulation;
+  font: 550 .94rem/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.os-read:focus-visible { outline: 2px solid #fafaff; outline-offset: 3px; }
+.os-read[hidden] { display: none; }
+.os-read:not([hidden]) + .os-action { min-width: 0; flex: 1; max-width: 200px; }
+.os-read:not([hidden]) { flex: 1; max-width: 152px; }
+.os-controls { display: grid; gap: 9px; justify-items: center; margin-top: 4px; }
+.os-progress { display: flex; align-items: center; height: 4px; gap: 5px; }
+.os-progress i { width: 15px; height: 2px; background: #4c4d4f; border-radius: 2px; }
+.os-progress i.os-done { background: #8e9191; }
+.os-progress i.os-now { background: #ebeae5; height: 3px; }
+.os-hint {
+  margin: 0; max-width: 340px; min-height: 1.4em; color: #c5c5c5;
+  font: 400 .875rem/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-wrap: balance;
+}
+.os-action {
+  -webkit-appearance: none; appearance: none; min-width: min(100%,204px);
+  min-height: 46px; padding: 11px 22px; border: 1px solid #f3f1e8; border-radius: 9px;
+  background: #f0efe9; color: #151617; font: 650 1rem/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  cursor: pointer; touch-action: manipulation; transition: transform .1s, background .15s;
+}
+.os-action:focus-visible { outline: 2px solid #fafaff; outline-offset: 3px; }
+.os-action:active:not([aria-disabled="true"]) { transform: scale(.98); background: #d9d9d2; }
+.os-action[aria-disabled="true"] { cursor: default; }
+.os-sr {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.os-arrive .os-deck { animation: os-settle .22s ease-out both; }
+@keyframes os-settle { from { opacity:.74; translate: 0 3px; } to { opacity:1; translate: 0 0; } }
+@media(max-height:530px) {
+  .os-stage { height: clamp(140px, 42dvh, 245px); }
+  .os-status-line { min-height: 22px; }
+  .os-title { font-size: 23px; }
+  .os-room { padding-bottom: 11px; }
+  .os-controls { gap: 6px; }
+  .os-hint { font-size: .8125rem; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .os-pile, .os-room.os-reading .os-sheet, .os-action, .os-arrive .os-deck { transition: none !important; animation: none !important; }
+}
+
+.os-back-foil { border-color:#c3dad4; background:linear-gradient(124deg,#202b2a 3%,#334244 26%,#3c3443 54%,#293a36 84%,#242829); }
+.os-back-illustrator { color:#e4d5ed; border-color:#c8b2d5; background:radial-gradient(ellipse at 25% 18%,#4b3d54,transparent 80%),#25232c; }
+.os-back-full { color:#edd2a1; border-color:#dfbd87; background:radial-gradient(ellipse at 42% 70%,#554136,transparent 75%),linear-gradient(138deg,#1c222b,#40302d 56%,#242328); }
+.os-reverse :is(.os-back-foil,.os-back-illustrator,.os-back-full)::after { content:"";position:absolute;inset:-40%;pointer-events:none;background:linear-gradient(112deg,transparent 39%,#f9e8cb05 44%,#e7deef38 49%,#e3f2f00d 53%,transparent 59%);transform:translateX(-85%); }
+.os-room:not(.os-drawing) .os-reverse :is(.os-back-foil,.os-back-illustrator,.os-back-full)::after { animation:os-ink-glint 1.1s cubic-bezier(.2,.6,.3,1) .1s both; }
+@keyframes os-ink-glint { from {transform:translateX(-80%);} to {transform:translateX(85%);} }
+@media(prefers-reduced-motion:reduce) { .os-reverse .os-back::after { display:none; } }
+
+.os-reading:not(.os-busy) .os-sheet[aria-hidden="false"] .os-front a[href] {pointer-events:auto;touch-action:manipulation;cursor:pointer}

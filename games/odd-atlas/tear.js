@@ -1,0 +1,332 @@
+(function () {
+  'use strict';
+
+  const ratio = 642 / 1120;
+  const unit = value => Math.max(0, Math.min(1, value));
+  const lerp = (a, b, amount) => a + (b - a) * amount;
+
+  // Same tear geometry is used for the peel and the exposed packet underneath.
+  function seam(seed, edge) {
+    let random = 2166136261;
+    for (const char of String(seed ?? '') + edge) {
+      random = Math.imul(random ^ char.charCodeAt(0), 16777619) >>> 0;
+    }
+    const next = () => ((random = (Math.imul(1664525, random) + 1013904223) >>> 0) / 4294967296);
+    const phase = next() * Math.PI * 2;
+    return Array.from({ length: 49 }, (_, i) => {
+      const x = i / 48;
+      const depth = .09 + Math.sin(11 * x + phase) * .0029 + (next() - .5) * .0095;
+      return [x, edge === 'bottom' ? 1 - depth : depth];
+    });
+  }
+
+  function mount(container, { onTear, sound, seed, art = 'assets/pack.webp', title = 'Midnight Edition' } = {}) {
+    const root = document.createElement('div');
+    root.className = 'ot-tear';
+    root.innerHTML = `<div class="ot-stage">
+      <img class="ot-print" alt="" draggable="false">
+      <canvas class="ot-canvas" aria-hidden="true"></canvas>
+      <div class="ot-hit" data-edge="top" aria-hidden="true"></div>
+      <div class="ot-hit" data-edge="bottom" aria-hidden="true"></div>
+    </div>
+    <p class="ot-instruction">Drag across the top or bottom seam.</p>
+    <div class="ot-choices" role="group" aria-label="Open without swiping">
+      <button type="button" data-open="top">Tear top</button>
+      <button type="button" data-open="bottom">Tear bottom</button>
+    </div><span class="ot-live" role="status" aria-live="polite"></span>`;
+    container.append(root);
+    const stage = root.querySelector('.ot-stage');
+    const original = root.querySelector('img');
+    original.src = './' + art;
+    original.alt = 'Sealed ' + title + ' foil pack';
+    const canvas = root.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    const guide = root.querySelector('.ot-instruction');
+    const live = root.querySelector('.ot-live');
+    const hits = Array.from(root.querySelectorAll('[data-edge]'));
+    const choices = Array.from(root.querySelectorAll('[data-open]'));
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const paths = { top: seam(seed, 'top'), bottom: seam(seed, 'bottom') };
+    const disposers = [];
+    let geometry, gesture, edge = null, direction = null, progress = 0;
+    let finishing = false, retired = false, callbackSent = false, finishTime = 0;
+    let renderId = 0, finishTimer = 0, assisted = null;
+    let lastMark = 0;
+
+    function listen(target, name, action) {
+      target.addEventListener(name, action);
+      disposers.push(() => target.removeEventListener(name, action));
+    }
+    function cue(type) {
+      try { sound?.(type); } catch { /* Opening is independent of audio access. */ }
+    }
+    function frame() {
+      if (!retired && !renderId) renderId = requestAnimationFrame(drawFrame);
+    }
+    function measure() {
+      if (retired) return;
+      const w = stage.clientWidth, h = stage.clientHeight;
+      if (w < 1 || h < 1) return;
+      const packH = Math.min(h * .88, w * .76 / ratio), packW = packH * ratio;
+      const px = (w - packW) / 2, py = (h - packH) / 2;
+      geometry = { w, h, packW, packH, px, py };
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      canvas.width = Math.ceil(w * dpr);
+      canvas.height = Math.ceil(h * dpr);
+      original.style.width = packW + 'px';
+      original.style.height = packH + 'px';
+      for (const hit of hits) {
+        const isTop = hit.dataset.edge === 'top';
+        const center = py + packH * (isTop ? .075 : .925);
+        hit.style.left = Math.max(0, px - 24) + 'px';
+        hit.style.width = (Math.min(w, px + packW + 24) - Math.max(0, px - 24)) + 'px';
+        hit.style.top = (center - 28) + 'px';
+      }
+      frame();
+    }
+    function lineY(x) {
+      const list = paths[edge];
+      const at = unit(x) * (list.length - 1), i = Math.floor(at);
+      return lerp(list[i][1], list[Math.min(i + 1, list.length - 1)][1], at - i);
+    }
+    function openedLine() {
+      const rightward = direction === 'right';
+      const front = rightward ? progress : 1 - progress;
+      const inner = paths[edge].filter(([x]) => rightward ? x < front : x > front).slice();
+      if (!rightward) inner.reverse();
+      inner.push([front, lineY(front)]);
+      return inner;
+    }
+
+    function showPrint() {
+      const { packW: w, packH: h } = geometry;
+      ctx.drawImage(original, 0, 0, w, h);
+    }
+    function drawBody(points) {
+      const { packW: w, packH: h } = geometry;
+      const top = edge === 'top', end = direction === 'right' ? w : 0;
+      const start = w - end, edgeY = top ? 0 : h, farY = h - edgeY;
+      const [front] = points[points.length - 1];
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(start, farY);
+      for (const [x, y] of points) ctx.lineTo(x * w, y * h);
+      ctx.lineTo(front * w, edgeY);
+      ctx.lineTo(end, edgeY);
+      ctx.lineTo(end, farY);
+      ctx.closePath();
+      ctx.clip();
+      showPrint();
+      ctx.restore();
+    }
+    function drawInterior(points) {
+      const { packW: w, packH: h } = geometry;
+      const sign = edge === 'top' ? -1 : 1;
+      const tip = points[points.length - 1][0];
+      const lip = points.map(([x, y]) => {
+        const gap = Math.min(1, Math.abs(x - tip) / .18);
+        return [x * w, y * h + sign * gap * Math.min(h * .0105, h * progress * .09)];
+      });
+      ctx.beginPath();
+      points.forEach(([x, y], i) => i ? ctx.lineTo(x * w, y * h) : ctx.moveTo(x * w, y * h));
+      for (let i = lip.length - 1; i >= 0; i--) ctx.lineTo(...lip[i]);
+      ctx.closePath();
+      const silver = ctx.createLinearGradient(0, 0, w, 0);
+      [[0, '#52615f'], [.07, '#d0d5ca'], [.16, '#7b9490'], [.27, '#475856'],
+        [.36, '#e6e1c9'], [.50, '#8d9490'], [.62, '#d8ddcf'], [.76, '#64716f'],
+        [.89, '#b8c2b9'], [1, '#465854']].forEach(([p,c]) => silver.addColorStop(p,c));
+      ctx.fillStyle = silver;
+      ctx.fill();
+      ctx.beginPath();
+      points.forEach(([x, y], i) => i ? ctx.lineTo(x*w, y*h) : ctx.moveTo(x*w, y*h));
+      ctx.strokeStyle = '#e0e6d2bf';
+      ctx.lineWidth = Math.max(.5, w * .0038);
+      ctx.stroke();
+    }
+
+    // Vertical slivers share both endpoints; the intact end stays anchored to
+    // the advancing notch while the loose crimp lifts, bends and reflects light.
+    function drawStrip(points, away) {
+      const { packW: w, packH: h } = geometry;
+      const signX = direction === 'right' ? 1 : -1, signY = edge === 'top' ? -1 : 1;
+      const tip = points[points.length - 1][0];
+      const lift = Math.min(1, progress * 3);
+      const scale = Math.pow(away, 1.18);
+      function bend(x) {
+        const t = unit(Math.abs(x - tip) / Math.max(progress, .001));
+        const arc = Math.pow(t, 1.32);
+        return {
+          x: x * w + signX * w * (.083 * arc * lift + scale * .22),
+          y: signY * h * (.069 * arc * lift + scale * (.15 + t * .07)),
+          flatten: 1 - .30 * arc * lift,
+          t
+        };
+      }
+      ctx.save();
+      ctx.globalAlpha = 1 - away * away;
+      const slices = Math.max(1, Math.ceil(56 * progress));
+      for (let i = 0; i < slices; i++) {
+        const lo = (direction === 'right' ? 0 : tip) + progress * i / slices;
+        const hi = (direction === 'right' ? 0 : tip) + progress * (i + 1) / slices;
+        const a = bend(lo), b = bend(hi), u = (hi + lo) / 2;
+        const boundary = lineY(u) * h;
+        const origin = edge === 'top' ? 0 : h;
+        const sy = Math.min(origin, boundary), sh = Math.abs(boundary - origin);
+        const dw = (hi - lo) * w;
+        if (dw < .001) continue;
+        ctx.save();
+        ctx.transform((b.x - a.x) / dw, (b.y - a.y) / dw, 0, a.flatten,
+          a.x, a.y + boundary * (1 - a.flatten));
+        ctx.beginPath();
+        ctx.moveTo(0, origin);
+        ctx.lineTo(dw + .28, origin);
+        ctx.lineTo(dw + .28, lineY(hi) * h);
+        ctx.lineTo(0, lineY(lo) * h);
+        ctx.closePath();
+        ctx.clip();
+        const cropY = Math.max(0, sy - 3), cropH = Math.min(h - cropY, sh + 6);
+        ctx.drawImage(original, lo * original.naturalWidth, cropY / h * original.naturalHeight,
+          Math.max(.01, (hi - lo) * original.naturalWidth), cropH / h * original.naturalHeight,
+          0, cropY, dw + .28, cropH);
+        const reflection = Math.max(0, Math.cos((a.t - .64) * 9)) * lift;
+        ctx.fillStyle = 'rgba(233,243,222,' + (.12 * reflection) + ')';
+        ctx.fillRect(0, sy - 3, dw + .28, sh + 6);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    function marks() {
+      const { packW: w, packH: h } = geometry;
+      ctx.strokeStyle = '#c1c4bb88';
+      ctx.lineWidth = .9;
+      for (const side of ['top','bottom']) {
+        if (edge && side !== edge) continue;
+        const y = (side === 'top' ? .09 : .91) * h;
+        for (const sign of [-1, 1]) {
+          const x = sign === -1 ? 0 : w;
+          ctx.beginPath();
+          ctx.moveTo(x + sign * 5, y);
+          ctx.lineTo(x + sign * 12, y);
+          ctx.moveTo(x + sign * 16, y);
+          ctx.lineTo(x + sign * 19, y);
+          ctx.stroke();
+        }
+      }
+    }
+    function drawFrame(now) {
+      renderId = 0;
+      if (retired) return;
+      if (assisted) {
+        const t = unit((now - assisted.start) / assisted.duration);
+        progress = lerp(assisted.from, 1, 1 - Math.pow(1 - t, 1.35));
+        if (t === 1) { assisted = null; complete(); }
+      }
+      if (!geometry || !ctx || !original.complete || original.naturalWidth < 1) {
+        if (assisted) frame();
+        return;
+      }
+      const { w, h, px, py } = geometry;
+      original.classList.add('ot-drawn');
+      ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      ctx.translate(px, py);
+      if (!progress) showPrint();
+      else {
+        const points = openedLine();
+        drawBody(points);
+        drawInterior(points);
+        const away = finishing ? unit((now - finishTime) / (motion.matches ? 1 : 190)) : 0;
+        drawStrip(points, away);
+      }
+      if (!finishing && !assisted && !progress) marks();
+      ctx.restore();
+      if (assisted || (finishing && now - finishTime < 210 && !motion.matches)) frame();
+    }
+
+    function select(selectedEdge, selectedDirection) {
+      edge = selectedEdge;
+      direction = selectedDirection;
+      for (const hit of hits) hit.classList.toggle('ot-inactive', hit.dataset.edge !== edge);
+      for (const button of choices) button.disabled = button.dataset.open !== edge;
+    }
+    function complete() {
+      if (retired || finishing) return;
+      finishing = true;
+      progress = 1;
+      finishTime = performance.now();
+      for (const button of choices) button.disabled = true;
+      cue('rip');
+      frame();
+      finishTimer = setTimeout(() => {
+        if (retired || callbackSent) return;
+        callbackSent = true;
+        onTear?.(edge, direction);
+      }, motion.matches ? 12 : 225);
+    }
+    function down(e) {
+      if (retired || assisted || finishing || gesture || !geometry ||
+          e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const hit = e.currentTarget, selectedEdge = hit.dataset.edge;
+      if (edge && edge !== selectedEdge) return;
+      gesture = { id: e.pointerId, edge: selectedEdge, x: e.clientX, y: e.clientY, from: progress };
+      try { hit.setPointerCapture(e.pointerId); } catch { /* May have already ended. */ }
+    }
+    function move(e) {
+      if (!gesture || gesture.id !== e.pointerId || finishing) return;
+      const dx = e.clientX - gesture.x, dy = e.clientY - gesture.y;
+      if (!edge) {
+        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy) * .68) return;
+        select(gesture.edge, dx > 0 ? 'right' : 'left');
+        cue('crinkle');
+      }
+      const travel = (direction === 'right' ? dx : -dx) / (geometry.packW * .88);
+      const next = Math.max(progress, unit(gesture.from + travel));
+      if (next <= progress) return;
+      progress = next;
+      const mark = Math.floor(progress * 3);
+      if (mark > lastMark && mark < 3) { lastMark = mark; cue('crinkle'); }
+      if (progress >= .995) complete();
+      frame();
+    }
+    function lift(e) {
+      if (gesture?.id !== e.pointerId) return;
+      if (e.type === 'pointerup') move(e);
+      gesture = null;
+      if (!progress || finishing) return;
+      const way = direction === 'right' ? 'right' : 'left';
+      guide.textContent = 'Keep pulling ' + way + ' along the ' + edge + ' seam.';
+      live.textContent = edge + ' seam ' + Math.round(progress * 100) + '% open.';
+    }
+    for (const hit of hits) {
+      listen(hit, 'pointerdown', down);
+      listen(hit, 'pointermove', move);
+      for (const event of ['pointerup','pointercancel','lostpointercapture']) listen(hit, event, lift);
+    }
+    for (const button of choices) {
+      listen(button, 'click', () => {
+        if (retired || assisted || finishing || gesture || (edge && button.dataset.open !== edge)) return;
+        if (!edge) select(button.dataset.open, 'right');
+        cue('crinkle');
+        if (motion.matches) { complete(); return; }
+        assisted = { start: performance.now(), from: progress, duration: Math.max(90, 330 * (1 - progress)) };
+        frame();
+      });
+    }
+    listen(original, 'load', frame);
+    listen(window, 'resize', measure);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    observer?.observe(stage);
+    measure();
+    return () => {
+      if (retired) return;
+      retired = true;
+      observer?.disconnect();
+      for (const remove of disposers) remove();
+      clearTimeout(finishTimer);
+      cancelAnimationFrame(renderId);
+      root.remove();
+    };
+  }
+  window.OddTear = { mount, seam };
+})();

@@ -3,9 +3,10 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { accessDecision } from '../server/access.js';
 import handler from '../api/session.js';
+import oddAtlas from '../api/odd-atlas.js';
 import thumbnailCollection from '../api/thumbnailworkshop-collection.js';
 const root = path.resolve('public');
-const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ico':'image/x-icon','.pdf':'application/pdf','.mp3':'audio/mpeg','.mp4':'video/mp4','.webp':'image/webp','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf'};
+const types = {'.webmanifest':'application/manifest+json','.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ico':'image/x-icon','.pdf':'application/pdf','.mp3':'audio/mpeg','.mp4':'video/mp4','.webp':'image/webp','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf'};
 // Mirror the exact-path redirects Vercel applies from vercel.json so local and production match.
 const redirects = JSON.parse(await readFile('vercel.json','utf8')).redirects || [];
 http.createServer(async(req,res)=>{
@@ -18,12 +19,16 @@ http.createServer(async(req,res)=>{
     if (['/thumbnailworkshop/api/collection', '/api/thumbnailworkshop-collection'].includes(url.pathname)) {
       return await thumbnailCollection(req, res);
     }
-    if(url.pathname==='/api/session'){
-      let body='';for await (const chunk of req){body+=chunk;if(body.length>2048){res.writeHead(413);return res.end();}}
+    if(url.pathname==='/api/session'||url.pathname==='/api/odd-atlas'){
+      const isGame=url.pathname==='/api/odd-atlas';
+      req.query=Object.fromEntries(url.searchParams);
+      let body='';for await (const chunk of req){body+=chunk;if(body.length>(isGame?1600000:2048)){res.writeHead(413);return res.end();}}
       try{req.body=body?JSON.parse(body):null;}catch{res.writeHead(400);return res.end();}
       req.headers['x-forwarded-proto']='http';
       res.status=code=>{res.statusCode=code;return res;};res.json=obj=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(obj));};
-      return await handler(req,res);
+      res.send=text=>res.end(text);
+      res.redirect=(status,location)=>{res.writeHead(status,{Location:location});res.end();};
+      return await (isGame?oddAtlas:handler)(req,res);
     }
     const redirect=redirects.find(r=>r.source===url.pathname);
     if(redirect){res.writeHead(redirect.permanent?308:307,{Location:redirect.destination+url.search});return res.end();}
