@@ -94,7 +94,7 @@
     svg.innerHTML = mastery ? stamp.mastery : stamp.story;
     const emblem = el('span', 'oc-back-emblem');
     emblem.append(svg);
-    back.append(el('span', 'oc-back-series', 'Special collections'), emblem, el('span', 'oc-back-name', mastery ? 'Set seal' : 'Story archive'), el('span', 'oc-back-imprint', 'Odd Atlas'));
+    back.append(el('span', 'oc-back-series', 'Special collections'), emblem, el('span', 'oc-back-name', mastery ? 'Set seal' : 'Story archive'), el('span', 'oc-back-imprint', 'WikiTCG'));
     return back;
   }
 

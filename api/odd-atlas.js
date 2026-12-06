@@ -14,7 +14,7 @@ const same=(a,b)=>valid(a)&&valid(b)&&timingSafeEqual(Buffer.from(a),Buffer.from
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','private, no-store');res.setHeader('Referrer-Policy','no-referrer');
   const {op='save',state,code}=req.query;
-  if((op==='connect'||op==='callback') && req.headers.host!==new URL(origin).host) return res.status(400).send('Open Odd Atlas on www.antisocialfriendsclub.com to sign in.');
+  if((op==='connect'||op==='callback') && req.headers.host!==new URL(origin).host) return res.status(400).send('Open WikiTCG on www.antisocialfriendsclub.com to sign in.');
   if(op==='connect' && req.method==='GET'){
     const state=token(),verifier=token(),challenge=createHash('sha256').update(verifier).digest('base64url');
     res.setHeader('Set-Cookie',cookie(loginCookie,state+'.'+verifier,600));
@@ -23,9 +23,9 @@ export default async function handler(req,res) {
   try {
     if(op==='callback' && req.method==='GET'){
       const [expected,verifier]=(readCookie(req,loginCookie)||'').split('.');
-      if(!same(state,expected)||!valid(verifier)||!valid(code))return res.status(400).send('This sign-in has expired. Open Odd Atlas and choose Sign in again.');
+      if(!same(state,expected)||!valid(verifier)||!valid(code))return res.status(400).send('This sign-in has expired. Open WikiTCG and choose Sign in again.');
       const exchange=await fetch(endpoint+'exchange',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,verifier}),signal:AbortSignal.timeout(10000)});
-      if(!exchange.ok)return res.status(401).send('Sign-in could not be completed. Return to Odd Atlas and try again.');
+      if(!exchange.ok)return res.status(401).send('Sign-in could not be completed. Return to WikiTCG and try again.');
       const data=await exchange.json();if(!valid(data.session))throw Error('Invalid session response');
       res.setHeader('Set-Cookie',[cookie(loginCookie,'',0),cookie(sessionCookie,data.session,90*86400)]);
       return res.redirect(303,game);

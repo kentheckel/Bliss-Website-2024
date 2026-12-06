@@ -33,7 +33,7 @@
       '<circle cx="100" cy="140" r="5.7" fill="currentColor"/><circle cx="100" cy="140" r="3.4" stroke="#181b1e"/>' +
       '<path d="M70 62h60M82 65h36m-48 153h60m-48-3h36" opacity=".68"/></g>' +
       '<g fill="currentColor" text-anchor="middle" font-family="Georgia,Times New Roman,serif" font-size="14" letter-spacing="2.2">' +
-      '<text x="101" y="56">ODD ATLAS</text><text x="101" y="56" transform="rotate(180 100 140)">ODD ATLAS</text></g></svg>';
+      '<text x="101" y="56">WikiTCG</text><text x="101" y="56" transform="rotate(180 100 140)">WikiTCG</text></g></svg>';
   }
   const backDesign = backIllustration();
 
@@ -74,7 +74,7 @@
     anchor.append(deck);
     const sleeve = el('div', 'os-sleeve');
     const wrapper = el('img', 'os-wrapper');
-    wrapper.src = './' + (options.art || 'assets/pack.webp');
+    wrapper.src = './' + (options.art || 'assets/pack-wikitcg.svg');
     wrapper.alt = '';
     wrapper.draggable = false;
     wrapper.style.clipPath = tornOutline(pack.ticket, pack.edge === 'bottom' ? 'bottom' : 'top');

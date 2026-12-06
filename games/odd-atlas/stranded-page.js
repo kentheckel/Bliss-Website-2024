@@ -1,4 +1,4 @@
-/* Return to Sender — an Odd Atlas story expansion. */
+/* Return to Sender — a WikiTCG story expansion. */
 (() => {
   'use strict';
 

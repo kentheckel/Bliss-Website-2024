@@ -142,13 +142,14 @@
   function cardFace(id, finish = 'Standard', opts = {}) {
     const card = cardById(id);
     if (!card) return el('div', 'ob-unavailable', 'Card unavailable');
+    if (card.campaignFinish) return window.OACampaignCollection.cardFace(card,opts);
     const illustrator = finish === 'Illustrator' && illustratorIds.has(id);
     const holographic = finish === 'Holographic';
     const archive = finish === 'Archive' && (legacyArchiveIds.has(id) || exclusive(card));
     const fullArt = finish === 'Full Art' && fullArtIds.includes(id);
     const editionKey = fullArt ? 'Full Art' : illustrator ? 'Illustrator' : archive ? 'Archive' : holographic ? 'Holographic' : 'Standard';
     const set = sets().find(item => item.id === card.set);
-    const name = set?.title || 'Odd Atlas';
+    const name = set?.title || 'WikiTCG';
     const face = el('div', 'ob-card' + (holographic ? ' ob-holographic' : '') + (illustrator ? ' ob-illustrator' : '') + (archive ? ' ob-archive' : '') + (fullArt ? ' ob-fullart' : '') + (opts.compact ? ' ob-compact' : ''));
     face.dataset.finish = editionKey;
     face.dataset.subject = id;
@@ -260,18 +261,21 @@
     activeSet = set.id;
     const group = cards().filter(c => c.set === set.id);
     const acquired = group.filter(c => owned(api, c.id)).length;
-    const totalOwned = cards().filter(c => owned(api, c.id)).length;
+    const totalOwned = window.OACampaignCollection.subjectCount(cards(),api.owned);
     const book = el('section', 'ob-binder');
     book.setAttribute('aria-label', 'Collection binder');
 
     const top = el('div', 'ob-binder-heading');
     const label = el('h1', 'ob-page-title', 'Collection binder');
     const total = el('div', 'ob-binder-total');
-    total.append(el('b', '', String(totalOwned)), el('span', '', ' / ' + cards().length), el('small', '', 'Collected'));
+    total.append(el('b', '', String(totalOwned)), el('span', '', ' / ' + window.OACampaignCollection.subjectCount(cards())), el('small', '', 'Collected'));
     const decks = el('button','btn btn-line','My decks');
     decks.type='button'; decks.onclick=()=>window.OddDecks.open(api);
     const tools=el('div','binder-tools');const sell=el('button','btn btn-line','Sell extras');sell.type='button';sell.onclick=()=>window.OddCounter.open('sale',()=>render(container,api));
     tools.append(total,decks,sell);
+    const campaignLink=el('a','btn btn-line','Story collection');
+    campaignLink.href='#binder/campaign';
+    tools.append(campaignLink);
     top.append(label, tools);
 
     const previousTabScroll = container.querySelector('.ob-set-tabs')?.scrollLeft || 0;
@@ -387,6 +391,7 @@
       ? isRevealedPull(id, requestedFinish, api.state.pending, options.ticket)
       : owned(api, id);
     if (!card || !canRead()) return;
+    if (card.campaignFinish || card.campaignCompanion) return window.OACampaignCollection.inspect(id,api,requestedFinish,options);
     if (dismissActive) dismissActive();
     const copies = holdings(api, id);
     const returnFocus = document.activeElement;
@@ -422,7 +427,7 @@
     const details = el('div', 'ob-details');
     const head = el('header', 'ob-article-head');
     const set = sets().find(item => item.id === card.set);
-    const setLabel = el('div', 'ob-detail-set', (set?.title || 'Odd Atlas') + ' · № ' + serial(card));
+    const setLabel = el('div', 'ob-detail-set', (set?.title || 'WikiTCG') + ' · № ' + serial(card));
     setLabel.prepend(glyph(card.set));
     const title = el('h2', 'ob-detail-title', card.title);
     title.id = 'ob-inspector-heading';

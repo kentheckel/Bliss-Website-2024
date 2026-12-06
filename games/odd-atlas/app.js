@@ -148,7 +148,8 @@
     else location.hash=name;
   }
   function home() {
-    const count=cards.filter(c=>engine.owned(c.id)).length;
+    const count=window.OACampaignCollection.subjectCount(cards,engine.owned);
+    const subjectTotal=window.OACampaignCollection.subjectCount(cards);
     const setArts=['aurora','ammonite','astrolabe','cube','greatwave','theremin'];
     const current = room.get(selectedPack);
     const progress=sets.filter(set=>setArts.some(id=>byId.get(id)?.set===set.id)).map((set,i)=>{
@@ -158,7 +159,7 @@
     }).join('');
     main.innerHTML=`
       <div class="pagehead"><div><h1>Pack room</h1><p>Tear a wrapper. Turn the stack. See what made it through the post.</p></div>
-      <div class="collection-count" aria-label="${count} of ${cards.length} articles collected">${icon('cards',17)} <b>${count} / ${cards.length}</b><span>collected</span></div></div>
+      <div class="collection-count" aria-label="${count} of ${subjectTotal} articles collected">${icon('cards',17)} <b>${count} / ${subjectTotal}</b><span>collected</span></div></div>
       ${engine.storageAvailable?'':'<p class="save-warning">This browser can only save for this session. Copy your save code in the field guide before closing.</p>'}
       <div class="desk-layout">
         ${room.shelf(current,icon)}
@@ -196,10 +197,12 @@
       else a.removeAttribute('aria-current');
     });
     if(page==='packs') home();
+    else if(location.hash==='#binder/campaign') { main.onclick=null; window.OACampaignCollection.render(main,api); }
+    else if(/^#story\/campaign(?:\/|$)/.test(location.hash)) window.OACampaign.render(main);
     else if(page==='binder') binder.render(main,api);
     else if(location.hash==='#story/chapters') {
       main.onclick=null;
-      main.innerHTML='<div class="pagehead"><h1>Story chapters</h1></div><section class="chapter-library"></section>';
+      main.innerHTML='<div class="pagehead"><h1>Story chapters</h1></div><a class="cw-campaign-link" href="#story/campaign">Night Inventory · Story campaign</a><section class="chapter-library"></section>';
       for (const [n,title] of ['The last showing','The night post','Return to Sender'].entries()) {
         const b=document.createElement('button');b.type='button';b.className='btn btn-line';
         b.textContent=['I','II','III'][n]+' · '+title;b.onclick=()=>{state.story.selectedChapter=n+1;engine.save();location.hash='story';};
@@ -210,7 +213,7 @@
       story.render(main,api);
     }
     syncSound();
-    document.title=`${pages.find(p=>p[0]===page)[2]} · Odd Atlas`;
+    document.title=`${pages.find(p=>p[0]===page)[2]} · WikiTCG`;
     if(active && active!==page) {window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});}
     active=page;
     if(engine.peekReward()) queueMicrotask(showRewards);
@@ -330,7 +333,7 @@
   function openGuide(tab='') {
     const body=$('#guide-content');
     const readership=window.ODD_READERSHIP;
-    body.innerHTML=topBar('Odd Atlas')+`<div class="guide-inner"><h2 id="guide-title">Field guide</h2>
+    body.innerHTML=topBar('WikiTCG')+`<div class="guide-inner"><h2 id="guide-title">Field guide</h2>
     <details ${tab==='odds'?'open':''}><summary>How pulls work</summary>
       <p>We ranked the original 36 articles by English Wikipedia pageviews. The ${cards.filter(c=>!c.source&&!c.packOnly&&c.rarity==='Mythic').length} most read are Mythic. Each eligible Common article has twelve times the draw weight of an eligible Mythic.</p>
       <table class="odds-table"><thead><tr><th>Readership rank</th><th>Rarity</th><th>Draw weight</th></tr></thead><tbody>${oddsRows()}</tbody></table>
@@ -340,14 +343,14 @@
       <p>Your first pack includes a special finish. Four articles have animated Illustrator Editions, with a 1 in 12 chance when one of those articles is drawn. Six others have edge-to-edge Full Art prints, with a 1 in 16 chance. Ordinary pulls that miss those treatments roll a 1 in 8 chance of a holographic finish.</p>
       <p>Story puzzles award exclusive stamped cards. Completing any original set of six reveals another article. File all 36 original articles to finish the Midnight Index. Every article counts once, whichever finish you discover first.</p></details>
     <details ${tab==='save'?'open':''}><summary>Save or transfer your collection</summary><div data-account-panel></div>
-      <p><strong>${engine.storageAvailable?'Automatic saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${cards.filter(c=>engine.owned(c.id)).length} of ${cards.length} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
+      <p><strong>${engine.storageAvailable?'Automatic saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
       <p>Your account keeps your binder, decks, pocket, and story together, including the exact card in an unfinished pack. Open this address with the same account on another device.</p>
       <p>You can also keep a private backup code or restore an earlier collection.</p>
       <label for="save-code">Save code</label><textarea id="save-code" class="save-area" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Create a code or paste a saved one"></textarea>
       <div class="small-btns"><button class="btn btn-line" id="export-code">Copy current save</button><button class="btn btn-line" id="restore-code">Restore a save</button></div>
       <p class="save-msg" role="status" id="save-msg"></p></details>
-    <details><summary>About Odd Atlas</summary><p>An independent collecting game based on real Wikipedia articles. Card texts are original summaries. The artwork includes original AI illustrations and animated alternate prints. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open an owned card in your binder to read the original article.</p></details>
-    <div class="guide-foot"><p>Odd Atlas · The collector’s field guide</p></div></div>`;
+    <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Card texts are original summaries. The artwork includes original AI illustrations and animated alternate prints. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open an owned card in your binder to read the original article.</p></details>
+    <div class="guide-foot"><p>WikiTCG · The collector’s field guide</p></div></div>`;
     body.querySelector('[data-close]').onclick=()=>guideDialog.close();
     const code=$('#save-code'), message=$('#save-msg'),restore=$('#restore-code');
     accountPanel();

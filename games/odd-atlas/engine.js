@@ -206,6 +206,7 @@
     exchange.payStories(state.wallet,state.story);
     if (protectedSave && !replace) return false;
     const raw = JSON.stringify(state);
+    if (raw.length > 1_000_000) { storageAvailable = false; return false; }
     try {
       // Another tab can write after sync() but before this action commits.
       // Only an explicit, validated import may replace an unreadable save.
@@ -226,6 +227,20 @@
       storageAvailable = false;
       return false;
     }
+  }
+
+  function campaignTransaction(update) {
+    sync();
+    if (protectedSave) return false;
+    const before = clone(state);
+    try {
+      const result = update(state, credit);
+      if (result !== false && persist()) return result;
+    } catch (error) {
+      console.error('Unable to file the story reward.', error);
+    }
+    adopt(before);
+    return false;
   }
 
   function save() {
@@ -553,7 +568,7 @@
   window.addEventListener('storage', event => {
     if (event.key === storageKey || event.key === null) sync();
   });
-  window.OddEngine = { state, save, grant, owned, finish, deal, tear, extract, flip, next, file, exportSave, importSave,
+  window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, tear, extract, flip, next, file, exportSave, importSave,
     earnReward, peekReward, dismissReward, stock, equip, upgrade, fieldwork, inspected, collectGoal, buy, sell, poolFor, setHunt, applySnapshot, parseSave,
     get storageAvailable() { return storageAvailable; } };
 })();
