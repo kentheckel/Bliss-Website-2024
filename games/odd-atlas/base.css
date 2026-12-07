@@ -198,3 +198,14 @@ body:has(dialog[open]) { overflow:hidden; }
   .opening-wrap { padding:0 13px 14px; }
   .pack-dlg:has(.summary-list) .reveal-wrap { padding-inline:14px; }
 }
+
+.saved-decks { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-block:12px; }
+.saved-decks h2 { flex-basis:100%; margin:0; }
+.saved-decks button { white-space:normal; text-align:left; }
+@media (display-mode: standalone) and (max-width: 750px) {
+  html { height:100%; overflow:hidden; }
+  body { display:flex; flex-direction:column; height:100%; height:100dvh; min-height:0; overflow:hidden; }
+  body > .mast, body > #mobile-nav { flex:none; }
+  body > #main { flex:1 1 0; width:100%; min-height:0; overflow-y:auto; overscroll-behavior-y:contain; padding-bottom:24px; }
+  body > #mobile-nav { position:relative; inset:auto; background:#18191b; }
+}

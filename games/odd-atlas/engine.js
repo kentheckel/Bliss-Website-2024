@@ -143,7 +143,7 @@
   const validId = id => typeof id === 'string' && safeKey(id) && /^[a-z0-9][a-z0-9-]{0,63}$/.test(id);
   const validRewardKey = key => typeof key === 'string' && safeKey(key) && /^[a-zA-Z][a-zA-Z0-9:_.-]{0,95}$/.test(key);
 
-  const setIds = new Set(window.ODD_SETS.map(set => set.id));
+  const setIds = new Set([...window.ODD_SETS.map(set => set.id), ...collectingDecks.keys()]);
   const state = { version, collection: {}, story: {}, pinnedSets: [], packsOpened: 0, pending: null, sound: false,
     pocket: pocket.starter(), wallet: exchange.fresh(), rewards: {}, hunt: null };
   let storageAvailable = true;

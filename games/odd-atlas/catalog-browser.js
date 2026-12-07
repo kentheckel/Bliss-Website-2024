@@ -136,7 +136,10 @@
     const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','World atlas');
     const head=make('div',undefined,'dialog-top');head.append(make('span','World atlas'),action('Close',()=>dialog.close()));
     const body=make('section',undefined,'guide-inner');dialog.append(head,body);document.body.append(dialog);
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    dialog.addEventListener('close',()=>{
+      dialog.remove();
+      if(location.hash==='#binder')window.OddBinder.render(document.querySelector('#main'),api);
+    },{once:true});
     const printsBySubject=new Map();
     for(const print of window.ODD_CARDS) {
       if(!print.campaignFinish || !world.byId.has(print.canonicalId))continue;
@@ -145,7 +148,7 @@
     }
     const ownedStoryPrint=card=>(printsBySubject.get(card.id)||[]).some(print=>api.owned(print.id));
     const ownsSubject=card=>api.owned(card.id)||(!(mode==='decks'&&selected?.binder)&&ownedStoryPrint(card));
-    let selected=collectingDecks().find(d=>d.title===deckTitle)||collectingDecks()[0];
+    let selected=collectingDecks().find(d=>d.rewardKey===deckTitle)||collectingDecks().find(d=>d.title===deckTitle)||collectingDecks()[0];
     let shelf=selected.shelf,articleShelf='',query='',missing=false,limit=40;
     const sorted=[...world.cards].sort((a,b)=>a.article.localeCompare(b.article));
     function detail(card){
@@ -182,6 +185,15 @@
         family.onchange=()=>{shelf=family.value;query='';limit=40;render();};
         edition.onchange=()=>{selected=within.find(d=>d.title===edition.value);query='';limit=40;render();};
         controls.append(labeled('Shelf',family),labeled('Deck',edition));
+        const key=selected.binder?selected.id:selected.rewardKey;
+        const saved=api.state.pinnedSets.includes(key);
+        const save=action(saved?'Remove from binder':'Save to binder',()=>{
+          if(!window.OddEngine.setPinned(key,!saved)){api.toast?.('Could not save this change.');return;}
+          render();
+          body.querySelector('[data-save-deck]')?.focus({preventScroll:true});
+        });
+        save.dataset.saveDeck='';save.setAttribute('aria-pressed',String(saved));controls.append(save);
+        if(saved)controls.append(action('View saved decks',()=>{dialog.close();location.hash='#binder';}));
       }else{
         const pickShelf=pick(['All subjects',...new Set(sorted.map(c=>c.atlas.shelf).sort())],articleShelf||'All subjects');
         pickShelf.onchange=()=>{articleShelf=pickShelf.value==='All subjects'?'':pickShelf.value;limit=40;update();};

@@ -310,13 +310,13 @@
     }
     syncSound();
     document.title=`${pages.find(p=>p[0]===page)[2]} · WikiTCG`;
-    if(active && active!==page) {window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});}
+    if(active && active!==page) {main.scrollTop=0;window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});}
     if(page==='story' && lastStoryRoute!==location.hash) {
       if(location.hash==='#story/chapters') {
         const summary=main.querySelector('.cw-originals summary');
         summary?.focus({preventScroll:true});summary?.scrollIntoView({block:'start'});
       } else if(active==='story') {
-        window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});
+        main.scrollTop=0;window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});
       }
     }
     lastStoryRoute=page==='story' ? location.hash : undefined;
