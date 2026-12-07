@@ -16,7 +16,7 @@
     return '--shop-paper:'+light+';--shop-ink:'+dark;
   }
 
-  function open(dialog,topBar,refresh,initialId){
+  function open(dialog,topBar,refresh,initialId,actions){
     const body=dialog.querySelector('#guide-content');
     const editions=merch.editions;
     const topics=[...new Set(editions.map(pack=>merch.topic(pack)))].sort();
@@ -157,7 +157,7 @@
       grid();dialog.scrollTop=scroll;
       if(focusId)body.querySelector('[data-product="'+focusId+'"]')?.focus({preventScroll:true});
     }
-    function product(id,receipt='',preserve=false){
+    function product(id,receipt='',preserve=false,justBought=false){
       const pack=merch.canonical(id);
       if(!pack||!map.has(pack.id)){browse();return;}
       const row=map.get(pack.id);
@@ -186,8 +186,14 @@
         <button type="button" data-qty="20" aria-pressed="${format===20}"><strong>Booster box</strong><span>20 packs · 15% off</span><b><s>${cash(unit*20)}</s> ${cash(box)}</b></button></div>
         <div class="market-buy"><span>${free} / ${bag().capacity} pocket slots free</span><button type="button" data-buy="${pack.id}" ${blockers.length?'disabled':''}>Buy ${format===20?'box':'booster'} · ${cash(price)}</button></div>
         <p class="market-help">${esc(blockers.join(' ')||'Purchased packs go straight to your shelf.')}</p></div>
-        <p class="market-receipt" role="status">${esc(receipt)}</p></section>`;
+        <div class="market-purchase-result"><p class="market-receipt" role="status">${esc(receipt)}</p>${justBought?'<button type="button" class="btn btn-light" data-open-purchase>'+esc(engine.state.pending?'Resume '+window.OddPackRoom.get(engine.state.pending.packType).title:'Open '+pack.title)+'</button>':''}</div></section>`;
       launchDialog();
+      const openPurchase=body.querySelector('[data-open-purchase]');
+      if(openPurchase){
+        openPurchase.onclick=()=>{dialog.close();actions.openPack(pack.id);};
+        openPurchase.focus({preventScroll:true});
+        openPurchase.scrollIntoView({block:'nearest'});
+      }
       body.querySelector('[data-back]').onclick=()=>browse(pack.id);
       body.querySelector('[data-held-pack]')?.addEventListener('click',()=>{dialog.close();window.OddSelectPack(pack.id);});
       body.querySelector('[data-store-pool]').onclick=()=>{
@@ -204,11 +210,12 @@
         if(processing)return;
         const clicked=event.currentTarget,count=format;
         processing=true;clicked.disabled=true;
+        actions.prepareAudio();
         try{
           const ok=await engine.buy(pack.id,count);
-          if(ok && (!location.hash||location.hash==='#packs'))window.OddSelectPack(pack.id);
+          if(ok)actions.purchased(pack.id,count);
           refresh();inventory();
-          if(dialog.open&&body.contains(clicked))product(pack.id,ok?count+' sealed '+(count===1?'pack':'packs')+' added to your shelf.':'Purchase could not be completed. Check game cash and pocket space.',true);
+          if(dialog.open&&body.contains(clicked))product(pack.id,ok?count+' sealed '+(count===1?'pack':'packs')+' added to your shelf.':'Purchase could not be completed. Check game cash and pocket space.',true,ok);
         }catch{if(dialog.open&&body.contains(clicked))product(pack.id,'Could not confirm the purchase. Check your shelf before trying again.',true);}
         finally{processing=false;}
       };

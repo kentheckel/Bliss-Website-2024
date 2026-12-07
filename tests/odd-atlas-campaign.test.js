@@ -98,3 +98,50 @@ test('collecting deck prizes survive restores, acknowledgements and overlapping 
   const credited=E.state.wallet.cents;
   assert.ok(E.save());assert.equal(E.state.wallet.cents,credited);
 });
+
+test('deck rewards scale with size and top up an old receipt exactly once after a sale',()=>{
+  const game=open(), E=game.OddEngine;
+  for(const [size,cents] of [[6,2500],[11,2500],[12,5000],[35,5000],[36,10000],[74,10000],[75,20000]]){
+    assert.equal(E.deckPrize({cards:Array(size)}),cents);
+  }
+  for(const deck of game.OACampaignCollection.rewardDecks)assert.equal(E.deckPrize(deck),10000);
+  const deck=game.OddCatalogBrowser.collectingDecks().find(d=>d.binder && d.cards.length===6);
+  assert.match(E.deckRewardLabel(deck),/^Complete for \$25/);
+  const saved=JSON.parse(JSON.stringify(E.state));
+  saved.wallet.cents=50;
+  saved.wallet.deckHonors={[deck.rewardKey]:{cents:100,seen:true}};
+  assert.ok(E.applySnapshot(JSON.stringify(saved)));
+  assert.equal(E.state.wallet.cents,2450);
+  assert.ok(E.state.wallet.deckHonors[deck.rewardKey].seen);
+  assert.match(E.deckRewardLabel(deck),/^Earned \$25/);
+  assert.ok(E.applySnapshot(JSON.stringify(E.state)));
+  assert.equal(E.state.wallet.cents,2450);
+});
+
+test('a purchased wrapper opens directly with an idle queue and cannot replace a live pack',async()=>{
+  for(const queue of ['batch','openAll']){
+    const game=open(), E=game.OddEngine;
+    game.navigator={locks:{request:async(_key,action)=>action()}};
+    const saved=JSON.parse(JSON.stringify(E.state));
+    saved.wallet.cents=25000;saved.pocket.capacity=25;
+    saved.pocket.stock={midnight:3,transit:0};
+    if(queue==='batch')saved.pocket.batch={id:'midnight',left:2};
+    else saved.pocket.openAll={midnight:3};
+    assert.ok(E.applySnapshot(JSON.stringify(saved)));
+    const quantity=queue==='batch'?1:20;
+    assert.ok(await E.buy('transit',quantity));
+    const balance=E.state.wallet.cents;
+    assert.equal(E.deal('detour',1,true),null);
+    assert.ok(E.state.pocket[queue]);
+    const pack=E.deal('transit',1,true);
+    assert.equal(pack.packType,'transit');
+    assert.equal(pack.purchased,true);
+    assert.equal(E.stock().stock.midnight,3);
+    assert.equal(E.stock().stock.transit||0,quantity-1);
+    assert.ok(!E.state.pocket[queue]);
+    assert.equal(E.deal('midnight',1,true).ticket,pack.ticket);
+    assert.equal(E.stock().stock.midnight,3);
+    assert.equal(E.state.wallet.cents,balance);
+    assert.ok(E.parseSave(JSON.stringify(E.state)));
+  }
+});

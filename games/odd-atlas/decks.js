@@ -136,10 +136,8 @@
         const matched=q&&!deck.title.toLowerCase().includes(q)?deck.cards.find(c=>c.article.toLowerCase().includes(q)):null;
         const c=matched||deck.cards.find(c=>studio.has(c.id))||deck.cards.find(c=>c.source!=='catalog')||deck.cards.find(c=>c.atlas?.filename)||deck.cards[0];
         const progress=node('progress');progress.max=deck.cards.length;progress.value=held;progress.setAttribute('aria-label',deck.title+' collected');
-        const honor=api.state.wallet.deckHonors?.[deck.rewardKey];
-        const prize='$'+((honor?.cents ?? window.OddEngine.deckPrize(deck))/100);
         b.append(cover(c,deck.title,deck.shelf),node('small',deck.shelf),node('strong',deck.title),node('span',held+' / '+deck.cards.length+' collected'),progress,
-          node('span',honor ? '✓ '+prize+' reward earned' : prize+' completion reward'));if(matched)b.append(node('small','Includes '+matched.article));grid.append(b);
+          node('span',window.OddEngine.deckRewardLabel(deck),'deck-prize'));if(matched)b.append(node('small','Includes '+matched.article));grid.append(b);
       }
       more.hidden=limit>=found.length;if(!found.length)grid.append(node('p','No decks match this search.'));
     }
