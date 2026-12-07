@@ -112,7 +112,9 @@
     [...new Set(entries.map(e=>e.deck.shelf))].sort().forEach(s=>shelf.add(new Option(s,s)));
     const custom=node('button','My decks','btn btn-line');custom.type='button';custom.onclick=()=>window.OddDecks.open(api);
     const gallery=node('button','Full Art gallery','btn btn-light');gallery.type='button';gallery.onclick=fullArtGallery;
-    const actions=node('div',null,'full-art-actions');actions.append(gallery,custom);
+    const actions=node('div',null,'full-art-actions');const pocket=node('button','Pocket Series','btn btn-light');pocket.type='button';
+    pocket.onclick=()=>{filter.value='';shelf.value='Pocket Series';limit=20;update();};
+    actions.append(pocket,gallery,custom);
     const head=node('div',null,'pagehead');head.append(node('h1','Collecting decks'),actions);
     const banner=node('div',null,'deck-banner');
     for(const [id,label,title] of [['q74363','Seahorse','Coastal Waters'],['q30535','Peregrine falcon','Birds of Prey'],['q2191516','Pangolin','Mammal Diversity']]){

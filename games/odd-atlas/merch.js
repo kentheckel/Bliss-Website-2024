@@ -149,6 +149,35 @@
     window.OddWorldAtlas.decks.push({title,shelf,cards});
     for(const card of cards)window.OddWorldAtlas.decksById.get(card.id).push(title);
   }
+  // Keep prior binder sets fixed. New subjects also form one long-term archive.
+  const archiveSet='pocket-series-archive', series='Pocket Series';
+  const existing=new Map(atlas.cards.map(c=>[c.atlas.qid,c]));
+  const byArticle=new Map(atlas.cards.map(c=>[c.article.toLowerCase(),c]));
+  let nextNumber=Math.max(...window.ODD_CARDS.map(c=>Number(c.number)||0))+1;
+  window.ODD_SETS.push({id:archiveSet,title:'Pocket Series Archive'});
+  for(const [title,rows] of window.WikiPocketSeries){
+    const cards=rows.map(([qid,article,page,desc,filename])=>{
+      let card=existing.get(qid)||byArticle.get(article.toLowerCase());
+      if(card)return card;
+      card={id:qid.toLowerCase(),article,title:article,number:nextNumber++,set:archiveSet,
+        source:'catalog',rarity:'Tier 4',desc,url:'https://en.wikipedia.org/?curid='+page,image:'assets/chart.svg',
+        atlas:{qid,tier:4,saleValue:4,origin:series,category:title,shelf:series,filename}};
+      existing.set(qid,card);byArticle.set(article.toLowerCase(),card);
+      window.ODD_CARDS.push(card);atlas.cards.push(card);atlas.byId.set(card.id,card);
+      return card;
+    });
+    register(series,title,cards,[],regularOffers);
+    const pack=editions.at(-1);
+    pack.pocketSeries=true;pack.cost=pack.price=75;pack.seconds=1800;
+    pack.description='Seven different cards from the '+cards.length+' in '+title+'.';
+    atlas.decks.push({title,shelf:series,cards,packId:pack.id});
+    for(const card of cards){
+      if(!atlas.decksById.has(card.id))atlas.decksById.set(card.id,[]);
+      atlas.decksById.get(card.id).push(title);
+      if(!atlas.sources.has(card.id))atlas.sources.set(card.id,[]);
+      atlas.sources.get(card.id).push(pack);
+    }
+  }
   function resolve(pack) {
     const stored = typeof pack === 'string' ? allPacks.get(pack) : allPacks.get(pack?.id);
     return editionFor.get(stored) || null;

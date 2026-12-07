@@ -171,3 +171,20 @@ test('the top 25 odds sum to seven expected subjects and a last missing featured
   for(const c of core.slice(1))e.grant(c.id,'Standard');
   assert.equal(e.pullChance(focus.id,core[0].id),1);
 });
+
+test('each Pocket Series booster matches its deck and deals seven different subjects',()=>{
+  const g=open(),e=g.OddEngine,decks=g.OddWorldAtlas.decks.filter(d=>d.shelf==='Pocket Series');
+  assert.equal(decks.length,20);
+  for(const deck of decks){
+    const ids=deck.cards.map(c=>c.id),pool=e.poolFor(deck.packId);
+    assert.ok(ids.length>=25&&ids.length<=50);
+    assert.equal(new Set(ids).size,ids.length);
+    assert.deepEqual(pool.map(c=>c.id),ids);
+    assert.equal(g.OddMerch.canonical(deck.packId).cost,75);
+    e.campaignTransaction(s=>{s.pending=null;s.pocket.unlocked.push(deck.packId);s.pocket.stock={[deck.packId]:1};return true;});
+    const pack=e.deal(deck.packId,1,true);
+    assert.equal(new Set(pack.cards.map(c=>c.id)).size,7);
+    assert.ok(pack.cards.every(c=>ids.includes(c.id)));
+    assert.ok(e.parseSave(JSON.stringify(e.state)));
+  }
+});
