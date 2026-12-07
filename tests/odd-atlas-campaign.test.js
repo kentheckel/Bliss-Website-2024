@@ -145,3 +145,29 @@ test('a purchased wrapper opens directly with an idle queue and cannot replace a
     assert.ok(E.parseSave(JSON.stringify(E.state)));
   }
 });
+
+test('themed challenges grant exactly one sealed booster and wait for shelf space',()=>{
+  const g=open(),e=g.OddEngine;
+  for(const scope of ['daily','weekly','monthly']){
+    const period=e.fieldwork(scope),goal=g.OddExchange.goalsFor(scope,period).find(x=>x.deck);
+    const reward=e.challengePack(goal);
+    assert.ok(reward);
+    e.campaignTransaction(s=>{
+      s.wallet[scope][goal.key]=g.OddWorldAtlas.decks.find(d=>d.title===goal.deck).cards.slice(0,goal.n).map(c=>c.id);
+      s.pocket.stock={midnight:s.pocket.capacity};s.pocket.since=Date.now();return true;
+    });
+    assert.equal(e.collectGoal(goal.key,period.day,scope),false);
+    e.campaignTransaction(s=>{s.pocket.stock.midnight--;return true});
+    const initial=e.stock().stock[reward.id]||0;
+    assert.ok(e.collectGoal(goal.key,period.day,scope));
+    assert.equal(e.stock().stock[reward.id],initial+1);
+    assert.equal(e.collectGoal(goal.key,period.day,scope),false);
+  }
+});
+test('the top 25 odds sum to seven expected subjects and a last missing featured card is certain',()=>{
+  const g=open(),e=g.OddEngine,pack=g.ODD_PACKS.find(p=>p.title==='Top 25 • Issue One');
+  assert.ok(Math.abs(e.poolFor(pack.id).reduce((s,c)=>s+e.pullChance(pack.id,c.id),0)-7)<1e-8);
+  const focus=g.ODD_PACKS.find(p=>p.focusSet&&!p.atlas),core=e.featuredFor(focus.id).filter(c=>c.set===focus.focusSet);
+  for(const c of core.slice(1))e.grant(c.id,'Standard');
+  assert.equal(e.pullChance(focus.id,core[0].id),1);
+});

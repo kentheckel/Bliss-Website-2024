@@ -875,15 +875,86 @@
       persist();window.dispatchEvent?.(new Event('atlas:fieldwork'));
     }
   }
+  // Estimate the chance of at least one copy, conditional on missing the target
+  // in preceding slots. Track expected remaining counts by weight and slot pool.
+  function pullChance(packId,id){
+    const pack=packs.get(packId),card=byId.get(id),pool=packPools.get(packId);
+    if(!card||!pool?.includes(card))return 0;
+    if(pack.title==='Top 25 • Issue One'){
+      const tier=card.atlas.tier,count=pool.filter(c=>c.atlas.tier===tier).length;
+      const fixed=tier===8?5:tier===9?1:0,bonus=tier===8?.84:tier===9?.15:tier===10?.01:0;
+      return (Math.min(count,fixed)+(count>fixed?bonus:0))/count;
+    }
+    const featured=signaturePools.get(packId)||pool;
+    const slots=[];
+    if(!pack.atlas){
+      const missing=featured.filter(c=>!owned(c.id));
+      const foils=missing.length?[]:featured.filter(c=>!state.collection[c.id]?.Holographic);
+      const priority=missing.length?missing:foils.length?foils:featured;
+      const preferred=pack.focusSet?priority.filter(c=>c.set===pack.focusSet):priority;
+      slots.push(preferred.length?preferred:priority);
+    }
+    if(pack.focusSet&&!pack.atlas){
+      const inside=pool.filter(c=>c.set===pack.focusSet),outside=pool.filter(c=>c.set!==pack.focusSet);
+      const firstInside=slots[0].every(c=>c.set===pack.focusSet);
+      while(slots.length<(firstInside?4:5))slots.push(inside);
+      while(slots.length<7)slots.push(outside);
+    }else{
+      while(slots.length<(pack.signatureSlots||0))slots.push(featured);
+      while(slots.length<7)slots.push(pool);
+    }
+    const distinct=[...new Set(slots)],sets=distinct.map(s=>new Set(s));
+    const groups=new Map(),targetWeight=pack.atlas?11-card.atlas.tier:weight(card);
+    for(const c of pool){
+      if(c===card)continue;
+      const mask=sets.reduce((m,s,i)=>m|(s.has(c)?1<<i:0),0),w=pack.atlas?11-c.atlas.tier:weight(c),key=mask+'/'+w;
+      if(!groups.has(key))groups.set(key,{mask,w,n:0});groups.get(key).n++;
+    }
+    let miss=1;
+    for(const slot of slots){
+      const index=distinct.indexOf(slot),eligible=[...groups.values()].filter(g=>g.mask&(1<<index));
+      const other=eligible.reduce((s,g)=>s+g.n*g.w,0);
+      if(sets[index].has(card)){if(other<1e-10)return 1;miss*=other/(other+targetWeight);}
+      if(other>0)for(const g of eligible)g.n=Math.max(0,g.n-g.n*g.w/other);
+    }
+    return 1-miss;
+  }
+
+  const challengePacks=new Map();
+  function challengePack(goal){
+    if(!goal.deck)return null;
+    if(!challengePacks.has(goal.deck)){
+      const members=new Set(window.OddWorldAtlas.decks.find(d=>d.title===goal.deck)?.cards.map(c=>c.id));
+      let best=null,score=0;
+      for(const p of shopEditions){
+        const core=signaturePools.get(p.id)||packPools.get(p.id);
+        const matches=core.reduce((n,c)=>n+Number(members.has(c.id)),0);
+        const fit=matches/Math.sqrt(core.length);
+        if(fit>score){score=fit;best=p;}
+      }
+      challengePacks.set(goal.deck,best||packs.get('midnight'));
+    }
+    return challengePacks.get(goal.deck);
+  }
+
   function collectGoal(key,date,cadence='daily') {
     const period=fieldwork(cadence);
     if(!period || period.day!==date || period.claimed.includes(key))return false;
     const goal=exchange.goalsFor(cadence,period).find(item=>item.key===key);
     if(!goal || exchange.progress(period,goal)<goal.n)return false;
+    const reward=challengePack(goal),bag=state.pocket;
+    if(reward && pocket.view(bag).full)return false;
+    const oldBag=reward?clone(bag):null;
+    if(reward){
+      pocket.settle(bag);
+      if(!bag.unlocked.includes(reward.id))bag.unlocked.push(reward.id);
+      bag.stock[reward.id]=(bag.stock[reward.id]||0)+1;
+    }
     const before=state.wallet.cents;
     period.claimed.push(key);
     state.wallet.cents=Math.min(Number.MAX_SAFE_INTEGER,before+goal.cash);
     if(persist(false,true))return true;
+    if(oldBag)state.pocket=oldBag;
     state.wallet.cents=before;period.claimed.pop();return false;
   }
   async function claimChallenge(key,date,cadence) {
@@ -1005,6 +1076,6 @@
     if (event.key === storageKey || event.key === null) sync();
   });
   window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, startOpenAll, stopOpenAll, tear, extract, flip, next, file, exportSave, importSave,
-    earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
+    earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     setPinned, get storageAvailable() { return storageAvailable; } };
 })();
