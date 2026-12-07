@@ -10,7 +10,7 @@
   const parse=s=>{try{return JSON.parse(s);}catch{return null;}};
   let owner='', key='', metaKey='', accepted={revision:0,snapshot:null}, conflict=null;
   let message='Opening collection…', phase='loading', enabled=false, onlineIdentity=false, busy=false, repeat=false, timer;
-  let initialized=false;
+  let initialized=false, hasPassword=null;
   function display(text,tag) {
     message=text; phase=tag;
     document.querySelectorAll('[data-cloud-state]').forEach(el=>{el.textContent=text;});
@@ -21,7 +21,7 @@
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),8000);
     try {
-      const response=await fetch('/api/odd-atlas?op=save',{method,cache:'no-store',credentials:'same-origin',signal:controller.signal,
+      const response=await fetch('/api/odd-market?op=save',{method,cache:'no-store',credentials:'same-origin',signal:controller.signal,
         ...(payload?{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})});
       if (response.status===401) return {guest:true};
       if (response.status===409) return {stale:true};
@@ -29,13 +29,36 @@
       return await response.json();
     } finally {clearTimeout(timeout);}
   };
+  async function digest(raw) {
+    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
+    return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+  }
+  async function loadAccepted(remote) {
+    const saved=parse(read(metaKey));
+    if (!saved || !Number.isInteger(saved.revision)) return;
+    if (Object.hasOwn(saved,'snapshot')) {remember(saved.revision,saved.snapshot);return;}
+    if (saved.digest===null) {accepted={revision:saved.revision,snapshot:null};return;}
+    // A different revision can arrive while this device has unsynced changes.
+    // Keep that conflict visible when neither available copy matches the last sync.
+    const candidates=new Set([read(key),remote?.snapshot]);
+    for(const raw of candidates) {
+      if(typeof raw==='string' && await digest(raw)===saved.digest) {
+        accepted={revision:saved.revision,snapshot:raw};return;
+      }
+    }
+    accepted={revision:saved.revision,snapshot:undefined};
+  }
   function remember(revision,snapshot) {
-    accepted={revision,snapshot}; write(metaKey,JSON.stringify(accepted));
+    const update={revision,snapshot};accepted=update;
+    if(snapshot===null){write(metaKey,JSON.stringify({revision,digest:null}));return;}
+    digest(snapshot).then(hash=>{
+      if(accepted===update) write(metaKey,JSON.stringify({revision,digest:hash}));
+    }).catch(()=>{if(accepted===update) write(metaKey,JSON.stringify(update));});
   }
   function snapshot() {return read(key) || JSON.stringify(window.OddEngine.state);}
-  function install(raw) {
+  function install(raw,eventName='atlas:restored') {
     if (!window.OddEngine.applySnapshot(raw)) throw Error('This save needs a newer game edition.');
-    if (initialized) window.dispatchEvent(new Event('atlas:restored'));
+    if (initialized) window.dispatchEvent(new Event(eventName));
   }
   function compare(remote, fresh=false) {
     if (remote.owner!==owner) {display('Account changed. Reload to open its collection.','switched');enabled=false;return false;}
@@ -80,6 +103,25 @@
     } catch {display('On this device · sync pending','offline');}
     finally {busy=false;if(repeat){repeat=false;schedule();}}
   }
+  async function trade(action,input){
+    if(!owner||!onlineIdentity||conflict)throw Error('Sign in and sync your binder before trading.');
+    for(let i=0;busy&&i<80;i++)await new Promise(ok=>setTimeout(ok,100));
+    if(busy)throw Error('A save is in progress. Try again.');
+    await cycle(true);
+    if(conflict||busy||snapshot()!==accepted.snapshot)throw Error('Finish syncing your binder, then review the trade again.');
+    const before=snapshot();busy=true;clearTimeout(timer);
+    try{
+      const response=await fetch('/api/odd-market',{method:'POST',credentials:'same-origin',cache:'no-store',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({action,input,revision:accepted.revision}),signal:AbortSignal.timeout(24000)});
+      const result=await response.json();
+      if(result.remote?.owner===owner){
+        if(before===snapshot()){remember(result.remote.revision,result.remote.snapshot);install(result.remote.snapshot,'atlas:trade');}
+        else compare(result.remote);
+      }
+      if(!response.ok||result.error)throw Error(result.error||'Could not complete the trade.');
+      return result;
+    }finally{busy=false;schedule();}
+  }
   function choice(useCloud) {
     if (!conflict) return;
     const other=conflict;
@@ -100,6 +142,7 @@
     try {remote=await request('GET');} catch {}
     owner=remote?.owner || (remote?.guest?'':read(lastOwner)||'');
     onlineIdentity=Boolean(remote?.owner);
+    hasPassword=remote?.hasPassword ?? null;
     if (remote?.guest) {
       remove(lastOwner);
       if(read(prefix+'guest.claimed')) {remove(prefix+'guest');remove(prefix+'guest.claimed');}
@@ -115,7 +158,7 @@
     if (!before && onlineIdentity && read(prefix+'guest') && !read(prefix+'guest.claimed')) {
       before=read(prefix+'guest');write(key,before);write(prefix+'guest.claimed',key);
     }
-    accepted=parse(read(metaKey))||accepted;
+    await loadAccepted(remote);
     await loadScripts([...document.querySelectorAll('script[data-game]')].map(s=>s.dataset.game));
     if (window.OddEngine.storageAvailable) {
       enabled=Boolean(owner);
@@ -132,8 +175,8 @@
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible') cycle(true);else if(enabled && !busy) cycle(false);});
     if (owner) setInterval(()=>{if(document.visibilityState==='visible') cycle(true);},20000);
   }
-  window.OddAccount={get storageKey(){return key;},get phase(){return phase;}, get message(){return message;},
-    get conflict(){return conflict;}, get recovery(){return read(key+'.recovery');}, changed:schedule,choice, retry:()=>cycle(true), signingOut(){enabled=false;clearTimeout(timer);remove(lastOwner);}, get signedIn(){return Boolean(owner);}};
+  window.OddAccount={trade,get storageKey(){return key;},get phase(){return phase;}, get message(){return message;},
+    get conflict(){return conflict;}, get recovery(){return read(key+'.recovery');}, changed:schedule,choice, retry:()=>cycle(true), signingOut(){enabled=false;clearTimeout(timer);remove(lastOwner);}, get hasPassword(){return hasPassword;}, get signedIn(){return Boolean(owner);}};
   start().catch(()=>{const target=document.querySelector('#main');target.replaceChildren();const p=document.createElement('p');
     p.textContent='The game could not finish opening.'; const b=document.createElement('button'); b.type='button'; b.className='btn btn-light'; b.textContent='Try again'; b.onclick=()=>location.reload();target.append(p,b);});
 })();

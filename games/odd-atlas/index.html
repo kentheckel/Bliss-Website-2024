@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="./pack-room.css">
   <link rel="stylesheet" href="./hunts.css">
   <link rel="stylesheet" href="./celebration.css">
+  <link rel="stylesheet" href="./world-atlas.css">
   <link rel="preload" as="image" href="./assets/pack-wikitcg.svg">
   <script type="application/x-atlas" data-game="catalog.js"></script>
   <script type="application/x-atlas" data-game="notes-natural.js"></script>
@@ -30,6 +31,26 @@
   <script type="application/x-atlas" data-game="exclusive-catalog.js"></script>
   <script type="application/x-atlas" data-game="packs.js"></script>
   <script type="application/x-atlas" data-game="transit-catalog.js"></script>
+  <script type="application/x-atlas" data-game="data/articles-01.js"></script>
+  <script type="application/x-atlas" data-game="data/articles-02.js"></script>
+  <script type="application/x-atlas" data-game="data/articles-03.js"></script>
+  <script type="application/x-atlas" data-game="data/articles-04.js"></script>
+  <script type="application/x-atlas" data-game="data/articles-05.js"></script>
+  <script type="application/x-atlas" data-game="data/articles-06.js"></script>
+  <script type="application/x-atlas" data-game="data/articles-07.js"></script>
+  <script type="application/x-atlas" data-game="data/articles-08.js"></script>
+  <script type="application/x-atlas" data-game="data/articles-09.js"></script>
+  <script type="application/x-atlas" data-game="data/articles-10.js"></script>
+  <script type="application/x-atlas" data-game="data/articles-11.js"></script>
+  <script type="application/x-atlas" data-game="data/articles-12.js"></script>
+  <script type="application/x-atlas" data-game="data/pack-index.js"></script>
+  <script type="application/x-atlas" data-game="data/deck-index.js"></script>
+  <script type="application/x-atlas" data-game="data/categories.js"></script>
+  <script type="application/x-atlas" data-game="data/edition-register.js"></script>
+  <script type="application/x-atlas" data-game="world-atlas.js"></script>
+  <script type="application/x-atlas" data-game="merch.js"></script>
+  <script type="application/x-atlas" data-game="merch-art.js"></script>
+  <script type="application/x-atlas" data-game="catalog-browser.js"></script>
   <script type="application/x-atlas" data-game="pocket.js"></script>
   <script type="application/x-atlas" data-game="exchange.js"></script>
   <script type="application/x-atlas" data-game="counter.js"></script>
@@ -38,6 +59,8 @@
   <script type="application/x-atlas" data-game="engine.js"></script>
   <script type="application/x-atlas" data-game="living-art.js"></script>
   <script type="application/x-atlas" data-game="decks.js"></script>
+  <script type="application/x-atlas" data-game="card-almanac.js"></script>
+  <script type="application/x-atlas" data-game="collector-market.js"></script>
   <script type="application/x-atlas" data-game="binder.js"></script>
   <script type="application/x-atlas" data-game="chapter-two.js"></script>
   <script type="application/x-atlas" data-game="stranded-page.js"></script>
@@ -47,12 +70,16 @@
   <script type="application/x-atlas" data-game="hunts.js"></script>
   <script type="application/x-atlas" data-game="celebration.js"></script>
   <script type="application/x-atlas" data-game="pack-room.js"></script>
+  <script defer src="./data/article-search-tags.js"></script>
+  <script type="application/x-atlas" data-game="pack-search.js"></script>
+  <script type="application/x-atlas" data-game="storefront.js"></script>
 
   <link rel="stylesheet" href="./stranded-page.css">
   <link rel="stylesheet" href="./expansion.css">
   <link rel="stylesheet" href="./campaign.css">
   <link rel="stylesheet" href="./campaign-collection.css">
   <script defer src="./account.js"></script>
+  <link rel="stylesheet" href="./storefront.css">
 </head>
 <body>
   <header class="mast">
@@ -70,7 +97,7 @@
       </div>
     </div>
   </header>
-  <main id="main" tabindex="-1"><p class="load-msg">Opening your collection…</p><noscript>This card game needs JavaScript. Open the link in Safari with JavaScript enabled to play.</noscript></main>
+  <main id="main" tabindex="-1"><p class="load-msg">Opening your atlas…</p><noscript>This card game needs JavaScript. Open the link in Safari with JavaScript enabled to play.</noscript></main>
   <nav id="mobile-nav" class="mobile-nav" aria-label="Game navigation"></nav>
   <dialog id="pack-dialog" class="pack-dlg" aria-labelledby="reveal-title"><div id="pack-content"></div></dialog>
   <dialog id="guide-dialog" class="guide-dlg" aria-labelledby="guide-title"><div id="guide-content"></div></dialog>

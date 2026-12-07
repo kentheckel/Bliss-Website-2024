@@ -137,13 +137,14 @@
 .os-sleeve[hidden] { display: none; }
 .os-wrapper { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
 .os-actions { display: flex; gap: 9px; width: min(100%, 398px); justify-content: center; }
-.os-read {
+.os-read, .os-previous {
   border: 1px solid #656665; border-radius: 9px; padding: 10px 13px; min-height: 46px;
   background: #222224; color: #e3e3dd; cursor: pointer; touch-action: manipulation;
   font: 550 .94rem/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
-.os-read:focus-visible { outline: 2px solid #fafaff; outline-offset: 3px; }
-.os-read[hidden] { display: none; }
+.os-read:focus-visible, .os-previous:focus-visible { outline: 2px solid #fafaff; outline-offset: 3px; }
+.os-read[hidden], .os-previous[hidden], .os-sheet[hidden] { display: none; }
+.os-previous { width: 46px; padding-inline: 0; flex: 0 0 46px; }
 .os-read:not([hidden]) + .os-action { min-width: 0; flex: 1; max-width: 200px; }
 .os-read:not([hidden]) { flex: 1; max-width: 152px; }
 .os-controls { display: grid; gap: 9px; justify-items: center; margin-top: 4px; }
@@ -165,6 +166,11 @@
 .os-action:focus-visible { outline: 2px solid #fafaff; outline-offset: 3px; }
 .os-action:active:not([aria-disabled="true"]) { transform: scale(.98); background: #d9d9d2; }
 .os-action[aria-disabled="true"] { cursor: default; }
+.os-key-hint { display: none; }
+@media (hover:hover) and (pointer:fine) {
+  .os-key-hint { display: inline; }
+  .os-action::after { content: " →"; }
+}
 .os-sr {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
@@ -191,3 +197,27 @@
 @media(prefers-reduced-motion:reduce) { .os-reverse .os-back::after { display:none; } }
 
 .os-reading:not(.os-busy) .os-sheet[aria-hidden="false"] .os-front a[href] {pointer-events:auto;touch-action:manipulation;cursor:pointer}
+
+/* Light from a specialty print falls behind the card, leaving the type and image readable. */
+.os-stage[data-finish]:not([data-finish="Standard"]) .os-table {
+  inset: 0 4%;
+  background: radial-gradient(ellipse at 50% 52%,var(--os-reflection,#a8b9b7) 0%,transparent 66%);
+  opacity: .21;
+}
+.os-stage[data-finish="Holographic"] { --os-reflection: #719eae60; }
+.os-stage[data-finish="Illustrator"] { --os-reflection: #c69bdc62; }
+.os-stage:is([data-finish="Full Art"],[data-finish="FullArt"],[data-finish="Archive"]) { --os-reflection: #d9b47078; }
+.os-file-pocket {
+  position: absolute; z-index: 4; left: 13%; right: 13%; bottom: 1%; height: 16%;
+  pointer-events: none; opacity: 0; transform: translateY(100%);
+  border-radius: 8px 8px 3px 3px; border-top: 2px solid #c3af82;
+  background: linear-gradient(#4b493e,#262621 62%); box-shadow: 0 -3px 9px #1119;
+}
+.os-file-pocket::after { content: ''; position: absolute; inset: 5px 7px; border-top: 1px dashed #c9bc935e; }
+.os-file-out .os-file-pocket { transform: none; opacity: 1; transition: transform .18s ease-out,opacity .12s; }
+.os-file-out .os-anchor { animation: os-into-pocket .235s cubic-bezier(.45,.02,.8,.6) both; }
+@keyframes os-into-pocket { to { translate: 0 67%; scale: .78; opacity: .12; } }
+@media(prefers-reduced-motion:reduce) {
+  .os-file-out .os-file-pocket,.os-file-out .os-anchor { animation: none; transition: none; }
+  .os-file-pocket { display: none; }
+}

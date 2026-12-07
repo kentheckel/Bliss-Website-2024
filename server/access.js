@@ -48,7 +48,7 @@ export function accessDecision(pathname, cookie = '') {
   try { path = decodeURIComponent(pathname).toLowerCase(); } catch { return 'deny'; }
   const parts = path.split('/').filter(Boolean);
   if (parts.some(p => p.startsWith('.') || p.includes('\\')) || ['server','scripts','tests','supabase','node_modules'].includes(parts[0]) || (/\.(?:sql|md|ts)$/.test(path) || /^\/(?:package(?:-lock)?|vercel)\.json$/.test(path))) return 'deny';
-  if (['/access', '/access/', '/access/index.html', '/access/access.css', '/access/access.js', '/api/session', '/api/thumbnailworkshop-collection', '/api/odd-atlas', '/favicon.ico', '/access/spurs.html', '/access/spurs.js', '/js/contact-link.js'].includes(path)) return 'allow';
+  if (['/access', '/access/', '/access/index.html', '/access/access.css', '/access/access.js', '/api/session', '/api/thumbnailworkshop-collection', '/api/odd-atlas', '/api/odd-market', '/favicon.ico', '/access/spurs.html', '/access/spurs.js', '/js/contact-link.js'].includes(path)) return 'allow';
   if (parts[0] === 'games' && parts[1] === 'odd-atlas') return 'allow';
   if (parts[0] === 'api') return 'deny';
   // These decks and their assets are public, including while the site is in maintenance.

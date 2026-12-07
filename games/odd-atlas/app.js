@@ -7,7 +7,16 @@
   const cards = window.ODD_CARDS;
   const sets = window.ODD_SETS;
   const room = window.OddPackRoom;
-  let selectedPack = state.pending?.packType || state.pocket.batch?.id || 'transit';
+  const shelfKey = window.OddAccount.storageKey + '.selected-wrapper';
+  let lastWrapper;
+  try { lastWrapper = sessionStorage.getItem(shelfKey); } catch {}
+  const preferred = window.ODD_PACKS.some(pack => pack.id === lastWrapper) ? lastWrapper : null;
+  let selectedPack = state.pending?.packType || state.pocket.batch?.id || Object.keys(state.pocket.openAll || {})[0] || preferred ||
+    (state.packsOpened ? state.pocket.equipped : 'transit');
+  function rememberWrapper(id) {
+    selectedPack = room.get(id).id;
+    try { sessionStorage.setItem(shelfKey, selectedPack); } catch {}
+  }
   const byId = new Map(cards.map(card => [card.id, card]));
   const $ = selector => document.querySelector(selector);
   const main = $('#main');
@@ -22,6 +31,7 @@
     story:'<rect x="2.5" y="4.3" width="19" height="15.3" rx="2"/><path d="m3.5 6 8.5 6.3L20.5 6"/>',
     sound:'<path d="m4 9 4 0 5-4v14l-5-4H4z"/><path d="M16 8.6a5.4 5.4 0 0 1 0 6.8m2.6-9.5a9 9 0 0 1 0 12.2"/>',
     mute:'<path d="m3 9 4 0 5-4v14l-5-4H3z"/><path d="m16 9 5 6m0-6-5 6"/>',
+    shop:'<path d="M4 10h16l-1.5-6h-13zM5 10v10h14V10M9 20v-6h6v6M4 10c0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0"/>',
     settings:'<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
     cards:'<rect x="8" y="6" width="11" height="15" rx="2"/><path d="m5 17-2-13c0-.8.6-1.5 1.5-1.5l9-1"/>',
     spark:'<path d="m12 2 1.8 7.8L21 12l-7.2 2.1L12 22l-2.1-7.9L3 12l6.9-2.2Z"/>',
@@ -31,15 +41,23 @@
     check:'<path d="m4 12 5 5L20 6"/>'
   };
   const icon = (name, size=19) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${marks[name] || ''}</svg>`;
-  const pages = [['packs','pack','Pack room'],['binder','binder','Binder'],['story','story','Story']];
+  const pages = [['packs','pack','Pack room'],['binder','binder','Binder'],['decks','cards','Decks'],['story','story','Story']];
   const menu = () => pages.map(([page,mark,label])=>`<a class="nav-link" href="#${page}" data-page="${page}">${icon(mark)}<span>${label}</span></a>`).join('');
   $('#desktop-nav').innerHTML = menu();
   $('#mobile-nav').innerHTML = menu();
+  const shopButton=document.createElement('button');
+  shopButton.type='button';shopButton.className='icon-btn mast-shop';shopButton.title='Booster shop';
+  shopButton.setAttribute('aria-label','Booster shop');shopButton.innerHTML=icon('shop',21);
+  $('.mast-actions').prepend(shopButton);
+  window.WikiOpenShop=id=>room.openStore(guideDialog,topBar,render,id);
+  shopButton.onclick=()=>window.WikiOpenShop();
   $('#settings').innerHTML = icon('settings',22);
   const edition = finish => finish === 'Illustrator' ? 'Illustrator Edition' : finish === 'Archive' ? 'Archive Edition' : finish;
+  function escapeHTML(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function art(pull) {
     if (pull.finish === 'Illustrator') return `./assets/illustrator/${pull.id}.webp`;
-    if (pull.finish === 'Full Art') return `./assets/fullart/${pull.id}.webp`;
+    if (pull.finish === 'Full Art' && window.WikiEditions.illustrators.includes(pull.id)) return './assets/illustrator/' + pull.id + '.webp';
+    if (pull.finish === 'Full Art' && window.WikiEditions.authoredFull.includes(pull.id)) return `./assets/fullart/${pull.id}.webp`;
     return byId.get(pull.id).image;
   }
   let active = '';
@@ -132,17 +150,23 @@
   $('#sound').onclick=toggleSound;
   const api = {
     state, save:engine.save, grant:engine.grant, owned:engine.owned, finish:engine.finish,
-    earnReward:engine.earnReward, showRewards,
+    earnReward:engine.earnReward, showRewards, toast,
     inspect:(id,finish)=>binder.inspect(id,api,finish), signal:chime, openPacks:()=>navigate('packs')
   };
   function showRewards() {
     return window.OddCelebration.showRewards(api,{after:()=>{if(!packDialog.open) render();}});
   }
   function selectPack(id, restoreFocus=false) {
-    selectedPack = room.get(id).id;
+    rememberWrapper(id);
     home();
     if(restoreFocus) main.querySelector('[data-select-pack="'+selectedPack+'"]')?.focus({preventScroll:true});
   }
+  window.OddSelectPack=id=>{
+    rememberWrapper(id);
+    if(location.hash==='#packs'||!location.hash)home();
+    else navigate('packs');
+    if(!(engine.stock().stock[id]>0))room.openStore(guideDialog,topBar,home,id);
+  };
   function navigate(name) {
     if(location.hash===`#${name}`) render();
     else location.hash=name;
@@ -150,13 +174,28 @@
   function home() {
     const count=window.OACampaignCollection.subjectCount(cards,engine.owned);
     const subjectTotal=window.OACampaignCollection.subjectCount(cards);
-    const setArts=['aurora','ammonite','astrolabe','cube','greatwave','theremin'];
+    const setArts = new Map(['aurora','ammonite','astrolabe','cube','greatwave','theremin'].map(id => [byId.get(id).set, byId.get(id).image]));
+    const expanded = main.querySelector('.sets-panel details')?.open;
+    const stock=engine.stock().stock;
+    selectedPack=state.pending?.packType || state.pocket.batch?.id || Object.keys(state.pocket.openAll || {})[0] || (stock[selectedPack]>0 ? selectedPack : Object.keys(stock).find(id=>stock[id]>0) || state.pocket.equipped);
     const current = room.get(selectedPack);
-    const progress=sets.filter(set=>setArts.some(id=>byId.get(id)?.set===set.id)).map((set,i)=>{
-      const subjects=cards.filter(c=>c.set===set.id);
-      const owned=subjects.filter(c=>engine.owned(c.id)).length;
-      return `<button type="button" class="set-tile" data-set="${set.id}" aria-label="${set.title}, ${owned} of ${subjects.length} collected. View set."><img src="./${(byId.get(setArts[i]) || subjects[0]).image}" width="115" height="38" alt=""><strong>${set.title}</strong><span>${owned} / ${subjects.length}</span></button>`;
-    }).join('');
+    const board=window.OddExchange.cadences.flatMap(cadence=>{
+      const period=engine.fieldwork(cadence);
+      return window.OddExchange.goalsFor(cadence,period).map(goal=>({
+        claimed:period.claimed.includes(goal.key),ready:window.OddExchange.progress(period,goal)>=goal.n
+      }));
+    });
+    const claimable=board.filter(goal=>goal.ready&&!goal.claimed).length;
+    const boardStatus=claimable?claimable+' ready to claim':board.filter(goal=>goal.claimed).length+' of '+board.length+' rewards claimed';
+    const tracked = binder.setProgress(api).filter(row => row.pinned || setArts.has(row.set.id));
+    const finished = tracked.filter(row => row.complete);
+    function tile({set,group,amount,pinned}) {
+      const title = escapeHTML(set.title);
+      const art = setArts.get(set.id) || group[0]?.image || 'assets/chart.svg';
+      return `<div class="tracked-set"><button type="button" class="set-tile" data-set="${set.id}" aria-label="${title}, ${amount} of ${group.length} collected. View set."><img src="./${escapeHTML(art)}" width="115" height="38" alt=""><strong>${title}</strong><span>${amount} / ${group.length}</span></button><button type="button" class="set-pin" data-set-pin="${set.id}" aria-label="${pinned?'Unpin':'Pin'} ${title}" aria-pressed="${pinned}">${pinned?'Unpin':'Pin'}</button></div>`;
+    }
+    const progress = tracked.filter(row => !row.complete).map(tile).join('');
+    const archived = finished.length ? `<details class="completed-set-list" ${expanded?'open':''}><summary data-set-completed>Completed sets (${finished.length})</summary><div class="set-tiles">${finished.map(tile).join('')}</div></details>` : '';
     main.innerHTML=`
       <div class="pagehead"><div><h1>Pack room</h1><p>Tear a wrapper. Turn the stack. See what made it through the post.</p></div>
       <div class="collection-count" aria-label="${count} of ${subjectTotal} articles collected">${icon('cards',17)} <b>${count} / ${subjectTotal}</b><span>collected</span></div></div>
@@ -168,27 +207,53 @@
             <div class="story-inner"><div class="kicker-line"><span class="overline">Story expansion</span><span class="series-num">CHAPTER III</span></div>
             <h2>Return to Sender</h2><p>A paper bird is loose in the margins.</p><a class="text-link" href="#story/transit">${icon('story',16)} ${state.story.transit?'Return to the letter':'Open the letter'}</a></div>
           </section>
-          <section class="side-panel fieldwork-card"><div><span class="overline">Fieldwork</span><h2>Today’s challenges</h2><p>${engine.fieldwork().claimed.length} of 2 rewards collected</p></div><button type="button" class="btn btn-line" data-daily>View challenges</button></section>
-          <section class="side-panel sets-panel"><div class="sets-head"><h2>Your sets</h2><a href="#binder">View binder</a></div><div class="set-tiles">${progress}</div></section>
+          <section class="side-panel fieldwork-card"><div><span class="overline">Fieldwork</span><h2>Field challenges</h2><p>Daily, weekly and monthly goals · ${boardStatus}</p></div><button type="button" class="btn btn-line" data-daily>View challenges</button></section>
+          <section class="side-panel sets-panel"><div class="sets-head"><h2>Your sets</h2><a href="#binder">View binder</a></div>${progress ? '<div class="set-tiles">'+progress+'</div>' : '<p class="sets-empty">All tracked sets complete. Pin another set in the binder.</p>'}${archived}</section>
         </div>
       </div>
-      <div class="home-foot">${icon('info',15)} <span>One sealed pack regenerates every minute.</span><button type="button" id="odds">How pulls work</button><span aria-hidden="true">·</span><button type="button" id="backup">Save &amp; backup</button></div>`;
+      <div class="home-foot"><button type="button" data-sell-cards>Sell cards</button><span aria-hidden="true">·</span>${icon('info',15)} <span>Your mounted wrapper determines the pack refill time.</span><button type="button" id="odds">How pulls work</button><span aria-hidden="true">·</span><button type="button" id="backup">Save &amp; backup</button></div>`;
     main.querySelectorAll('[data-select-pack]').forEach(b=>b.onclick=()=>selectPack(b.dataset.selectPack,true));
-    const shop=()=>room.openStore(guideDialog,topBar,home,current.id);
+    main.querySelectorAll('[data-fan-select]').forEach(button=>button.onclick=()=>{
+      selectPack(button.dataset.fanSelect);
+      main.querySelector(button.dataset.fanStep ? '[data-fan-step="'+button.dataset.fanStep+'"]' : '.fan-front')?.focus({preventScroll:true});
+    });
+    const shop=()=>room.openStore(guideDialog,topBar,home);
     main.querySelector('[data-shop]').onclick=shop;
+    main.querySelector('[data-empty-shop]')?.addEventListener('click',shop);
     room.tick(main,current.id);
     main.querySelector('[data-daily]').onclick=()=>window.OddCounter.open('daily',home);
-    main.querySelector('[data-pool]').onclick=()=>room.openPool(current,guideDialog,topBar);
-    main.querySelector('[data-hunt]').onclick=()=>window.OddHunts.open(api,{selectPack:id=>selectPack(id,true),onChange:home});
+    main.querySelector('[data-sell-cards]').onclick=()=>window.OddCounter.open('sale',()=>{home();main.querySelector('[data-sell-cards]')?.focus({preventScroll:true});});
+    main.querySelector('[data-pool]')?.addEventListener('click',()=>room.openPool(current,guideDialog,topBar));
+    main.querySelector('[data-hunt]')?.addEventListener('click',()=>window.OddHunts.open(api,{selectPack:window.OddSelectPack,onChange:home}));
     main.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{
-      if(!state.pending && !state.pocket.batch && !(engine.stock().stock[current.id]>0)) {shop();return;}
+      if(!state.pending && !state.pocket.batch && !state.pocket.openAll && !(engine.stock().stock[current.id]>0)) {shop();return;}
       startPack(state.pending?.packType || current.id);
     });
+    main.querySelector('[data-open-all]')?.addEventListener('click',()=>startPack(current.id,'all'));
+    main.querySelector('[data-stop-all]')?.addEventListener('click',()=>{engine.stopOpenAll();home();});
     main.querySelector('[data-multi]')?.addEventListener('click',()=>startPack(current.id,3));
     main.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{binder.selectSet(b.dataset.set);navigate('binder');});
+    main.querySelectorAll('[data-set-pin]').forEach(button => button.onclick = () => {
+      const id = button.dataset.setPin;
+      if (!engine.setPinned(id, button.getAttribute('aria-pressed') !== 'true')) { toast('This pin could not be saved.'); return; }
+      home();
+      const next = main.querySelector('[data-set-pin="'+id+'"]') || main.querySelector('.sets-head a');
+      next?.focus({preventScroll:true});
+    });
     $('#odds').onclick=()=>openGuide('odds');
     $('#backup').onclick=()=>openGuide('save');
   }
+  document.addEventListener('keydown',event=>{
+    if(active!=='packs' || document.querySelector('dialog[open]') || event.defaultPrevented ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat)return;
+    if(event.key!=='ArrowLeft' && event.key!=='ArrowRight')return;
+    const target=event.target;
+    if(target!==document.body && target!==main && !target.closest('.shop-hero'))return;
+    if(target.closest('input,textarea,select,[contenteditable=true]'))return;
+    const step=event.key==='ArrowLeft' ? '-1' : '1';
+    const button=main.querySelector('[data-fan-step="'+step+'"]');
+    if(button){event.preventDefault();selectPack(button.dataset.fanSelect);main.querySelector('.fan-front')?.focus({preventScroll:true});}
+  });
   function render() {
     const route=location.hash.slice(1).split('/')[0];
     const page=pages.some(p=>p[0]===route)?route:'packs';
@@ -196,10 +261,22 @@
       if(a.dataset.page===page) a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
     });
-    if(page==='packs') home();
+    if(page==='packs') {
+      home();
+      const shopRoute=location.hash.match(/^#packs\/store(?:\/([a-z0-9-]+))?$/);
+      if(shopRoute) {
+        history.replaceState(history.state,'','#packs');
+        room.openStore(guideDialog,topBar,home,shopRoute[1]);
+      }
+    }
     else if(location.hash==='#binder/campaign') { main.onclick=null; window.OACampaignCollection.render(main,api); }
     else if(/^#story\/campaign(?:\/|$)/.test(location.hash)) window.OACampaign.render(main);
-    else if(page==='binder') binder.render(main,api);
+    else if(page==='decks'){main.onclick=null;window.WikiDeckGallery.render(main,api);}
+    else if(page==='binder') {
+      const setRoute=location.hash.match(/^#binder\/([a-z0-9-]+)$/);
+      if(setRoute && binder.selectSet(setRoute[1])) history.replaceState(history.state,'','#binder');
+      binder.render(main,api);
+    }
     else if(location.hash==='#story/chapters') {
       main.onclick=null;
       main.innerHTML='<div class="pagehead"><h1>Story chapters</h1></div><a class="cw-campaign-link" href="#story/campaign">Night Inventory · Story campaign</a><section class="chapter-library"></section>';
@@ -218,10 +295,10 @@
     active=page;
     if(engine.peekReward()) queueMicrotask(showRewards);
   }
-  const topBar=label=>`<div class="dialog-top"><span class="overline">${label}</span><button type="button" class="close-icon" data-close aria-label="Close">${icon('close')}</button></div>`;
+  const topBar=label=>`<div class="dialog-top"><span class="overline">${escapeHTML(label)}</span><button type="button" class="close-icon" data-close aria-label="Close">${icon('close')}</button></div>`;
   function startPack(id=selectedPack,quantity=1) {
     if (!packDialog.open) focusAfterPack=document.activeElement;
-    const pack=engine.deal(id,quantity);
+    const pack=quantity==='all' ? engine.startOpenAll(id) : engine.deal(id,quantity);
     if(!pack) {toast('This wrapper is still regenerating.');return;}
     selectedPack=pack.packType;
     summary=null;
@@ -254,25 +331,90 @@
     }
   }
   function packTopBar() {
-    return `<div class="dialog-top"><span class="overline">${room.get(state.pending?.packType).title}</span><div class="pack-dialog-tools">
+    return `<div class="dialog-top"><span class="overline">${escapeHTML(room.get(state.pending?.packType).title)}</span><div class="pack-dialog-tools">
       <button type="button" class="icon-btn" data-sound aria-label="Turn sound on"></button>
       <button type="button" class="close-icon" data-close aria-label="Close pack opening">${icon('close')}</button></div></div>`;
+  }
+  function offerNextHunt(pack) {
+    if (state.pocket.batch || state.pocket.openAll || (state.hunt && !engine.owned(state.hunt))) return;
+    const atlas = window.OddWorldAtlas;
+    const ownedCampaignSubjects = new Set(cards.filter(card => card.campaignFinish && engine.owned(card.id)).map(card => card.canonicalId));
+    const related = new Set(pack.cards.flatMap(pull => atlas.decksById.get(pull.id) || []));
+    let best = null;
+    for (const deck of atlas.decks) {
+      if (!related.has(deck.title)) continue;
+      const missing = deck.cards.filter(card => !engine.owned(card.id) && !ownedCampaignSubjects.has(card.id));
+      const target = missing.find(card => atlas.sources.has(card.id));
+      if (!target) continue;
+      const count = deck.cards.length - missing.length;
+      const fraction = count / deck.cards.length;
+      if (!best || fraction > best.fraction) best = {deck, target, count, fraction};
+    }
+    if (!best) return;
+    const hint = document.createElement('section');
+    hint.className = 'summary-hunt';
+    const progress = document.createElement('p');
+    progress.textContent = best.deck.title + ' · ' + best.count + ' of ' + best.deck.cards.length + ' collected';
+    const hunt = document.createElement('button');
+    hunt.type = 'button'; hunt.className = 'btn btn-line'; hunt.dataset.nextHunt = best.target.id;
+    hunt.textContent = 'Hunt ' + best.target.title;
+    hunt.onclick = () => {
+      const wrapper = window.OddHunts.recommend(best.target.id);
+      if (!wrapper || !engine.setHunt(best.target.id)) return;
+      hidePack();
+      window.OddSelectPack(wrapper.id);
+      toast('Tracking ' + best.target.title);
+    };
+    hint.append(progress, hunt);
+    packBody.querySelector('.reveal-actions').before(hint);
   }
   function revealSummary(pack) {
     releaseOpening();
     if (active==='packs') home();
-    const novel=pack.cards.filter(c=>c.isNew).length;
-    const newSets=new Set(pack.cards.filter(c=>c.isNew).map(c=>byId.get(c.id).set));
-    const completed=sets.filter(set=>newSets.has(set.id) && cards.filter(c=>c.set===set.id).every(c=>engine.owned(c.id)));
-    const completion=completed.length ? `<p class="completed-sets">${icon('check',14)} ${completed.map(set=>set.title).join(' · ')} complete</p>` : '';
-    packBody.innerHTML=topBar(room.get(pack.packType).title)+`<div class="reveal-wrap"><h2 id="reveal-title" class="reveal-title">Filed in your binder</h2>
-      <p class="reveal-tip">${novel?`${novel} new article${novel===1?'':'s'} added.`:`${pack.cards.length} more cards for your collection.`}</p>${completion}
-      <div class="summary-list">${pack.cards.map(c=>`<button type="button" class="summary-row" data-inspect="${c.id}" data-finish="${c.finish}"><img src="${art(c)}" alt=""><span><strong>${byId.get(c.id).title}</strong><small>${byId.get(c.id).rarity} · ${edition(c.finish)}</small></span><span class="sum-new">${c.isNew?'NEW':c.isNewFinish?'NEW FINISH':''}</span></button>`).join('')}</div>
-      <div class="reveal-actions"><button class="btn btn-line" data-viewbinder>View binder</button><button class="btn btn-light" data-another>${state.pocket.batch?'Open next pack · '+state.pocket.batch.left+' left':'Pack shelf'}</button></div></div>`;
+    const novel = pack.cards.filter(pull => pull.isNew).length;
+    const finishes = pack.cards.filter(pull => !pull.isNew && pull.isNewFinish).length;
+    const updates = [];
+    if (novel) updates.push(novel + (novel === 1 ? ' new article' : ' new articles'));
+    if (finishes) updates.push(finishes + (finishes === 1 ? ' new finish' : ' new finishes'));
+    const queued=state.pocket.openAll ? Object.values(state.pocket.openAll).reduce((sum,n)=>sum+n,0) : 0;
+    const nextLabel=queued ? 'Open next pack · '+queued+' left' : state.pocket.batch ? 'Open next pack · '+state.pocket.batch.left+' left' : 'Pack shelf';
+    const changes = updates.length ? updates.join(' · ') : pack.cards.length + ' additional copies';
+    const newSets = new Set(pack.cards.filter(pull => pull.isNew).map(pull => byId.get(pull.id).set));
+    const completed = sets.filter(set => newSets.has(set.id) && cards.filter(card => card.set === set.id).every(card => engine.owned(card.id)));
+    const completion = completed.length ? `<p class="completed-sets">${icon('check',14)} ${completed.map(set => escapeHTML(set.title)).join(' · ')} complete</p>` : '';
+    const upgrade = window.OddPocket.nextUpgrade(state.pocket);
+    const threshold = upgrade && state.packsOpened === upgrade.requirement ?
+      `<button type="button" class="oc-upgrade" data-pocket-upgrade>${icon('pack',16)} <span>${upgrade.capacity}-slot pocket upgrade available</span></button>` : '';
+    const rows = pack.cards.map((pull,index) => {
+      const card = byId.get(pull.id);
+      const treatment = window.WikiPrintTreatment(pull.id,pull.finish,pull.condition);
+      const tag = pull.isNew ? 'New' : pull.isNewFinish ? 'New finish' : '';
+      return `<button type="button" class="summary-row" style="--oc-order:${index}" data-inspect="${pull.id}" data-treatment="${escapeHTML(treatment)}" data-finish="${escapeHTML(pull.finish)}" data-print-serial="${escapeHTML(pull.serial||'')}"><img src="${art(pull)}" alt=""><span class="oc-row-copy"><strong>${escapeHTML(card.title)}</strong><small>${escapeHTML(card.rarity)} · ${escapeHTML([edition(pull.finish),treatment].filter(Boolean).join(' · '))}${Number.isInteger(pull.condition)?' · '+(pull.condition/1e6).toFixed(6):''}</small></span>${tag ? `<span class="sum-new">${tag}</span>` : ''}</button>`;
+    }).join('');
+    packBody.innerHTML = topBar(room.get(pack.packType).title) + `<div class="reveal-wrap oc-receipt"><div class="oc-receipt-head"><div class="oc-file-seal" aria-hidden="true">${icon('binder',25)}</div><div><h2 id="reveal-title" class="reveal-title">Filed in your binder</h2><p class="reveal-tip">${changes}</p></div></div>${completion}${threshold}
+      <div class="summary-list">${rows}</div>
+      <div class="reveal-actions"><button class="btn btn-line" data-viewbinder>View binder</button>${queued?'<button class="btn btn-line" data-end-opening>Stop opening all</button>':''}<button class="btn btn-light" data-another>${nextLabel}</button></div></div>`;
+    offerNextHunt(pack);
     bindPackClose();
     packBody.querySelector('[data-viewbinder]').onclick=()=>{binder.selectSet(byId.get(pack.cards[0].id).set);hidePack();navigate('binder');};
-    packBody.querySelector('[data-another]').onclick=()=>{if(state.pocket.batch){startPack(state.pocket.batch.id);return;}hidePack();navigate('packs');};
-    packBody.querySelectorAll('[data-inspect]').forEach(b=>b.onclick=()=>api.inspect(b.dataset.inspect,b.dataset.finish));
+    packBody.querySelector('[data-end-opening]')?.addEventListener('click',()=>{engine.stopOpenAll();hidePack();});
+    packBody.querySelector('[data-another]').onclick=()=>{if(queued && state.pocket.openAll){startPack();return;}if(state.pocket.batch){startPack(state.pocket.batch.id);return;}hidePack();navigate('packs');};
+    if (queued) {
+      const next=packBody.querySelector('[data-another]');
+      next.setAttribute('aria-keyshortcuts','ArrowRight');
+      cleanupOpening=window.OddTear.bindOpeningKeys(packBody,()=>next.click());
+    }
+    packBody.querySelector('[data-pocket-upgrade]')?.addEventListener('click', () => {
+      hidePack();
+      room.openStore(guideDialog,topBar,home);
+      const upgradePocket=guideDialog.querySelector(".market-pocket");if(upgradePocket)upgradePocket.open=true;
+      guideDialog.querySelector('[data-upgrade]')?.focus({preventScroll:false});
+    });
+    packBody.querySelectorAll('[data-inspect]').forEach(button => {
+      const card = byId.get(button.dataset.inspect);
+      if(button.dataset.finish!=='Illustrator' && !(button.dataset.finish==='Full Art' && window.WikiEditions.illustrators.includes(card.id)))window.OddWorldAtlas?.attachImage(button.querySelector('img'),card);
+      button.onclick = () => binder.inspect(card.id,api,button.dataset.finish,{serial:button.dataset.printSerial});
+    });
     packDialog.scrollTop=0;
     packBody.querySelector('#reveal-title').setAttribute('tabindex','-1');
     packBody.querySelector('#reveal-title').focus({preventScroll:true});
@@ -314,7 +456,7 @@
       onExtract:()=>advance(engine.extract),
       onFlip:()=>advance(engine.flip),
       onNext:()=>advance(engine.next),
-      onRead:(id,finish)=>binder.inspect(id,api,finish,{pending:true,ticket:pack.ticket}),
+      onRead:(id,finish,index)=>binder.inspect(id,api,finish,{pending:true,ticket:pack.ticket,index}),
       onFile() {
         summary=engine.file(pack.ticket);
         if(!summary) {drawPack();return;}
@@ -337,10 +479,10 @@
     <details ${tab==='odds'?'open':''}><summary>How pulls work</summary>
       <p>We ranked the original 36 articles by English Wikipedia pageviews. The ${cards.filter(c=>!c.source&&!c.packOnly&&c.rarity==='Mythic').length} most read are Mythic. Each eligible Common article has twelve times the draw weight of an eligible Mythic.</p>
       <table class="odds-table"><thead><tr><th>Readership rank</th><th>Rarity</th><th>Draw weight</th></tr></thead><tbody>${oddsRows()}</tbody></table>
-      <p>Each pack holds seven different articles. Broad packs favor a missing article, then a missing holographic when the pool is complete. A focused pack gives four slots to a single set. Check its pool to see where the other three come from.</p>
+      <p>Each pack holds seven different articles. Original broad packs favor a missing article, then a missing holographic when the pool is complete. A focused pack gives four slots to a single set. Check its pool to see where the other three come from.</p><p>The world atlas adds themed wrappers and ${window.OddWorldAtlas.decks.length} collecting decks. In an atlas wrapper, subjects have draw weight 11 minus their rarity tier. Open View pool for the wrapper’s contents and special slot rules.</p>
       <p>Readership snapshot · ${readership.period}. Each card links to its article and Wikipedia’s page information.</p></details>
     <details><summary>Finishes and editions</summary>
-      <p>Your first pack includes a special finish. Four articles have animated Illustrator Editions, with a 1 in 12 chance when one of those articles is drawn. Six others have edge-to-edge Full Art prints, with a 1 in 16 chance. Ordinary pulls that miss those treatments roll a 1 in 8 chance of a holographic finish.</p>
+      <p>Your first pack includes a special finish. Eligible subjects can roll an Illustrator Edition (1 in 12) or a Full Art print (1 in 8 on the Full Art roll). Full Art covers the whole face and comes in original color, Black &amp; White, or Gilded. Illustrator editions feature alternate artwork inside the usual frame. Look in Collecting decks to see the editions available for a subject. Ordinary pulls that miss those treatments roll a 1 in 8 chance of a holographic finish.</p>
       <p>Story puzzles award exclusive stamped cards. Completing any original set of six reveals another article. File all 36 original articles to finish the Midnight Index. Every article counts once, whichever finish you discover first.</p></details>
     <details ${tab==='save'?'open':''}><summary>Save or transfer your collection</summary><div data-account-panel></div>
       <p><strong>${engine.storageAvailable?'Automatic saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
@@ -349,8 +491,8 @@
       <label for="save-code">Save code</label><textarea id="save-code" class="save-area" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Create a code or paste a saved one"></textarea>
       <div class="small-btns"><button class="btn btn-line" id="export-code">Copy current save</button><button class="btn btn-line" id="restore-code">Restore a save</button></div>
       <p class="save-msg" role="status" id="save-msg"></p></details>
-    <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Card texts are original summaries. The artwork includes original AI illustrations and animated alternate prints. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open an owned card in your binder to read the original article.</p></details>
-    <div class="guide-foot"><p>WikiTCG · The collector’s field guide</p></div></div>`;
+    <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Founding cards feature original illustrations and alternate prints. World atlas entries link to Wikipedia and Wikidata. Available Commons images carry a file credit and license in the card reader. Article extracts from Wikipedia are available under CC BY-SA. Additional subject groupings follow the WikiVitals hierarchy. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open an owned card in your binder to read the original article.</p></details>
+    <div class="guide-foot"><p>WikiTCG 1.0 · Collector’s field guide</p></div></div>`;
     body.querySelector('[data-close]').onclick=()=>guideDialog.close();
     const code=$('#save-code'), message=$('#save-msg'),restore=$('#restore-code');
     accountPanel();
@@ -385,10 +527,17 @@
       button('Use account · '+other.packsOpened+' packs filed',()=>a.choice(true));
       button('Use this device · '+state.packsOpened+' packs filed',()=>a.choice(false));
     } else if(a.phase==='guest'){
-      const link=document.createElement('a');link.className='btn btn-light';link.href='/api/odd-atlas?op=connect';link.target='_top';link.textContent='Sign in with ChatGPT';target.append(link);
+      const login=document.createElement('a');login.className='btn btn-light';login.href='./player/';login.textContent='Sign in';target.append(login);
+      const register=document.createElement('a');register.className='btn btn-line';register.href='./player/?mode=register';register.textContent='Create a player account';target.append(register);
     } else if(a.phase==='offline') button('Try sync again',()=>a.retry());
     else if(a.phase==='switched') button('Reload account',()=>location.reload());
     else if(a.signedIn && ['ready','saved'].includes(a.phase)){
+      if(a.hasPassword===false){
+        const link=document.createElement('a');link.className='btn btn-line';link.href='./player/?mode=link';link.textContent='Add username and password';target.append(link);
+      }
+      if(a.hasPassword===true){
+        const recovery=document.createElement('a');recovery.className='btn btn-line';recovery.href='./player/?mode=recovery-code';recovery.textContent='Manage recovery code';target.append(recovery);
+      }
       const form=document.createElement('form');form.method='POST';form.action='/api/odd-atlas?op=logout';const out=document.createElement('button');out.type='submit';out.className='btn btn-line';out.textContent='Sign out';form.onsubmit=()=>a.signingOut();form.append(out);target.append(form);
     }
     if(a.recovery) button('Copy alternate save code',async()=>{
@@ -400,9 +549,10 @@
     });
   }
   document.addEventListener('atlas:account',accountPanel);
-  $('#account').onclick=()=>openGuide('save');
+  $('#account').onclick=()=>{if(window.OddAccount.phase==='guest') location.assign('./player/'); else openGuide('save');};
   accountPanel();
-  setInterval(()=>{if(active==='packs')room.tick(main,selectedPack);},1000);
+  setInterval(()=>{if(active==='packs')room.tick(main,selectedPack,home);},1000);
+  window.addEventListener('atlas:trade',()=>render());
   window.addEventListener('atlas:restored',()=>{if(packDialog.open)hidePack();if(guideDialog.open)guideDialog.close();render();});
   $('#settings').onclick=()=>openGuide();
   window.addEventListener('hashchange',()=>{

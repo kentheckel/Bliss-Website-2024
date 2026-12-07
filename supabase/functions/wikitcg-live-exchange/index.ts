@@ -1,0 +1,101 @@
+import baseGroups from './prices.json' with {type:'json'};
+const base=new Map<string,number>();
+for(const [price,ids] of Object.entries(baseGroups))for(const id of ids.split(' '))base.set(id,Number(price));
+const factors={Standard:1,Holographic:5,Illustrator:20,'Full Art':30};
+const game='https://odd-atlas-midnight-collection.kentheckel.chatgpt.site', upstream=game+'/api/arcade?op=save';
+const json=(x,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'private, no-store'}});
+const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'), db=Deno.env.get('SUPABASE_URL');
+const encoder=new TextEncoder(),toHex=(b)=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+const signing=crypto.subtle.importKey('raw',encoder.encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+async function sign(s){return toHex(await crypto.subtle.sign('HMAC',await signing,encoder.encode(s)));}
+async function sql(actor,operation,token,command){
+ const r=await fetch(db+'/rest/v1/rpc/wikitcg_live_exchange',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({actor,operation,token,command})});
+ if(!r.ok)throw Error('Exchange ledger unavailable');return r.json();
+}
+function reject(msg){throw new RangeError(msg);}
+function validate(save,action,input){
+ const cash=save.wallet?.cents;
+ if(!Number.isSafeInteger(cash)||cash<0)reject('Check your binder and game balance.');
+ if(action==='claim')return {balance:cash};
+ if(action==='buy'||action==='cancel'){
+   if(!/^[a-z0-9]{12,36}$/.test(input.serial||''))reject('Choose a listing.');
+   if(action==='buy'&&(!Number.isSafeInteger(input.ask)||input.ask<1||input.ask>cash))reject('You need more game cash for this listing.');
+   return {serial:input.serial,ask:input.ask,balance:cash};
+ }
+ if(!['list','bulk'].includes(action))reject('Unknown exchange action.');
+ const refs=input.copies;if(!Array.isArray(refs)||!refs.length||refs.length>5000||(action==='list'&&refs.length!==1))reject('Select up to 5,000 eligible copies per sale.');
+ if(action==='list'&&(!Number.isInteger(input.ask)||input.ask<1||input.ask>10000000))reject('Enter a price between 0.01 and 100,000 game dollars.');
+ const seen=new Set(),groups=new Map(),copies=[];
+ for(const r of refs){
+   const c=save.collection?.[r.subject],f=r.finish,rate=base.get(r.subject)*(factors[f]||0);
+   if(!rate||!c||!Object.hasOwn(factors,f)||typeof r.serial!=='string'||seen.has(r.serial))reject('One of these copies is unavailable.');
+   const ids=c.serials?.[f]||[],g=c.prints?.[f]||[],at=ids.indexOf(r.serial);
+   const packPurchase=at>=ids.length-(c.purchased?.[f]||0);
+   if(at<0||(action==='bulk'&&packPurchase)||!Number.isInteger(g[at]))reject('This copy is unavailable for sale.');
+   seen.add(r.serial);const groupKey=r.subject+'/'+f;groups.set(groupKey,[c,f]);
+   if(action==='bulk'&&(!Number.isInteger(r.quote)||r.quote<1))reject('Review the bulk-sale quote.');
+   copies.push({subject:r.subject,finish:f,serial:r.serial,grade:g[at],packPurchase,base:rate,quote:r.quote});
+ }
+ if(action==='bulk')for(const [c,f] of groups.values()){
+   const keep=input.policy==='best'?['Archive','Full Art','Illustrator','Holographic','Standard'].find(k=>c[k]>0)===f:true;
+   if(keep){const best=c.prints[f].reduce((n,g)=>Math.min(n,g),Infinity);if(!c.serials[f].some((id,i)=>!seen.has(id)&&c.prints[f][i]<=best))reject('Keep the best copy in your binder.');}
+ }
+ return {copies,ask:input.ask,balance:cash};
+}
+function apply(save,effect){
+ if(!effect.error){
+  for(const p of effect.remove||[]){
+   const c=save.collection[p.subject],i=c.serials[p.finish].indexOf(p.serial);
+   if(i<0||c.prints[p.finish][i]!==p.grade)throw Error('Escrow inventory mismatch');
+   if(p.packPurchase){if(!c.purchased?.[p.finish])throw Error('Pack origin mismatch');c.purchased[p.finish]--;}
+   c.serials[p.finish].splice(i,1);c.prints[p.finish].splice(i,1);c[p.finish]--;
+  }
+  if(effect.add){const p=effect.add,c=save.collection[p.subject]||={Standard:0,Holographic:0,Illustrator:0,Archive:0,'Full Art':0};
+   const grades=(c.prints||={})[p.finish]||=[],ids=(c.serials||={})[p.finish]||=[];
+   const at=p.packPurchase?grades.length:grades.length-(c.purchased?.[p.finish]||0);grades.splice(at,0,p.grade);ids.splice(at,0,p.serial);c[p.finish]++;
+   if(p.packPurchase)(c.purchased||={})[p.finish]=(c.purchased[p.finish]||0)+1;
+  }
+  const total=save.wallet.cents+effect.cash;if(!Number.isSafeInteger(total)||total<0)throw Error('Wallet out of range');save.wallet.cents=total;
+ }
+}
+Deno.serve(async req=>{
+ try{
+  const gatewayKey=req.headers.get('x-wiki-gateway')||'';
+  if(toHex(await crypto.subtle.digest('SHA-256',encoder.encode(gatewayKey)))!=='998d6d6d89bd0ff2a062ccd7f63bc4fe7146888e344babfcdcdca2bb6e1c9599')return json({error:'Open WikiTCG to use this exchange.'},403);
+  const packet=await req.json(),action=packet.action,session=req.headers.get('x-wiki-session')||'';
+  if(action==='browse'&&!session)return json(await sql(null,'browse',null,{}));
+  if(!/^[A-Za-z0-9_-]{43}$/.test(session))return json({error:'Sign in to trade.'},401);
+  const headers={Authorization:'Bearer '+session,'Content-Type':'application/json',Origin:game};
+  const get=()=>fetch(upstream,{headers});
+  const put=async(owner,revision,snapshot)=>{const r=await fetch(upstream,{method:'PUT',headers,body:JSON.stringify({owner,revision,snapshot:JSON.stringify(snapshot)})});if(!r.ok)throw new RangeError(r.status===409?'Another device changed this binder. Refresh and try again.':'Could not sync this binder.');return (await r.json()).revision;};
+  let response=await get();if(!response.ok)return json({error:'Sign in to your collector account.'},response.status);
+  let remote=await response.json();if(typeof remote.owner!=='string'||!remote.owner||remote.owner.startsWith('~preview~'))return json({error:'A production collector account is required.'},403);
+  const actor=await sign('live/account/'+remote.owner);
+  let save=remote.snapshot?JSON.parse(remote.snapshot):null;
+  async function resolveHold(){
+   const hold=save.wallet.marketHold;
+   if(!hold||typeof hold.body!=='string'||hold.mac!==await sign(actor+hold.body))throw Error('Invalid trade receipt');
+   const plan=JSON.parse(hold.body),effect=await sql(actor,plan.action,plan.id,plan.command);
+   apply(save,effect);delete save.wallet.marketHold;
+   save.wallet.marketStamp=plan.id;
+   remote.revision=await put(remote.owner,remote.revision,save);remote.snapshot=JSON.stringify(save);
+   return effect;
+  }
+  if(save?.wallet?.marketHold)await resolveHold();
+  if(action==='read')return json(remote);
+  if(action==='write'){
+   const proposed=packet.data;
+   if(proposed?.owner!==remote.owner||proposed.revision!==remote.revision||typeof proposed.snapshot!=='string')return json({error:'This binder has changed.'},409);
+   const next=JSON.parse(proposed.snapshot);
+   if(next.wallet?.marketHold||(next.wallet?.marketStamp||null)!==(save?.wallet?.marketStamp||null))return json({error:'Restore the current traded binder.'},409);
+   const r=await fetch(upstream,{method:'PUT',headers,body:JSON.stringify(proposed)});return json(await r.json(),r.status);
+  }
+  if(action==='browse')return json(await sql(actor,'browse',null,{}));
+  if(!save||packet.revision!==remote.revision)return json({error:'Sync your binder and review the trade again.'},409);
+  const command=validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
+  if((action==='buy'||action==='cancel')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
+  save.wallet.marketHold={body,mac:await sign(actor+body)};
+  remote.revision=await put(remote.owner,remote.revision,save);
+  const effect=await resolveHold();return json({remote,error:effect.error||null,cash:effect.cash||0});
+ }catch(e){return json({error:e instanceof RangeError?e.message:'The exchange could not finish. Reopen it to recover your transaction.'},e instanceof RangeError?409:503);}
+});

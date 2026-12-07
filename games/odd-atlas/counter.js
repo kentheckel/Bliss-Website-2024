@@ -14,39 +14,80 @@
       e.fieldwork();body.replaceChildren();const head=el('div',undefined,'counter-head');
       head.append(el('h2',title),el('strong',ex.cash(e.state.wallet.cents),'counter-cash'));body.append(head);
       const nav=el('div',undefined,'counter-tabs');
-      for(const [id,name] of [['daily','Daily challenges'],['sale','Sell extras']]){
+      for(const [id,name] of [['daily','Daily'],['weekly','Weekly'],['monthly','Monthly'],['sale','Sell cards']]){
         const b=action(name,()=>{mode=id;notice='';paint();});b.setAttribute('aria-pressed',String(mode===id));nav.append(b);
       }
       body.append(nav);status.textContent=notice;body.append(status);
     }
-    function daily(){
-      heading('Daily fieldwork');
-      const d=e.fieldwork(), reset=new Date((d.day+1)*86400000);
-      body.append(el('p','Two optional challenges. The next pair arrives '+reset.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' local time.'));
-      for(const g of ex.today(d)){
-        const value=Math.min(g.n,ex.progress(d,g)), claimed=d.claimed.includes(g.key);
+    let displayedPeriod=null;
+    function challengePage() {
+      const period=e.fieldwork(mode);
+      displayedPeriod=period.day;
+      const labels={daily:'Daily challenges',weekly:'Weekly challenges',monthly:'Monthly challenges'};
+      heading(labels[mode]);
+      const reset=ex.nextReset(mode,period.day);
+      const local=reset.toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+      body.append(el('p','Next reset '+local+'.'));
+      const goals=ex.goalsFor(mode,period);
+      const statusOf=goal=>period.claimed.includes(goal.key)?2:ex.progress(period,goal)>=goal.n?0:1;
+      for(const goal of goals.slice().sort((a,b)=>statusOf(a)-statusOf(b))){
+        const value=Math.min(goal.n,ex.progress(period,goal)), claimed=period.claimed.includes(goal.key);
         const row=el('div',undefined,'challenge-row'),copy=el('div');
-        copy.append(el('strong',g.title),el('small',value+' / '+g.n+' · '+ex.cash(g.cash)+' reward'));
-        const progress=el('progress');progress.max=g.n;progress.value=value;progress.setAttribute('aria-label',g.title);copy.append(progress);
-        const claim=action(claimed?'Collected':'Collect '+ex.cash(g.cash),()=>{if(e.collectGoal(g.key,d.day))notice=ex.cash(g.cash)+' added to your game balance.';daily();},'btn btn-light');
-        claim.disabled=claimed||value<g.n;row.append(copy,claim);body.append(row);
+        copy.append(el('strong',goal.title),el('small',value+' / '+goal.n+' · '+ex.cash(goal.cash)+' game cash'));
+        const bar=el('progress');bar.max=goal.n;bar.value=value;bar.setAttribute('aria-label',goal.title);copy.append(bar);
+        if(goal.deck){
+          const browse=action('Explore this deck',()=>{
+            window.OddCatalogBrowser.open(e,id=>{dialog.close();window.OddSelectPack(id);},'decks',goal.deck);
+          });
+          copy.append(browse);
+        }
+        const scope=mode;
+        const claim=action(claimed?'Claimed':'Claim '+ex.cash(goal.cash),async()=>{
+          claim.disabled=true;
+          try {
+            const success=await e.claimChallenge(goal.key,period.day,scope);
+            notice=success?ex.cash(goal.cash)+' added to your game balance.':'This reward has changed or could not be saved.';
+          }catch{notice='This reward could not be saved. Try again.';}
+          if(dialog.isConnected && mode===scope)paint();
+        },'btn btn-light');
+        claim.disabled=claimed||value<goal.n;
+        row.append(copy,claim);body.append(row);
       }
-      body.append(el('h3','Story payouts'));
-      for(const r of ex.storyRewards){
-        const line=el('div',undefined,'story-payout');line.append(el('span',r.title),el('span',(e.state.wallet.storyPaid.includes(r.id)?'Paid · ':'')+ex.cash(r.cents)));body.append(line);
+      if(mode==='daily'){
+        body.append(el('h3','Story payouts'));
+        for(const reward of ex.storyRewards){
+          const line=el('div',undefined,'story-payout');
+          line.append(el('span',reward.title),el('span',(e.state.wallet.storyPaid.includes(reward.id)?'Paid · ':'')+ex.cash(reward.cents)));
+          body.append(line);
+        }
       }
-      body.append(el('p','Story payouts arrive automatically when you finish a chapter. Spend your balance on sealed packs in the store.'));
     }
+    let hasQuote=false,loadingQuote=false,quoteError='';
     function sale(){
-      heading('Sell extra prints');
+      heading('Bulk sell');
+      body.append(window.WikiFavorites.control(()=>{selection.clear();sale();}));
+      body.append(action('Card marketplace',()=>window.WikiMarket.open()));
+      if(!hasQuote){
+        if(!loadingQuote&&!quoteError){loadingQuote=true;window.WikiMarket.book().then(()=>{hasQuote=true;},()=>{
+          if(!navigator.onLine&&!window.OddAccount?.signedIn)hasQuote=true;
+          else quoteError='Current listings could not be loaded.';
+        }).finally(()=>{loadingQuote=false;if(dialog.isConnected&&mode==='sale')sale();});}
+        body.append(el('p',quoteError||'Checking the lowest listed prices…'));
+        if(quoteError)body.append(action('Retry',()=>{quoteError='';sale();}));
+        return;
+      }
+      body.append(el('p','The shop takes the lower of catalog value and the lowest other listing, then pays 25% of that amount. Offers range from 1¢ to $5 per eligible copy. Collectors set their own marketplace prices.'));
       const label=el('label','Keep in my binder','policy-label');
       const choice=el('select');for(const [id,name] of [['each','One of every finish'],['best','Only the best print of each article']]){
         const opt=el('option',name);opt.value=id;opt.selected=id===policy;choice.append(opt);
       }
       choice.onchange=()=>{policy=choice.value;selection.clear();notice='';sale();};label.append(choice);body.append(label);
       body.append(el('p',policy==='each'?'Your last copy of each finish stays in the binder. Standard Commons can be worth as little as a penny.':'Your best print of each article and all Archive rewards stay. Lower finishes can be sold down to zero.'));
+      body.append(el('p','Choose quantities below, then review the sale to collect game cash. Cards from free refills and earned packs can be sold. Cards from purchased packs can be listed in the player marketplace.'));
       const rows=ex.offers(window.ODD_CARDS,e.state.collection,policy);
-      if(!rows.length){body.append(el('p','No extras to sell with this setting. File more packs to find duplicate prints.','empty-sale'));return;}
+      if(!rows.length){body.append(el('p','No eligible extras yet. File a free refill pack to find duplicates, or change which prints you keep.','empty-sale'));return;}
+      const eligible=rows.reduce((n,r)=>n+r.available,0);
+      body.append(el('p',eligible+' eligible extra '+(eligible===1?'print':'prints')));
       const chooseAll=action('Select all extras',()=>{selection=new Map(rows.map(r=>[r.id+'/'+r.finish,r.available]));sale();});
       const chooseNone=action('Clear selection',()=>{selection.clear();sale();});
       const bar=el('div',undefined,'counter-tabs');bar.append(chooseAll,chooseNone);body.append(bar);
@@ -54,28 +95,45 @@
       const selected=()=>rows.map(r=>({...r,quantity:Math.min(r.available,selection.get(r.id+'/'+r.finish)||0)})).filter(r=>r.quantity>0);
       function update(){const items=selected();const total=items.reduce((sum,r)=>sum+r.quantity*r.unit,0);review.textContent='Review sale · '+ex.cash(total);review.disabled=!items.length;}
       for(const r of rows){
-        const row=el('div',undefined,'sale-row'),img=el('img');img.src='./'+r.card.image;img.alt='';
+        const row=el('div',undefined,'sale-row'),img=el('img');img.src='./'+r.card.image;img.alt='';img.loading='lazy';
         const copy=el('div');copy.append(el('strong',r.card.title),el('small',r.finish+' · '+ex.cash(r.unit)+' each'),el('small',r.count+' owned · '+r.available+' available'));
         const qty=el('input');qty.type='number';qty.inputMode='numeric';qty.min='0';qty.max=String(r.available);
         const key=r.id+'/'+r.finish;qty.value=String(Math.min(r.available,selection.get(key)||0));qty.setAttribute('aria-label','Quantity of '+r.card.title+', '+r.finish+' to sell');
         qty.oninput=()=>{const n=Math.min(r.available,Math.max(0,Math.floor(Number(qty.value)||0)));if(qty.value!=='')qty.value=String(n);selection.set(key,n);update();};
         row.append(img,copy,qty);body.append(row);
       }
-      body.append(review);update();
+      bar.append(review);update();
       function confirmSale(){
         const items=selected();if(!items.length)return;
         const gross=items.reduce((sum,r)=>sum+r.quantity*r.unit,0);
         body.replaceChildren(el('h2','Review your sale'),el('p','These copies will leave your binder. Your decks keep their articles.'));
         for(const r of items){const line=el('div',undefined,'story-payout');line.append(el('span',r.quantity+' × '+r.card.title+' · '+r.finish),el('b',ex.cash(r.quantity*r.unit)));body.append(line);}
-        const confirm=action('Sell for '+ex.cash(gross),()=>{
-          confirm.disabled=true;const earned=e.sell(policy,items);selection.clear();notice=earned?'Sold. '+ex.cash(earned)+' added to your game balance.':'Your copies changed. Review the updated quantities.';sale();
+        const confirm=action('Sell for '+ex.cash(gross),async()=>{
+          confirm.disabled=true;
+          try{const earned=await window.WikiMarket.bulk(policy,items);selection.clear();notice=earned?'Sold. '+ex.cash(earned)+' added to your game balance.':'Sale could not be saved. Review the quantities.';}
+          catch(err){notice=err.message;}hasQuote=false;if(dialog.isConnected)sale();
         },'btn btn-light');
         const actions=el('div',undefined,'counter-tabs');actions.append(action('Back',sale),confirm);body.append(actions);dialog.scrollTop=0;
       }
     }
-    function paint(){if(mode==='daily')daily();else sale();}
-    const dayTimer=setInterval(()=>{if(mode==='daily' && e.state.wallet.daily.day!==ex.day())daily();},1000);
-    dialog.addEventListener('close',()=>{clearInterval(dayTimer);dialog.remove();onClose?.();},{once:true});
+    function paint(){if(ex.cadences.includes(mode))challengePage();else sale();}
+    function checkReset(){
+      if(ex.cadences.includes(mode)&&e.fieldwork(mode).day!==displayedPeriod){notice='';paint();}
+    }
+    function refreshChallenges(){if(ex.cadences.includes(mode) && dialog.open)paint();}
+    const dayTimer=setInterval(checkReset,1000);
+    window.addEventListener('storage',refreshChallenges);
+    window.addEventListener('atlas:restored',refreshChallenges);
+    document.addEventListener('visibilitychange',checkReset);
+    window.addEventListener('atlas:fieldwork',refreshChallenges);
+    dialog.addEventListener('close',()=>{
+      clearInterval(dayTimer);
+      window.removeEventListener('storage',refreshChallenges);
+      window.removeEventListener('atlas:restored',refreshChallenges);
+      document.removeEventListener('visibilitychange',checkReset);
+      window.removeEventListener('atlas:fieldwork',refreshChallenges);
+      dialog.remove();onClose?.();
+    },{once:true});
     paint();dialog.showModal();
   }
   window.OddCounter={open};
