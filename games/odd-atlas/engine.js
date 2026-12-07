@@ -86,7 +86,7 @@
   }
   for (const pack of shopEditions) {
     const core = originals.get(pack.title);
-    if (core.length >= 240 || pack.title === 'Top 25 • Issue One') continue;
+    if (pack.pocketSeries || core.length >= 240 || pack.title === 'Top 25 • Issue One') continue;
     const titles = themes[pack.title] || shopEditions.filter(p => p.merchTopic === pack.merchTopic).map(p => p.title);
     const added = new Set(), coreIds = new Set(core);
     const target = Math.max(175,Math.min(320,core.length*2));

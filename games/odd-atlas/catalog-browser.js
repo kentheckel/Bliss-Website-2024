@@ -215,6 +215,7 @@
       input.oninput=()=>{query=input.value;limit=40;update();};checkbox.onchange=()=>{missing=checkbox.checked;limit=40;update();};
       controls.append(labeled('Search',input),labeled('Missing only',checkbox));
       body.replaceChildren(title,switcher,controls,summary);
+      if(decks && selected.packId)body.append(action('Shop the '+selected.title+' pack',()=>{dialog.close();window.WikiOpenShop(selected.packId);}));
       if(decks)body.append(prize,action('Find packs for this deck',()=>{dialog.close();findDeckPacks(api,selectPack,selected.title);}));
       body.append(rows,more);update();
     }
