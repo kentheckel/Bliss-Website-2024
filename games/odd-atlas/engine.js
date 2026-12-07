@@ -124,7 +124,7 @@
     const earned = state.wallet.deckHonors?.[deck.rewardKey];
     const value = '$' + ((earned?.cents ?? deckPrize(deck)) / 100);
     const mastery = deck.binder && masteries.find(entry=>entry.card.completesSet===deck.id);
-    return (earned ? 'Earned ' : 'Complete for ') + value + (mastery ? ' + ' + mastery.card.title + ' (Archive)' : '');
+    return (earned ? 'Earned ' : 'Complete for ') + value + (deck.bonus?' + '+deck.bonus.title+' Full Art':'') + (mastery ? ' + ' + mastery.card.title + ' (Archive)' : '');
   }
   const illustratorIds = new Set(['luna', 'aurora', 'nautilus', 'orrery']);
   const fullArtIds = new Set(window.WikiEditions.authoredFull);
@@ -545,6 +545,7 @@
       const cents = prize - (honor?.cents || 0);
       if (!Number.isSafeInteger(state.wallet.cents+cents)) continue;
       state.wallet.cents+=cents;
+      if(!honor&&deck.bonus)credit(deck.bonus.id,'Full Art');
       honors[key]={cents:prize,seen:honor?.seen ?? false};
     }
   }

@@ -155,7 +155,9 @@
   const byArticle=new Map(atlas.cards.map(c=>[c.article.toLowerCase(),c]));
   let nextNumber=Math.max(...window.ODD_CARDS.map(c=>Number(c.number)||0))+1;
   window.ODD_SETS.push({id:archiveSet,title:'Pocket Series Archive'});
-  for(const [title,rows] of window.WikiPocketSeries){
+  for(const [title,rows] of [...window.WikiPocketSeries,...window.WikiFamousDecks]){
+    const grouping=window.WikiFamousGroups[title];
+    const shelf=grouping?'Famous Faces':series;
     const cards=rows.map(([qid,article,page,desc,filename])=>{
       let card=existing.get(qid)||byArticle.get(article.toLowerCase());
       if(card)return card;
@@ -166,11 +168,17 @@
       window.ODD_CARDS.push(card);atlas.cards.push(card);atlas.byId.set(card.id,card);
       return card;
     });
-    register(series,title,cards,[],regularOffers);
+    register(shelf,title,cards,[],regularOffers);
     const pack=editions.at(-1);
     pack.pocketSeries=true;pack.cost=pack.price=75;pack.seconds=1800;
     pack.description='Seven different cards from the '+cards.length+' in '+title+'.';
-    atlas.decks.push({title,shelf:series,cards,packId:pack.id});
+    const groups=grouping?.groups.map(group=>group.map(qid=>existing.get(qid)||cards[rows.findIndex(row=>row[0]===qid)]));
+    const bonus=title==='The Billion-Dollar Aisle'||title==='Rogues’ Gallery'?cards[0]:null;
+    if(bonus)bonus.featurePrint=title==='Rogues’ Gallery'?'Double Exposure':'Register Receipt';
+    if(title==='One Name')for(const c of cards.slice(0,5))c.featurePrint='Concert Poster';
+    if(title==='A Century of Dictatorship')cards[0].featurePrint='Historical Record';
+    for(const c of cards)if(c.featurePrint&&!window.WikiEditions.full.includes(c.id))window.WikiEditions.full.push(c.id);
+    atlas.decks.push({title,shelf,cards,packId:pack.id,groups,clues:grouping?.clues,bonus});
     for(const card of cards){
       if(!atlas.decksById.has(card.id))atlas.decksById.set(card.id,[]);
       atlas.decksById.get(card.id).push(title);
