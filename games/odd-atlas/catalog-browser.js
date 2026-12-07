@@ -70,7 +70,9 @@
       const {pack,count,ready,need}=row;
       const b=action(pack.title,()=>choosePack(pack.id));b.dataset.routePack=pack.id;
       const img=make('img');img.src='./'+pack.art;img.alt='';img.loading='lazy';b.prepend(img);
-      const label=row.guaranteed?'Guarantees your last card':count+' wanted / '+catalogRoutes().pools.get(pack.id).length+' possible';
+      const odds=cards.length===1?window.OddEngine.pullChance(pack.id,cards[0].id):null;
+      const chance=odds===1?'100% · guaranteed':odds>0?'About '+(odds*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'% · 1 in '+(1/odds).toLocaleString(undefined,{maximumFractionDigits:odds>.1?1:0})+' packs':'0%';
+      const label=odds!==null?chance+' · any finish':row.guaranteed?'Guarantees your last card':count+' wanted / '+catalogRoutes().pools.get(pack.id).length+' possible';
       b.append(make('small',label+' · '+(ready?window.OddExchange.cash(window.OddExchange.buyPrice(pack)):'Unlock at '+need+' subjects')));
       box.append(b);
     }
@@ -166,7 +168,7 @@
       if(editions.illustrators.includes(card.id)||['luna','aurora','nautilus','orrery'].includes(card.id))styles.unshift('Illustrator');
       if(styles.length)body.append(make('h3','Special editions'),make('p',styles.join(' · ')));
       body.append(make('h3','Find this article'));
-      if(paths.length){const list=make('div',undefined,'atlas-results');for(const pack of paths)list.append(action(pack.title,()=>{dialog.close();selectPack(pack.id);}));body.append(list);}
+      if(paths.length)body.append(routeList([card],api,id=>{dialog.close();selectPack(id);}));
       else body.append(make('p',earnedHow(card)));
       if(ownedStoryPrint(card))body.append(action('View your filed story edition',()=>{dialog.close();location.hash='#binder/campaign';}));
       dialog.scrollTop=0;back.focus({preventScroll:true});

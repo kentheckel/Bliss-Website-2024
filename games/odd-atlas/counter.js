@@ -33,7 +33,9 @@
       for(const goal of goals.slice().sort((a,b)=>statusOf(a)-statusOf(b))){
         const value=Math.min(goal.n,ex.progress(period,goal)), claimed=period.claimed.includes(goal.key);
         const row=el('div',undefined,'challenge-row'),copy=el('div');
-        copy.append(el('strong',goal.title),el('small',value+' / '+goal.n+' · '+ex.cash(goal.cash)+' game cash'));
+        const reward=e.challengePack(goal),full=reward&&e.stock().full;
+        const prize=ex.cash(goal.cash)+(reward?' + '+reward.title+' booster':'');
+        copy.append(el('strong',goal.title),el('small',value+' / '+goal.n+' · '+prize));
         const bar=el('progress');bar.max=goal.n;bar.value=value;bar.setAttribute('aria-label',goal.title);copy.append(bar);
         if(goal.deck){
           const browse=action('Explore this deck',()=>{
@@ -42,15 +44,15 @@
           copy.append(browse);
         }
         const scope=mode;
-        const claim=action(claimed?'Claimed':'Claim '+ex.cash(goal.cash),async()=>{
+        const claim=action(claimed?'Claimed':full?'Open a pack to make room':'Claim '+prize,async()=>{
           claim.disabled=true;
           try {
             const success=await e.claimChallenge(goal.key,period.day,scope);
-            notice=success?ex.cash(goal.cash)+' added to your game balance.':'This reward has changed or could not be saved.';
+            notice=success?prize+' received.':'This reward has changed or could not be saved.';
           }catch{notice='This reward could not be saved. Try again.';}
           if(dialog.isConnected && mode===scope)paint();
         },'btn btn-light');
-        claim.disabled=claimed||value<goal.n;
+        claim.disabled=claimed||full||value<goal.n;
         row.append(copy,claim);body.append(row);
       }
       if(mode==='daily'){
