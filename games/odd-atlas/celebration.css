@@ -173,3 +173,12 @@
   .oc-receipt .summary-row { gap:8px; }
   .oc-receipt .sum-new { max-width:40px; }
 }
+
+dialog.oc-ceremony.oc-mastery[open] {position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0}
+.oc-mastery .oc-kicker {font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+.oc-payout {margin:8px 0 0;color:var(--oc-gold);font-weight:650}
+.oc-cash-seal .oc-back-name {font-size:clamp(2rem,18cqw,4.1rem)}
+@media(min-width:760px) and (min-height:540px) {
+  .oc-mastery .oc-title {font-size:clamp(2.8rem,5vw,5.2rem);line-height:1.02}
+  .oc-mastery .oc-kicker {font-size:1.06rem}
+}

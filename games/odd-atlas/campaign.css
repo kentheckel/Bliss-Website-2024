@@ -41,3 +41,11 @@
 .cw-campaign-link{color:#f1d9a8;background:#243027;border-color:#6f7253;text-decoration:none;margin:0 0 14px}
 @media(max-width:690px){.cw-acts{grid-template-columns:1fr}.cw-chapters{grid-template-columns:repeat(6,minmax(0,1fr))}.cw-status{margin:12px 0}.cw-head{padding:24px 17px}.cw-order{font-size:.9rem}.cw-controls{padding:16px 12px}.cw-action{padding:10px 13px}}
 @media(prefers-reduced-motion:reduce){.oa-campaign *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.cw-originals {margin:0 0 24px;border-block:1px solid var(--cw-line)}
+.cw-originals summary {padding:16px 0;cursor:pointer}
+.cw-originals summary strong {margin-inline:8px 14px}
+.cw-count {font:500 .83rem/1.5 system-ui,sans-serif;color:var(--cw-muted)}
+.cw-original {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 8px;border-top:1px solid var(--cw-line);color:var(--cw-paper);text-decoration:none}
+.cw-original:hover,.cw-original:focus-visible {background:var(--cw-panel);text-decoration:underline}
+.os-chapters .cw-back {color:inherit;display:inline-block;padding:12px}

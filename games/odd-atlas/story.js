@@ -36,8 +36,13 @@
   };
 
   const chapterStep = state => Math.min(8, Math.max(0, Number.isInteger(state?.step) ? state.step : 0));
-  const status = (state = {}) => {
-    if (state?.selectedChapter === 2 && window.OddNightPost) return window.OddNightPost.status(state);
+  const status = (state = {}, selected = state.selectedChapter) => {
+    if (selected === 2 && window.OddNightPost) return window.OddNightPost.status(state);
+    if (selected === 3) {
+      const transit = state.transit;
+      return {complete:transit?.furthest === 5 || transit?.pages?.[4]?.solved === true,
+        started:transit?.furthest > 0 || Object.values(transit?.pages?.[0]?.folds || {}).some(Boolean) || transit?.pages?.[0]?.hints > 0};
+    }
     const step = chapterStep(state);
     if (step === 8 && state.lanternRequired && !state.lanternSolved) return {title:'One last projection',detail:'An unclaimed card is waiting in the projection booth.',started:true,complete:false};
     const [title, detail] = scenes[step];
@@ -212,21 +217,16 @@
       ${hint<3?button('lanternHint',hint===2?'Show the solution':'Ask Bea for a hint','os-link'):''}</div></div>`;
   }
   const evidenceLantern=()=>`<button class="os-evidence" type="button" data-os-act="inspect" data-val="magiclantern"><img src="./assets/cards/magiclantern.webp" alt=""><span><small>Final cabinet · Archive Edition</small><b>Magic Lantern</b></span><span class="os-inspect">Inspect</span></button>`;
+  const originals = ['The Last Showing','The Night Post','Return to Sender'];
   function chapterNav(selected,api){
     const delivery=Object.values(api.state.rewards||{}).some(v=>v&&!v.seen);
-    return `<a class="cw-campaign-link" href="#story/campaign">Night Inventory · Enter campaign →</a><nav class="os-chapters" aria-label="Story chapters"><div>${[[1,'The last showing'],[2,'The night post'],[3,'Return to Sender']].map(([i,name])=>`<button type="button" data-os-chapter="${i}" aria-pressed="${i===selected}"><small>Chapter ${['I','II','III'][i-1]}</small><b>${name}</b></button>`).join('')}</div>${delivery?'<button type="button" class="os-reward-link" data-os-delivery>Open your archive delivery</button>':''}</nav>`;
+    return `<nav class="os-chapters" aria-label="Original story navigation"><a class="cw-back" href="#story/chapters">← Original stories</a>${delivery?'<button type="button" class="os-reward-link" data-os-delivery>Open your archive delivery</button>':''}</nav>`;
   }
-  function render(container, api) {
+  function render(container, api, selected) {
     const state = api.state.story;
-    const selected = [1,2,3].includes(state.selectedChapter) ? state.selectedChapter : 3;
+    selected = selected || Number(location.hash.match(/^#story\/original\/([123])$/)?.[1]) || 3;
     container.onclick = e => {
-      const tab = e.target.closest('[data-os-chapter]');
-      if(e.target.closest('[data-os-delivery]')) return api.showRewards();
-      if(!tab)return;
-      if(location.hash==='#story/transit') history.replaceState(null,'','#story');
-      state.selectedChapter = Number(tab.dataset.osChapter);
-      api.save(); render(container,api);
-      container.querySelector('[data-os-chapter][aria-pressed="true"]')?.focus({preventScroll:true});
+      if(e.target.closest('[data-os-delivery]')) api.showRewards();
     };
     if(selected===3) {
       if(!state.transit || typeof state.transit!=='object' || Array.isArray(state.transit))state.transit={};
@@ -353,5 +353,5 @@
     });
   }
 
-  window.OddStory = {render, status};
+  window.OddStory = {render, status, originals};
 })();

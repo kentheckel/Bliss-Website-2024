@@ -195,6 +195,7 @@
       return `<div class="tracked-set"><button type="button" class="set-tile" data-set="${set.id}" aria-label="${title}, ${amount} of ${group.length} collected. View set."><img src="./${escapeHTML(art)}" width="115" height="38" alt=""><strong>${title}</strong><span>${amount} / ${group.length}</span></button><button type="button" class="set-pin" data-set-pin="${set.id}" aria-label="${pinned?'Unpin':'Pin'} ${title}" aria-pressed="${pinned}">${pinned?'Unpin':'Pin'}</button></div>`;
     }
     const progress = tracked.filter(row => !row.complete).map(tile).join('');
+    const campaign = window.OACampaign.progress();
     const archived = finished.length ? `<details class="completed-set-list" ${expanded?'open':''}><summary data-set-completed>Completed sets (${finished.length})</summary><div class="set-tiles">${finished.map(tile).join('')}</div></details>` : '';
     main.innerHTML=`
       <div class="pagehead"><div><h1>Pack room</h1><p>Tear a wrapper. Turn the stack. See what made it through the post.</p></div>
@@ -204,8 +205,8 @@
         ${room.shelf(current,icon)}
         <div class="rail">
           <section class="side-panel story-tile transit-story"><div class="letter-scene" aria-hidden="true"><img src="./assets/cards/letterlocking.webp" alt=""></div>
-            <div class="story-inner"><div class="kicker-line"><span class="overline">Story expansion</span><span class="series-num">CHAPTER III</span></div>
-            <h2>Return to Sender</h2><p>A paper bird is loose in the margins.</p><a class="text-link" href="#story/transit">${icon('story',16)} ${state.story.transit?'Return to the letter':'Open the letter'}</a></div>
+            <div class="story-inner"><div class="kicker-line"><span class="overline">Story campaign</span><span class="series-num">${campaign.completed} / 36</span></div>
+            <h2>Night Inventory</h2><p>${campaign.completed===36?'Campaign complete.':'Three acts of museum mysteries.'}</p><a class="text-link" href="${campaign.href}">${icon('story',16)} ${campaign.label}</a></div>
           </section>
           <section class="side-panel fieldwork-card"><div><span class="overline">Fieldwork</span><h2>Field challenges</h2><p>Daily, weekly and monthly goals · ${boardStatus}</p></div><button type="button" class="btn btn-line" data-daily>View challenges</button></section>
           <section class="side-panel sets-panel"><div class="sets-head"><h2>Your sets</h2><a href="#binder">View binder</a></div>${progress ? '<div class="set-tiles">'+progress+'</div>' : '<p class="sets-empty">All tracked sets complete. Pin another set in the binder.</p>'}${archived}</section>
@@ -254,6 +255,7 @@
     const button=main.querySelector('[data-fan-step="'+step+'"]');
     if(button){event.preventDefault();selectPack(button.dataset.fanSelect);main.querySelector('.fan-front')?.focus({preventScroll:true});}
   });
+  let lastStoryRoute;
   function render() {
     const route=location.hash.slice(1).split('/')[0];
     const page=pages.some(p=>p[0]===route)?route:'packs';
@@ -270,28 +272,29 @@
       }
     }
     else if(location.hash==='#binder/campaign') { main.onclick=null; window.OACampaignCollection.render(main,api); }
-    else if(/^#story\/campaign(?:\/|$)/.test(location.hash)) window.OACampaign.render(main);
     else if(page==='decks'){main.onclick=null;window.WikiDeckGallery.render(main,api);}
     else if(page==='binder') {
       const setRoute=location.hash.match(/^#binder\/([a-z0-9-]+)$/);
       if(setRoute && binder.selectSet(setRoute[1])) history.replaceState(history.state,'','#binder');
       binder.render(main,api);
     }
-    else if(location.hash==='#story/chapters') {
-      main.onclick=null;
-      main.innerHTML='<div class="pagehead"><h1>Story chapters</h1></div><a class="cw-campaign-link" href="#story/campaign">Night Inventory · Story campaign</a><section class="chapter-library"></section>';
-      for (const [n,title] of ['The last showing','The night post','Return to Sender'].entries()) {
-        const b=document.createElement('button');b.type='button';b.className='btn btn-line';
-        b.textContent=['I','II','III'][n]+' · '+title;b.onclick=()=>{state.story.selectedChapter=n+1;engine.save();location.hash='story';};
-        main.querySelector('.chapter-library').append(b);
-      }
-    } else {
-      if(location.hash==='#story/transit' && state.story.selectedChapter!==3) {state.story.selectedChapter=3;engine.save();}
-      story.render(main,api);
+    else {
+      const original = location.hash.match(/^#story\/original\/([123])$/);
+      if (original || location.hash==='#story/transit') story.render(main,api,original ? Number(original[1]) : 3);
+      else window.OACampaign.render(main);
     }
     syncSound();
     document.title=`${pages.find(p=>p[0]===page)[2]} · WikiTCG`;
     if(active && active!==page) {window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});}
+    if(page==='story' && lastStoryRoute!==location.hash) {
+      if(location.hash==='#story/chapters') {
+        const summary=main.querySelector('.cw-originals summary');
+        summary?.focus({preventScroll:true});summary?.scrollIntoView({block:'start'});
+      } else if(active==='story') {
+        window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});
+      }
+    }
+    lastStoryRoute=page==='story' ? location.hash : undefined;
     active=page;
     if(engine.peekReward()) queueMicrotask(showRewards);
   }

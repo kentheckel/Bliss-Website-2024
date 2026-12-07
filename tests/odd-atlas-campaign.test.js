@@ -55,11 +55,46 @@ test('all story prizes persist once per edition and preserve the ordinary pack p
       assert.equal(E.state.collection[prize.id].Archive,1);
     }
   }
-  assert.equal(E.state.wallet.cents-startingCents,630);
+  const deckCash=Object.values(E.state.wallet.deckHonors).reduce((total,honor)=>total+honor.cents,0);
+  assert.equal(E.state.wallet.cents-startingCents-deckCash,630);
   assert.equal(stock,JSON.stringify(E.state.pocket));
   for(let act=1;act<=3;act++){
     const pack=E.state.story['niWrapper'+act];
     assert.equal(new Set(pack.cards.map(c=>c.id)).size,7);
   }
   assert.ok(E.parseSave(JSON.stringify(E.state)));
+});
+
+
+test('collecting deck prizes survive restores, acknowledgements and overlapping completions',()=>{
+  const game=open(), E=game.OddEngine, decks=game.OddCatalogBrowser.collectingDecks();
+  const subset=decks.filter(d=>!d.binder).sort((a,b)=>a.cards.length-b.cards.length);
+  const deck=subset.find(d=>d.cards.some(c=>game.OddWorldAtlas.decksById.get(c.id)?.length>1));
+  const cards=new Set(deck.cards.map(c=>c.id));
+  const related=subset.find(d=>d!==deck && d.cards.some(c=>cards.has(c.id)));
+  const shared=related.cards.find(c=>cards.has(c.id)).id;
+  const starter=JSON.parse(JSON.stringify(E.state));
+  for(const c of [...deck.cards,...related.cards])if(c.id!==shared)E.grant(c.id,'Standard');
+  const before=E.state.wallet.cents;
+  assert.equal(E.state.wallet.deckHonors[deck.rewardKey],undefined);
+  assert.equal(E.state.wallet.deckHonors[related.rewardKey],undefined);
+  const prior=new Set(Object.keys(E.state.wallet.deckHonors));
+  E.grant(shared,'Standard');
+  const earned=Object.entries(E.state.wallet.deckHonors).filter(([key])=>!prior.has(key));
+  for(const d of [deck,related])assert.equal(E.state.wallet.deckHonors[d.rewardKey].cents,E.deckPrize(d));
+  assert.equal(E.state.wallet.cents-before,earned.reduce((n,[,r])=>n+r.cents,0));
+  const total=E.state.wallet.cents, seen=new Set();
+  while(E.peekReward()){const r=E.peekReward();if(r.deck)seen.add(r.deck.rewardKey);assert.ok(E.dismissReward(r.key));}
+  assert.ok(seen.has(deck.rewardKey)&&seen.has(related.rewardKey));
+  E.grant(shared,'Standard');
+  assert.equal(E.state.wallet.cents,total);
+  assert.equal(E.peekReward(),null);
+  assert.ok(E.applySnapshot(JSON.stringify(E.state)));
+  assert.equal(E.state.wallet.cents,total);
+  const old={...starter,collection:JSON.parse(JSON.stringify(E.state.collection))};
+  delete old.wallet.deckHonors;
+  assert.ok(E.applySnapshot(JSON.stringify(old)));
+  assert.equal(E.state.wallet.deckHonors[deck.rewardKey].seen,false);
+  const credited=E.state.wallet.cents;
+  assert.ok(E.save());assert.equal(E.state.wallet.cents,credited);
 });
