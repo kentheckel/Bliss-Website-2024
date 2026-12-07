@@ -280,7 +280,7 @@
     if(Number.isInteger(condition))foot.prepend(el('span','ob-float',(condition/1000000).toFixed(6)));
     const panel=el('div','oc-art-panel');
     panel.append(artwork(card));
-    face.append(head,panel,details,foot);return face;
+    face.append(head,panel,details,foot);window.OddBinder?.applyWear(face,card.id,condition);return face;
   }
   function creditLine(card) {
     const p=el('p','oc-credit'),m=standardMetadata.get(card.id);
