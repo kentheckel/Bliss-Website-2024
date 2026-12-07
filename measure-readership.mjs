@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {setTimeout as pause} from 'node:timers/promises';
 const list=JSON.parse(fs.readFileSync('subjects.json','utf8'));
-const counts={};let next=0,blockedUntil=0;
+const counts={};let next=0,completed=0,blockedUntil=0;
 async function measure(title){
  const url='https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia.org/all-access/user/'+encodeURIComponent(title.replaceAll(' ','_'))+'/monthly/20251201/20261130';
  for(let attempt=0;attempt<12;attempt++){
@@ -19,7 +19,7 @@ async function measure(title){
 async function worker(){
  while(next<list.length){
   const [id,title]=list[next++];counts[id]=await measure(title);
-  if(Object.keys(counts).length%500===0)console.log('Measured',Object.keys(counts).length,'of',list.length);
+  if(++completed%500===0)console.log('Measured',completed,'of',list.length);
   await pause(400);
  }
 }
