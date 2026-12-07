@@ -16,22 +16,8 @@
   function routes(card) {
     const available = packs().map(pack => ({ pack, pool: poolFor(pack) }))
       .filter(({ pool }) => pool.some(item => item.id === card.id));
-    for (const route of available) {
-      const missing = route.pool.filter(item => !owned(item));
-      const priority = route.pack.focusSet ? missing.filter(item => item.set === route.pack.focusSet) : [];
-      const first = priority.length ? priority : missing;
-      route.certain = !route.pack.atlas && first.length === 1 && first[0].id === card.id;
-    }
-    function order(route) {
-      if (route.certain) return route.pack.price;
-      // An insert belongs to its whole press. All focus packs also carry it,
-      // but their reserved slots favor a base set, never the press insert.
-      if (card.packOnly) return route.pack.id === card.packOnly ? 10 : 30;
-      if (route.pack.focusSet === card.set) return 10;
-      if (!route.pack.price) return 20;
-      return route.pack.focusSet ? 40 : 30;
-    }
-    return available.sort((a, b) => order(a) - order(b) || a.pack.price - b.pack.price);
+    for (const route of available) route.odds=engine().pullChance(route.pack.id,card.id);
+    return available.sort((a,b)=>b.odds-a.odds || a.pack.price-b.pack.price);
   }
 
   function recommend(id) {
@@ -249,7 +235,7 @@
     function routeReason(card, route) {
       const { pack, pool } = route;
       if (pack.atlas) return pack.family+' shelf · '+pool.length+' eligible articles.';
-      if (route.certain) return 'This is the only possible new article in the pack’s guaranteed discovery slot.';
+      if (route.odds) return (route.odds*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'% per pack · any finish.';
       if (card.packOnly && !pack.parent) return 'This pack carries the exclusive article.';
       if (card.packOnly) return 'Shares this press insert with ' + packs().find(p => p.id === pack.parent).title + '.';
       if (pack.focusSet === card.set) {

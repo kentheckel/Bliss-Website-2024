@@ -41,6 +41,6 @@
     const familyPack = window.ODD_PACKS.find(pack => pack.id === parent);
     window.ODD_PACKS.push({ id, title, parent, focusSet, sets: familyPack.sets.slice(),
       price: 5, art: familyPack.art, family: familyPack.family,
-      description: `Four ${setTitle} cards and three from the rest of ${familyPack.title}. An undiscovered ${setTitle} article is guaranteed while any are missing.` });
+      description: `Four ${setTitle} cards and three from the rest of ${familyPack.title}.` });
   }
 })();

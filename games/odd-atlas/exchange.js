@@ -8,9 +8,9 @@
     if (!Object.hasOwn(multiplier,finish)) return 0;
     if(card.campaignCompanion)return card.campaignValue*multiplier[finish];
     if(card.source==='catalog')return card.atlas.saleValue*multiplier[finish];
-    if(!prices[card.rarity])return 0;
+    if(!prices[card.originalRarity || card.rarity])return 0;
     const hash=Array.from(card.id).reduce((n,c)=>(31*n+c.charCodeAt(0))>>>0,1);
-    const tier=prices[card.rarity];
+    const tier=prices[card.originalRarity || card.rarity];
     return tier[hash%tier.length]*multiplier[finish];
   }
   function buyback(catalog,ask=catalog) {

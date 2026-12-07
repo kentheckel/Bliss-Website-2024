@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "wikitcg-famous-faces-1";
+const edition = "wikitcg-annual-rarity-1";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition;
@@ -146,7 +146,7 @@ const files = ["assets/illustrator/q74363.webp","assets/illustrator/q30535.webp"
   "campaign.js", "campaign.css", "campaign-collection.js", "campaign-collection.css",
   "campaign-act1.js", "campaign-act2.js", "campaign-act3.js",
   "data/articles-01.js", "data/articles-02.js", "data/articles-03.js", "data/articles-04.js", "data/articles-05.js", "data/articles-06.js", "data/articles-07.js", "data/articles-08.js", "data/articles-09.js", "data/articles-10.js", "data/articles-11.js", "data/articles-12.js", "data/pack-index.js", "data/deck-index.js", "data/categories.js", "world-atlas.js", "world-atlas.css", "catalog-browser.js", "merch.js", "data/pocket-series.js", "data/famous-faces.js", "merch-art.js", "pack-search.js", "storefront.js", "storefront.css",
-  "assets/packs/nightglass-wikitcg.svg", "assets/packs/workshop-wikitcg.svg", "assets/packs/detour-wikitcg.svg", "./", "account.js", "exchange.js", "counter.js", "pocket.js", "decks.js", "expansion.css", "transit-catalog.js", "stranded-page.js", "stranded-page.css", "assets/packs/transit-wikitcg.svg", "manifest.webmanifest", "base.css", "app.js", "catalog.js", "engine.js",
+  "assets/packs/nightglass-wikitcg.svg", "assets/packs/workshop-wikitcg.svg", "assets/packs/detour-wikitcg.svg", "./", "account.js", "exchange.js", "counter.js", "pocket.js", "decks.js", "expansion.css", "transit-catalog.js", "stranded-page.js", "stranded-page.css", "assets/packs/transit-wikitcg.svg", "manifest.webmanifest", "base.css", "app.js", "catalog.js", "annual-readership.js", "engine.js",
   "exclusive-catalog.js", "packs.js", "pack-room.js", "pack-room.css", "hunts.js", "hunts.css",
   "chapter-two.js", "celebration.js", "celebration.css",
   ...["nightglass", "workshop", "detour"].map(id => "assets/packs/" + id + ".webp"),

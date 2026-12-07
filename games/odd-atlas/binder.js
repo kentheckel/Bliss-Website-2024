@@ -177,7 +177,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     face.dataset.subject = id;
     face.dataset.rarity = card.rarity;
     if (card.source) face.dataset.origin = card.source;
-    face.style.setProperty('--ob-rarity', rarityColors[card.rarity] || rarityColors.Common);
+    face.style.setProperty('--ob-rarity', rarityColors[card.rarity] || ['#808a92','#758d81','#498b65','#338673','#40899e','#477fc4','#6268b2','#9567be','#ba659b','#b98941'][card.popularityTier-1] || rarityColors.Common);
 
     const print = el('div', 'ob-print');
     const band = el('div', 'ob-band');
@@ -727,8 +727,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
         value.rel = 'noopener noreferrer';
       }
       stat.append(value, el('small', '', card.readershipPeriod || data.period));
-      if (!card.packOnly && Number.isInteger(card.readershipRank)) {
-        const ranked = cards().filter(item => !exclusive(item) && !item.packOnly && Number.isInteger(item.readershipRank)).length;
+      if (Number.isInteger(card.readershipRank)) {
+        const ranked = window.WikiAnnualCount || cards().filter(item => Number.isInteger(item.readershipRank)).length;
         stat.append(el('small', 'ob-reader-rank', 'Ranked ' + card.readershipRank + ' of ' + ranked + ' by views in this edition.'));
       }
       details.append(stat);
