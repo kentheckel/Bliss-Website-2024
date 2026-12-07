@@ -123,7 +123,7 @@
       const card=world.byId.get(id);
       const related=world.decks.filter(d=>d.title===title);
       if(!related.length)continue;
-      const deck=related[0],b=node('button');b.type='button';b.onclick=()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'decks',deck.rewardKey);
+      const deck=related[0],b=node('button');b.type='button';b.onclick=()=>{location.hash='decks/'+encodeURIComponent(deck.rewardKey);};
       b.append(cover(card),node('small',label+' · Illustrator'),node('strong',deck.title));banner.append(b);
     }
     const tools=node('div',null,'deck-tools');tools.append(filter,shelf);
@@ -136,7 +136,7 @@
       const found=entries.filter(({deck:d})=>(!shelf.value||d.shelf===shelf.value)&&(d.title.toLowerCase().includes(q)||d.cards.some(c=>c.article.toLowerCase().includes(q)))).sort((a,b)=>Number(b.held>0)-Number(a.held>0)||Number(featured.has(b.deck.title))-Number(featured.has(a.deck.title))||a.deck.title.localeCompare(b.deck.title));
       count.textContent=found.length+' collecting decks';grid.replaceChildren();
       for(const {deck,held} of found.slice(0,limit)){
-        const b=node('button',null,'deck-box');b.type='button';b.onclick=()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'decks',deck.rewardKey);
+        const b=node('button',null,'deck-box');b.type='button';b.onclick=()=>{location.hash='decks/'+encodeURIComponent(deck.rewardKey);};
         const matched=q&&!deck.title.toLowerCase().includes(q)?deck.cards.find(c=>c.article.toLowerCase().includes(q)):null;
         const c=matched||deck.cards.find(c=>studio.has(c.id))||deck.cards.find(c=>c.source!=='catalog')||deck.cards.find(c=>c.atlas?.filename)||deck.cards[0];
         const progress=node('progress');progress.max=deck.cards.length;progress.value=held;progress.setAttribute('aria-label',deck.title+' collected');

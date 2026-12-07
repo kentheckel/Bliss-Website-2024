@@ -297,7 +297,7 @@
       }
     }
     else if(location.hash==='#binder/campaign') { main.onclick=null; window.OACampaignCollection.render(main,api); }
-    else if(page==='decks'){main.onclick=null;window.WikiDeckGallery.render(main,api);}
+    else if(page==='decks'){main.onclick=null;const deck=window.OddCatalogBrowser.collectingDecks().find(d=>location.hash==='#decks/'+encodeURIComponent(d.rewardKey));if(deck)binder.renderDeck(main,api,deck);else window.WikiDeckGallery.render(main,api);}
     else if(page==='binder') {
       const setRoute=location.hash.match(/^#binder\/([a-z0-9-]+)$/);
       if(setRoute && binder.selectSet(setRoute[1])) history.replaceState(history.state,'','#binder');
