@@ -22,7 +22,6 @@
     byId('switch').hidden = mode==='link' || issue;
     byId('switch').textContent = mode==='login' ? 'Create a player account' : 'Back to sign in';
     byId('forgot').hidden = mode!=='login';
-    byId('alternative').hidden = preview || issue || reset;
     byId('user-field').hidden = issue;
     byId('username').disabled = issue;
     byId('code-field').hidden = !reset;
@@ -68,9 +67,9 @@
       if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to complete this request. Please try again.');
       if (!result.recoveryCode) {location.replace('../');return;}
       byId('password').value = byId('recovery').value = '';
-      form.hidden = byId('switch').hidden = byId('forgot').hidden = byId('alternative').hidden = true;
-      byId('title').textContent = mode==='recover' ? 'Password updated' : mode==='recovery-code' ? 'Recovery code ready' : 'Player account ready';
-      byId('intro').textContent = 'This code is shown once. Your binder stays with this account.';
+      form.hidden = byId('switch').hidden = byId('forgot').hidden = true;
+      byId('title').textContent = result.transferred ? 'Your binder is ready' : mode==='recover' ? 'Password updated' : mode==='recovery-code' ? 'Recovery code ready' : 'Player account ready';
+      byId('intro').textContent = result.transferred ? 'Your preview cards and game cash are in your public binder. Save this recovery code for your public account.' : 'This code is shown once. Your binder stays with this account.';
       byId('receipt-user').textContent = data.username ? 'Username · '+data.username : '';
       byId('secret').textContent = result.recoveryCode;
       byId('receipt').hidden = false; byId('message').textContent='';
