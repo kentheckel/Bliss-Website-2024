@@ -173,6 +173,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     const name = set?.title || 'WikiTCG';
     const face = el('div', 'ob-card' + (holographic ? ' ob-holographic' : '') + (illustrator ? ' ob-illustrator' : '') + (archive ? ' ob-archive' : '') + (fullArt ? ' ob-fullart' : '') + (opts.compact ? ' ob-compact' : ''));
     face.dataset.finish = editionKey;
+    if(fullArt && card.featurePrint)face.dataset.featurePrint=card.featurePrint;
     face.dataset.subject = id;
     face.dataset.rarity = card.rarity;
     if (card.source) face.dataset.origin = card.source;
@@ -256,6 +257,11 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       face.dataset.treatment = treatment;
       if (fullArt) edition.textContent += ' · ' + treatment;
       else art.append(el('span','ob-treatment',treatment));
+    }
+    if(fullArt&&card.featurePrint){
+      edition.textContent='Full Art · '+card.featurePrint;
+      const labels={'Historical Record':'Nazi Germany · 1933–1945','Register Receipt':'FOUNDERS / ITEM 001','Double Exposure':'GOTHAM CITY','Concert Poster':'LIVE IN CONCERT'};
+      print.append(el('span','feature-imprint',labels[card.featurePrint]));
     }
     bottom.append(edition);
     print.append(band, art, body, bottom);
@@ -343,24 +349,28 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       field.append(select);controls.append(field);return select;
     }
     const finish=picker('Edition',[['','All editions'],...Object.entries(finishNames)]);
-    const sort=picker('Sort by',[['low','Lowest float first'],['high','Highest float first'],['title','Card name']]);
+    const sort=picker('Sort by',[['low','Lowest float first'],['high','Highest float first'],['priceDown','Highest sell price'],['priceUp','Lowest sell price'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
     const status=el('p'),list=el('div','copy-list'),more=el('button','btn btn-line','Show more cards');
     status.setAttribute('role','status');
     const copies=[];
     for(const [id,holding] of Object.entries(api.state.collection)){
       const card=cardById(id);if(!card)continue;
       for(const kind of Object.keys(finishNames)){
-        for(let i=0;i<(holding[kind]||0);i++)copies.push({card,kind,grade:holding.prints?.[kind]?.[i],serial:holding.serials?.[kind]?.[i]});
+        const ex=window.OddExchange;
+        const catalog=ex.price(card,kind);
+        const price=catalog?(window.WikiMarket?.unit(card,kind)||ex.buyback(catalog)):0;
+        const tier=card.atlas?.tier||({Common:1,Uncommon:4,Rare:7,Mythic:10}[card.rarity]||0);
+        for(let i=0;i<(holding[kind]||0);i++)copies.push({card,kind,tier,price,grade:holding.prints?.[kind]?.[i],serial:holding.serials?.[kind]?.[i]});
       }
     }
     let matches=[],offset=0;
     function next(){
-      for(const {card,kind,grade,serial} of matches.slice(offset,offset+30)){
+      for(const {card,kind,grade,serial,price} of matches.slice(offset,offset+30)){
         const row=el('button','copy-row'),name=el('span','copy-name');
         const art=cardFace(card.id,kind,{interactive:false,compact:true,condition:grade});
         art.inert=true;art.setAttribute('aria-hidden','true');
         const thumb=el('div','copy-thumb');thumb.append(art);
-        name.append(el('strong','',card.title),el('small','',finishNames[kind]));
+        name.append(el('strong','',card.title),el('small','',finishNames[kind]+' · '+card.rarity+' · '+(price?window.OddExchange.cash(price)+' buyback':'No buyback')));
         row.append(thumb,name,el('span','copy-grade',Number.isInteger(grade)?(grade/1e6).toFixed(6):'Ungraded'));
         row.onclick=()=>inspect(card.id,api,kind,{serial});list.append(row);
       }
@@ -371,6 +381,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       matches.sort((a,b)=>{
         const title=a.card.title.localeCompare(b.card.title);
         if(sort.value==='title'&&title)return title;
+        if(sort.value.startsWith('price')&&a.price!==b.price)return (sort.value==='priceDown'?-1:1)*(a.price-b.price);
+        if(sort.value.startsWith('rare')&&a.tier!==b.tier)return (sort.value==='rareDown'?-1:1)*(a.tier-b.tier);
+        if(sort.value==='kind'&&a.kind!==b.kind)return a.kind.localeCompare(b.kind);
         const graded=Number.isInteger(b.grade)-Number.isInteger(a.grade);
         return graded||(sort.value==='high'?b.grade-a.grade:a.grade-b.grade)||title;
       });

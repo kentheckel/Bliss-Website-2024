@@ -215,6 +215,24 @@
       input.oninput=()=>{query=input.value;limit=40;update();};checkbox.onchange=()=>{missing=checkbox.checked;limit=40;update();};
       controls.append(labeled('Search',input),labeled('Missing only',checkbox));
       body.replaceChildren(title,switcher,controls,summary);
+      if(decks && selected.groups){
+        const spread=make('details',undefined,'famous-checklist');
+        spread.append(make('summary',selected.clues?'Guess the actor':'Explore the checklist'));
+        selected.groups.forEach((group,i)=>{
+          const line=make('p');
+          if(selected.clues){
+            const clue=make('details');clue.append(make('summary',selected.clues[i]),make('p',group[0].title));spread.append(clue);return;
+          }
+          const guide=window.WikiFamousGroups[selected.title];
+          group.forEach((c,j)=>{
+            if(j&&guide.links)line.append(make('small',ownsSubject(c)&&ownsSubject(group[j-1])?guide.links[i][j-1]:'Connecting film?'));
+            const b=action((ownsSubject(c)?'✓ ':'')+c.title,()=>detail(c));line.append(b);
+          });
+          if(guide.notes&&group.every(ownsSubject))line.append(make('small',guide.notes[i]));
+          spread.append(line);
+        });
+        body.append(spread);
+      }
       if(decks && selected.packId)body.append(action('Shop the '+selected.title+' pack',()=>{dialog.close();window.WikiOpenShop(selected.packId);}));
       if(decks)body.append(prize,action('Find packs for this deck',()=>{dialog.close();findDeckPacks(api,selectPack,selected.title);}));
       body.append(rows,more);update();
