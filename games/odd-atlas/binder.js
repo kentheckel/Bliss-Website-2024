@@ -266,7 +266,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     bottom.append(edition);
     print.append(band, art, body, bottom);
     face.append(print);
-    applyMothWear(face,id,opts.condition);
+    applyWear(face,id,opts.condition);
     if (opts.interactive !== false) addTilt(face);
     return face;
   }
@@ -406,8 +406,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     const frame=el('div','copy-example'),range=el('input'),caption=el('output');
     range.type='range';range.min=0;range.max=999999;range.value=0;range.setAttribute('aria-label','Sample wear float');
     function preview(){
-      const grade=Number(range.value),face=cardFace('luna','Standard',{interactive:false});
-      applyMothWear(face,'luna',grade);frame.replaceChildren(face);
+      const grade=Number(range.value),face=cardFace('luna','Standard',{interactive:false,condition:grade});
+      frame.replaceChildren(face);
       caption.textContent=(grade/1e6).toFixed(6)+' · '+(face.dataset.wear||'Pristine');
     }
     range.oninput=preview;demo.ontoggle=()=>{if(demo.open)preview();};
@@ -415,11 +415,32 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     page.append(top,controls,demo,status,list,more);container.replaceChildren(page);update();
   }
 
-  function applyMothWear(face,id,grade){
-    if(id!=='luna'||!Number.isInteger(grade)||grade<70000)return;
-    face.dataset.wear=grade<250000?'Edge scuff':grade<550000?'Worn corners':grade<800000?'Creased':'Crumpled';
-    face.style.setProperty('--wear',String(.25+.75*grade/999999));
-    const overlay=el('i','copy-wear');overlay.setAttribute('aria-hidden','true');face.append(overlay);
+  function wearLabel(grade){
+    if(!Number.isInteger(grade)||grade<0||grade>999999)return '';
+    if(grade<70000)return 'Pristine';
+    if(grade<250000)return 'Edge scuff';
+    if(grade<550000)return 'Worn corners';
+    if(grade<800000)return 'Creased';
+    if(grade<920000)return 'Folded';
+    return 'Torn and folded';
+  }
+
+  function applyWear(face,id,grade){
+    const label=wearLabel(grade);
+    if(!label)return;
+    face.dataset.wear=label;
+    if(label==='Pristine')return;
+    let seed=grade;
+    for(const char of id)seed=(Math.imul(seed,31)+char.charCodeAt(0))>>>0;
+    face.style.setProperty('--wear',String(.22+.78*grade/999999));
+    face.style.setProperty('--crease-angle',(120+seed%28)+'deg');
+    face.style.setProperty('--tear-at',(36+seed%25)+'%');
+    face.style.setProperty('--tear-depth',(4+Math.max(0,grade-920000)/10000)+'%');
+    face.style.setProperty('--fold-size',(5+Math.max(0,grade-800000)/22000)+'%');
+    const overlay=el('i','copy-wear');overlay.setAttribute('aria-hidden','true');
+    if(grade>=800000)overlay.append(el('i','paper-fold'));
+    if(grade>=920000)overlay.append(el('i','paper-tear'));
+    face.append(overlay);
   }
 
   function render(container, api) {
@@ -758,7 +779,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       ownership.textContent = readingPull
         ? 'In the open pack · ' + (inBinder ? inBinder + ' already in binder' : 'awaiting filing')
         : inBinder + (inBinder === 1 ? ' copy' : ' copies') + ' in your binder';
-      ownership.textContent+=conditionLabel;
+      ownership.textContent+=conditionLabel+(wearLabel(condition)?' · '+wearLabel(condition):'');
       const shownSerial=readingPull?api.state.pending?.cards[pullIndex]?.serial:copies.serials?.[finish]?.[which>=0?which:prints.indexOf(best)];
       if(shownSerial)ownership.append(window.WikiFavorites.star(shownSerial,'this copy'));
       window.WikiMarket.rankList(ownership,prints,id,finish);
@@ -863,5 +884,5 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     for(const name of ['All','Missing','Collected']){const b=el('button','',name);b.onclick=()=>show(name);filters.append(b);}
     head.append(titles,filters);page.append(head,grid,more);book.append(back,page);container.replaceChildren(book);show('All');
   }
-  window.OddBinder = { renderDeck, render, inspect, cardFace, selectSet, setProgress };
+  window.OddBinder = { applyWear, renderDeck, render, inspect, cardFace, selectSet, setProgress };
 })();

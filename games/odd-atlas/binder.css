@@ -683,9 +683,9 @@
 .copy-demo summary{cursor:pointer;min-height:36px}.copy-example{max-width:225px;margin:10px auto}
 .copy-demo input,.copy-demo output{display:block;width:min(100%,320px);margin:6px auto;text-align:center}.copy-demo input{min-height:44px}
 .ob-card .copy-wear{position:absolute;inset:0;z-index:5;border-radius:inherit;pointer-events:none;opacity:var(--wear);background:linear-gradient(128deg,#eadbbb 0 .7%,transparent 1.1%),linear-gradient(8deg,transparent 97%,#d2bd9d 97.5% 98%,transparent 98.5%)}
-.ob-card:is([data-wear="Worn corners"],[data-wear="Creased"],[data-wear="Crumpled"]) .copy-wear{box-shadow:inset 2px -2px 3px #c8b9a0,inset -2px 2px 2px #745e4a}
-.ob-card:is([data-wear="Creased"],[data-wear="Crumpled"]) .copy-wear:before,.ob-card[data-wear="Crumpled"] .copy-wear:after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(136deg,transparent 18%,#0005 19%,#fff9 19.3%,transparent 20%),linear-gradient(28deg,transparent 26%,#fff6 27%,#0005 27.4%,transparent 30%)}
-.ob-card[data-wear="Crumpled"] .copy-wear:after{background:conic-gradient(from 15deg at 38% 58%,transparent,#fff4 36deg,#18130f44 39deg,transparent 60deg,#fff3 123deg,#2118 126deg,transparent 155deg,#fff5 226deg,#0004 228deg,transparent 260deg),linear-gradient(141deg,transparent 94%,#665b4e 94.5%,#d8ccb1 95%,#a49376)}
+.ob-card:is([data-wear="Worn corners"],[data-wear="Creased"],:is([data-wear="Folded"],[data-wear="Torn and folded"])) .copy-wear{box-shadow:inset 2px -2px 3px #c8b9a0,inset -2px 2px 2px #745e4a}
+.ob-card:is([data-wear="Creased"],:is([data-wear="Folded"],[data-wear="Torn and folded"])) .copy-wear:before,.ob-card:is([data-wear="Folded"],[data-wear="Torn and folded"]) .copy-wear:after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(var(--crease-angle,136deg),transparent 18%,#0005 19%,#fff9 19.3%,transparent 20%),linear-gradient(28deg,transparent 26%,#fff6 27%,#0005 27.4%,transparent 30%)}
+.ob-card:is([data-wear="Folded"],[data-wear="Torn and folded"]) .copy-wear:after{background:conic-gradient(from 15deg at 38% 58%,transparent,#fff4 36deg,#18130f44 39deg,transparent 60deg,#fff3 123deg,#2118 126deg,transparent 155deg,#fff5 226deg,#0004 228deg,transparent 260deg),linear-gradient(141deg,transparent 94%,#665b4e 94.5%,#d8ccb1 95%,#a49376)}
 
 .feature-imprint{position:absolute;z-index:4;top:16%;left:6%;padding:2% 3%;font:700 3.4cqw/1.15 var(--mono);letter-spacing:.06em;color:#eee7d5;background:#20201e;pointer-events:none}
 .ob-card[data-feature-print="Historical Record"] .ob-illustration{filter:grayscale(1) contrast(.92)}
@@ -694,3 +694,20 @@
 .ob-card[data-feature-print="Concert Poster"] .feature-imprint{background:#feec74;color:#310a46;transform:rotate(-7deg)}
 .ob-card[data-feature-print="Double Exposure"] .ob-illustration{filter:contrast(1.3) drop-shadow(5px 0 #733470)}
 .famous-checklist{padding:10px 0}.famous-checklist summary{cursor:pointer;padding:8px 0}.famous-checklist p{display:flex;flex-wrap:wrap;gap:5px}
+
+/* The reverse of the stock shows where the upper corner has turned over. */
+.ob-card:is([data-wear="Folded"],[data-wear="Torn and folded"]){
+  clip-path:polygon(0 0,calc(100% - var(--fold-size)) 0,100% var(--fold-size),100% 100%,0 100%);
+}
+.ob-card .paper-fold{
+  position:absolute;z-index:1;right:0;top:0;width:var(--fold-size);height:var(--fold-size);
+  clip-path:polygon(0 0,100% 100%,0 100%);background:linear-gradient(132deg,#877960,#eee6ce 55%,#ae9f84 92%,#453c32);
+}
+.ob-card[data-wear="Torn and folded"]{
+  clip-path:polygon(0 0,calc(100% - var(--fold-size)) 0,100% var(--fold-size),100% 100%,0 100%,0 calc(var(--tear-at) + 2%),3% var(--tear-at),4% calc(var(--tear-at) + .4%),var(--tear-depth) calc(var(--tear-at) - 3%),3% calc(var(--tear-at) - 1%),0 var(--tear-at));
+}
+.ob-card .paper-tear{
+  position:absolute;left:0;top:calc(var(--tear-at) - 3.4%);width:calc(var(--tear-depth) + .8%);height:6%;
+  clip-path:polygon(0 50%,33% 27%,45% 31%,100% 0,65% 40%,39% 60%,22% 63%,0 100%);
+  background:repeating-linear-gradient(112deg,#efe7d4 0 1px,#bfac90 1px 2px,#e3d8c0 2px 4px);
+}
