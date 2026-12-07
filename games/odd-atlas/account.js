@@ -152,10 +152,10 @@
     metaKey=key+'.sync';
     let before=read(key);
     const previous=read(legacy);
-    if (!before && previous && (!read(legacyOwner) || read(legacyOwner)===key)) {
+    if (!before && previous && (read(legacyOwner)===key || (!remote?.snapshot && !read(legacyOwner)))) {
       before=previous;write(key,before);write(legacyOwner,key);
     }
-    if (!before && onlineIdentity && read(prefix+'guest') && !read(prefix+'guest.claimed')) {
+    if (!before && onlineIdentity && !remote.snapshot && read(prefix+'guest') && !read(prefix+'guest.claimed')) {
       before=read(prefix+'guest');write(key,before);write(prefix+'guest.claimed',key);
     }
     await loadAccepted(remote);
