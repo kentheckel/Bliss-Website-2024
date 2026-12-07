@@ -260,6 +260,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     bottom.append(edition);
     print.append(band, art, body, bottom);
     face.append(print);
+    applyMothWear(face,id,opts.condition);
     if (opts.interactive !== false) addTilt(face);
     return face;
   }
@@ -330,7 +331,75 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     return slot;
   }
 
+  function myCards(container,api) {
+    const page=el('section','copy-page'),top=el('header','copy-head');
+    const back=el('a','btn btn-line','Back to binder');back.href='#binder';
+    top.append(el('h1','ob-page-title','My cards'),back);
+    const controls=el('div','copy-controls');
+    function picker(label,items){
+      const field=el('label','',label),select=el('select');
+      select.setAttribute('aria-label',label);
+      for(const [value,title] of items)select.add(new Option(title,value));
+      field.append(select);controls.append(field);return select;
+    }
+    const finish=picker('Edition',[['','All editions'],...Object.entries(finishNames)]);
+    const sort=picker('Sort by',[['low','Lowest float first'],['high','Highest float first'],['title','Card name']]);
+    const status=el('p'),list=el('div','copy-list'),more=el('button','btn btn-line','Show more cards');
+    status.setAttribute('role','status');
+    const copies=[];
+    for(const [id,holding] of Object.entries(api.state.collection)){
+      const card=cardById(id);if(!card)continue;
+      for(const kind of Object.keys(finishNames)){
+        for(let i=0;i<(holding[kind]||0);i++)copies.push({card,kind,grade:holding.prints?.[kind]?.[i],serial:holding.serials?.[kind]?.[i]});
+      }
+    }
+    let matches=[],offset=0;
+    function next(){
+      for(const {card,kind,grade,serial} of matches.slice(offset,offset+30)){
+        const row=el('button','copy-row'),name=el('span','copy-name');
+        const art=cardFace(card.id,kind,{interactive:false,compact:true,condition:grade});
+        art.inert=true;art.setAttribute('aria-hidden','true');
+        const thumb=el('div','copy-thumb');thumb.append(art);
+        name.append(el('strong','',card.title),el('small','',finishNames[kind]));
+        row.append(thumb,name,el('span','copy-grade',Number.isInteger(grade)?(grade/1e6).toFixed(6):'Ungraded'));
+        row.onclick=()=>inspect(card.id,api,kind,{serial});list.append(row);
+      }
+      offset+=30;more.hidden=offset>=matches.length;
+    }
+    function update(){
+      matches=copies.filter(c=>!finish.value||c.kind===finish.value);
+      matches.sort((a,b)=>{
+        const title=a.card.title.localeCompare(b.card.title);
+        if(sort.value==='title'&&title)return title;
+        const graded=Number.isInteger(b.grade)-Number.isInteger(a.grade);
+        return graded||(sort.value==='high'?b.grade-a.grade:a.grade-b.grade)||title;
+      });
+      list.replaceChildren();offset=0;next();
+      status.textContent=matches.length?matches.length.toLocaleString()+' owned '+(matches.length===1?'copy':'copies'):'No cards in this edition yet.';
+    }
+    more.onclick=next;finish.onchange=sort.onchange=update;
+    const demo=el('details','copy-demo'),summary=el('summary','','Try condition on Luna Moth');
+    const frame=el('div','copy-example'),range=el('input'),caption=el('output');
+    range.type='range';range.min=0;range.max=999999;range.value=0;range.setAttribute('aria-label','Sample wear float');
+    function preview(){
+      const grade=Number(range.value),face=cardFace('luna','Standard',{interactive:false});
+      applyMothWear(face,'luna',grade);frame.replaceChildren(face);
+      caption.textContent=(grade/1e6).toFixed(6)+' · '+(face.dataset.wear||'Pristine');
+    }
+    range.oninput=preview;demo.ontoggle=()=>{if(demo.open)preview();};
+    demo.append(summary,frame,range,caption);
+    page.append(top,controls,demo,status,list,more);container.replaceChildren(page);update();
+  }
+
+  function applyMothWear(face,id,grade){
+    if(id!=='luna'||!Number.isInteger(grade)||grade<70000)return;
+    face.dataset.wear=grade<250000?'Edge scuff':grade<550000?'Worn corners':grade<800000?'Creased':'Crumpled';
+    face.style.setProperty('--wear',String(.25+.75*grade/999999));
+    const overlay=el('i','copy-wear');overlay.setAttribute('aria-hidden','true');face.append(overlay);
+  }
+
   function render(container, api) {
+    if(location.hash==='#binder/my-cards')return myCards(container,api);
     const rows = setProgress(api);
     if (!rows.length) { container.replaceChildren(el('p', 'ob-no-cards', 'No sets available yet.')); return; }
     const complete = rows.filter(item => item.complete);
@@ -360,6 +429,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     const campaignLink=el('a','btn btn-line','Story collection');
     campaignLink.href='#binder/campaign';
     tools.append(campaignLink);
+    const my=el('a','btn btn-light','My cards');my.href='#binder/my-cards';tools.prepend(my);
     top.append(label, tools);
 
     const previousTabScroll = container.querySelector('.ob-set-tabs')?.scrollLeft || 0;
