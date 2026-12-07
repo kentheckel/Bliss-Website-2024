@@ -108,6 +108,7 @@
       tile.setAttribute('role', 'listitem');
       const img = el('img', '');
       img.src = card.image;
+      if (card.atlas) window.OddWorldAtlas.attachImage(img,card);
       img.alt = card.title;
       img.draggable = false;
       tile.style.setProperty('--oc-slot', String(strip.children.length));
@@ -166,15 +167,17 @@
     if (!engine?.peekReward || !api || active) return Boolean(active);
     const reward = engine.peekReward();
     if (!reward) return false;
-    const card = cards().find(item => item.id === reward.id);
-    if (!card || !api.owned(card.id)) return false;
+    const card = reward.id ? cards().find(item => item.id === reward.id) : null;
+    if (reward.id && (!card || !api.owned(card.id))) return false;
+    const cashOnly = !card && Boolean(reward.deck);
+    const prize = reward.cents ? '$'+(reward.cents/100) : '';
     if (restoringHistory || otherModal(engine)) { deferred = { api, after }; return false; }
     deferred = undefined;
-    const mastery = card.source === 'mastery';
-    const grand = card.completesSet === 'midnight-index';
-    const origin = grand ? { id: 'midnight-index', title: 'Midnight Index' } : sets().find(item => item.id === card.completesSet);
-    const required = mastery && origin ? cards().filter(item => grand ? !item.source && !item.packOnly : item.set === origin.id) : [];
-    const members = required.filter(item => api.owned(item.id));
+    const mastery = Boolean(reward.deck) || card?.source === 'mastery';
+    const grand = card?.completesSet === 'midnight-index';
+    const origin = reward.deck || (grand ? { id: 'midnight-index', title: 'Midnight Index' } : sets().find(item => item.id === card?.completesSet));
+    const required = reward.deck?.cards || (mastery && origin ? cards().filter(item => grand ? !item.source && !item.packOnly : item.set === origin.id) : []);
+    const members = reward.deck ? required : required.filter(item => api.owned(item.id));
     const goal = required.length;
     const montage = grand ? [...new Set(members.map(item => item.set))].map(id => members.find(item => item.set === id)) : members;
     const returnFocus = document.activeElement;
@@ -186,16 +189,17 @@
     close.setAttribute('aria-label', 'Close and file in binder');
     const center = el('div', 'oc-center');
     const heading = el('header', 'oc-heading');
-    const kicker = el('p', 'oc-kicker', grand ? 'Album complete' : mastery ? 'Set complete' : 'Story reward');
+    const kicker = el('p', 'oc-kicker', grand ? 'Album complete' : mastery ? 'Deck completed' : 'Story reward');
     const title = el('h2', 'oc-title', mastery && origin ? origin.title : 'From the archive');
     title.id = 'oc-heading';
     heading.append(kicker, title);
-    if (mastery && goal) heading.append(el('p', 'oc-total', members.length + ' of ' + goal + ' articles collected'), setStrip(montage));
+    if (mastery && goal) heading.append(el('p', 'oc-total', members.length + ' of ' + goal + ' articles collected'), setStrip(montage.slice(0,6)));
+    if (prize) heading.append(el('p','oc-payout','+'+prize+' game cash added to your wallet'));
     const plinth = el('div', 'oc-plinth');
     const stage = el('div', 'oc-stage');
     const surface = el('button', 'oc-surface-hit');
     surface.type = 'button';
-    surface.setAttribute('aria-label', 'Turn your reward card face up');
+    surface.setAttribute('aria-label', cashOnly ? 'Reveal deck reward' : 'Turn your reward card face up');
     const folded = el('span', 'oc-turner');
     const reverse = el('span', 'oc-side oc-reverse');
     const back = rewardBack(mastery);
@@ -208,7 +212,7 @@
     const read = el('button', 'oc-minor', 'Read entry');
     read.type = 'button';
     read.hidden = true;
-    const primary = el('button', 'oc-main', 'Turn card');
+    const primary = el('button', 'oc-main', cashOnly ? 'Reveal reward' : 'Turn card');
     primary.type = 'button';
     actions.append(read, primary);
     const live = el('span', 'oc-sr');
@@ -230,15 +234,22 @@
     }
     function reveal() {
       if (filing || retired) return;
-      if (flipped) { openArticle(); return; }
+      if (flipped) { if (cashOnly) file(); else openArticle(); return; }
       flipped = true;
-      obverse.append(window.OddBinder.cardFace(card.id, 'Archive', { interactive: false }));
+      if (cashOnly) {
+        const seal = rewardBack(true);
+        seal.classList.add('oc-cash-seal');
+        seal.querySelector('.oc-back-series').textContent = 'Completion reward';
+        seal.querySelector('.oc-back-name').textContent = '+'+prize;
+        seal.querySelector('.oc-back-imprint').textContent = reward.deck.title;
+        obverse.append(seal);
+      } else obverse.append(window.OddBinder.cardFace(card.id, 'Archive', { interactive: false }));
       folded.getBoundingClientRect();
       dialog.classList.add('oc-up');
-      surface.setAttribute('aria-label', 'Read ' + card.title);
-      read.hidden = false;
-      primary.textContent = 'File in binder';
-      live.textContent = card.title + '. Archive Edition.';
+      surface.setAttribute('aria-label', cashOnly ? 'Continue' : 'Read ' + card.title);
+      read.hidden = cashOnly;
+      primary.textContent = cashOnly ? 'Continue' : 'File in binder';
+      live.textContent = cashOnly ? prize+' game cash for completing '+reward.deck.title : card.title + '. Archive Edition.';
       api.signal?.('foil');
       particles(plinth, 'story');
     }
@@ -339,8 +350,8 @@
       }
     }
     function checkOtherWindow(event) {
-      if (event.key !== 'odd-atlas.collection.v1' && event.key !== null) return;
-      if (engine.peekReward()?.key === reward.key && api.owned(card.id)) return;
+      if (event.key !== (window.OddAccount?.storageKey || 'odd-atlas.collection.v1') && event.key !== null) return;
+      if (engine.peekReward()?.key === reward.key) return;
       retire();
       const next = () => { after?.(); showRewards(api, { after }); };
       if (engine.peekReward()) next();

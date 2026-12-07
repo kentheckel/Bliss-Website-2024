@@ -110,6 +110,9 @@
   const masteries = cards.filter(card => card.source === 'mastery').map(card => ({
     card, subjects: card.completesSet === 'midnight-index' ? baseCards : baseCards.filter(subject => subject.set === card.completesSet)
   }));
+  const collectingDecks = new Map(window.OddCatalogBrowser.collectingDecks().map(deck=>[deck.rewardKey,deck]));
+  const storyEditions = cards.filter(card=>card.canonicalId && card.canonicalId!==card.id);
+  const deckPrize = deck => deck.cards.length < 12 ? 100 : deck.cards.length < 36 ? 200 : 300;
   const illustratorIds = new Set(['luna', 'aurora', 'nautilus', 'orrery']);
   const fullArtIds = new Set(window.WikiEditions.authoredFull);
   for(const id of window.WikiEditions.full)fullArtIds.add(id);
@@ -301,6 +304,8 @@
       }
       const wallet=parsed.version<6 ? exchange.fresh() : parsed.wallet;
       if (!exchange.valid(wallet)) return null;
+      if (wallet.deckHonors !== undefined && (!isObject(wallet.deckHonors) ||
+          Object.values(wallet.deckHonors).some(mark=>!isObject(mark) || !isCount(mark.cents) || typeof mark.seen !== 'boolean'))) return null;
       const pinnedSets = Array.isArray(parsed.pinnedSets)
         ? [...new Set(parsed.pinnedSets.filter(id => setIds.has(id)))] : [];
       return completePrints({ version, wallet, collection, story: parsed.story, pinnedSets, pending, packsOpened: parsed.packsOpened, sound: parsed.sound, pocket: inventory, rewards, hunt });
@@ -511,6 +516,17 @@
     for (const { card, subjects } of masteries) {
       if (subjects.length && subjects.every(subject => owned(subject.id))) award(card.id, 'mastery:' + card.completesSet);
     }
+    const honors = state.wallet.deckHonors ??= {};
+    const filedEditions = new Set(storyEditions.filter(card=>owned(card.id)).map(card=>card.canonicalId));
+    for (const [key,deck] of collectingDecks) {
+      if (Object.hasOwn(honors,key)) continue;
+      const historicSeal = deck.binder && state.rewards['mastery:'+deck.id];
+      if (!historicSeal && !deck.cards.every(card=>owned(card.id) || (!deck.binder && filedEditions.has(card.id)))) continue;
+      const cents=deckPrize(deck);
+      if (!Number.isSafeInteger(state.wallet.cents+cents)) continue;
+      state.wallet.cents+=cents;
+      honors[key]={cents,seen:false};
+    }
   }
 
   function earnReward(id, key) {
@@ -523,8 +539,16 @@
 
   function peekReward() {
     sync();
-    for (const [key, reward] of Object.entries(state.rewards)) {
-      if (!reward.seen && byId.has(reward.id)) return { key, id: reward.id };
+    for (const [key,honor] of Object.entries(state.wallet.deckHonors || {})) {
+      const deck=collectingDecks.get(key);
+      if (honor.seen || !deck) continue;
+      const sealKey='mastery:'+deck.id;
+      const seal=deck.binder && state.rewards[sealKey];
+      if (seal && !seal.seen) return {key:sealKey,id:seal.id,deck,cents:honor.cents};
+      return {key:'honor:'+key,deck,cents:honor.cents};
+    }
+    for (const [key,reward] of Object.entries(state.rewards)) {
+      if (!reward.seen && byId.has(reward.id)) return {key,id:reward.id};
     }
     return null;
   }
@@ -532,9 +556,9 @@
   function dismissReward(key) {
     const first = peekReward();
     if (!first || first.key !== key) return false;
-    state.rewards[key].seen = true;
-    persist();
-    return true;
+    if (first.id) state.rewards[key].seen = true;
+    if (first.deck) state.wallet.deckHonors[first.deck.rewardKey].seen = true;
+    return persist();
   }
 
   function chooseAtlasPack(pack) {
@@ -956,6 +980,6 @@
     if (event.key === storageKey || event.key === null) sync();
   });
   window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, startOpenAll, stopOpenAll, tear, extract, flip, next, file, exportSave, importSave,
-    earnReward, peekReward, dismissReward, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
+    earnReward, peekReward, dismissReward, deckPrize, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     setPinned, get storageAvailable() { return storageAvailable; } };
 })();

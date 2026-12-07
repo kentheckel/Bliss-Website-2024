@@ -39,6 +39,7 @@
     const binderSets=new Map(window.ODD_SETS.map(s=>[s.id,{id:s.id,title:s.title,shelf:'Binder sets',cards:[],binder:true}]));
     for(const c of window.ODD_CARDS)binderSets.get(c.set)?.cards.push(c);
     deckList=[...binderSets.values()].filter(d=>d.cards.length).concat(world.decks);
+    for(const deck of deckList) deck.rewardKey = deck.binder ? 'set:'+deck.id : 'atlas:'+deck.shelf+'/'+deck.title;
     return deckList;
   }
   function routeOptions(cards,api) {

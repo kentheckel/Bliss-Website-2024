@@ -61,25 +61,48 @@
     host.append(page);
     const nav = el('nav','cw-nav');
     nav.setAttribute('aria-label','Campaign navigation');
-    nav.append(link(n ? '← Campaign' : '← Stories',n ? rootRoute : '#story/chapters'),link('Story collection',collectionRoute));
+    if (n) nav.append(link('← Night Inventory',rootRoute));
+    nav.append(link('Story collection',collectionRoute));
     page.append(nav);
     return page;
   }
+  function progress() {
+    const rooms = Array.from({length:36}, (_,i)=>i+1);
+    const completed = rooms.filter(cleared).length;
+    const next = rooms.find(n=>!cleared(n));
+    const label = !next ? 'View story rewards' : completed || getRoom(next).started
+      ? 'Continue chapter '+next : 'Start chapter 1';
+    return {completed, label, href:next ? rootRoute+'/'+next : collectionRoute};
+  }
+  function originalArchive() {
+    const box=el('details','cw-originals');
+    const rows=window.OddStory.originals.map((title,i)=>({title, ...window.OddStory.status(story(),i+1)}));
+    const summary=el('summary','');
+    summary.append(el('strong','','Original stories'),el('span','cw-count',rows.filter(r=>r.complete).length+' of 3 complete'));
+    box.append(summary);
+    for (const [i,row] of rows.entries()) {
+      const entry=link('', '#story/original/'+(i+1),'cw-original');
+      entry.append(el('span','',row.title),el('span','cw-count',row.complete?'Completed · Revisit':row.started?'In progress · Continue':'Start story'));
+      box.append(entry);
+    }
+    box.open=location.hash==='#story/chapters';
+    return box;
+  }
   function index(host) {
     const page = draw(host);
-    const completed = Array.from({length:36},(_,i)=>cleared(i+1)).filter(Boolean).length;
-    const next = Array.from({length:36},(_,i)=>i+1).find(n=>!cleared(n)) || 36;
+    const {completed,label,href} = progress();
     const head = el('header','cw-head');
-    head.append(el('span','cw-kicker','WikiTCG · Story campaign'),el('h1','', 'Night Inventory'),el('p','','The museum has closed. Your shift begins.'));
-    head.append(link(completed===36?'Revisit the last room':getRoom(next).started?'Resume chapter '+next:'Enter chapter '+next,rootRoute+'/'+next,'cw-primary'));
+    head.append(el('span','cw-kicker','Story campaign · 3 acts'),el('h1','', 'Night Inventory'),
+      el('p','',completed===36?'All 36 chapters complete.':'The museum has closed. Your shift begins.'),
+      link(label,href,'cw-primary'));
     page.append(head);
     const meter = el('progress','cw-meter');
-    meter.max=36; meter.value=completed; meter.setAttribute('aria-label',completed+' of 36 chapters filed');
-    page.append(el('p','cw-status',completed+' / 36 stories filed'),meter);
+    meter.max=36; meter.value=completed; meter.setAttribute('aria-label',completed+' of 36 campaign chapters complete');
+    page.append(el('p','cw-status',completed+' of 36 campaign chapters complete'),meter,originalArchive());
     const shelves = el('div','cw-acts');
     for(let act=0;act<3;act++){
       const section=el('section','cw-act');
-      section.append(el('h2','','Act '+acts[act]));
+      section.append(el('h2','','Act '+acts[act]),el('p','cw-count',Array.from({length:12},(_,i)=>cleared(act*12+i+1)).filter(Boolean).length+' of 12 complete'));
       const slots=el('div','cw-chapters');
       for(let j=1;j<=12;j++){
         const n=act*12+j, number=String(n).padStart(2,'0');
@@ -240,7 +263,7 @@
   }
   async function render(host){
     const token=++renderToken;
-    const requested=location.hash.split('/')[2];
+    const requested=location.hash.match(/^#story\/campaign\/(\d+)$/)?.[1];
     const n=Number(requested);
     if(!Number.isInteger(n)||n<1||n>36||!available(n)){index(host);return;}
     if(!chapter(n)){
@@ -252,5 +275,5 @@
     const c=chapter(n);
     if(c)scene(host,c);
   }
-  window.OACampaign={render};
+  window.OACampaign={render,progress};
 })();
