@@ -193,7 +193,7 @@
           body.querySelector('[data-save-deck]')?.focus({preventScroll:true});
         });
         save.dataset.saveDeck='';save.setAttribute('aria-pressed',String(saved));controls.append(save);
-        if(saved)controls.append(action('View saved decks',()=>{dialog.close();location.hash='#binder';}));
+        if(saved)controls.append(action('View in binder',()=>{window.OddBinder.selectSet(key);dialog.close();location.hash='#binder';}));
       }else{
         const pickShelf=pick(['All subjects',...new Set(sorted.map(c=>c.atlas.shelf).sort())],articleShelf||'All subjects');
         pickShelf.onchange=()=>{articleShelf=pickShelf.value==='All subjects'?'':pickShelf.value;limit=40;update();};
