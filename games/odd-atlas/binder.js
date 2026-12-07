@@ -338,6 +338,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     const controls=el('div','copy-controls');
     function picker(label,items){
       const field=el('label','',label),select=el('select');
+      select.setAttribute('aria-label',label);
       for(const [value,title] of items)select.add(new Option(title,value));
       field.append(select);controls.append(field);return select;
     }
@@ -387,7 +388,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     }
     range.oninput=preview;demo.ontoggle=()=>{if(demo.open)preview();};
     demo.append(summary,frame,range,caption);
-    page.append(top,controls,status,list,more,demo);container.replaceChildren(page);update();
+    page.append(top,controls,demo,status,list,more);container.replaceChildren(page);update();
   }
 
   function applyMothWear(face,id,grade){
