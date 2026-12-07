@@ -80,7 +80,9 @@
     wrapper.style.clipPath = tornOutline(pack.ticket, pack.edge === 'bottom' ? 'bottom' : 'top');
     sleeve.setAttribute('aria-hidden', 'true');
     sleeve.append(wrapper);
-    stage.append(table, anchor, sleeve);
+    const pocket = el('div', 'os-file-pocket');
+    pocket.setAttribute('aria-hidden', 'true');
+    stage.append(table, anchor, sleeve, pocket);
     const footer = el('div', 'os-controls');
     const progress = el('div', 'os-progress');
     progress.setAttribute('aria-hidden', 'true');
@@ -88,10 +90,16 @@
     const hint = el('p', 'os-hint');
     const primary = el('button', 'os-action');
     primary.type = 'button';
+    primary.setAttribute('aria-keyshortcuts', 'ArrowRight');
+    const previous = el('button', 'os-previous', '←');
+    previous.type = 'button';
+    previous.setAttribute('aria-label', 'Previous card');
+    previous.setAttribute('aria-keyshortcuts', 'ArrowLeft');
+    previous.title = 'Previous card (←)';
     const read = el('button', 'os-read', 'Read entry');
     read.type = 'button';
     const actions = el('div', 'os-actions');
-    actions.append(read, primary);
+    actions.append(previous, read, primary);
     const live = el('div', 'os-sr');
     live.setAttribute('role', 'status');
     live.setAttribute('aria-live', 'polite');
@@ -106,6 +114,9 @@
     let alive = true, busy = false, clock = 0, extraction = pack.extracted ? 1 : 0;
     let roll = pack.faceUp ? 180 : 0;
     let rollClock = 0;
+    // Reviewing moves the view only. The engine retains the furthest revealed pull.
+    let viewedIndex = pack.index;
+    const allSheets = [];
     let sheets = [];
     let lead;
     let front;
@@ -129,6 +140,7 @@
     function lock(value) {
       busy = value;
       primary.setAttribute('aria-disabled', String(value));
+      previous.setAttribute('aria-disabled', String(value));
       read.setAttribute('aria-disabled', String(value));
       stage.classList.toggle('os-busy', value);
     }
@@ -185,7 +197,7 @@
       for (const [depth, item] of sheets.slice(0, 2).entries()) {
         if (!item.face.childElementCount) {
           const pull = pack.cards[item.index];
-          item.face.append(options.cardFace(pull.id, pull.finish, { interactive: false }));
+          item.face.append(options.cardFace(pull.id, pull.finish, { interactive: false, condition:pull.condition }));
         }
         item.face.setAttribute('aria-hidden', String(depth > 0));
         item.face.inert = depth > 0;
@@ -196,9 +208,8 @@
     function syncDeck() {
       // Retain the physical next card across a swipe so its image and any
       // living artwork stay mounted from the first glimpse through reading.
-      while (sheets.length && sheets[0].index < pack.index) sheets.shift().sheet.remove();
-      if (!sheets.length) {
-        for (let i = pack.index; i < pack.cards.length; i++) {
+      if (!allSheets.length) {
+        for (let i = 0; i < pack.cards.length; i++) {
           const sheet = el('div', 'os-sheet');
           const reverse = el('div', 'os-side os-reverse');
           reverse.setAttribute('aria-hidden', 'true');
@@ -213,9 +224,17 @@
           farEdge.setAttribute('aria-hidden', 'true');
           sheet.append(reverse, edge, farEdge, face);
           pile.append(sheet);
-          sheets.push({ index: i, sheet, face });
+          allSheets.push({ index: i, sheet, face });
         }
       }
+      for (const { index, sheet } of allSheets) {
+        sheet.hidden = index < viewedIndex;
+        if (sheet.hidden) {
+          sheet.classList.remove('os-flying', 'os-held');
+          for (const key of ['--os-x', '--os-y', '--os-skew']) sheet.style.removeProperty(key);
+        }
+      }
+      sheets = allSheets.slice(viewedIndex);
       sheets.forEach(({ sheet }, index) => {
         sheet.style.setProperty('--os-z', ((index - (sheets.length - 1) / 2) * 1.65).toFixed(2) + 'px');
         sheet.style.setProperty('--os-face-rank', String(sheets.length - index));
@@ -227,14 +246,16 @@
     }
 
     function updateControls() {
-      const remaining = pack.cards.length - pack.index;
+      const remaining = pack.cards.length - viewedIndex;
       const drawing = !pack.extracted;
       const last = remaining === 1;
-      const step = pack.index + 1;
+      const step = viewedIndex + 1;
       count.hidden = !drawing;
       count.textContent = drawing ? pack.cards.length + ' cards' : '';
       title.textContent = drawing ? 'Draw the stack' : pack.faceUp ? 'Card ' + step + ' of ' + pack.cards.length : 'Turn the deck';
       read.hidden = !pack.faceUp || typeof options.onRead !== 'function';
+      if (document.activeElement === previous && viewedIndex === 0) primary.focus({ preventScroll: true });
+      previous.hidden = !pack.faceUp || viewedIndex === 0;
       if (drawing) {
         hint.textContent = 'Slide the cards ' + (edge < 0 ? 'up' : 'down') + ' through the torn edge.';
         primary.textContent = 'Pull out cards';
@@ -242,14 +263,14 @@
         hint.textContent = 'Drag across the stack or tap to turn it over.';
         primary.textContent = 'Flip deck';
       } else {
-        const item = pack.cards[pack.index];
+        const item = pack.cards[viewedIndex];
         const discovery = item.isNew ? 'New to your binder.' : item.isNewFinish ? 'New finish.' : 'Another copy for your binder.';
         hint.textContent = discovery + ' ' + (last ? 'File this pack to keep your cards.' : 'Swipe it aside for the next card.');
         primary.textContent = last ? 'File pack' : 'Next card';
       }
       stage.setAttribute('aria-label', drawing ? 'Opened wrapper with ' + remaining + ' face-down cards' : pack.faceUp ? 'Card ' + step + ' of ' + pack.cards.length + ', face up' : 'Face-down deck of ' + remaining + ' cards');
       for (let i = 0; i < progress.children.length; i++) {
-        progress.children[i].className = !drawing && i < pack.index ? 'os-done' : !drawing && i === pack.index ? 'os-now' : '';
+        progress.children[i].className = drawing ? '' : i === viewedIndex ? 'os-now' : i <= pack.index && pack.faceUp ? 'os-done' : '';
       }
       sleeve.hidden = !drawing;
       root.classList.toggle('os-drawing', drawing);
@@ -304,12 +325,27 @@
         live.textContent = 'Stack drawn. ' + stage.getAttribute('aria-label') + '.';
       });
     }
-    function announceCard() {
+    function announceCard(fresh) {
       const name = front.querySelector('.ob-card-name')?.textContent || 'Card';
-      const pull = pack.cards[pack.index];
+      const pull = pack.cards[viewedIndex];
+      // Only the visible face gets a finish treatment. Hidden cards stay hidden.
+      stage.dataset.finish = pull.finish;
+      if (fresh && pull.finish !== 'Standard' && !reducedMotion()) {
+        table.animate?.([{ opacity: .28 }, { opacity: 1, offset: .4 }, { opacity: .65 }], { duration: 620 });
+      }
       live.textContent = name + ', ' + (pull.finish || 'Standard') + '. ' + hint.textContent;
-      if (pull.finish !== 'Standard') audio('foil');
-      options.onReveal?.(pull,pack,stage);
+      if (fresh) {
+        if (pull.finish !== 'Standard') audio('foil');
+        options.onReveal?.(pull,pack,stage);
+      }
+    }
+
+    function review(index) {
+      if (busy || pointer || !pack.faceUp || index < 0 || index >= pack.cards.length || index > pack.index) return;
+      viewedIndex = index;
+      syncDeck();
+      updateControls();
+      announceCard(false);
     }
 
     function flip(direction = fanSign) {
@@ -323,11 +359,12 @@
       turnTo(end, 590 * (1 - Math.abs(roll) / 180), () => {
         updateControls();
         lock(false);
-        announceCard();
+        announceCard(true);
       });
     }
     function next(sign) {
       if (busy || !pack.faceUp || !pack.extracted) return;
+      if (viewedIndex < pack.index) { review(viewedIndex + 1); return; }
       lock(true);
       const last = pack.index === pack.cards.length - 1;
       audio('slide');
@@ -339,14 +376,20 @@
           return;
         }
         if (!commit(options.onNext)) return;
+        viewedIndex = pack.index;
         syncDeck();
         geometry(1);
         updateControls();
         lock(false);
-        announceCard();
+        announceCard(true);
       }
       if (reducedMotion()) { advance(); return; }
       lead.classList.remove('os-held');
+      if (last) {
+        stage.classList.add('os-file-out');
+        after(235, advance);
+        return;
+      }
       lead.classList.add('os-flying');
       lead.style.setProperty('--os-x', (-(sign || fanSign) * Math.max(stage.clientWidth * .92, 265)) + 'px');
       lead.style.setProperty('--os-y', '-18px');
@@ -354,7 +397,7 @@
       after(235, advance);
     }
     function activate() {
-      if (!alive || busy) return;
+      if (!alive || busy || pointer) return;
       if (!pack.extracted) extract();
       else if (!pack.faceUp) flip();
       else next(fanSign);
@@ -415,13 +458,17 @@
 
     syncDeck();
     updateControls();
+    if (pack.faceUp) stage.dataset.finish = pack.cards[pack.index].finish;
     geometry(pack.extracted ? 1 : 0);
     if (options.animateEntry && pack.extracted && !reducedMotion()) root.classList.add('os-arrive');
     listen(primary, 'click', activate);
+    const goBack = () => review(viewedIndex - 1);
+    listen(previous, 'click', goBack);
+    listeners.push(window.OddTear.bindOpeningKeys(root, activate, goBack));
     listen(read, 'click', () => {
       if (!liveNodes() || busy || !pack.faceUp) return;
-      const pull = pack.cards[pack.index];
-      options.onRead?.(pull.id, pull.finish);
+      const pull = pack.cards[viewedIndex];
+      options.onRead?.(pull.id, pull.finish, viewedIndex);
     });
     listen(stage, 'pointerdown', startDrag);
     listen(stage, 'pointermove', drag);

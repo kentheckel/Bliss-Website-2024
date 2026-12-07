@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "atlas-6.0.0-night-inventory.2";
+const edition = "wikitcg-live-binder-1";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition;
@@ -17,7 +17,116 @@ const cardIds = [
   "deadletter", "tideclock", "pneumatictube", "magiclantern", "planisphere", "curiositycabinet",
   "pantograph", "spirograph", "cameralucida", "zoetrope", "noctilucentcloud", "harmonograph", "aerialtramway", "cardcatalog", "letterlocking","pennyblack","balloonmail","pigeonpost","stereoscope","thaumatrope","jacquard","messagebottle","palimpsest"
 ];
-const files = [
+const files = ["assets/illustrator/q74363.webp","assets/illustrator/q30535.webp","assets/illustrator/q2191516.webp","assets/packs/press/merch-jazz-players-select.webp","assets/packs/press/merch-film-directors-select.webp","assets/packs/press/merch-coastal-waters.webp","assets/packs/press/merch-raptor-watch.webp","assets/packs/press/merch-mammal-cabinet.webp","data/edition-register.js","assets/illustrator/q30178.webp","assets/illustrator/q193.webp","assets/illustrator/q243.webp",
+  "card-almanac.js","collector-market.js","assets/portraits/q171344.webp","assets/portraits/q130777.webp",
+  // Printed store wrappers
+  "assets/packs/press/artsplay.webp",
+  "assets/packs/press/atlas-022f0fcd31bcd8c8.webp",
+  "assets/packs/press/atlas-03021f6731d3e3fe.webp",
+  "assets/packs/press/atlas-082b26444a40433b.webp",
+  "assets/packs/press/atlas-0b09a65ff0bb338f.webp",
+  "assets/packs/press/atlas-0d71633c1f69f91b.webp",
+  "assets/packs/press/atlas-0f2069939b3da3ec.webp",
+  "assets/packs/press/atlas-20ef245532e76ca6.webp",
+  "assets/packs/press/atlas-313261869da19a50.webp",
+  "assets/packs/press/atlas-33545a8fe8030f92.webp",
+  "assets/packs/press/atlas-37fc1697fc966e9b.webp",
+  "assets/packs/press/atlas-401bc4817714caf1.webp",
+  "assets/packs/press/atlas-421a044d38b1c0f3.webp",
+  "assets/packs/press/atlas-451258e9cbce8703.webp",
+  "assets/packs/press/atlas-58f8730281d97ed5.webp",
+  "assets/packs/press/atlas-611adc7456ce49c8.webp",
+  "assets/packs/press/atlas-65b1c8a2de6712bb.webp",
+  "assets/packs/press/atlas-71c0e604889c313a.webp",
+  "assets/packs/press/atlas-760a6b133865cfe5.webp",
+  "assets/packs/press/atlas-7cbbd18005e96b19.webp",
+  "assets/packs/press/atlas-7ef4756347b2e098.webp",
+  "assets/packs/press/atlas-8a2a8d835c7e6bb1.webp",
+  "assets/packs/press/atlas-8a9d5726dfc27cf0.webp",
+  "assets/packs/press/atlas-90cde78bfda8a66a.webp",
+  "assets/packs/press/atlas-92ba7a57d73809a6.webp",
+  "assets/packs/press/atlas-94022b5b177e3938.webp",
+  "assets/packs/press/atlas-9e39fe9a65d47826.webp",
+  "assets/packs/press/atlas-a4922fc429299484.webp",
+  "assets/packs/press/atlas-a921677d7ddde7e8.webp",
+  "assets/packs/press/atlas-aa45a8c345aa571e.webp",
+  "assets/packs/press/atlas-abd4e8dbf7b04e5e.webp",
+  "assets/packs/press/atlas-ae63a8ffc9603997.webp",
+  "assets/packs/press/atlas-aed0cacdaeef2fb1.webp",
+  "assets/packs/press/atlas-b20aba07436c9404.webp",
+  "assets/packs/press/atlas-c4b972e5a280ec96.webp",
+  "assets/packs/press/atlas-c73130747fc2eb1e.webp",
+  "assets/packs/press/atlas-c9dae0b3ada6984f.webp",
+  "assets/packs/press/atlas-e82b8c6fb7b79991.webp",
+  "assets/packs/press/atlas-f539a14ae7410e97.webp",
+  "assets/packs/press/desktreasures.webp",
+  "assets/packs/press/fieldnotes.webp",
+  "assets/packs/press/fossilcabinet.webp",
+  "assets/packs/press/instruments.webp",
+  "assets/packs/press/merch-animal-kingdom.webp",
+  "assets/packs/press/merch-architecture-landmarks.webp",
+  "assets/packs/press/merch-belief-ritual.webp",
+  "assets/packs/press/merch-birdwatchers-field-guide.webp",
+  "assets/packs/press/merch-business-empires.webp",
+  "assets/packs/press/merch-cells-genes-molecules.webp",
+  "assets/packs/press/merch-cities-of-the-world.webp",
+  "assets/packs/press/merch-commanders-revolutionaries.webp",
+  "assets/packs/press/merch-computers-circuits.webp",
+  "assets/packs/press/merch-court-champions.webp",
+  "assets/packs/press/merch-cultures-communities.webp",
+  "assets/packs/press/merch-diplomacy-government.webp",
+  "assets/packs/press/merch-engineering-invention.webp",
+  "assets/packs/press/merch-family-growing-up.webp",
+  "assets/packs/press/merch-fashion-fabric.webp",
+  "assets/packs/press/merch-forces-of-nature.webp",
+  "assets/packs/press/merch-founding-the-web.webp",
+  "assets/packs/press/merch-from-pooch-to-panther.webp",
+  "assets/packs/press/merch-game-night.webp",
+  "assets/packs/press/merch-getting-there.webp",
+  "assets/packs/press/merch-how-movies-move.webp",
+  "assets/packs/press/merch-how-we-measure.webp",
+  "assets/packs/press/merch-inside-the-body.webp",
+  "assets/packs/press/merch-inventors-scientists.webp",
+  "assets/packs/press/merch-japan-in-maps.webp",
+  "assets/packs/press/merch-legends-of-the-pitch.webp",
+  "assets/packs/press/merch-life-at-home.webp",
+  "assets/packs/press/merch-lives-of-faith.webp",
+  "assets/packs/press/merch-machines-industry.webp",
+  "assets/packs/press/merch-medicine-health.webp",
+  "assets/packs/press/merch-money-power.webp",
+  "assets/packs/press/merch-mountains-rivers-maps.webp",
+  "assets/packs/press/merch-musicians-artists.webp",
+  "assets/packs/press/merch-nations-regions.webp",
+  "assets/packs/press/merch-numbers-algebra.webp",
+  "assets/packs/press/merch-on-thin-ice.webp",
+  "assets/packs/press/merch-patterns-proofs.webp",
+  "assets/packs/press/merch-philosophy-belief.webp",
+  "assets/packs/press/merch-planet-earth.webp",
+  "assets/packs/press/merch-reef-open-ocean.webp",
+  "assets/packs/press/merch-rulers-of-the-ancient-world.webp",
+  "assets/packs/press/merch-rulers-statespeople.webp",
+  "assets/packs/press/merch-signals-screens.webp",
+  "assets/packs/press/merch-society-in-focus.webp",
+  "assets/packs/press/merch-sporting-greats.webp",
+  "assets/packs/press/merch-sports-games.webp",
+  "assets/packs/press/merch-stage-screen-stars.webp",
+  "assets/packs/press/merch-stars-galaxies.webp",
+  "assets/packs/press/merch-synths-strings-keys.webp",
+  "assets/packs/press/merch-the-ancient-world.webp",
+  "assets/packs/press/merch-the-animation-studio.webp",
+  "assets/packs/press/merch-the-architects-studio.webp",
+  "assets/packs/press/merch-the-art-museum.webp",
+  "assets/packs/press/merch-the-elements.webp",
+  "assets/packs/press/merch-the-historians-desk.webp",
+  "assets/packs/press/merch-the-jazz-room.webp",
+  "assets/packs/press/merch-the-living-world.webp",
+  "assets/packs/press/merch-thinkers-historians.webp",
+  "assets/packs/press/merch-war-defense.webp",
+  "assets/packs/press/merch-women-of-science.webp",
+  "assets/packs/press/merch-world-histories.webp",
+  "assets/packs/press/merch-writers-reporters.webp",
+  "assets/packs/press/nightsignals.webp",
+  // End printed store wrappers
   "campaign-art/belt-of-venus.webp", "campaign-art/brass-rubbing.webp", "campaign-art/clear-01.svg",
   "campaign-art/clear-02.svg", "campaign-art/clear-03.svg", "campaign-art/clear-04.svg", "campaign-art/clear-05.svg",
   "campaign-art/clear-06.svg", "campaign-art/clear-07.svg", "campaign-art/clear-08.svg", "campaign-art/clear-09.svg",
@@ -36,10 +145,11 @@ const files = [
   "campaign-art/uranium-glass.webp", "campaign-art/wrapper-1.svg", "campaign-art/wrapper-2.svg", "campaign-art/wrapper-3.svg",
   "campaign.js", "campaign.css", "campaign-collection.js", "campaign-collection.css",
   "campaign-act1.js", "campaign-act2.js", "campaign-act3.js",
-  "./", "account.js", "exchange.js", "counter.js", "pocket.js", "decks.js", "expansion.css", "transit-catalog.js", "stranded-page.js", "stranded-page.css", "assets/packs/transit-wikitcg.svg", "manifest.webmanifest", "base.css", "app.js", "catalog.js", "engine.js",
+  "data/articles-01.js", "data/articles-02.js", "data/articles-03.js", "data/articles-04.js", "data/articles-05.js", "data/articles-06.js", "data/articles-07.js", "data/articles-08.js", "data/articles-09.js", "data/articles-10.js", "data/articles-11.js", "data/articles-12.js", "data/pack-index.js", "data/deck-index.js", "data/categories.js", "world-atlas.js", "world-atlas.css", "catalog-browser.js", "merch.js", "merch-art.js", "pack-search.js", "storefront.js", "storefront.css",
+  "assets/packs/nightglass-wikitcg.svg", "assets/packs/workshop-wikitcg.svg", "assets/packs/detour-wikitcg.svg", "./", "account.js", "exchange.js", "counter.js", "pocket.js", "decks.js", "expansion.css", "transit-catalog.js", "stranded-page.js", "stranded-page.css", "assets/packs/transit-wikitcg.svg", "manifest.webmanifest", "base.css", "app.js", "catalog.js", "engine.js",
   "exclusive-catalog.js", "packs.js", "pack-room.js", "pack-room.css", "hunts.js", "hunts.css",
   "chapter-two.js", "celebration.js", "celebration.css",
-  ...["nightglass", "workshop", "detour"].map(id => "assets/packs/" + id + "-wikitcg.svg"),
+  ...["nightglass", "workshop", "detour"].map(id => "assets/packs/" + id + ".webp"),
   "notes-natural.js", "notes-inventions.js", "notes-field.js",
   "binder.js", "binder.css", "living-art.js", "living-art.css", "story.js", "story.css", "assets/pack-wikitcg.svg",
   "tear.js", "tear.css", "pack-stack.js", "pack-stack.css",
@@ -50,7 +160,8 @@ const files = [
   ...["luna", "aurora", "nautilus", "orrery"].map(id => "assets/illustrator/" + id + ".webp")
 ];
 const urls = files.map(path => new URL(path, scope).href);
-const allowed = new Set(urls);
+const optionalTags = new URL("data/article-search-tags.js", scope).href;
+const allowed = new Set([...urls, optionalTags]);
 const indexUrl = new URL("index.html", scope).href;
 
 async function validate(url, response) {
@@ -63,7 +174,7 @@ async function validate(url, response) {
     const tags = html.match(/<meta\b[^>]*>/gi) || [];
     return tags.some(tag =>
       /\bname\s*=\s*["']application-name["']/i.test(tag) &&
-      /\bcontent\s*=\s*["'](?:WikiTCG|Odd Atlas)["']/i.test(tag)
+      /\bcontent\s*=\s*["']WikiTCG["']/i.test(tag)
     );
   }
   if (url.endsWith(".js")) return /^(text|application)\/(x-)?(javascript|ecmascript)$/.test(type);
@@ -71,7 +182,7 @@ async function validate(url, response) {
   if (url.endsWith(".webmanifest")) {
     if (type === "text/html") return false;
     const manifest = await response.clone().json();
-    return ["WikiTCG", "Odd Atlas"].includes(manifest.name) && manifest.display === "standalone";
+    return manifest.name === "WikiTCG" && manifest.display === "standalone";
   }
   if (url.endsWith(".svg")) return type === "image/svg+xml";
   if (url.endsWith(".png")) return type === "image/png";
@@ -96,6 +207,7 @@ self.addEventListener("install", event => {
         throw new Error("Offline copy could not be completed.");
       }
     }
+    try { await storeFile(cache, optionalTags); } catch { /* Literal search still works offline. */ }
   })());
 });
 

@@ -3,7 +3,7 @@
 
   let active = null;
   const engine = () => window.OddEngine;
-  const packs = () => window.ODD_PACKS;
+  const packs = () => window.OddMerch.editions;
   const setTitle = id => window.ODD_SETS.find(set => set.id === id)?.title || '';
   const poolFor = pack => engine().poolFor(pack.id);
   const owned = card => Boolean(engine().owned(card.id));
@@ -20,7 +20,7 @@
       const missing = route.pool.filter(item => !owned(item));
       const priority = route.pack.focusSet ? missing.filter(item => item.set === route.pack.focusSet) : [];
       const first = priority.length ? priority : missing;
-      route.certain = first.length === 1 && first[0].id === card.id;
+      route.certain = !route.pack.atlas && first.length === 1 && first[0].id === card.id;
     }
     function order(route) {
       if (route.certain) return route.pack.price;
@@ -62,7 +62,7 @@
     const norm = new Map(catalog.map(card => [card.id, [clean(card.title), clean(card.article)]]));
     const current = () => byId.get(engine().state.hunt);
     const trigger = document.activeElement;
-    let query = '', filter = 'All', listVisible = false, selected = null;
+    let query = '', filter = 'All', listVisible = false, selected = null, limit=40;
     let focusOnReturn = null, disposed = false, closing = false, afterClose = null, backTimer = 0;
     const dialog = element('dialog', 'oh-dialog');
     dialog.setAttribute('aria-labelledby', 'oh-title');
@@ -215,7 +215,7 @@
         if (!matches.length) {
           results.append(element('p','oh-empty', q ? 'No matching pack articles. Try a different name or filter.' : 'No articles in this filter yet.'));
         }
-        for (const card of matches) {
+        for (const card of matches.slice(0,limit)) {
           const row = button('oh-result', '', () => showCard(card));
           row.dataset.subject = card.id;
           const copy = element('div', 'oh-result-copy');
@@ -224,6 +224,7 @@
           row.append(copy, element('span', 'oh-status', current()?.id === card.id ? 'Tracking' : owned(card) ? 'Collected' : 'Missing'));
           results.append(row);
         }
+        if(matches.length>limit)results.append(button('oh-browse','Show more articles',()=>{limit+=40;renderResults();}));
         if (listVisible) {
           results.append(button('oh-browse', 'Hide article list', () => {
             listVisible = false; query = ''; filter = 'All'; input.value = '';
@@ -231,7 +232,7 @@
           }));
         }
       }
-      input.addEventListener('input', () => { query = input.value; renderResults(); });
+      input.addEventListener('input', () => { query = input.value; limit=40; renderResults(); });
       input.addEventListener('keydown', event => {
         if (event.key === 'Enter') {
           const first = results.querySelector('.oh-result');
@@ -247,6 +248,7 @@
 
     function routeReason(card, route) {
       const { pack, pool } = route;
+      if (pack.atlas) return pack.family+' shelf · '+pool.length+' eligible articles.';
       if (route.certain) return 'This is the only possible new article in the pack’s guaranteed discovery slot.';
       if (card.packOnly && !pack.parent) return 'This pack carries the exclusive article.';
       if (card.packOnly) return 'Shares this press insert with ' + packs().find(p => p.id === pack.parent).title + '.';

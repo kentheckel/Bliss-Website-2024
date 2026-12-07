@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101319"><meta name="referrer" content="no-referrer">
+<title>Player account · WikiTCG</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101319;color:#f3ebdc;font:17px/1.5 system-ui,sans-serif}main{width:min(100% - 2rem,26rem);margin:clamp(2rem,10vh,7rem) auto}a,button.link{color:#e8c989}h1{font:normal 2.7rem Georgia,serif;margin:2rem 0 1rem}label{display:block;margin-top:1rem}input,button{font:inherit}input{display:block;width:100%;border:1px solid #8d918c;border-radius:.4rem;background:#1c2226;color:inherit;padding:.7rem}button{cursor:pointer}button.primary{width:100%;padding:.7rem;margin-top:1.4rem;border:0;border-radius:.4rem;background:#e8c989;color:#201a11;font-weight:650}button.link{border:0;background:none;text-decoration:underline;padding:.3rem 0}small{display:block;color:#c2c4c1;margin:.3rem 0}#message{color:#ffd3a8}button:disabled{opacity:.65}[hidden]{display:none!important}.code{display:block;overflow-wrap:anywhere;font:600 1.15rem/1.6 ui-monospace,monospace;letter-spacing:.035em;padding:.8rem;color:#ffdd99;border:1px solid #847556;border-radius:.4rem}.code:focus-visible{outline:2px solid #e8c989}
+</style>
+<script src="./player.js" defer></script>
+</head>
+<body><main><a href="../">← WikiTCG</a><h1 id="title">Sign in</h1>
+<p id="preview-note" hidden>This preview has separate player accounts and binders.</p>
+<p id="intro">Open your saved collection on this device.</p>
+<form id="credentials" method="post" action="/api/odd-atlas?op=login">
+<div id="user-field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" aria-describedby="name-rule"><small id="name-rule">3–24 letters, numbers or underscores.</small></div>
+<div id="code-field" hidden><label for="recovery">Recovery code</label><input id="recovery" name="recoveryCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80"></div>
+<label for="password" id="pass-label">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" aria-describedby="password-rule"><small id="password-rule"></small>
+<button type="submit" class="primary" id="submit">Sign in</button></form><p id="message" role="status" aria-live="polite"></p>
+<button type="button" class="link" id="switch">Create a player account</button>
+<p><button type="button" class="link" id="forgot">Forgot your password?</button></p>
+<section id="receipt" hidden aria-labelledby="receipt-title"><h2 id="receipt-title" tabindex="-1">Save your recovery code</h2><p>Keep this code and your username in your password manager. Anyone who has both can set a new password.</p><p id="receipt-user"></p><code class="code" id="secret" tabindex="0"></code><button type="button" class="link" id="copy">Copy code</button><button type="button" class="primary" id="continue">I saved the code</button></section>
+<p id="alternative"><a href="/api/odd-atlas?op=connect">Continue with ChatGPT</a></p></main></body></html>

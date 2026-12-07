@@ -63,6 +63,7 @@
     pullToast?.();
     const prior = strip?.textContent;
     const label = el('span', 'oc-pull-count', count + ' of ' + members.length + ' · ' + set.title);
+    label.style.setProperty('--oc-collected', (count / members.length * 100) + '%');
     label.setAttribute('role', 'status');
     if (strip) strip.replaceChildren(label);
     else { label.classList.add('oc-pull-floating'); room.append(label); }
@@ -109,6 +110,7 @@
       img.src = card.image;
       img.alt = card.title;
       img.draggable = false;
+      tile.style.setProperty('--oc-slot', String(strip.children.length));
       tile.append(img);
       strip.append(tile);
     }

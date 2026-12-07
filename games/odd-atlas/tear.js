@@ -5,6 +5,25 @@
   const unit = value => Math.max(0, Math.min(1, value));
   const lerp = (a, b, amount) => a + (b - a) * amount;
 
+  function bindOpeningKeys(root, forward, backward) {
+    const dialog = root.closest('dialog');
+    if (!dialog) return () => {};
+    function keydown(event) {
+      if (!dialog.open || !root.isConnected || event.defaultPrevented || event.isComposing ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (target.closest?.('dialog') !== dialog || target.isContentEditable ||
+          target.closest('input, textarea, select, [role="textbox"], [role="slider"], [role="combobox"]')) return;
+      const action = event.key === 'ArrowRight' ? forward : event.key === 'ArrowLeft' ? backward : null;
+      if (!action) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) action();
+    }
+    dialog.addEventListener('keydown', keydown);
+    return () => dialog.removeEventListener('keydown', keydown);
+  }
+
   // Same tear geometry is used for the peel and the exposed packet underneath.
   function seam(seed, edge) {
     let random = 2166136261;
@@ -29,7 +48,7 @@
       <div class="ot-hit" data-edge="top" aria-hidden="true"></div>
       <div class="ot-hit" data-edge="bottom" aria-hidden="true"></div>
     </div>
-    <p class="ot-instruction">Drag across the top or bottom seam.</p>
+    <p class="ot-instruction">Drag across the top or bottom seam.<span class="os-key-hint"> Press → to tear.</span></p>
     <div class="ot-choices" role="group" aria-label="Open without swiping">
       <button type="button" data-open="top">Tear top</button>
       <button type="button" data-open="bottom">Tear bottom</button>
@@ -313,6 +332,11 @@
         frame();
       });
     }
+    disposers.push(bindOpeningKeys(root, () => {
+      const choice = choices.find(button => button === document.activeElement && !button.disabled) ||
+        choices.find(button => !button.disabled);
+      choice?.click();
+    }));
     listen(original, 'load', frame);
     listen(window, 'resize', measure);
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
@@ -328,5 +352,5 @@
       root.remove();
     };
   }
-  window.OddTear = { mount, seam };
+  window.OddTear = { mount, seam, bindOpeningKeys };
 })();

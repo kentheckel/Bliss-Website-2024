@@ -202,7 +202,11 @@
       // These four mutations are one native collection snapshot. Re-entering the same scene never produces another physical copy.
       if (!state.collection[card.id]?.Archive) credit(card.id,'Archive');
       state.story[key]=true;
-      if (wrapper) state.story[wrapperKey(result.packAct)]=wrapper;
+      if(wrapper){
+        const head=wrapper.cards.find(p=>p.id===card.id&&p.finish==='Archive');
+        if(head){head.condition=state.collection[card.id].prints.Archive[0];head.serial=state.collection[card.id].serials.Archive[0];}
+        state.story[wrapperKey(result.packAct)]=wrapper;
+      }
       state.wallet.cents=Math.min(Number.MAX_SAFE_INTEGER,state.wallet.cents+result.cents);
       if (typeof update==='function') update(state);
       return result;
@@ -267,7 +271,16 @@
     const foot=el('div','oc-face-foot');foot.append(el('span','','Story Archive'),el('span','',finishName(card.campaignFinish)));
     const details=el('div','oc-face-body');
     details.append(el('div','oc-face-title ob-card-name',card.title),el('p','oc-face-note',card.printLead));
-    face.append(head,artwork(card),details,foot);return face;
+    const condition=opts.condition??game()?.state.collection[card.id]?.prints?.Archive?.[0];
+    const style=window.WikiPrintTreatment(card.id,card.campaignFinish,condition);
+    if(style && card.campaignFinish==='Full Art'){
+      face.dataset.treatment=style;
+      foot.lastElementChild.textContent+=' · '+style;
+    }
+    if(Number.isInteger(condition))foot.prepend(el('span','ob-float',(condition/1000000).toFixed(6)));
+    const panel=el('div','oc-art-panel');
+    panel.append(artwork(card));
+    face.append(head,panel,details,foot);return face;
   }
   function creditLine(card) {
     const p=el('p','oc-credit'),m=standardMetadata.get(card.id);
@@ -290,13 +303,17 @@
     const dlg=el('dialog','oc-dialog');
     dlg.setAttribute('aria-label',card.title);
     const close=button('Close',()=>dlg.close());
-    const hero=card.campaignFinish?cardFace(card):window.OddBinder.cardFace(id,'Standard',{interactive:false});
+    const shown=opts.campaignPack?.cards[opts.campaignPack.index];
+    const condition=shown?.id===id?shown.condition:opts.condition;
+    const hero=card.campaignFinish?cardFace(card,{condition}):window.OddBinder.cardFace(id,'Standard',{interactive:false,condition});
     const details=el('div','oc-dialog-copy');
     const m=standardMetadata.get(id);
     details.append(el('p','oc-label',card.campaignFinish?'Story Archive · '+finishName(card.campaignFinish):m?'Field companion':'Standard pack printing'),
       el('h2','',card.title),el('p','',card.desc));
     if(m && !card.campaignFinish) details.append(el('p','oc-note',m.views.toLocaleString('en-US')+' English Wikipedia views · November 2026 · '+tiers[m.tier-1][0]+'.'));
     if(card.campaignFinish)details.append(el('p','oc-note',(card.campaignTrigger==='discovery'?'Found during':'Earned by completing')+' chapter '+card.campaignChapter+'. This protected printing remains in your binder.'));
+    const grades=game().state.collection[id]?.prints?.[card.campaignFinish?'Archive':requestedFinish||'Standard']||[];
+    window.WikiMarket.rankList(details,grades,id,card.campaignFinish?'Archive':requestedFinish||'Standard');
     details.append(link('Read on Wikipedia ↗',card.url,true));
     if(card.campaignFinish) {
       const scene=link('Revisit chapter '+card.campaignChapter,chapterRoute(card.campaignChapter));
@@ -418,3 +435,4 @@
     // These do not expose the title of any unrevealed print in the player-facing UI.
     hasPrint:id=>prints.has(id),closePackView};
 })();
+

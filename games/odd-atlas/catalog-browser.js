@@ -1,0 +1,233 @@
+(() => {
+  'use strict';
+  const world=window.OddWorldAtlas;
+  const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+  function labeled(text,input){const label=make('label',text);input.setAttribute('aria-label',text);label.append(input);return label;}
+  function action(text,click){const el=make('button',text,'btn btn-line');el.type='button';el.onclick=click;return el;}
+  function pick(options,selected){const el=make('select');for(const value of options)el.append(new Option(value,value));el.value=selected;return el;}
+  // The collector index also offers the original wrappers. Build from the production draw pools.
+  let sourceIndex;
+  function catalogRoutes(){
+    if(sourceIndex)return sourceIndex;
+    const routes=new Map(), pools=new Map();
+    for(const pack of window.OddMerch.editions){
+      const cards=window.OddEngine.poolFor(pack.id);pools.set(pack.id,cards);
+      for(const card of cards){
+        if(!routes.has(card.id))routes.set(card.id,[]);
+        routes.get(card.id).push(pack);
+      }
+    }
+    sourceIndex={routes,pools};
+    return sourceIndex;
+  }
+  function earnedHow(card){
+    if(card.campaignFinish)return (card.campaignTrigger==='discovery'?'Find the discovery in':'Complete')+' story chapter '+card.campaignChapter+'.';
+    if(card.campaignCompanion)return 'Open its earned story act pack.';
+    if(card.source==='mastery'){
+      if(card.completesSet==='midnight-index')return 'File all 36 original Midnight Index subjects.';
+      const set=window.ODD_SETS.find(item=>item.id===card.completesSet);
+      return set?'File all six subjects in '+set.title+'.':'Complete its original binder set.';
+    }
+    const chapter={magiclantern:'I',deadletter:'II',tideclock:'II',pneumatictube:'II',palimpsest:'III'}[card.id];
+    if(card.source==='story')return chapter?'Earn this card in story chapter '+chapter+'.':'Earn this card in the story.';
+    return 'No acquisition route is listed.';
+  }
+
+  let deckList;
+  function collectingDecks() {
+    if(deckList)return deckList;
+    const binderSets=new Map(window.ODD_SETS.map(s=>[s.id,{id:s.id,title:s.title,shelf:'Binder sets',cards:[],binder:true}]));
+    for(const c of window.ODD_CARDS)binderSets.get(c.set)?.cards.push(c);
+    deckList=[...binderSets.values()].filter(d=>d.cards.length).concat(world.decks);
+    return deckList;
+  }
+  function routeOptions(cards,api) {
+    const {routes,pools}=catalogRoutes(), totals=new Map();
+    const bag=api.state.pocket, ownedTotal=window.OACampaignCollection.subjectCount(window.ODD_CARDS,api.owned);
+    for(const card of cards)for(const pack of routes.get(card.id)||[]){
+      let row=totals.get(pack.id);
+      if(!row){
+        const need=window.OddPocket.unlockAt[pack.id]||0;
+        row={pack,count:0,score:0,guaranteed:false,need,ready:bag.unlocked.includes(pack.id)||ownedTotal>=need};
+        totals.set(pack.id,row);
+      }
+      row.count++;
+      const pool=pools.get(pack.id),core=window.OddEngine.featuredFor(pack.id),slots=pack.signatureSlots||0;
+      row.score+=(7-slots)/pool.length;
+      if(slots&&core.includes(card))row.score+=slots/core.length;
+      if(pack.focusSet===card.set && !api.owned(card.id)){
+        const remaining=core.filter(c=>c.set===card.set&&!api.owned(c.id));
+        if(remaining.length===1)row.guaranteed=true;
+        row.score+=1/remaining.length;
+      }
+    }
+    return [...totals.values()].sort((a,b)=>Number(b.ready)-Number(a.ready)||Number(b.guaranteed)-Number(a.guaranteed)||b.score-a.score||a.pack.title.localeCompare(b.pack.title));
+  }
+  function routeList(cards,api,choosePack) {
+    const box=make('div',undefined,'atlas-results hunt-options'), options=routeOptions(cards,api);
+    for(const row of options){
+      const {pack,count,ready,need}=row;
+      const b=action(pack.title,()=>choosePack(pack.id));b.dataset.routePack=pack.id;
+      const img=make('img');img.src='./'+pack.art;img.alt='';img.loading='lazy';b.prepend(img);
+      const label=row.guaranteed?'Guarantees your last card':count+' wanted / '+catalogRoutes().pools.get(pack.id).length+' possible';
+      b.append(make('small',label+' · '+(ready?window.OddExchange.cash(window.OddExchange.buyPrice(pack)):'Unlock at '+need+' subjects')));
+      box.append(b);
+    }
+    for(const c of cards.filter(c=>!catalogRoutes().routes.has(c.id))){
+      box.append(make('p',c.title+' · '+earnedHow(c)));
+    }
+    return box;
+  }
+  function showCardRoutes(card,api,choosePack=window.WikiOpenShop) {
+    const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','Find '+card.title);
+    const head=make('div',undefined,'dialog-top');head.append(make('span','Card finder'),action('Close',()=>dialog.close()));
+    const body=make('section',undefined,'guide-inner');
+    body.append(make('h2',card.title),routeList([card],api,id=>{dialog.close();choosePack(id);}));
+    dialog.append(head,body);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    document.body.append(dialog);dialog.showModal();
+  }
+  function routeLabel(card){
+    const n=catalogRoutes().routes.get(card.id)?.length||0;
+    return n?'See in '+n+' pack'+(n===1?'':'s'):'How to earn';
+  }
+  function findDeckPacks(api,choosePack,initialDeck=''){
+    const all=collectingDecks().slice().sort((a,b)=>a.title.localeCompare(b.title));
+    const storyOwned=new Set(window.ODD_CARDS.filter(c=>c.campaignFinish&&api.owned(c.id)).map(c=>c.canonicalId));
+    const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','Find packs for a deck');
+    const head=make('div',undefined,'dialog-top');head.append(make('span','Booster shop'),action('Close',()=>dialog.close()));
+    const body=make('section',undefined,'guide-inner'),controls=make('div',undefined,'atlas-controls');
+    const input=make('input');input.type='search';input.placeholder='Deck, binder set or card name';
+    const decks=make('select'),cards=make('select'),wanted=labeled('Wanted card',cards),results=make('div');
+    controls.append(labeled('Search',input),labeled('Deck or set',decks),wanted);
+    body.append(make('h2','Find packs for a deck'),controls,results);dialog.append(head,body);document.body.append(dialog);
+    let visible=[],current,limit=12;
+    function show(){
+      results.replaceChildren();wanted.hidden=!current;
+      if(!current){
+        const list=make('div',undefined,'atlas-results');results.append(make('p',visible.length?visible.length+' matching decks and sets':'No matching decks or cards.'),list);
+        for(const deck of visible.slice(0,limit)){
+          const b=action(deck.title,()=>{decks.value=String(all.indexOf(deck));select();});b.append(make('small',deck.shelf));list.append(b);
+        }
+        if(limit<visible.length)results.append(action('Show more decks',()=>{limit+=24;show();}));
+        return;
+      }
+      const missing=current.cards.filter(c=>!api.owned(c.id)&&(current.binder||!storyOwned.has(c.id)));
+      const chosen=cards.value?missing.filter(c=>c.id===cards.value):missing;
+      results.append(make('p',(current.cards.length-missing.length)+' / '+current.cards.length+' collected'));
+      if(chosen.length)results.append(routeList(chosen,api,id=>{dialog.close();choosePack(id);}));
+      else results.append(make('strong','Deck complete'));
+    }
+    function select(){
+      current=decks.value===''?null:all[Number(decks.value)];
+      const missing=current?.cards.filter(c=>!api.owned(c.id)&&(current.binder||!storyOwned.has(c.id)))||[];
+      cards.replaceChildren(new Option('Any missing card',''),...missing.map(c=>new Option(c.article,c.id)));
+      if(missing.length===1)cards.value=missing[0].id;
+      cards.disabled=!missing.length;show();
+    }
+    function filter(preset){
+      const q=input.value.trim().toLowerCase();limit=12;
+      visible=all.filter(d=>!q||d.title.toLowerCase().includes(q)||d.cards.some(c=>c.article.toLowerCase().includes(q)));
+      decks.replaceChildren(new Option('All decks and sets',''),...visible.map(d=>new Option(d.title,String(all.indexOf(d)))));
+      const exact=visible.find(d=>preset?d.title===preset:q&&d.title.toLowerCase()===q);
+      decks.value=exact?String(all.indexOf(exact)):'';select();
+    }
+    input.oninput=()=>filter();decks.onchange=select;cards.onchange=show;
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});filter(initialDeck);dialog.showModal();if(!initialDeck)input.focus();
+  }
+  function open(api,selectPack,mode='decks',deckTitle='Beyond the Map') {
+    const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','World atlas');
+    const head=make('div',undefined,'dialog-top');head.append(make('span','World atlas'),action('Close',()=>dialog.close()));
+    const body=make('section',undefined,'guide-inner');dialog.append(head,body);document.body.append(dialog);
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    const printsBySubject=new Map();
+    for(const print of window.ODD_CARDS) {
+      if(!print.campaignFinish || !world.byId.has(print.canonicalId))continue;
+      const list=printsBySubject.get(print.canonicalId)||[];
+      list.push(print);printsBySubject.set(print.canonicalId,list);
+    }
+    const ownedStoryPrint=card=>(printsBySubject.get(card.id)||[]).some(print=>api.owned(print.id));
+    const ownsSubject=card=>api.owned(card.id)||(!(mode==='decks'&&selected?.binder)&&ownedStoryPrint(card));
+    let selected=collectingDecks().find(d=>d.title===deckTitle)||collectingDecks()[0];
+    let shelf=selected.shelf,articleShelf='',query='',missing=false,limit=40;
+    const sorted=[...world.cards].sort((a,b)=>a.article.localeCompare(b.article));
+    function detail(card){
+      if(!card.atlas){showCardRoutes(card,api,id=>{dialog.close();selectPack(id);});return;}
+      window.OddEngine.inspected(card.id);
+      const back=action(mode==='decks'?'Back to deck':'Back to index',render);
+      const title=make('h2',card.article);
+      const info=make('p',[...new Set([card.atlas.shelf,card.atlas.category])].filter(Boolean).join(' · ')+' · Tier '+card.atlas.tier+' · '+(ownsSubject(card)?'Collected':'Missing'));
+      const paths=catalogRoutes().routes.get(card.id)||[];
+      const article=make('a','Read on Wikipedia','btn btn-line');article.href=card.url;article.target='_blank';article.rel='noopener noreferrer';
+      const credit=make('a','Wikidata','btn btn-line');credit.href='https://www.wikidata.org/wiki/'+card.atlas.qid;credit.target='_blank';credit.rel='noopener noreferrer';
+      body.replaceChildren(back,title,info,make('p',card.desc||''),article,credit,make('h3','Collecting decks'),make('p',(world.decksById.get(card.id)||[]).join(' · ')));
+      const editions=window.WikiEditions, styles=(editions.styles[card.id]||[]).map(i=>editions.names[i]);
+      if(editions.full.includes(card.id)||editions.authoredFull.includes(card.id))styles.unshift('Full Art (original color, Black & White, Gilded)');
+      if(editions.illustrators.includes(card.id)||['luna','aurora','nautilus','orrery'].includes(card.id))styles.unshift('Illustrator');
+      if(styles.length)body.append(make('h3','Special editions'),make('p',styles.join(' · ')));
+      body.append(make('h3','Find this article'));
+      if(paths.length){const list=make('div',undefined,'atlas-results');for(const pack of paths)list.append(action(pack.title,()=>{dialog.close();selectPack(pack.id);}));body.append(list);}
+      else body.append(make('p',earnedHow(card)));
+      if(ownedStoryPrint(card))body.append(action('View your filed story edition',()=>{dialog.close();location.hash='#binder/campaign';}));
+      dialog.scrollTop=0;back.focus({preventScroll:true});
+    }
+    function render(){
+      const decks=mode==='decks',title=make('h2',decks?'Collecting decks':'Article index');
+      const switcher=action(decks?'Browse articles':'Browse decks',()=>{mode=decks?'index':'decks';query='';limit=40;render();});
+      const controls=make('div',undefined,'atlas-controls'),summary=make('p'),rows=make('div',undefined,'atlas-results');
+      const input=make('input');input.type='search';input.value=query;input.placeholder='Article name';const checkbox=make('input');checkbox.type='checkbox';checkbox.checked=missing;
+      const more=action('Show more',()=>{limit+=40;update();});
+      if(decks){
+        const categories=[...new Set(collectingDecks().map(d=>d.shelf))].sort();
+        const family=pick(categories,shelf),within=collectingDecks().filter(d=>d.shelf===shelf).sort((a,b)=>a.title.localeCompare(b.title));
+        if(!within.includes(selected))selected=within[0];
+        const edition=pick(within.map(d=>d.title),selected.title);
+        family.onchange=()=>{shelf=family.value;query='';limit=40;render();};
+        edition.onchange=()=>{selected=within.find(d=>d.title===edition.value);query='';limit=40;render();};
+        controls.append(labeled('Shelf',family),labeled('Deck',edition));
+      }else{
+        const pickShelf=pick(['All subjects',...new Set(sorted.map(c=>c.atlas.shelf).sort())],articleShelf||'All subjects');
+        pickShelf.onchange=()=>{articleShelf=pickShelf.value==='All subjects'?'':pickShelf.value;limit=40;update();};
+        controls.append(labeled('Subject shelf',pickShelf));
+      }
+      function update(){
+        const cards=decks?selected.cards:articleShelf?sorted.filter(c=>c.atlas.shelf===articleShelf):sorted,owned=cards.reduce((n,c)=>n+(ownsSubject(c)?1:0),0);
+        const matches=cards.filter(c=>(!missing||!ownsSubject(c))&&c.article.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+        summary.textContent=owned.toLocaleString()+' / '+cards.length.toLocaleString()+' collected'+(query||missing?' · '+matches.length.toLocaleString()+' matches':'');
+        rows.replaceChildren();
+        rows.classList.toggle('deck-subjects',decks);
+        for(const card of matches.slice(0,limit)){
+          const b=action(card.article,()=>detail(card));
+          if(decks)b.prepend(window.WikiDeckGallery.cover(card));
+          const held=selected.binder&&decks?api.owned(card.id):ownsSubject(card);
+          b.append(make('small',held?'Collected':'Missing'));
+          if(decks&&!held){
+            const tile=make('div',undefined,'hunt-deck-tile');
+            const link=action(routeLabel(card),()=>showCardRoutes(card,api,id=>{dialog.close();selectPack(id);}));tile.append(b,link);rows.append(tile);
+          }else rows.append(b);
+        }
+        more.hidden=matches.length<=limit;
+      }
+      input.oninput=()=>{query=input.value;limit=40;update();};checkbox.onchange=()=>{missing=checkbox.checked;limit=40;update();};
+      controls.append(labeled('Search',input),labeled('Missing only',checkbox));
+      body.replaceChildren(title,switcher,controls,summary);
+      if(decks)body.append(action('Find packs for this deck',()=>{dialog.close();findDeckPacks(api,selectPack,selected.title);}));
+      body.append(rows,more);update();
+    }
+    render();dialog.showModal();
+  }
+  function bindPicker(root,current,onSelect) {
+    const shelf=root.querySelector('[data-atlas-shelf]'),packSelect=root.querySelector('[data-atlas-pack]');
+    if(!shelf || !packSelect)return;
+    const legacy='Original editions', names=[legacy,...[...world.shelves.keys()].sort()];
+    for(const name of names)shelf.append(new Option(name,name));
+    shelf.value=current.atlas?current.family:legacy;
+    function fill(){
+      const list=world.shelves.get(shelf.value)||window.ODD_PACKS.filter(p=>!p.atlas);
+      packSelect.replaceChildren(...list.map(pack=>new Option(pack.title,pack.id)));
+    }
+    fill();packSelect.value=current.id;
+    shelf.onchange=()=>{fill();onSelect(packSelect.value);};
+    packSelect.onchange=()=>onSelect(packSelect.value);
+  }
+  window.OddCatalogBrowser={open,bindPicker,findDeckPacks,collectingDecks,showCardRoutes,routeLabel,routeOptions,earnedHow,controls:'<div class="atlas-controls atlas-wrapper-controls"><label>Store category<select data-atlas-shelf></select></label><label>Wrapper<select data-atlas-pack></select></label></div>'};
+})();

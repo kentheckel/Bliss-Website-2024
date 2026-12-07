@@ -1,4 +1,4 @@
-/* Return to Sender — a WikiTCG story expansion. */
+/* Return to Sender — an WikiTCG story expansion. */
 (() => {
   'use strict';
 
