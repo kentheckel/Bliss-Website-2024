@@ -593,7 +593,21 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     }
     hero.append(heroCopy);
     const stats=el('details','binder-stats');stats.append(el('summary','','Album & edition totals'),album,editions);
-    book.append(top,hero,setNavigator,page,stats);
+    const saved=el('section','saved-decks');
+    saved.append(el('h2','','Saved decks'));
+    const pins=new Set(api.state.pinnedSets);
+    const tracked=window.OddCatalogBrowser.collectingDecks().filter(d=>pins.has(d.binder?d.id:d.rewardKey));
+    if(!tracked.length)saved.append(el('p','','Save a deck to track its cards here.'));
+    const owned=new Set(Object.keys(api.state.collection).filter(api.owned));
+    for(const c of cards())if(c.canonicalId&&owned.has(c.id))owned.add(c.canonicalId);
+    for(const d of tracked){
+      const count=d.cards.filter(c=>d.binder?api.owned(c.id):owned.has(c.id)).length;
+      const link=el('button','btn btn-line',d.title+' · '+count+' / '+d.cards.length);
+      link.type='button';link.onclick=()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'decks',d.rewardKey);
+      saved.append(link);
+    }
+    const browse=el('a','btn btn-line','Browse decks');browse.href='#decks';saved.append(browse);
+    book.append(top,saved,hero,setNavigator,page,stats);
     container.replaceChildren(book);
     if (tabs.querySelector('.is-current') && tabs.scrollWidth > tabs.clientWidth) {
       tabs.scrollLeft = previousTabScroll;

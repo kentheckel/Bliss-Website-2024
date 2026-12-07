@@ -192,3 +192,14 @@ test('each Pocket Series booster matches its deck and deals seven different subj
     assert.ok(e.parseSave(JSON.stringify(e.state)));
   }
 });
+
+test('a new collecting deck can be saved empty, restored, and removed',()=>{
+  const g=open(), e=g.OddEngine;
+  const deck=g.OddCatalogBrowser.collectingDecks().find(d=>d.title==='A Century of Dictatorship');
+  assert.ok(deck && !deck.binder);
+  assert.equal(e.setPinned(deck.rewardKey,true),true);
+  assert.equal(e.setPinned(deck.rewardKey,true),true);
+  assert.deepEqual([...e.parseSave(JSON.stringify(e.state)).pinnedSets],[deck.rewardKey]);
+  assert.equal(e.setPinned(deck.rewardKey,false),true);
+  assert.deepEqual([...e.parseSave(JSON.stringify(e.state)).pinnedSets],[]);
+});
