@@ -12,7 +12,7 @@
   function packFan(current, stock, label) {
     const ids=Object.keys(stock).filter(id=>stock[id]>0);
     const at=ids.indexOf(current.id);
-    if(ids.length<2 || at<0 || engine.state.pending || engine.state.pocket.batch || engine.state.pocket.openAll)return '';
+    if(at<0)return '';
     const before=ids[(at+ids.length-1)%ids.length], after=ids[(at+1)%ids.length];
     function wrapper(id, position) {
       const pack=get(id), name=esc(pack.title);
@@ -20,6 +20,7 @@
         'data-fan-select="'+id+'" aria-label="Select '+name+'"';
       return `<button type="button" class="fan-wrap fan-${position}" ${action}><img src="./${pack.art}" alt="" draggable="false"><span class="fan-tag">${name}</span></button>`;
     }
+    if(ids.length===1)return '<div class="pack-fan" role="group" aria-label="Your sealed packs">'+wrapper(current.id,'front')+'</div>';
     const left=ids.length>2 || at>0 ? wrapper(before,'left') : '';
     const right=ids.length>2 || at===0 ? wrapper(after,'right') : '';
     return `<div class="pack-fan" role="group" aria-label="Choose a sealed pack">${left}${right}${wrapper(current.id,'front')}
@@ -35,11 +36,11 @@
     const chase = !current.focusSet?'':missing===0?'Every article in this set is filed.':missing===1?'One missing article. This pack guarantees it.':missing+' articles missing. One new find guaranteed.';
     const held = engine.state.pending;
     const bag=engine.state.pocket, stock=engine.stock(), available=stock.stock[current.id] || 0;
-    const label=held ? 'Resume '+get(held.packType).title : bag.openAll ? 'Continue opening all' : bag.batch ? 'Next pack in multipack' : available ? 'Tear open a pack' : 'Visit the store';
+    const label=held ? 'Resume '+get(held.packType).title : available ? 'Open one pack' : 'Visit the store';
     const fan=packFan(current,stock.stock,label);
     const tiles=Object.entries(stock.stock).filter(([,quantity])=>quantity>0).map(([id,quantity])=>{
       const pack=get(id);
-      return `<button type="button" data-select-pack="${id}" ${(held||bag.batch||bag.openAll)&&id!==current.id?'disabled':''} aria-pressed="${id===current.id}"><img src="./${pack.art}" alt=""><span>${esc(pack.title)}</span><b aria-label="${quantity} sealed">×${quantity}</b></button>`;
+      return `<button type="button" data-select-pack="${id}" data-stock="${quantity}" aria-pressed="${id===current.id}"><img src="./${pack.art}" alt=""><span>${esc(pack.title)}</span><b aria-label="${quantity} sealed">×${quantity}</b></button>`;
     }).join('');
     const header=`<section class="hero shop-hero" aria-label="Pack shelf">
       <div class="shop-header"><h2>Your packs</h2><button type="button" class="shop-ink" data-shop>${icon('pack',17)} <b>Booster shop · <span data-stock-total>${stock.total}</span>/${bag.capacity}</b></button></div>
@@ -58,7 +59,7 @@
       </div>
       <div class="hero-details shop-details"><div><h2>${esc(current.title)}</h2><p>${esc(current.focusSet?'Four pulls from '+nameOf(current.focusSet)+'. Three more from its expanded pool.':current.description)}</p>${chase?`<p class="shop-progress">${esc(chase)}</p>`:''}</div>
       <button type="button" data-pool class="shop-pool">View pool <b>${pool.length}</b></button></div>
-      <div class="shop-order"><p data-pocket-line></p><div class="pocket-actions"><button type="button" class="btn btn-light" data-open>${icon('pack',17)} <span data-open-label>${esc(label)}</span></button>${!held&&!bag.batch&&!bag.openAll?'<button type="button" class="btn btn-line" data-multi>Open 3 packs</button>':''}${bag.openAll?'<button type="button" class="btn btn-line" data-stop-all>Stop opening all</button>':stock.total?'<button type="button" class="btn btn-line" data-open-all>Open All Packs</button>':''}</div></div>
+      <div class="shop-order"><p data-pocket-line></p><div class="pocket-actions"><button type="button" class="btn btn-light" data-open>${icon('pack',17)} <span data-open-label>${esc(label)}</span></button>${!held&&!bag.batch&&!bag.openAll?'<button type="button" class="btn btn-line" data-multi>Open 3 packs</button>':''}${(bag.openAll||bag.batch)&&!held?'<button type="button" class="btn btn-line" data-resume-queue>Continue '+(bag.openAll?'opening all':'multipack')+'</button>':''}${bag.openAll?'<button type="button" class="btn btn-line" data-stop-all>Stop opening all</button>':stock.total&&!bag.batch?'<button type="button" class="btn btn-line" data-open-all>Open All Packs</button>':''}</div></div>
       <button type="button" class="shop-find" data-hunt>${icon('search',17)} <span>${activeHunt?esc((engine.owned(activeHunt.id)?'Found · ':'Hunting · ')+activeHunt.title):'Find a card to hunt'}</span></button>
     </section>`;
   }
@@ -76,6 +77,9 @@
   function tick(root,id,refresh) {
     const bag=engine.state.pocket, v=engine.stock(), n=v.stock[id] || 0;
     const count=root.querySelector('[data-stock-total]'); if(!count)return;
+    const tiles=[...root.querySelectorAll('[data-select-pack]')];
+    if(refresh && (tiles.length!==Object.values(v.stock).filter(q=>q>0).length ||
+        tiles.some(tile=>Number(tile.dataset.stock)!==v.stock[tile.dataset.selectPack]))){refresh();return;}
     if(Number(count.textContent)!==v.total && refresh){refresh();return;}
     count.textContent=v.total;
     const timer=root.querySelector('[data-mounted-time]');
@@ -84,16 +88,16 @@
     timer.textContent=v.full?'Paused · shelf full':'Next pack in '+time;
     const clock=root.querySelector('[data-refill-clock]');if(clock)clock.textContent=time;
     const line=root.querySelector('[data-pocket-line]');
-    if(line) line.textContent=n+' sealed on your shelf';
+    if(line) line.textContent=engine.state.pending && engine.state.pending.packType!==id ? 'Finish your open pack first. These '+n+' stay sealed.' : n+' sealed on your shelf';
     const multi=root.querySelector('[data-multi]'); if(multi) multi.disabled=n<3;
     const label=root.querySelector('[data-open-label]');
-    if(label && !engine.state.pending && !bag.batch && !bag.openAll) label.textContent=n?'Tear open a pack':'Visit the store';
+    if(label && !engine.state.pending) label.textContent=n?'Open one pack':'Visit the store';
   }
   function duration(seconds) {
     if(seconds>=3600 && seconds%3600===0)return (seconds/3600)+' h';
     if(seconds>=60 && seconds%60===0)return (seconds/60)+' min';
     return seconds+' s';
   }
-  function openStore(dialog,topBar,refresh,selected){return window.OddStore.open(dialog,topBar,refresh,selected);}
+  function openStore(dialog,topBar,refresh,selected,actions){return window.OddStore.open(dialog,topBar,refresh,selected,actions);}
   window.OddPackRoom={get,shelf,tick,openStore,openPool};
 })();

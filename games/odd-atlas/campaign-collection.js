@@ -337,15 +337,18 @@
     if(game().owned(id))game().inspected(id);
     dlg.showModal();return true;
   }
-  function ownedCompanion(card) {
-    const e=game();
-    return [card].concat(originalCards.filter(c=>c.id!==card.id && ordinary(c) && subjectKey(c)===subjectKey(card))).some(c=>e.owned(c.id));
+  function ownedCompanion(card, owns=game().owned) {
+    return owns(card.id) || originalCards.some(c=>owns(c.id) && ordinary(c) && subjectKey(c)===subjectKey(card));
   }
   function deckSeats(i) {
     const [,clears,finds]=decks[i];
     const slots=clears.map(n=>prints.get(editionId(n,'clear'))).concat(finds.map(n=>prints.get(editionId(n,'discovery'))));
     return slots.concat(companions.slice(i*2,i*2+2));
   }
+  const rewardDecks=decks.map(([title],i)=>{
+    const cards=deckSeats(i);
+    return {title,cards,campaign:true,rewardKey:'campaign:'+i,isComplete:owns=>cards.every(c=>c.campaignFinish?owns(c.id):ownedCompanion(c,owns))};
+  });
   function deckProgress(i) {
     const seats=deckSeats(i);return seats.filter(c=>c.campaignFinish?game().owned(c.id):ownedCompanion(c)).length;
   }
@@ -411,7 +414,7 @@
       const group=el('details','oc-deck');if(opened && i===0)group.open=true;
       const summary=el('summary','');
       summary.append(el('span','oc-label','Act '+act),el('strong','',opened?name:'Sealed deck'),el('span','oc-counter',progress[i]+' / 10'));
-      group.append(summary);
+      group.append(summary,el('p','oc-deck-prize',game().deckRewardLabel(rewardDecks[i])));
       const seats=el('div','oc-seats');
       for(const c of deckSeats(i)){
         const held=c.campaignFinish?game().owned(c.id):ownedCompanion(c);
@@ -431,7 +434,7 @@
     host.replaceChildren(main);
   }
   window.addEventListener('hashchange',()=>{if(location.hash!==binderRoute)closePackView();});
-  window.OACampaignCollection={grant,getReward,getPack,advancePack,filePack,render,renderPack,inspect,cardFace,subjectCount,deckProgress,
+  window.OACampaignCollection={grant,getReward,getPack,advancePack,filePack,render,renderPack,inspect,cardFace,subjectCount,deckProgress,rewardDecks,
     // These do not expose the title of any unrevealed print in the player-facing UI.
     hasPrint:id=>prints.has(id),closePackView};
 })();

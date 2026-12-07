@@ -494,6 +494,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     const heroCopy=el('div','binder-cover-copy');
     const progress=el('progress','');progress.max=group.length||1;progress.value=acquired;progress.setAttribute('aria-label',set.title+' collected');
     heroCopy.append(el('span','binder-eyebrow','Selected set'),el('h2','',set.title),el('p','',acquired+' of '+group.length+' collected'),progress);
+    const rewardDeck=window.OddCatalogBrowser.collectingDecks().find(deck=>deck.binder && deck.id===set.id);
+    if(rewardDeck)heroCopy.append(el('p','deck-prize',window.OddEngine.deckRewardLabel(rewardDeck)));
     if(group.length-acquired===1){
       const last=group.find(c=>!owned(api,c.id)),finder=window.OddCatalogBrowser,options=finder.routeOptions([last],api);
       heroCopy.append(el('strong','binder-last','Last card · '+last.title));

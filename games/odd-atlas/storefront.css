@@ -72,3 +72,46 @@
 .market-showcase.is-box>.market-box{inset:8% 14% 9%;border:0;border-radius:0;background:transparent;padding:0}
 
 .market-caption .market-match,.market-samples .market-match{color:var(--ink);line-height:1.45}.market-match b{font:inherit;font-weight:650;color:inherit;padding:0}
+
+.deck-box .deck-prize, .binder-cover .deck-prize, .oc-deck-prize {
+  color:#f1d298;
+  font-weight:650;
+}
+.deck-box>span.deck-prize {margin-top:2px;padding-top:0}
+.market-purchase-result button {min-height:44px;margin-top:8px;background:var(--green);color:#fff9e5;border:0}
+
+@media (max-width:420px) {
+  .mast-in {grid-template-columns:minmax(0,1fr) auto;padding-inline:8px}
+  .mast-actions {min-width:0;gap:0}
+  .mast-actions .account-pill {max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mast-actions .icon-btn {width:40px;min-height:44px}
+  .shop-shelf[data-owned-shelf] {
+    display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;
+    scroll-snap-type:x proximity;padding:3px 12px 10px;
+  }
+  .shop-shelf[data-owned-shelf] button {
+    flex:0 0 auto;display:grid;grid-template-columns:18px minmax(0,1fr) auto;
+    gap:7px;max-width:72%;min-height:46px;padding:5px 10px;scroll-snap-align:center;
+  }
+  .shop-shelf button span,.fan-front .fan-tag {
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+    overflow-wrap:anywhere;text-align:left;
+  }
+  .fan-front .fan-tag {text-align:center}
+  .fan-nav button,.full-art-actions button {min-height:44px}
+  .shop-details.hero-details {flex-wrap:wrap;gap:4px}
+  .shop-details h2,.binder-cover h2,.deck-box strong,.market-info h2,.market-feature-copy strong {overflow-wrap:anywhere}
+  .pocket-actions,.market-buy,.market-mount {flex-wrap:wrap}
+  .pocket-actions .btn {min-width:min(130px,100%);white-space:normal}
+  .pagehead:has(.full-art-actions) {display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+  .pagehead:has(.full-art-actions)>div:first-child {display:block}
+  .deck-tools {display:grid;grid-template-columns:minmax(0,1fr)}
+  .deck-tools>* ,.market-search label,.market-info,.market-feature-copy {min-width:0}
+  .deck-tools input,.deck-tools select,.market-search input,.market-search select {width:100%;min-height:44px;font-size:16px}
+  .market-search {grid-template-columns:minmax(0,1fr)}
+  .market-tools button,.market-aisle button,.market-mount button,.market-buy button,.market-back {min-height:44px}
+  .market-buy button,.market-purchase-result button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .market-formats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .market-mast {gap:6px;flex-wrap:wrap}
+  #guide-dialog:has(.market) {max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - env(safe-area-inset-bottom))}
+}

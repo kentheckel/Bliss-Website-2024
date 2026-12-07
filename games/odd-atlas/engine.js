@@ -110,9 +110,22 @@
   const masteries = cards.filter(card => card.source === 'mastery').map(card => ({
     card, subjects: card.completesSet === 'midnight-index' ? baseCards : baseCards.filter(subject => subject.set === card.completesSet)
   }));
-  const collectingDecks = new Map(window.OddCatalogBrowser.collectingDecks().map(deck=>[deck.rewardKey,deck]));
+  const collectingDecks = new Map([...window.OddCatalogBrowser.collectingDecks(), ...window.OACampaignCollection.rewardDecks].map(deck=>[deck.rewardKey,deck]));
   const storyEditions = cards.filter(card=>card.canonicalId && card.canonicalId!==card.id);
-  const deckPrize = deck => deck.cards.length < 12 ? 100 : deck.cards.length < 36 ? 200 : 300;
+  function deckPrize(deck) {
+    if (deck.campaign) return 10000;
+    const size = deck.cards.length;
+    if (size < 12) return 2500;
+    if (size < 36) return 5000;
+    if (size < 75) return 10000;
+    return 20000;
+  }
+  function deckRewardLabel(deck) {
+    const earned = state.wallet.deckHonors?.[deck.rewardKey];
+    const value = '$' + ((earned?.cents ?? deckPrize(deck)) / 100);
+    const mastery = deck.binder && masteries.find(entry=>entry.card.completesSet===deck.id);
+    return (earned ? 'Earned ' : 'Complete for ') + value + (mastery ? ' + ' + mastery.card.title + ' (Archive)' : '');
+  }
   const illustratorIds = new Set(['luna', 'aurora', 'nautilus', 'orrery']);
   const fullArtIds = new Set(window.WikiEditions.authoredFull);
   for(const id of window.WikiEditions.full)fullArtIds.add(id);
@@ -519,13 +532,20 @@
     const honors = state.wallet.deckHonors ??= {};
     const filedEditions = new Set(storyEditions.filter(card=>owned(card.id)).map(card=>card.canonicalId));
     for (const [key,deck] of collectingDecks) {
-      if (Object.hasOwn(honors,key)) continue;
-      const historicSeal = deck.binder && state.rewards['mastery:'+deck.id];
-      if (!historicSeal && !deck.cards.every(card=>owned(card.id) || (!deck.binder && filedEditions.has(card.id)))) continue;
-      const cents=deckPrize(deck);
+      const honor = honors[key];
+      const prize = deckPrize(deck);
+      if (honor && honor.cents >= prize) continue;
+      if (!honor) {
+        const historicSeal = deck.binder && state.rewards['mastery:'+deck.id];
+        const completed = historicSeal || (deck.campaign ? deck.isComplete(owned) :
+          deck.cards.every(card=>owned(card.id) || (!deck.binder && filedEditions.has(card.id))));
+        if (!completed) continue;
+      }
+      // The receipt is proof of completion, even after a card has been sold.
+      const cents = prize - (honor?.cents || 0);
       if (!Number.isSafeInteger(state.wallet.cents+cents)) continue;
       state.wallet.cents+=cents;
-      honors[key]={cents,seen:false};
+      honors[key]={cents:prize,seen:honor?.seen ?? false};
     }
   }
 
@@ -705,12 +725,17 @@
     return deal();
   }
 
-  function deal(packId = 'midnight', quantity = 1) {
+  function deal(packId = 'midnight', quantity = 1, openSingle = false) {
     sync();
     if (state.pending) return state.pending;
     const bag = state.pocket;
-    const before=bag.openAll ? clone(bag) : null;
-    if (bag.openAll) {
+    const before=bag.openAll || (openSingle && bag.batch) ? clone(bag) : null;
+    if (openSingle) {
+      if (!(pocket.view(bag).stock[packId]>0) || !(packPools.get(packId)?.length>=packSize) || quantity!==1) return null;
+      bag.batch=null;
+      delete bag.openAll;
+      delete bag.openAllPurchased;
+    } else if (bag.openAll) {
       // A previously saved queue is a fixed list. New purchases and generated packs wait for another opening.
       for (const id of Object.keys(bag.openAll)) {
         bag.openAll[id]=Math.min(bag.openAll[id],bag.stock[id] || 0);
@@ -980,6 +1005,6 @@
     if (event.key === storageKey || event.key === null) sync();
   });
   window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, startOpenAll, stopOpenAll, tear, extract, flip, next, file, exportSave, importSave,
-    earnReward, peekReward, dismissReward, deckPrize, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
+    earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     setPinned, get storageAvailable() { return storageAvailable; } };
 })();

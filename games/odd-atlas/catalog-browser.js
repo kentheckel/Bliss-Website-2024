@@ -190,6 +190,8 @@
         pickShelf.onchange=()=>{articleShelf=pickShelf.value==='All subjects'?'':pickShelf.value;limit=40;update();};
         controls.append(labeled('Subject shelf',pickShelf));
       }
+      const prize=make('p',undefined,'deck-prize');
+      if(decks)prize.textContent=window.OddEngine.deckRewardLabel(selected);
       function update(){
         const cards=decks?selected.cards:articleShelf?sorted.filter(c=>c.atlas.shelf===articleShelf):sorted,owned=cards.reduce((n,c)=>n+(ownsSubject(c)?1:0),0);
         const matches=cards.filter(c=>(!missing||!ownsSubject(c))&&c.article.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
@@ -211,7 +213,7 @@
       input.oninput=()=>{query=input.value;limit=40;update();};checkbox.onchange=()=>{missing=checkbox.checked;limit=40;update();};
       controls.append(labeled('Search',input),labeled('Missing only',checkbox));
       body.replaceChildren(title,switcher,controls,summary);
-      if(decks)body.append(action('Find packs for this deck',()=>{dialog.close();findDeckPacks(api,selectPack,selected.title);}));
+      if(decks)body.append(prize,action('Find packs for this deck',()=>{dialog.close();findDeckPacks(api,selectPack,selected.title);}));
       body.append(rows,more);update();
     }
     render();dialog.showModal();

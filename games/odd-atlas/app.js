@@ -11,7 +11,7 @@
   let lastWrapper;
   try { lastWrapper = sessionStorage.getItem(shelfKey); } catch {}
   const preferred = window.ODD_PACKS.some(pack => pack.id === lastWrapper) ? lastWrapper : null;
-  let selectedPack = state.pending?.packType || state.pocket.batch?.id || Object.keys(state.pocket.openAll || {})[0] || preferred ||
+  let selectedPack = preferred || state.pending?.packType || state.pocket.batch?.id || Object.keys(state.pocket.openAll || {})[0] ||
     (state.packsOpened ? state.pocket.equipped : 'transit');
   function rememberWrapper(id) {
     selectedPack = room.get(id).id;
@@ -49,7 +49,19 @@
   shopButton.type='button';shopButton.className='icon-btn mast-shop';shopButton.title='Booster shop';
   shopButton.setAttribute('aria-label','Booster shop');shopButton.innerHTML=icon('shop',21);
   $('.mast-actions').prepend(shopButton);
-  window.WikiOpenShop=id=>room.openStore(guideDialog,topBar,render,id);
+  function openShop(id) {
+    room.openStore(guideDialog,topBar,render,id,{
+      prepareAudio,
+      purchased(packId,quantity) { rememberWrapper(packId); chime(quantity===20?'box':'checkout'); },
+      openPack(packId) {
+        rememberWrapper(packId);
+        if(location.hash!=='#packs')history.pushState(history.state,'','#packs');
+        render();
+        startPack(packId,1,true);
+      }
+    });
+  }
+  window.WikiOpenShop=openShop;
   shopButton.onclick=()=>window.WikiOpenShop();
   $('#settings').innerHTML = icon('settings',22);
   const edition = finish => finish === 'Illustrator' ? 'Illustrator Edition' : finish === 'Archive' ? 'Archive Edition' : finish;
@@ -113,15 +125,21 @@
     source.start(t,Math.random()*.46,duration);
     source.onended=()=>{source.disconnect();band.disconnect();gain.disconnect();};
   }
-  function chime(type='page') {
-    if (!state.sound) return;
+  function prepareAudio() {
+    if (!state.sound) return false;
     try {
       const Audio=window.AudioContext || window.webkitAudioContext;
-      if(!Audio) return;
+      if(!Audio)return false;
       audio ||= new Audio();
-      if(audio.state==='suspended') audio.resume().catch(()=>{});
+      if(audio.state!=='running') audio.resume().catch(()=>{});
+      return true;
+    } catch { return false; }
+  }
+  function chime(type='page') {
+    if(!prepareAudio())return;
+    try {
       if(Object.hasOwn(paperSounds,type)) {paperSound(type);return;}
-      const notes=type==='foil'?[523.25,659.25,987.77]:type==='file'?[440,554.37]:[392];
+      const notes=type==='checkout'?[659.25,987.77]:type==='box'?[523.25,659.25,783.99,1046.50]:type==='foil'?[523.25,659.25,987.77]:type==='file'?[440,554.37]:[392];
       for(const [index,hz] of notes.entries()) {
         const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+.07*index;
         osc.type='sine';osc.frequency.setValueAtTime(hz,t);
@@ -165,7 +183,7 @@
     rememberWrapper(id);
     if(location.hash==='#packs'||!location.hash)home();
     else navigate('packs');
-    if(!(engine.stock().stock[id]>0))room.openStore(guideDialog,topBar,home,id);
+    if(!(engine.stock().stock[id]>0))openShop(id);
   };
   function navigate(name) {
     if(location.hash===`#${name}`) render();
@@ -177,7 +195,7 @@
     const setArts = new Map(['aurora','ammonite','astrolabe','cube','greatwave','theremin'].map(id => [byId.get(id).set, byId.get(id).image]));
     const expanded = main.querySelector('.sets-panel details')?.open;
     const stock=engine.stock().stock;
-    selectedPack=state.pending?.packType || state.pocket.batch?.id || Object.keys(state.pocket.openAll || {})[0] || (stock[selectedPack]>0 ? selectedPack : Object.keys(stock).find(id=>stock[id]>0) || state.pocket.equipped);
+    selectedPack=stock[selectedPack]>0 ? selectedPack : state.pending?.packType || Object.keys(stock).find(id=>stock[id]>0) || state.pocket.equipped;
     const current = room.get(selectedPack);
     const board=window.OddExchange.cadences.flatMap(cadence=>{
       const period=engine.fieldwork(cadence);
@@ -213,12 +231,18 @@
         </div>
       </div>
       <div class="home-foot"><button type="button" data-sell-cards>Sell cards</button><span aria-hidden="true">·</span>${icon('info',15)} <span>Your mounted wrapper determines the pack refill time.</span><button type="button" id="odds">How pulls work</button><span aria-hidden="true">·</span><button type="button" id="backup">Save &amp; backup</button></div>`;
+    const shelf=main.querySelector('[data-owned-shelf]');
+    const selectedTile=shelf.querySelector('[aria-pressed="true"]');
+    if(selectedTile && shelf.scrollWidth>shelf.clientWidth){
+      const offset=selectedTile.getBoundingClientRect().left-shelf.getBoundingClientRect().left;
+      shelf.scrollLeft+=offset-(shelf.clientWidth-selectedTile.offsetWidth)/2;
+    }
     main.querySelectorAll('[data-select-pack]').forEach(b=>b.onclick=()=>selectPack(b.dataset.selectPack,true));
     main.querySelectorAll('[data-fan-select]').forEach(button=>button.onclick=()=>{
       selectPack(button.dataset.fanSelect);
       main.querySelector(button.dataset.fanStep ? '[data-fan-step="'+button.dataset.fanStep+'"]' : '.fan-front')?.focus({preventScroll:true});
     });
-    const shop=()=>room.openStore(guideDialog,topBar,home);
+    const shop=()=>openShop();
     main.querySelector('[data-shop]').onclick=shop;
     main.querySelector('[data-empty-shop]')?.addEventListener('click',shop);
     room.tick(main,current.id);
@@ -228,9 +252,10 @@
     main.querySelector('[data-hunt]')?.addEventListener('click',()=>window.OddHunts.open(api,{selectPack:window.OddSelectPack,onChange:home}));
     main.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{
       if(!state.pending && !state.pocket.batch && !state.pocket.openAll && !(engine.stock().stock[current.id]>0)) {shop();return;}
-      startPack(state.pending?.packType || current.id);
+      startPack(current.id,1,true);
     });
     main.querySelector('[data-open-all]')?.addEventListener('click',()=>startPack(current.id,'all'));
+    main.querySelector('[data-resume-queue]')?.addEventListener('click',()=>startPack());
     main.querySelector('[data-stop-all]')?.addEventListener('click',()=>{engine.stopOpenAll();home();});
     main.querySelector('[data-multi]')?.addEventListener('click',()=>startPack(current.id,3));
     main.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{binder.selectSet(b.dataset.set);navigate('binder');});
@@ -268,7 +293,7 @@
       const shopRoute=location.hash.match(/^#packs\/store(?:\/([a-z0-9-]+))?$/);
       if(shopRoute) {
         history.replaceState(history.state,'','#packs');
-        room.openStore(guideDialog,topBar,home,shopRoute[1]);
+        openShop(shopRoute[1]);
       }
     }
     else if(location.hash==='#binder/campaign') { main.onclick=null; window.OACampaignCollection.render(main,api); }
@@ -299,11 +324,11 @@
     if(engine.peekReward()) queueMicrotask(showRewards);
   }
   const topBar=label=>`<div class="dialog-top"><span class="overline">${escapeHTML(label)}</span><button type="button" class="close-icon" data-close aria-label="Close">${icon('close')}</button></div>`;
-  function startPack(id=selectedPack,quantity=1) {
+  function startPack(id=selectedPack,quantity=1,openSingle=false) {
     if (!packDialog.open) focusAfterPack=document.activeElement;
-    const pack=quantity==='all' ? engine.startOpenAll(id) : engine.deal(id,quantity);
+    const pack=quantity==='all' ? engine.startOpenAll(id) : engine.deal(id,quantity,openSingle);
     if(!pack) {toast('This wrapper is still regenerating.');return;}
-    selectedPack=pack.packType;
+    if(!openSingle)selectedPack=pack.packType;
     summary=null;
     if(!packDialog.open)packDialog.showModal();
     drawPack();
@@ -409,7 +434,7 @@
     }
     packBody.querySelector('[data-pocket-upgrade]')?.addEventListener('click', () => {
       hidePack();
-      room.openStore(guideDialog,topBar,home);
+      openShop();
       const upgradePocket=guideDialog.querySelector(".market-pocket");if(upgradePocket)upgradePocket.open=true;
       guideDialog.querySelector('[data-upgrade]')?.focus({preventScroll:false});
     });
