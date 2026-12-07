@@ -175,7 +175,7 @@
         <div class="market-detail"><div class="market-showcase ${format===20?'is-box':''}" style="${ink(pack)}">${format===20?displayBox(pack,'eager'):wrap(pack,'eager')}</div>
         <div class="market-info"><small>${esc(row.topic)}</small><h2 id="guide-title">${esc(pack.title)}</h2>
         <p><strong>${row.missing} of ${row.pool.length}</strong> subjects still missing from your binder.</p>
-        <p class="market-samples">${pack.signatureSlots ? esc(pack.focusSet?'Four cards from '+window.ODD_SETS.find(s=>s.id===pack.focusSet).title+'. One new subject from that set while any are missing.':pack.signatureSlots+' featured '+(pack.signatureSlots===1?'slot':'slots')+' per booster, plus draws from the wider theme.') : evidence(pack)||esc(row.samples.join(' · '))}</p>
+        <p class="market-samples">${pack.focusSet ? esc("Four cards from "+window.ODD_SETS.find(s=>s.id===pack.focusSet).title+" per booster.") : evidence(pack)||esc(row.samples.join(" · "))}</p>
         <button type="button" class="market-text" data-store-pool>See all possible pulls</button>
         ${(v.stock[pack.id]||0)>0?'<button type="button" class="btn btn-line" data-held-pack>Go to sealed packs · '+v.stock[pack.id]+' owned</button>':''}
         <div class="market-mount"><span><strong>Free refill</strong>One pack every ${esc(time(pack))}</span><button type="button" data-equip="${pack.id}" ${(equipped||locked)?'disabled':''}>${equipped?'Mounted':locked?'Locked':needsMount?'Unlock & mount':'Mount pack'}</button></div>

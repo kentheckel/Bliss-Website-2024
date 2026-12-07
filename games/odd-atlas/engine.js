@@ -93,7 +93,7 @@
     const neighbors = titles.filter(title=>title!==pack.title).map(title=>{
       const pool=originals.get(title);
       if (!pool) throw Error('Unknown companion pool: '+title);
-      return pool.filter(c=>c.source==='catalog' && c.atlas.tier<=7 && !coreIds.has(c))
+      return pool.filter(c=>c.source==='catalog' && (c.atlas.poolTier ?? c.atlas.tier)<=7 && !coreIds.has(c))
         .map(c=>[shuffleKey(pack.id+'/'+c.id),c]).sort((a,b)=>a[0]-b[0]).map(pair=>pair[1]);
     });
     for (let i=0; core.length+added.size<target && neighbors.some(pool=>i<pool.length); i++) {
@@ -132,7 +132,6 @@
   for(const id of window.WikiEditions.illustrators)illustratorIds.add(id);
   const fullArtOdds = 1 / 8;
   const byId = new Map(cards.map(card => [card.id, card]));
-  const weights = { Common: 12, Uncommon: 6, Rare: 2, Mythic: 1 };
   const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const isCount = value => Number.isSafeInteger(value) && value >= 0;
   const validFloat=n=>Number.isInteger(n)&&n>=0&&n<1000000;
@@ -582,25 +581,79 @@
     return persist();
   }
 
-  function chooseAtlasPack(pack) {
-    const selected = new Set();
-    function pick(tier,pool=pack.articles) {
-      const eligible = pool.filter(card => !selected.has(card) && (!tier || card.atlas.tier===tier));
-      let remaining = Math.random()*eligible.reduce((sum,card)=>sum+11-card.atlas.tier,0);
-      for(const card of eligible){
-        remaining-=11-card.atlas.tier;
-        if(remaining<0){selected.add(card);return;}
+
+  const subjectPlans = new Map();
+  // Each probability is for the whole booster, across all finishes.
+  const tierWeights = [1, .86, .72, .59, .48, .38, .30, .23, .17, .12];
+  const tierCaps = [1, 1, 1, 1, 1, .65, .32, .14, .05, 1/75];
+
+  function groupPlan(pool, slots, featured, boost) {
+    const entries = pool.map(card => {
+      const tier = card.popularityTier || card.atlas?.tier || 1;
+      return {card, cap:tierCaps[tier-1], weight:tierWeights[tier-1] * (featured?.has(card) ? boost : 1), p:0};
+    });
+    // Small, tightly themed pools sometimes require relaxing caps to deal distinct cards.
+    // Give that extra capacity to the least-read eligible subjects first.
+    let shortage = slots - entries.reduce((sum,e) => sum + e.cap, 0);
+    if (shortage > 0) {
+      const ascending = entries.slice().sort((a,b) => (a.card.popularityTier||a.card.atlas?.tier||1)-(b.card.popularityTier||b.card.atlas?.tier||1) || (a.card.readership||0)-(b.card.readership||0));
+      for (const e of ascending) {
+        const extra = Math.min(shortage, 1-e.cap);
+        e.cap += extra;
+        shortage -= extra;
+        if (shortage <= 0) break;
       }
     }
-    if(pack.title==='Top 25 • Issue One'){
-      [8,8,8,8,8,9].forEach(tier=>pick(tier));
-      const roll=Math.random();pick(roll<.84?8:roll<.99?9:10);
-    } else if (signaturePools.has(pack.id)) {
-      const featured=signaturePools.get(pack.id), pool=packPools.get(pack.id);
-      for(let slot=0;slot<packSize;slot++)pick(null,slot<pack.signatureSlots ? featured : pool);
-    } else {
-      for(let slot=0;slot<packSize;slot++)pick();
+    let remaining = slots, weight = entries.reduce((sum,e) => sum + e.weight, 0);
+    for (const e of entries.slice().sort((a,b) => a.cap/a.weight-b.cap/b.weight)) {
+      e.p = Math.max(0, Math.min(e.cap, remaining*e.weight/weight));
+      remaining -= e.p;
+      weight -= e.weight;
     }
+    return entries;
+  }
+
+  function subjectPlan(pack) {
+    if (!subjectPlans.has(pack.id)) {
+      const pool = packPools.get(pack.id);
+      const core = signaturePools.get(pack.id);
+      const featured = core && new Set(core);
+      const boost = featured?.size ? 1 + Math.min(8,(pack.signatureSlots||0)*pool.length/(packSize*featured.size)) : 1;
+      const groups = pack.focusSet && !pack.atlas
+        ? [groupPlan(pool.filter(c => c.set===pack.focusSet),4),groupPlan(pool.filter(c => c.set!==pack.focusSet),packSize-4)]
+        : [groupPlan(pool,packSize,featured,boost)];
+      subjectPlans.set(pack.id,{groups,odds:new Map(groups.flat().map(e => [e.card.id,e.p]))});
+    }
+    return subjectPlans.get(pack.id);
+  }
+
+  function shuffleDraw(items) {
+    for (let i=items.length-1;i>0;i--) {
+      const j=Math.floor(Math.random()*(i+1));
+      [items[i],items[j]]=[items[j],items[i]];
+    }
+    return items;
+  }
+
+  function dealSubjects(pack) {
+    const selected=[];
+    for (const group of subjectPlan(pack).groups) {
+      let boundary=Math.random(), cumulative=0;
+      const entries=shuffleDraw(group.slice());
+      for (let i=0;i<entries.length;i++) {
+        cumulative+=entries[i].p;
+        if (i===entries.length-1) cumulative=Math.round(cumulative);
+        if (boundary<cumulative) {
+          selected.push(entries[i].card);
+          boundary++;
+        }
+      }
+    }
+    return shuffleDraw(selected);
+  }
+
+  function chooseAtlasPack(pack) {
+    const selected=dealSubjects(pack);
     const firstFoil=state.packsOpened===0?Math.floor(Math.random()*packSize):-1;
     return [...selected].map((card,i)=>{
       if(i!==firstFoil){
@@ -610,17 +663,6 @@
       const foil=i===firstFoil || Math.random()<1/8;
       return pull(card,foil?'Holographic':'Standard');
     });
-  }
-
-  const weight = card => weights[card.rarity] || (11-card.atlas.tier);
-  function draw(pool) {
-    const total = pool.reduce((sum, card) => sum + weight(card), 0);
-    let cursor = Math.random() * total;
-    for (const card of pool) {
-      cursor -= weight(card);
-      if (cursor < 0) return card;
-    }
-    return pool[pool.length - 1];
   }
 
   function pull(card, treatment) {
@@ -634,34 +676,10 @@
   }
 
   function choosePack(pool, pack) {
-    const focusSet=pack.focusSet, featured=signaturePools.get(pack.id)||pool;
-    const missing = featured.filter(card => !owned(card.id));
-    const missingFoils = featured.filter(card => !state.collection[card.id]?.Holographic);
-    const foilChase = missing.length === 0 && missingFoils.length > 0;
-    const priority = missing.length ? missing : foilChase ? missingFoils : featured;
-    const preferred = focusSet ? priority.filter(card => card.set === focusSet) : priority;
-    const selected = [draw(preferred.length ? preferred : priority)];
-
-    function fill(eligible, slots) {
-      const alreadyDrawn = selected.filter(card => eligible.includes(card)).length;
-      for (let i = alreadyDrawn; i < slots; i++) {
-        selected.push(draw(eligible.filter(card => !selected.includes(card))));
-      }
-    }
-
-    if (focusSet) {
-      fill(pool.filter(card => card.set === focusSet), 4);
-      fill(pool.filter(card => card.set !== focusSet), packSize - 4);
-    } else {
-      if(pack.signatureSlots)fill(featured,pack.signatureSlots);
-      fill(pool, packSize);
-    }
+    const selected=dealSubjects(pack);
     const firstPackFoil = state.packsOpened === 0 ? Math.floor(Math.random() * selected.length) : -1;
     const pulls = selected.map((card, index) => {
-      // The binder counts each finish separately. A guaranteed missing foil
-      // must be a true holographic, never an Illustrator substitution.
       if(index===firstPackFoil)return pull(card,'Holographic');
-      if (foilChase && index === 0) return pull(card, 'Holographic');
       if (illustratorIds.has(card.id) && Math.random() < 1 / 12) return pull(card, 'Illustrator');
       if (fullArtIds.has(card.id) && Math.random() < fullArtOdds) return pull(card, 'Full Art');
       const holo = index === firstPackFoil || Math.random() < 1 / 8;
@@ -876,49 +894,10 @@
       persist();window.dispatchEvent?.(new Event('atlas:fieldwork'));
     }
   }
-  // Estimate the chance of at least one copy, conditional on missing the target
-  // in preceding slots. Track expected remaining counts by weight and slot pool.
-  function pullChance(packId,id){
-    const pack=packs.get(packId),card=byId.get(id),pool=packPools.get(packId);
-    if(!card||!pool?.includes(card))return 0;
-    if(pack.title==='Top 25 • Issue One'){
-      const tier=card.atlas.tier,count=pool.filter(c=>c.atlas.tier===tier).length;
-      const fixed=tier===8?5:tier===9?1:0,bonus=tier===8?.84:tier===9?.15:tier===10?.01:0;
-      return (Math.min(count,fixed)+(count>fixed?bonus:0))/count;
-    }
-    const featured=signaturePools.get(packId)||pool;
-    const slots=[];
-    if(!pack.atlas){
-      const missing=featured.filter(c=>!owned(c.id));
-      const foils=missing.length?[]:featured.filter(c=>!state.collection[c.id]?.Holographic);
-      const priority=missing.length?missing:foils.length?foils:featured;
-      const preferred=pack.focusSet?priority.filter(c=>c.set===pack.focusSet):priority;
-      slots.push(preferred.length?preferred:priority);
-    }
-    if(pack.focusSet&&!pack.atlas){
-      const inside=pool.filter(c=>c.set===pack.focusSet),outside=pool.filter(c=>c.set!==pack.focusSet);
-      const firstInside=slots[0].every(c=>c.set===pack.focusSet);
-      while(slots.length<(firstInside?4:5))slots.push(inside);
-      while(slots.length<7)slots.push(outside);
-    }else{
-      while(slots.length<(pack.signatureSlots||0))slots.push(featured);
-      while(slots.length<7)slots.push(pool);
-    }
-    const distinct=[...new Set(slots)],sets=distinct.map(s=>new Set(s));
-    const groups=new Map(),targetWeight=pack.atlas?11-card.atlas.tier:weight(card);
-    for(const c of pool){
-      if(c===card)continue;
-      const mask=sets.reduce((m,s,i)=>m|(s.has(c)?1<<i:0),0),w=pack.atlas?11-c.atlas.tier:weight(c),key=mask+'/'+w;
-      if(!groups.has(key))groups.set(key,{mask,w,n:0});groups.get(key).n++;
-    }
-    let miss=1;
-    for(const slot of slots){
-      const index=distinct.indexOf(slot),eligible=[...groups.values()].filter(g=>g.mask&(1<<index));
-      const other=eligible.reduce((s,g)=>s+g.n*g.w,0);
-      if(sets[index].has(card)){if(other<1e-10)return 1;miss*=other/(other+targetWeight);}
-      if(other>0)for(const g of eligible)g.n=Math.max(0,g.n-g.n*g.w/other);
-    }
-    return 1-miss;
+  // Use the same marginal inclusion probabilities that dealSubjects samples.
+  function pullChance(packId,id) {
+    const pack=packs.get(packId);
+    return pack ? subjectPlan(pack).odds.get(id) || 0 : 0;
   }
 
   const challengePacks=new Map();

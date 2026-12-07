@@ -164,12 +164,16 @@ test('themed challenges grant exactly one sealed booster and wait for shelf spac
     assert.equal(e.collectGoal(goal.key,period.day,scope),false);
   }
 });
-test('the top 25 odds sum to seven expected subjects and a last missing featured card is certain',()=>{
+test('each pack deals seven expected subjects and collection progress preserves chase odds',()=>{
   const g=open(),e=g.OddEngine,pack=g.ODD_PACKS.find(p=>p.title==='Top 25 • Issue One');
   assert.ok(Math.abs(e.poolFor(pack.id).reduce((s,c)=>s+e.pullChance(pack.id,c.id),0)-7)<1e-8);
   const focus=g.ODD_PACKS.find(p=>p.focusSet&&!p.atlas),core=e.featuredFor(focus.id).filter(c=>c.set===focus.focusSet);
+  const initial=e.pullChance(focus.id,core[0].id);
   for(const c of core.slice(1))e.grant(c.id,'Standard');
-  assert.equal(e.pullChance(focus.id,core[0].id),1);
+  assert.equal(e.pullChance(focus.id,core[0].id),initial);
+  const history=g.ODD_PACKS.find(p=>p.title==='A Century of Dictatorship');
+  const subject=e.poolFor(history.id).find(c=>c.atlas?.qid==='Q352');
+  assert.ok(e.pullChance(history.id,subject.id)>0 && e.pullChance(history.id,subject.id)<=1/75+1e-10);
 });
 
 test('each Pocket Series booster matches its deck and deals seven different subjects',()=>{

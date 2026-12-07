@@ -53,14 +53,9 @@
         totals.set(pack.id,row);
       }
       row.count++;
-      const pool=pools.get(pack.id),core=window.OddEngine.featuredFor(pack.id),slots=pack.signatureSlots||0;
-      row.score+=(7-slots)/pool.length;
-      if(slots&&core.includes(card))row.score+=slots/core.length;
-      if(pack.focusSet===card.set && !api.owned(card.id)){
-        const remaining=core.filter(c=>c.set===card.set&&!api.owned(c.id));
-        if(remaining.length===1)row.guaranteed=true;
-        row.score+=1/remaining.length;
-      }
+      const chance=window.OddEngine.pullChance(pack.id,card.id);
+      row.score+=chance;
+      if(chance===1)row.guaranteed=true;
     }
     return [...totals.values()].sort((a,b)=>Number(b.ready)-Number(a.ready)||Number(b.guaranteed)-Number(a.guaranteed)||b.score-a.score||a.pack.title.localeCompare(b.pack.title));
   }

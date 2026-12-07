@@ -33,7 +33,7 @@
     const pool = engine.poolFor(current.id);
     const activeHunt = cardById.get(engine.state.hunt);
     const missing = current.focusSet ? pool.filter(c=>c.set===current.focusSet&&!engine.owned(c.id)).length : 0;
-    const chase = !current.focusSet?'':missing===0?'Every article in this set is filed.':missing===1?'One missing article. This pack guarantees it.':missing+' articles missing. One new find guaranteed.';
+    const chase = !current.focusSet?'':missing===0?'Every article in this set is filed.':missing===1?'One article left in this set.':missing+' articles left in this set.';
     const held = engine.state.pending;
     const bag=engine.state.pocket, stock=engine.stock(), available=stock.stock[current.id] || 0;
     const label=held ? 'Resume '+get(held.packType).title : available ? 'Open one pack' : 'Visit the store';
@@ -69,7 +69,7 @@
     dialog.querySelector('#guide-content').innerHTML = topBar('Pack pool') + `<section class="guide-inner shop-guide"><h2 id="guide-title">${esc(p.title)}</h2>
       <p>${pool.length} possible articles · 7 different cards per pack.</p>
       <div class="shop-pool-groups">${groupIds.map(id=>`<div><strong>${esc(id==='press-inserts'?group.title+' exclusive':nameOf(id))}</strong><span>${pool.filter(c=>c.set===id).length}</span></div>`).join('')}</div>
-      ${p.signatureSlots?`<p>${p.focusSet?'Four cards come from '+esc(nameOf(p.focusSet))+'. One is new while that set is unfinished.':p.signatureSlots+' featured '+(p.signatureSlots===1?'slot':'slots')+' from this edition.'} The remaining slots sample its wider themed pool.</p>`:p.atlas?`<p>Mount time: ${duration(p.seconds)}. Store price: ${window.OddExchange.cash(p.cost)}. ${p.title==='Top 25 • Issue One'?'Five tier-8 cards, one tier-9 card, then a final card at tier 8 (84%), 9 (15%) or 10 (1%).':'Each eligible subject has draw weight 11 minus its rarity tier.'}</p>`:p.focusSet?`<p>Four of your seven cards always come from ${esc(nameOf(p.focusSet))}. The other three come from the rest of this pool.</p>`:(p.id==='transit'?'<p>Eight articles exclusive to this expansion can appear alongside twelve original subjects.</p>':p.price?'<p>One article in this pool appears only in this family of packs.</p>':'<p>The Midnight pool covers the six original sets.</p>')}
+      ${p.focusSet?`<p>Four subjects come from ${esc(nameOf(p.focusSet))}. Three come from the rest of this pool.</p>`:'<p>Each pack contains seven different subjects. Inspect a subject to see its pull chance.</p>'}
       <details><summary>Show article names</summary><ul class="shop-checklist">${pool.map(c=>`<li><span>${esc(c.title)}</span><small>${engine.owned(c.id)?'In binder':c.packOnly?'Pack exclusive':esc(c.rarity)}</small></li>`).join('')}</ul></details></section>`;
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
     if(!dialog.open)dialog.showModal();dialog.querySelector('[data-close]').focus({preventScroll:true});

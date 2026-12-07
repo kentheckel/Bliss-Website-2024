@@ -493,22 +493,14 @@
       }
     });
   }
-  function oddsRows() {
-    return ['Mythic','Rare','Uncommon','Common'].map(tier=>{
-      const ranks=cards.filter(c=>!c.source&&!c.packOnly&&c.rarity===tier).map(c=>c.readershipRank);
-      const weights={Mythic:1,Rare:2,Uncommon:6,Common:12};
-      return `<tr><td>${Math.min(...ranks)}–${Math.max(...ranks)}</td><td>${tier}</td><td>${weights[tier]}</td></tr>`;
-    }).join('');
-  }
   function openGuide(tab='') {
     const body=$('#guide-content');
-    const readership=window.ODD_READERSHIP;
     body.innerHTML=topBar('WikiTCG')+`<div class="guide-inner"><h2 id="guide-title">Field guide</h2>
     <details ${tab==='odds'?'open':''}><summary>How pulls work</summary>
-      <p>We ranked the original 36 articles by English Wikipedia pageviews. The ${cards.filter(c=>!c.source&&!c.packOnly&&c.rarity==='Mythic').length} most read are Mythic. Each eligible Common article has twelve times the draw weight of an eligible Mythic.</p>
-      <table class="odds-table"><thead><tr><th>Readership rank</th><th>Rarity</th><th>Draw weight</th></tr></thead><tbody>${oddsRows()}</tbody></table>
-      <p>Each pack holds seven different articles. Original broad packs favor a missing article, then a missing holographic when the pool is complete. A focused pack gives four slots to a single set. Check its pool to see where the other three come from.</p><p>The world atlas adds themed wrappers and ${window.OddWorldAtlas.decks.length} collecting decks. In an atlas wrapper, subjects have draw weight 11 minus their rarity tier. Open View pool for the wrapper’s contents and special slot rules.</p>
-      <p>Readership snapshot · ${readership.period}. Each card links to its article and Wikipedia’s page information.</p></details>
+      <p>Articles with more English Wikipedia views receive higher rarity tiers. Tier 10 is the rarest. Tap a card in the binder to compare its chances across packs.</p>
+
+      <p>Each booster holds seven different subjects. A focused pack reserves four slots for its set. Each card’s odds include every finish.</p>
+      <p>Readership snapshot · December 2025–November 2026. Each card links to its article and Wikipedia’s page information.</p></details>
     <details><summary>Finishes and editions</summary>
       <p>Your first pack includes a special finish. Eligible subjects can roll an Illustrator Edition (1 in 12) or a Full Art print (1 in 8 on the Full Art roll). Full Art covers the whole face and comes in original color, Black &amp; White, or Gilded. Illustrator editions feature alternate artwork inside the usual frame. Look in Collecting decks to see the editions available for a subject. Ordinary pulls that miss those treatments roll a 1 in 8 chance of a holographic finish.</p>
       <p>Story puzzles award exclusive stamped cards. Completing any original set of six reveals another article. File all 36 original articles to finish the Midnight Index. Every article counts once, whichever finish you discover first.</p></details>
