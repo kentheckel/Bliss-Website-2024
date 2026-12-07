@@ -668,3 +668,21 @@
 .ob-binder .binder-tools { max-width:none; flex-direction:row; align-items:center; }
 
 @media(max-width:370px){.mast-in .wordmark { font-size:1.3rem; gap:4px; }.mast-actions .arcade-return { font-size:11px; }}
+
+.copy-head,.copy-controls,.copy-row{display:flex;align-items:center;gap:12px}
+.copy-head{justify-content:space-between;flex-wrap:wrap}
+.copy-controls{margin:18px 0;flex-wrap:wrap}
+.copy-controls label{display:grid;gap:5px;flex:1;min-width:125px}
+.copy-controls select{font:inherit;font-size:16px;min-height:44px;max-width:100%}
+.copy-list{display:grid;gap:6px;margin-bottom:12px}
+.copy-row{width:100%;text-align:left;color:inherit;background:#22252a;border:1px solid #44464a;border-radius:8px;padding:5px 10px}
+.copy-thumb{width:48px;flex:none;pointer-events:none}.copy-thumb .ob-card{width:100%}
+.copy-name{display:grid;min-width:0;overflow-wrap:anywhere}.copy-name small{color:#c4bca8}
+.copy-grade{margin-left:auto;font:13px var(--mono);font-variant-numeric:tabular-nums}
+.copy-demo{margin:16px 0;padding:12px;border:1px solid #68604d;border-radius:8px}
+.copy-demo summary{cursor:pointer;min-height:36px}.copy-example{max-width:225px;margin:10px auto}
+.copy-demo input,.copy-demo output{display:block;width:min(100%,320px);margin:6px auto;text-align:center}.copy-demo input{min-height:44px}
+.ob-card .copy-wear{position:absolute;inset:0;z-index:5;border-radius:inherit;pointer-events:none;opacity:var(--wear);background:linear-gradient(128deg,#eadbbb 0 .7%,transparent 1.1%),linear-gradient(8deg,transparent 97%,#d2bd9d 97.5% 98%,transparent 98.5%)}
+.ob-card:is([data-wear="Worn corners"],[data-wear="Creased"],[data-wear="Crumpled"]) .copy-wear{box-shadow:inset 2px -2px 3px #c8b9a0,inset -2px 2px 2px #745e4a}
+.ob-card:is([data-wear="Creased"],[data-wear="Crumpled"]) .copy-wear:before,.ob-card[data-wear="Crumpled"] .copy-wear:after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(136deg,transparent 18%,#0005 19%,#fff9 19.3%,transparent 20%),linear-gradient(28deg,transparent 26%,#fff6 27%,#0005 27.4%,transparent 30%)}
+.ob-card[data-wear="Crumpled"] .copy-wear:after{background:conic-gradient(from 15deg at 38% 58%,transparent,#fff4 36deg,#18130f44 39deg,transparent 60deg,#fff3 123deg,#2118 126deg,transparent 155deg,#fff5 226deg,#0004 228deg,transparent 260deg),linear-gradient(141deg,transparent 94%,#665b4e 94.5%,#d8ccb1 95%,#a49376)}
