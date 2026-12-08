@@ -49,6 +49,16 @@
   shopButton.type='button';shopButton.className='icon-btn mast-shop';shopButton.title='Booster shop';
   shopButton.setAttribute('aria-label','Booster shop');shopButton.innerHTML=icon('shop',21);
   $('.mast-actions').prepend(shopButton);
+  const utilities=document.createElement('details'),trigger=document.createElement('summary'),tray=document.createElement('div');
+  utilities.className='mast-more';trigger.textContent='Menu';tray.className='mast-tray';
+  const sound=$('#sound'),settings=$('#settings');
+  for(const [button,label] of [[sound,'Game sound'],[settings,'Field guide']]){
+    const row=document.createElement('label');row.htmlFor=button.id;row.textContent=label;row.prepend(button);tray.append(row);
+  }
+  tray.append($('.arcade-return'));utilities.append(trigger,tray);$('.mast-actions').append(utilities);
+  tray.addEventListener('click',event=>{if(event.target.closest('button,a'))utilities.open=false;});
+  document.addEventListener('click',event=>{if(utilities.open&&!utilities.contains(event.target))utilities.open=false;});
+  utilities.addEventListener('keydown',event=>{if(event.key==='Escape'){utilities.open=false;trigger.focus();}});
   const ledger=document.createElement('div');ledger.className='mast-ledger';
   const inventory=document.createElement('a');inventory.href='#binder/my-cards';
   const balance=document.createElement('button');balance.type='button';balance.onclick=()=>openShop();
