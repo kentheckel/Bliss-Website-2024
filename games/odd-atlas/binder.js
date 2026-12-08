@@ -403,10 +403,18 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     top.append(el('h1','ob-page-title','My cards'),actions);
     const controls=el('div','copy-controls');
     function picker(label,items){
-      const field=el('label','',label),select=el('select');
-      select.setAttribute('aria-label',label);
-      for(const [value,title] of items)select.add(new Option(title,value));
-      field.append(select);controls.append(field);return select;
+      const wrap=el('div','gallery-picker'), choices=el('div','print-choices');
+      choices.setAttribute('role','group');choices.setAttribute('aria-label',label);
+      const state={value:items[0][0]},sortMenu=label==='Sort by'?el('details','gallery-sort'):null;
+      const caption=el('summary','','Sort · '+items[0][1]);
+      for(const [value,title] of items){
+        const chip=el('button','print-chip',title);chip.type='button';
+        chip.setAttribute('aria-pressed',String(value===state.value));
+        chip.onclick=()=>{state.value=value;for(const other of choices.children)other.setAttribute('aria-pressed',String(other===chip));if(sortMenu){caption.textContent='Sort · '+title;sortMenu.open=false;caption.focus();}state.onchange?.();};
+        choices.append(chip);
+      }
+      if(sortMenu){sortMenu.append(caption,choices);wrap.append(sortMenu);}else wrap.append(choices);
+      controls.append(wrap);return state;
     }
     const finish=picker('Edition',[['','All editions'],...Object.entries(finishNames)]);
     const sort=picker('Sort by',[['low','Lowest float first'],['high','Highest float first'],['priceDown','Highest sell price'],['priceUp','Lowest sell price'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
@@ -437,13 +445,17 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       const variants=new Map();
       for(const c of group){const label=editionLabel(c);if(!variants.has(label))variants.set(label,c);}
       const meta=el('div','gallery-meta'),name=el('h2','',card.title),line=el('p','gallery-stats');
-      const selector=el('select','gallery-copies');
-      selector.setAttribute('aria-label','Choose a copy of '+card.title);
-      group.forEach((c,i)=>selector.add(new Option(editionLabel(c)+' · '+gradeLabel(c),String(i))));
+      let position=0;
+      const pager=el('div','print-pager'),previous=el('button','','‹'),nextCopy=el('button','','›'),caption=el('span');
+      for(const [button,delta,title] of [[previous,-1,'Previous copy'],[nextCopy,1,'Next copy']]){
+        button.type='button';button.setAttribute('aria-label',title+' of '+card.title);
+        button.onclick=()=>{position=(position+delta+group.length)%group.length;show(group[position]);};
+      }
+      caption.setAttribute('aria-live','polite');pager.append(previous,caption,nextCopy);
       const tools=el('div','gallery-tools'),starSlot=el('span','gallery-star-slot');
       const detail=el('button','gallery-detail','View card ↗');detail.type='button';
       function show(copy){
-        const label=editionLabel(copy);
+        const label=editionLabel(copy);caption.textContent=(position+1)+'/'+group.length+' · '+label+' · '+gradeLabel(copy);
         const prints=[...variants].filter(([v])=>v!==label).slice(0,3).map(([,c])=>c).reverse();
         prints.push(copy);fan.replaceChildren();
         prints.forEach((c,i)=>{
@@ -458,10 +470,10 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
         line.textContent=card.rarity+' · '+(copy.price?window.OddExchange.cash(copy.price)+' buyback':'No buyback');
         starSlot.replaceChildren();if(copy.serial)starSlot.append(window.WikiFavorites.star(copy.serial,card.title+' '+gradeLabel(copy)));
       }
-      selector.onchange=()=>show(group[Number(selector.value)]);
+
       const count=el('span','gallery-count',variants.size+' '+(variants.size===1?'edition':'editions')+' · '+group.length+' '+(group.length===1?'copy':'copies'));
       tools.append(detail,starSlot);meta.append(count,name,line);
-      if(group.length>1)meta.append(selector);else meta.append(el('p','gallery-single',editionLabel(first)+' · '+gradeLabel(first)));
+      if(group.length>1)meta.append(pager);else meta.append(el('p','gallery-single',editionLabel(first)+' · '+gradeLabel(first)));
       meta.append(tools);tile.append(fan,meta);show(first);return tile;
     }
     function next(){
@@ -613,7 +625,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     campaignLink.href='#binder/campaign';
     tools.append(campaignLink);
     const my=el('a','btn btn-light','My cards');my.href='#binder/my-cards';tools.prepend(my);
-    top.append(label, tools);
+    const extra=el('details','binder-more'),moreLabel=el('summary','','More tools');extra.append(moreLabel,index,decks,sell,campaignLink);
+    tools.replaceChildren(my,atlas,extra);top.append(label,total,tools);
 
     const previousTabScroll = container.querySelector('.ob-set-tabs')?.scrollLeft || 0;
     const tabs = el('div', 'ob-set-tabs');

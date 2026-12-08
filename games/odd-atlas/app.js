@@ -49,6 +49,15 @@
   shopButton.type='button';shopButton.className='icon-btn mast-shop';shopButton.title='Booster shop';
   shopButton.setAttribute('aria-label','Booster shop');shopButton.innerHTML=icon('shop',21);
   $('.mast-actions').prepend(shopButton);
+  const ledger=document.createElement('div');ledger.className='mast-ledger';
+  const inventory=document.createElement('a');inventory.href='#binder/my-cards';
+  const balance=document.createElement('button');balance.type='button';balance.onclick=()=>openShop();
+  ledger.append(inventory,balance);document.querySelector('.mast').append(ledger);
+  function updateLedger(){
+    const n=Object.values(state.collection).reduce((sum,h)=>sum+Object.values(h).reduce((v,x)=>v+(Number.isSafeInteger(x)?x:0),0),0);
+    inventory.textContent=n.toLocaleString()+' cards';balance.textContent=window.OddExchange.cash(state.wallet.cents)+' cash';
+  }
+  window.addEventListener('atlas:ledger',updateLedger);updateLedger();
   function openShop(id) {
     room.openStore(guideDialog,topBar,render,id,{
       prepareAudio,
@@ -200,7 +209,7 @@
     const board=window.OddExchange.cadences.flatMap(cadence=>{
       const period=engine.fieldwork(cadence);
       return window.OddExchange.goalsFor(cadence,period).map(goal=>({
-        claimed:period.claimed.includes(goal.key),ready:window.OddExchange.progress(period,goal)>=goal.n
+        goal,period,cadence,claimed:period.claimed.includes(goal.key),ready:window.OddExchange.progress(period,goal)>=goal.n
       }));
     });
     const claimable=board.filter(goal=>goal.ready&&!goal.claimed).length;
@@ -222,15 +231,33 @@
       <div class="desk-layout">
         ${room.shelf(current,icon)}
         <div class="rail">
-          <section class="side-panel story-tile transit-story"><div class="letter-scene" aria-hidden="true"><img src="./assets/cards/letterlocking.webp" alt=""></div>
+          <section class="side-panel story-tile transit-story"><div class="letter-scene" aria-hidden="true"><img src="./assets/cards/curiositycabinet.webp" alt=""></div>
             <div class="story-inner"><div class="kicker-line"><span class="overline">Story campaign</span><span class="series-num">${campaign.completed} / 36</span></div>
             <h2>Night Inventory</h2><p>${campaign.completed===36?'Campaign complete.':'Three acts of museum mysteries.'}</p><a class="text-link" href="${campaign.href}">${icon('story',16)} ${campaign.label}</a></div>
           </section>
-          <section class="side-panel fieldwork-card"><div><span class="overline">Fieldwork</span><h2>Field challenges</h2><p>Daily, weekly and monthly goals · ${boardStatus}</p></div><button type="button" class="btn btn-line" data-daily>View challenges</button></section>
+          <section class="side-panel fieldwork-card"><div><span class="overline">Fieldwork</span><h2>Field challenges</h2><p>Daily, weekly and monthly goals · ${boardStatus}</p></div><button type="button" class="btn btn-line" data-daily>All challenges</button><div class="field-postings"></div></section>
           <section class="side-panel sets-panel"><div class="sets-head"><h2>Your sets</h2><a href="#binder">View binder</a></div>${progress ? '<div class="set-tiles">'+progress+'</div>' : '<p class="sets-empty">All tracked sets complete. Pin another set in the binder.</p>'}${archived}</section>
         </div>
       </div>
       <div class="home-foot"><button type="button" data-sell-cards>Sell cards</button><span aria-hidden="true">·</span>${icon('info',15)} <span>Your mounted wrapper determines the pack refill time.</span><button type="button" id="odds">How pulls work</button><span aria-hidden="true">·</span><button type="button" id="backup">Save &amp; backup</button></div>`;
+    const postings=main.querySelector('.field-postings');
+    const rank=row=>row.claimed?2:row.ready?0:1;
+    const featured=board.slice().sort((a,b)=>rank(a)-rank(b));
+    const selected=featured.filter(row=>row.ready&&!row.claimed).slice(0,3);
+    for(const cadence of window.OddExchange.cadences){
+      if(selected.length>=3)break;
+      const row=featured.find(r=>r.cadence===cadence&&!selected.includes(r));if(row)selected.push(row);
+    }
+    for(const {goal,period,cadence,claimed,ready} of selected){
+      const reward=engine.challengePack(goal),value=Math.min(goal.n,window.OddExchange.progress(period,goal));
+      const row=document.createElement('article'),label=document.createElement('small'),title=document.createElement('strong'),progress=document.createElement('progress'),button=document.createElement('button');
+      label.textContent=cadence+' · '+window.OddExchange.cash(goal.cash)+(reward?' + '+reward.title+' booster':'');
+      title.textContent=goal.title;progress.max=goal.n;progress.value=value;progress.setAttribute('aria-label',goal.title);
+      button.type='button';button.textContent=claimed?'Claimed':ready?'Claim reward':value+' / '+goal.n;button.disabled=claimed||!ready||!!(reward&&engine.stock().full);
+      if(ready&&!claimed&&reward&&engine.stock().full)button.textContent='Pack pocket full';
+      button.onclick=async()=>{button.disabled=true;try{const ok=await engine.claimChallenge(goal.key,period.day,cadence);toast(ok?'Reward collected':'Reward could not be collected.');}catch{toast('Could not save reward.');}if(main.contains(row))home();updateLedger();};
+      row.append(label,title,progress,button);postings.append(row);
+    }
     const shelf=main.querySelector('[data-owned-shelf]');
     const selectedTile=shelf.querySelector('[aria-pressed="true"]');
     if(selectedTile && shelf.scrollWidth>shelf.clientWidth){
@@ -282,6 +309,7 @@
   });
   let lastStoryRoute;
   function render() {
+    updateLedger();
     const route=location.hash.slice(1).split('/')[0];
     const page=pages.some(p=>p[0]===route)?route:'packs';
     document.querySelectorAll('[data-page]').forEach(a=>{
