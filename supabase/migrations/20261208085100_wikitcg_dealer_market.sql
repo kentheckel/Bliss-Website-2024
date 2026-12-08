@@ -29,7 +29,7 @@ create table wikitcg_live.market_clock(slot bigint primary key);
 create table wikitcg_live.market_sales(id bigint generated always as identity primary key, serial text not null, subject text not null, finish text not null, grade int not null, price int not null, sold_at timestamptz, game_trade boolean not null,buyer text,seller text);
 create index market_sales_subject on wikitcg_live.market_sales(subject,id desc);
 alter table wikitcg_live.prints add column expires_at timestamptz;
-create table wikitcg_live.profiles(owner_hash text primary key,name text,avatar text,stats jsonb default '{}');
+create table wikitcg_live.profiles(owner_hash text primary key,name text,avatar text,deck_pins jsonb default '[]',stats jsonb default '{}');
 revoke all on wikitcg_live.profiles from public,anon,authenticated;
 create table wikitcg_live.showcase(owner_hash text not null, serial text primary key,subject text not null,finish text not null,grade int not null);
 revoke all on wikitcg_live.showcase,wikitcg_live.market_catalog,wikitcg_live.market_sales,wikitcg_live.market_clock from public,anon,authenticated;
@@ -92,7 +92,7 @@ begin
  return jsonb_build_object('listings',coalesce((select jsonb_agg(to_jsonb(l) order by l.ask,l.serial) from
    (select md5('profile/'||owner_hash) as seller,serial,subject,finish,grade,ask,listed_at,expires_at,case when owner_hash like 'dealer:%' then substr(owner_hash,8) end as dealer,owner_hash=actor as mine from prints where ask is not null and (expires_at is null or expires_at>now()) order by ask,serial limit 2000) l),'[]'::jsonb),
    'floors',coalesce((select jsonb_object_agg(k,price) from(select subject||'/'||finish k,min(ask) price from prints where ask is not null and (expires_at is null or expires_at>now()) and owner_hash is distinct from actor group by subject,finish) f),'{}'::jsonb),
-   'profiles',coalesce((select jsonb_object_agg(md5('profile/'||owner_hash),jsonb_build_object('name',name,'avatar',avatar,'stats',stats)) from profiles),'{}'::jsonb),'profile',md5('profile/'||actor),'showcase',coalesce((select jsonb_agg(to_jsonb(c)) from (select md5('profile/'||owner_hash) as seller,serial,subject,finish,grade from showcase) c),'[]'::jsonb),
+   'profiles',coalesce((select jsonb_object_agg(md5('profile/'||owner_hash),jsonb_build_object('name',name,'avatar',avatar,'deckPins',deck_pins,'stats',stats)) from profiles),'{}'::jsonb),'profile',md5('profile/'||actor),'showcase',coalesce((select jsonb_agg(to_jsonb(c)) from (select md5('profile/'||owner_hash) as seller,serial,subject,finish,grade from showcase) c),'[]'::jsonb),
    'sales',coalesce((select jsonb_agg(to_jsonb(s) order by s.id desc) from market_sales s),'[]'::jsonb),
    'proceeds',coalesce((select cents from credits where owner_hash=actor),0)); end if;
  if actor is null or token is null then raise exception 'Sign in to trade.'; end if;
@@ -101,7 +101,7 @@ begin
  if found then return answer; end if;
  begin
  if operation='profile' then
- insert into profiles(owner_hash,name,avatar) values(actor,command->>'name',command->>'avatar') on conflict(owner_hash) do update set name=excluded.name,avatar=excluded.avatar;
+ insert into profiles(owner_hash,name,avatar,deck_pins) values(actor,command->>'name',command->>'avatar',coalesce(command->'deckPins','[]'::jsonb)) on conflict(owner_hash) do update set name=excluded.name,avatar=excluded.avatar,deck_pins=excluded.deck_pins;
  answer=jsonb_build_object('cash',0);
  elsif operation='showcase' then
  sale=command->'copies'->0;
