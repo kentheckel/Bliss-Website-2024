@@ -229,8 +229,10 @@ const wikiSectionPrints = {
     "text": "Michael Faraday was born on 22 September 1791 in Newington Butts, Surrey, which is now part of the London Borough of Southwark. His family was not well off. His father, James, was a member of the Glasite sect of Christianity. James Faraday moved his wife, Margaret (née Hastwell), and two children to London during the winter of 1790 from Outhgill in Westmorland, where he had been an apprentice to the village blacksmith. Michael was born in the autumn of the following year, the third of four children. The young Michael Faraday, having only the most basic school education, had to educate himself."
   }
 };
-window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
+window.WikiPrintTreatment = function printTreatment(subject, finish, grade, serial) {
   if (!Number.isInteger(grade) || !['Standard', 'Holographic', 'Full Art'].includes(finish)) return '';
+  const stamped = finish === 'Full Art' && window.WikiSpecialPrints.edition(serial);
+  if (stamped) return stamped.name;
   let hash = 2166136261;
   for (const char of `${subject}/${finish}/${grade}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
   hash ^= hash >>> 16;
@@ -254,7 +256,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
   'use strict';
 
   const illustratorIds = new Set(['luna', 'aurora', 'nautilus', 'orrery']);
-  const legacyArchiveIds = new Set(['chladni', 'camera', 'voyager']);
+  const legacyArchiveIds = new Set(['cube', 'chladni', 'camera', 'voyager']);
   const fullArtIds = [...window.WikiEditions.authoredFull, ...window.WikiEditions.full];
   for(const id of window.WikiEditions.illustrators)illustratorIds.add(id);
   const finishNames = { Standard: 'Standard', Holographic: 'Holographic', Illustrator: 'Illustrator Edition', Archive: 'Archive Edition', 'Full Art': 'Full Art' };
@@ -452,7 +454,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       seal.append(glyph('archive'));
       art.append(seal);
     }
-    const treatment = window.WikiPrintTreatment(id,finish,opts.condition);
+    const treatment = window.WikiPrintTreatment(id,finish,opts.condition,opts.serial);
     const excerpt=wikiSectionPrints[id]?.edition===treatment ? wikiSectionPrints[id] : null;
     const body = el('div', 'ob-card-body');
     const rarity = el('div', 'ob-card-rarity', card.rarity);
@@ -490,6 +492,38 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     if(excerpt){
       body.querySelector('.ob-card-desc').textContent=excerpt.text;
       source.href=card.url.split('#')[0]+'#'+encodeURIComponent(excerpt.anchor);
+    }
+    const special = fullArt && window.WikiSpecialPrints.edition(opts.serial);
+    if (special) {
+      face.dataset.press = special.key;
+      if (id === 'cube' && special.key !== 'article') {
+        const drawing=el('div','press-cube');
+        drawing.innerHTML=window.WikiCubeDrawing(special.key);
+        art.append(drawing);
+      }
+      if (special.key === 'article') {
+        const section=wikiSectionPrints[id];
+        const article=el('div','press-article');
+        article.append(el('div','press-running-head','Wikipedia'),el('h3','',card.title));
+        const figure=el('figure','');
+        const thumbnail=el('img','');thumbnail.src=card.image;thumbnail.alt='';
+        figure.append(thumbnail,el('figcaption','',card.title));
+        article.append(figure,el('p','',card.desc));
+        if (section) {
+          const link=el('a','',section.heading);
+          link.href=card.url.split('#')[0]+'#'+encodeURIComponent(section.anchor);
+          link.target='_blank';link.rel='noopener';
+          for(const event of ['pointerdown','pointerup','click'])link.addEventListener(event,e=>e.stopPropagation());
+          article.append(link,el('p','',section.text));
+          source.href=link.href;
+        }
+        print.append(article);
+      }
+      const featureLabels={'Concert Poster':'Live in color','Register Receipt':'Puzzle / item 001','Double Exposure':'Twin exposure','Historical Record':'Hungary · 1974'};
+      if (Object.hasOwn(featureLabels,special.name)) {
+        face.dataset.featurePrint=special.name;
+        print.append(el('span','feature-imprint',featureLabels[special.name]));
+      }
     }
     if(treatment==='Newspaper')print.append(el('div','news-mast','The Atlas Chronicle'));
     if (treatment) {
@@ -566,7 +600,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       const stack = el('div', 'ob-pocket-stack');
       const grades = holdings(api, card.id).prints?.[finish] || [];
       const grade = grades.reduce((low, n) => low == null || n < low ? n : low, null);
-      const face = cardFace(card.id, finish, { interactive: false, compact: true, condition:grade });
+      const face = cardFace(card.id, finish, { interactive: false, compact: true, condition:grade, serial:holdings(api,card.id).serials?.[finish]?.[grades.indexOf(grade)] });
       stack.append(button, face);
       if(window.WikiFavorites.any(holdings(api,card.id)))stack.append(el('span','pocket-star','★'));
       if (copies > 1) stack.append(el('span', 'ob-copies', '×' + copies));
@@ -628,7 +662,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     const gradeLabel=c=>Number.isInteger(c.grade)?(c.grade/1e6).toFixed(6):'Ungraded';
     function editionLabel(c){
       const finish=c.card.campaignFinish||c.kind;
-      const style=(finish==='Full Art'&&c.card.featurePrint)||window.WikiPrintTreatment(c.card.id,finish,c.grade);
+      const style=(finish==='Full Art'&&c.card.featurePrint)||window.WikiPrintTreatment(c.card.id,finish,c.grade,c.serial);
       return [finishNames[finish]||finish,style].filter(Boolean).join(' · ');
     }
     function tile(group){
@@ -655,7 +689,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
           const n=prints.length,pos=n===1?0:i/(n-1)-.5;
           const leaf=el('span','gallery-leaf');
           leaf.style.setProperty('--spread',String(pos));leaf.style.setProperty('--lift',String(Math.abs(pos)));
-          const face=cardFace(c.card.id,c.kind,{interactive:false,compact:true,condition:c.grade});
+          const face=cardFace(c.card.id,c.kind,{interactive:false,compact:true,condition:c.grade,serial:c.serial});
           face.inert=true;face.setAttribute('aria-hidden','true');leaf.append(face);fan.append(leaf);
         });
         fan.setAttribute('aria-label','View '+card.title+', '+label+', '+gradeLabel(copy));
@@ -674,7 +708,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       offset+=18;more.hidden=offset>=groups.length;
     }
     function update(){
-      matches=copies.filter(c=>finish.value==='section' ? !!wikiSectionPrints[c.card.id] && window.WikiPrintTreatment(c.card.id,c.kind,c.grade)===wikiSectionPrints[c.card.id].edition : !finish.value||c.kind===finish.value||c.card.campaignFinish===finish.value);
+      matches=copies.filter(c=>finish.value==='section' ? !!wikiSectionPrints[c.card.id] && window.WikiPrintTreatment(c.card.id,c.kind,c.grade,c.serial)===wikiSectionPrints[c.card.id].edition : !finish.value||c.kind===finish.value||c.card.campaignFinish===finish.value);
       matches.sort((a,b)=>{
         const title=a.card.title.localeCompare(b.card.title);
         if(sort.value==='title'&&title)return title;
@@ -1038,16 +1072,18 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       const values=copies.prints?.[finish]||[];
       const which=copies.serials?.[finish]?.indexOf(options.serial)??-1;
       const grade=fromPack&&finish===requestedFinish?api.state.pending.cards[pullIndex].condition:which>=0?values[which]:values.reduce((best,n)=>Math.min(n,best),Infinity);
+      const serial=fromPack&&finish===requestedFinish?api.state.pending.cards[pullIndex].serial:copies.serials?.[finish]?.[which>=0?which:values.indexOf(grade)];
       const section=wikiSectionPrints[id];
       sectionReading.replaceChildren();sectionReading.hidden=true;
-      if(section && window.WikiPrintTreatment(id,finish,grade)===section.edition){
+      if(section && [section.edition,'Article View'].includes(window.WikiPrintTreatment(id,finish,grade,serial))){
         const link=el('a','','Wikipedia contributors · '+section.heading);
         link.href=card.url.split('#')[0]+'#'+encodeURIComponent(section.anchor);link.target='_blank';link.rel='noopener';
         const license=el('a','','CC BY-SA 4.0');license.href='https://creativecommons.org/licenses/by-sa/4.0/';
         sectionReading.append(el('h3','',section.edition),el('p','',section.text),link,' · ',license);sectionReading.hidden=false;
       }
-      faceFrame.replaceChildren(cardFace(id,finish,{condition:grade}));
+      faceFrame.replaceChildren(cardFace(id,finish,{condition:grade,serial}));
       if(card.source==='catalog')credit.textContent=(finish==='Illustrator'||(finish==='Full Art'&&illustratorIds.has(id)))?'Original AI illustration · Studio series':'Atlas index print';
+      else if (id === 'cube' && finish === 'Illustrator') credit.textContent='Original isometric illustration';
       else credit.textContent = finish === 'Full Art' ? (window.WikiEditions.authoredFull.includes(id) ? 'Full Art · Original AI-illustrated collector’s print' : 'Full Art · Original article illustration') : finish === 'Illustrator' ? 'AI-illustrated alternate art' : 'Original illustration';
     };
     display();

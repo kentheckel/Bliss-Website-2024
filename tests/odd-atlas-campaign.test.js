@@ -203,3 +203,56 @@ test('a new collecting deck can be saved empty, restored, and removed',()=>{
   assert.equal(e.setPinned(deck.rewardKey,false),true);
   assert.deepEqual([...e.parseSave(JSON.stringify(e.state)).pinnedSets],[]);
 });
+
+test('the Cube can mint every registered printing and keeps a seasonal print after December', () => {
+  const game=open(), engine=game.OddEngine, prints=game.WikiSpecialPrints;
+  const cube=game.ODD_CARDS.find(card=>card.id==='cube');
+  const loom=game.ODD_CARDS.find(card=>card.id==='jacquard');
+  const december=new Date(2026,11,8), january=new Date(2027,0,1);
+  const options=prints.pool(cube,december);
+  assert.ok(options.length>=40);
+  assert.ok(game.WikiEditions.names.every(name=>options.some(print=>print.name===name)));
+  assert.ok(prints.pool(loom,december).some(print=>print.name==='Punch Card'));
+  assert.ok(!prints.pool(loom,december).some(print=>print.name==='Ice'));
+  assert.ok(!prints.pool(cube,january).some(print=>print.name==='Christmas Lights'));
+  const serial='0123456789abcdef0123';
+  for(const [i,option] of options.entries()) {
+    vm.runInContext('Math.random=(()=>{let first=true;return ()=>{if(first){first=false;return 0}return '+((i+.5)/options.length)+'}})()',game);
+    const stamped=prints.stamp(serial,cube,'Full Art',december);
+    assert.match(stamped,/^[a-z0-9]{12,36}$/);
+    assert.equal(prints.edition(stamped).name,option.name);
+  }
+  assert.equal(prints.edition(serial),undefined);
+  assert.equal(prints.stamp(serial,cube,'Standard',december),serial);
+  const snapshot=JSON.parse(JSON.stringify(engine.state));
+  snapshot.collection.cube={Standard:0,Holographic:0,Illustrator:0,Archive:1,'Full Art':1,prints:{Archive:[42],'Full Art':[42]},serials:{Archive:[serial],'Full Art':[serial+'zlights']},purchased:{Archive:1,'Full Art':1}};
+  const restored=engine.parseSave(JSON.stringify(snapshot));
+  assert.equal(prints.edition(restored.collection.cube.serials['Full Art'][0]).name,'Christmas Lights');
+});
+
+test('a Desk Treasures booster files the exact Cube printing that was revealed', () => {
+  const game=open(), engine=game.OddEngine;
+  vm.runInContext('Math.random=(()=>{let n=72;return ()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)})()',game);
+  const starter=JSON.parse(JSON.stringify(engine.state));
+  starter.pocket.unlocked.push('desktreasures');
+  starter.pocket.stock={desktreasures:1};
+  starter.packsOpened=1;
+  assert.ok(engine.pullChance('desktreasures','cube')>0);
+  for(let i=0;i<2500;i++) {
+    assert.ok(engine.applySnapshot(JSON.stringify(starter)));
+    const pack=engine.deal('desktreasures');
+    const cube=pack.cards.find(pull=>pull.id==='cube' && game.WikiSpecialPrints.edition(pull.serial));
+    if(!cube)continue;
+    const name=game.WikiSpecialPrints.edition(cube.serial).name;
+    assert.ok(engine.applySnapshot(JSON.stringify(engine.state)));
+    engine.tear(pack.ticket);engine.extract(pack.ticket);engine.flip(pack.ticket);
+    for(let j=1;j<pack.cards.length;j++)engine.next(pack.ticket);
+    assert.ok(engine.file(pack.ticket));
+    const after=engine.parseSave(JSON.stringify(engine.state));
+    const saved=after.collection.cube.serials['Full Art'][0];
+    assert.equal(saved,cube.serial);
+    assert.equal(game.WikiSpecialPrints.edition(saved).name,name);
+    return;
+  }
+  assert.fail('The seeded pack sequence never drew a stamped Cube');
+});
