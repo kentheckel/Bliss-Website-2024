@@ -1,4 +1,197 @@
 const wikiSectionPrints = {
+  "luna": {
+    "edition": "Life cycle",
+    "anchor": "Life_cycle",
+    "heading": "Life cycle",
+    "text": "Based on the climate in which they live, Luna moths produce different numbers of generations per year. In Canada and northern regions of the United States, they are univoltine, meaning one generation per year. Life stages are approximately 10 days as eggs, 6–7 weeks as larvae, 2–3 weeks as pupae, finishing with one week as winged adults appearing in late May or early June. In the mid-Atlantic states, the species is bivoltine, characterized by two generations per year. In contrast, farther south, they are trivoltine, producing three generations within the same time frame. In the central states, the first generation appears in April, the second in July. Even farther south, the first generation appears as early as March, with the second and third spaced eight to ten weeks later."
+  },
+  "chladni": {
+    "edition": "Chladni figures",
+    "anchor": "Chladni_figures",
+    "heading": "Chladni figures",
+    "text": "One of Chladni's best-known achievements was inventing a technique to show the various modes of vibration on a rigid surface, known as Chladni figures or Chladni patterns due to the various shapes or patterns created by various modes. When resonating, a plate or membrane is divided into regions that vibrate in opposite directions, bounded by lines where no vibration occurs (nodal lines). Chladni repeated the pioneering experiments of Robert Hooke who, on 8 July, 1680, had observed the nodal patterns associated with the vibrations of glass plates. Hooke ran a violin bow along the edge of a plate covered with flour and saw the nodal patterns emerge. Hooke had already observed this 9 years earlier in 1671, and in turn was inspired by a suggestion he read in Bacon's Sylva Sylvarum, where Bacon describes rubbing the rim of a glass filled with water and observing the water \"frisk and sprinkle\". Hooke presented this in 1680 to the Royal Society, and there was no follow-up."
+  },
+  "firefly": {
+    "edition": "Biology",
+    "anchor": "Biology",
+    "heading": "Biology",
+    "text": "Fireflies are beetles and in many aspects resemble other beetles at all stages of their life cycle, undergoing complete metamorphosis. A few days after mating, a female lays her fertilized eggs on or just below the surface of the ground. The eggs hatch three to four weeks later. In certain firefly species with aquatic larvae, such as Aquatica leii, the female oviposits on emergent portions of aquatic plants, and the larvae descend into the water after hatching."
+  },
+  "aurora": {
+    "edition": "Extraterrestrial auroras",
+    "anchor": "Extraterrestrial_auroras",
+    "heading": "Extraterrestrial auroras",
+    "text": "Aurora have been observed on all planets with magnetic fields; the physical mechanism is the same but the consequences can be quite different."
+  },
+  "pulsar": {
+    "edition": "Discovery",
+    "anchor": "Discovery",
+    "heading": "Discovery",
+    "text": "Signals from the first discovered pulsar were initially observed by Jocelyn Bell while analyzing data recorded on August 6, 1967, from a newly commissioned radio telescope that she helped build. Initially dismissed as radio interference by her supervisor and developer of the telescope, Antony Hewish, the fact that the signals always appeared at the same declination and right ascension soon ruled out a terrestrial source. On November 28, 1967, Bell and Hewish, using a fast strip chart recorder, resolved the signals as a series of pulses, evenly spaced every 1.337 seconds. No astronomical object of this nature had ever been observed before. On December 21, Bell discovered a second pulsar, quashing speculation that these might be signals beamed at Earth from an extraterrestrial intelligence."
+  },
+  "ammonite": {
+    "edition": "Septa and suture patterns",
+    "anchor": "Septa_and_suture_patterns",
+    "heading": "Septa and suture patterns",
+    "text": "Ammonites (subclass Ammonoidea) can be distinguished by their septa, the dividing walls that separate the chambers in the phragmocone, by the nature of their sutures where the septa join the outer shell wall, and in general by their siphuncles."
+  },
+  "lighthouse": {
+    "edition": "Projection",
+    "anchor": "Projection",
+    "heading": "Projection",
+    "text": "The use of Fresnel lenses for image projection reduces image quality, so they tend to occur only where quality is not critical or where the bulk of a solid lens would be prohibitive. Cheap Fresnel lenses can be stamped or molded of transparent plastic and are used in overhead projectors and projection televisions."
+  },
+  "nautilus": {
+    "edition": "Shell",
+    "anchor": "Shell",
+    "heading": "Shell",
+    "text": "Nautili are the sole living cephalopods whose bony body structure is externalized as a planispiral shell. The animal can withdraw completely into its shell and close the opening with a leathery hood formed from two specially folded tentacles. The shell is coiled, aragonitic, nacreous and pressure-resistant, thought to resist implosion up to a depth of about 800 m (2,600 ft). The nautilus shell is composed of two layers: a matte white outer layer with dark orange stripes, and a striking white iridescent inner layer. The innermost portion of the shell is a pearlescent blue-gray. The osmeña pearl, contrary to its name, is not a pearl, but a jewellery product derived from this part of the shell."
+  },
+  "axolotl": {
+    "edition": "Wild population",
+    "anchor": "Wild_population",
+    "heading": "Wild population",
+    "text": "Axolotls are within the same genus as the tiger salamander (Ambystoma tigrinum), being part of its species complex along with all other Mexican species of Ambystoma. Within the family Ambystomatidae, the closest relative of the axolotl is the Eastern tiger salamander. The axolotl's habitat is like that of most neotenic Ambystoma species: a high-altitude body of water surrounded by a risky terrestrial environment, or other conditions unsuitable for the terrestrial form, with these conditions thought to favor the development of neoteny. However, a population of terrestrial Mexican tiger salamanders occupies and breeds in the axolotl's habitat (the two species being sympatric)."
+  },
+  "coelacanth": {
+    "edition": "Discovery",
+    "anchor": "Discovery",
+    "heading": "Discovery",
+    "text": "The earliest fossils of coelacanths were discovered in the 19th century. Coelacanths were believed to have become extinct at the end of the Cretaceous period. More closely related to tetrapods than to the ray-finned fish, coelacanths were considered a transitional form between fish and tetrapods."
+  },
+  "astrolabe": {
+    "edition": "Construction",
+    "anchor": "Construction",
+    "heading": "Construction",
+    "text": "An astrolabe consists of a disk with a wide, raised rim, called the mater (mother), which is deep enough to hold one or more flat plates called tympans, or climates. A tympan is made for a specific latitude and is engraved with a stereographic projection of circles denoting azimuth and altitude and representing the portion of the celestial sphere above the local horizon. The rim of the mater is typically graduated into hours of time, degrees of arc, or both."
+  },
+  "cyanotype": {
+    "edition": "History",
+    "anchor": "History",
+    "heading": "History",
+    "text": "The cyanotype process was discovered and named by Sir John Herschel. Herschel's investigation of the effects of light on iron compounds was published in 1842. In this investigation Herschel expected that photochemical reactions would reveal the infrared extreme of the electromagnetic spectrum, which had been detected by his father William Herschel, and the ultraviolet or \"actinic\" rays, that had been discovered in 1801 by Johann Ritter, in a form visible to the human eye. Johann Wolfgang Döbereiner had published earlier in 1831 in German on the light-sensitivity of ferric oxalate, of which Herschel became aware during his visit to Hamburg, but Döbereiner‘s reaction created too lightly toned images and would require a second reaction to make a permanent print."
+  },
+  "opal": {
+    "edition": "Fossil opal",
+    "anchor": "Fossil_opal",
+    "heading": "Fossil opal",
+    "text": "Wood opal, also known as xylopal, is a form of opal, as well as a type of petrified wood which has developed an opalescent sheen or, more rarely, where the wood has been completely replaced by opal. Other names for this opalized sheen-like wood are opalized wood and opalized petrified wood. It is often used as a gemstone."
+  },
+  "camera": {
+    "edition": "Physical explanation",
+    "anchor": "Physical_explanation",
+    "heading": "Physical explanation",
+    "text": "Rays of light travel in straight lines and change when they are reflected and partly absorbed by an object, retaining information about the color and brightness of the surface of that object. Lighted objects reflect rays of light in all directions. A small enough opening in a barrier admits only the rays that travel directly from different points in the scene on the other side, and these rays form an image of that scene where they reach a surface opposite from the opening."
+  },
+  "amber": {
+    "edition": "History",
+    "anchor": "History",
+    "heading": "History",
+    "text": "Theophrastus discussed amber in the 4th century BCE, as did Pytheas (c. 330 BCE), whose work \"On the Ocean\" is lost, but was referenced by Pliny, according to whose Natural History:"
+  },
+  "slinky": {
+    "edition": "Creation",
+    "anchor": "Creation",
+    "heading": "Creation",
+    "text": "In 1943, Richard T. James, a naval mechanical engineer, observed a spring \"stepping\" downward after being knocked off a shelf, then coming to rest in a vertical position. James's wife Betty later recalled, \"He came home and said, 'I think if I got the right property of steel and the right tension, I could make it walk.'\" James experimented with different types of steel wire over the next year, and finally found a spring that would \"walk\". Betty was skeptical, but changed her mind when the toy was fine-tuned and neighborhood children expressed an excited interest in it."
+  },
+  "bubblewrap": {
+    "edition": "Design",
+    "anchor": "Design",
+    "heading": "Design",
+    "text": "The bubbles that provide the cushioning for fragile or sensitive objects are generally available in different sizes, depending on the size of the object being packed, as well as the level of cushioning protection needed. Multiple layers may be needed to provide shock and vibration isolation, while a single layer may simply be used as a surface protective layer. Bubble wrap is also used to form some types of mailing envelopes."
+  },
+  "fortunecookie": {
+    "edition": "History",
+    "anchor": "History",
+    "heading": "History",
+    "text": "As far back as the 19th century, a cookie very similar in appearance to the modern fortune cookie was made in Kyoto, Japan, and there is a Japanese temple tradition of random fortunes, called omikuji. The Japanese version of the cookie differs in several ways: they are a little bit larger; are made of darker dough; and their batter contains sesame and miso. They contain a fortune; however, the small slip of paper was wedged into the bend of the cookie rather than placed inside the hollow portion. This kind of cookie is called tsujiura senbei (辻占煎餅) and is still sold in some regions of Japan, especially in Kanazawa, Ishikawa. It is also sold in the neighborhood of Fushimi Inari-taisha shrine in Kyoto."
+  },
+  "labyrinth": {
+    "edition": "Labyrinth as pattern",
+    "anchor": "Labyrinth_as_pattern",
+    "heading": "Labyrinth as pattern",
+    "text": "The 7-course \"Classical\" or \"Cretan\" pattern known from Cretan coins (ca 400–200 BC) appears in several examples from antiquity, some perhaps as early as the late Stone Age or early Bronze Age. Roman floor mosaics typically unite four copies of the classical labyrinth (or a similar pattern) interlinked around the center, squared off as the medium requires, but still recognisable. An image of the Minotaur or an allusion to the legend of the Minotaur appears at the center of many of these mosaic labyrinths."
+  },
+  "cube": {
+    "edition": "Optimal solutions",
+    "anchor": "Optimal_solutions",
+    "heading": "Optimal solutions",
+    "text": "Although there are a significant number of possible permutations for Rubik's Cube, a number of solutions have been developed which allow solving the cube in well under 100 moves."
+  },
+  "paperclip": {
+    "edition": "National symbol",
+    "anchor": "National_symbol",
+    "heading": "National symbol",
+    "text": "The originator of the Norwegian paper clip myth was an engineer of the Norwegian national patent agency who visited Germany in the 1920s to register Norwegian patents in that country. He came across Vaaler's patent but failed to detect that it was not the same as the then-common Gem-type clip. In the report of the first fifty years of the patent agency, he wrote an article in which he proclaimed Vaaler to be the inventor of the common paper clip. This piece of information found its way into some Norwegian encyclopedias after World War II."
+  },
+  "wombat": {
+    "edition": "Ecology and behaviour",
+    "anchor": "Ecology_and_behaviour",
+    "heading": "Ecology and behaviour",
+    "text": "Wombats have an extraordinarily slow metabolism, taking around 8 to 14 days to complete digestion, which aids their survival in arid conditions. They generally move slowly. Wombats defend home territories centred on their burrows, and they react aggressively to intruders. The common wombat occupies a range of up to 23 ha (57 acres), while the hairy-nosed species have much smaller ranges, of no more than 4 ha (10 acres)."
+  },
+  "hotair": {
+    "edition": "Envelope",
+    "anchor": "Envelope",
+    "heading": "Envelope",
+    "text": "Modern hot air balloons are usually made of materials such as ripstop nylon or dacron (a polyester)."
+  },
+  "discoball": {
+    "edition": "Popular culture",
+    "anchor": "Popular_culture",
+    "heading": "Popular culture",
+    "text": "Early appearances of the disco ball in popular culture include the films Berlin: Die Sinfonie der Großstadt (1927), Casablanca (1942), Love Me or Leave Me (1955), and Some Like It Hot (1959). Mirrorballs later became iconic during the disco era in films such as Saturday Night Fever. The disco ball has been utilised in contemporary films such as in a rave scene in Groove (2000), and a disco skull was used in Scooby-Doo (2002)."
+  },
+  "theremin": {
+    "edition": "Operating principles",
+    "anchor": "Operating_principles",
+    "heading": "Operating principles",
+    "text": "The theremin is distinguished among musical instruments in that it is played without physical contact. The thereminist stands in front of the instrument and moves their hands in the proximity of two metal antennas. While commonly called antennas, they are not used as radio antennas for receiving or broadcasting radio waves, but rather act as plates of capacitors. The distance from one antenna determines frequency (pitch), and the distance from the other controls amplitude (volume). Higher notes are played by moving the hand closer to the pitch antenna. Louder notes are played by moving the hand away from the volume antenna."
+  },
+  "curling": {
+    "edition": "Curling stone",
+    "anchor": "Curling_stone",
+    "heading": "Curling stone",
+    "text": "The curling stone (also sometimes called a rock in North America) is made of granite and is specified by the World Curling Federation, which requires a weight between 17.24 and 19.96 kilograms (38 and 44 lb), a maximum circumference of 914 millimetres (36 in), and a minimum height of 114 millimetres (4+1⁄2 in). The only part of the stone in contact with the ice is the running surface, a narrow, flat annulus, 6.4 to 12.7 millimetres (1⁄4 to 1⁄2 in) wide and about 130 millimetres (5 in) in diameter; the sides of the stone bulge convex down to the ring, with the inside of the ring hollowed concave to clear the ice. This concave bottom was first proposed by J. S. Russell of Toronto, Ontario, Canada sometime after 1870, and was subsequently adopted by Scottish stone manufacturer Andrew Kay."
+  },
+  "moai": {
+    "edition": "Pukao topknots and headdresses",
+    "anchor": "Pukao_topknots_and_headdresses",
+    "heading": "Pukao topknots and headdresses",
+    "text": "The more recent moai had pukao on their heads, which represent the topknot of the chieftains. According to local tradition, the mana was preserved in the hair. The pukao were carved out of red scoria, a very light rock from a quarry at Puna Pau. Red itself is considered a sacred color in Polynesia. The added pukao suggest a further status to the moai."
+  },
+  "origami": {
+    "edition": "Wet-folding",
+    "anchor": "Wet-folding",
+    "heading": "Wet-folding",
+    "text": "Wet-folding is an origami technique for producing models with gentle curves rather than geometric straight folds and flat surfaces. The paper is dampened so it can be moulded easily, and the final model keeps its shape when it dries. It can be used, for instance, to produce very natural looking animal models. Size, an adhesive that is crisp and hard when dry, but dissolves in water when wet and becoming soft and flexible, is often applied to the paper either at the pulp stage while the paper is being formed, or on the surface of a ready sheet of paper. The latter method is called external sizing and most commonly uses Methylcellulose, or MC, paste, or various plant starches."
+  },
+  "dodo": {
+    "edition": "17th-century specimens",
+    "anchor": "17th-century_specimens",
+    "heading": "17th-century specimens",
+    "text": "The only extant remains of dodo specimens taken to Europe in the 17th century are a dried head and foot in the Oxford University Museum of Natural History, a foot once housed in the British Museum but now lost, a skull in the University of Copenhagen Zoological Museum, and an upper jaw in the National Museum, Prague. The last two were rediscovered and identified as dodo remains in the mid-19th century. Several stuffed dodos were also mentioned in old museum inventories, but none are known to have survived. Apart from these remains, a dried foot which belonged to Dutch professor Pieter Pauw was mentioned by Carolus Clusius in 1605. Its provenance is unknown, and it is now lost, but it may have been collected during the Van Neck voyage. Purported stuffed dodos seen in museums around the world today have in fact been made from feathers of other birds; many by British taxidermist Rowland Ward's company."
+  },
+  "noctilucentcloud": {
+    "edition": "Formation",
+    "anchor": "Formation",
+    "heading": "Formation",
+    "text": "Noctilucent clouds are composed of tiny crystals of water ice up to 100 nm in diameter and exist at a height of about 76 to 85 km (249,000 to 279,000 ft), higher than any other clouds in Earth's atmosphere. Clouds in the Earth's lower atmosphere form when water collects on particles, but mesospheric clouds may form directly from water vapour in addition to forming on dust particles."
+  },
+  "aerialtramway": {
+    "edition": "Terminology",
+    "anchor": "Terminology",
+    "heading": "Terminology",
+    "text": "Cable car is the usual term in British English, where tramway generally refers to a railed street tramway. In American English, cable car may additionally refer to a cable-pulled street tramway with detachable vehicles (e.g., San Francisco's cable cars). Consequently careful phrasing is necessary to prevent confusion."
+  },
+  "harmonograph": {
+    "edition": "Computer-generated harmonograph figure",
+    "anchor": "Computer-generated_harmonograph_figure",
+    "heading": "Computer-generated harmonograph figure",
+    "text": "A harmonograph creates its figures using the movements of damped pendulums. The movement of a damped pendulum is described by the equation"
+  }
+,
   "q171344": {
     "edition": "Early Life",
     "anchor": "Early_life",
@@ -52,7 +245,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
   if (roll < 13) return 'Sepia';
   if (roll < 16) return 'Cyanotype';
   if (roll === 16) return 'Color Negative';
-  if (roll >= 31 && roll < 51 && wikiSectionPrints[subject]) return wikiSectionPrints[subject].edition;
+  if (roll >= 31 && roll < 81 && wikiSectionPrints[subject]) return wikiSectionPrints[subject].edition;
   const styles=window.WikiEditions.styles[subject];
   if(styles?.length && roll>=17 && roll<31)return window.WikiEditions.names[styles[(hash>>>8)%styles.length]];
   return '';
@@ -416,7 +609,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       if(sortMenu){sortMenu.append(caption,choices);wrap.append(sortMenu);}else wrap.append(choices);
       controls.append(wrap);return state;
     }
-    const finish=picker('Edition',[['','All editions'],...Object.entries(finishNames)]);
+    const finish=picker('Edition',[['','All editions'],...Object.entries(finishNames),['section','Article sections']]);
     const sort=picker('Sort by',[['low','Lowest float first'],['high','Highest float first'],['priceDown','Highest sell price'],['priceUp','Lowest sell price'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
     const status=el('p'),list=el('div','print-gallery'),more=el('button','btn btn-line','Show more cards');
     status.setAttribute('role','status');
@@ -481,7 +674,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       offset+=18;more.hidden=offset>=groups.length;
     }
     function update(){
-      matches=copies.filter(c=>!finish.value||c.kind===finish.value||c.card.campaignFinish===finish.value);
+      matches=copies.filter(c=>finish.value==='section' ? !!wikiSectionPrints[c.card.id] && window.WikiPrintTreatment(c.card.id,c.kind,c.grade)===wikiSectionPrints[c.card.id].edition : !finish.value||c.kind===finish.value||c.card.campaignFinish===finish.value);
       matches.sort((a,b)=>{
         const title=a.card.title.localeCompare(b.card.title);
         if(sort.value==='title'&&title)return title;
