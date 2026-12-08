@@ -329,6 +329,10 @@
     if(page==='packs') {
       home();
       const shopRoute=location.hash.match(/^#packs\/store(?:\/([a-z0-9-]+))?$/);
+      if(location.hash==='#packs/marketplace'){
+        history.replaceState(history.state,'','#packs');
+        window.WikiMarket.open();
+      }
       if(shopRoute) {
         history.replaceState(history.state,'','#packs');
         openShop(shopRoute[1]);
