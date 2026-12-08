@@ -1,3 +1,41 @@
+const wikiSectionPrints = {
+  "q171344": {
+    "edition": "Early Life",
+    "anchor": "Early_life",
+    "heading": "Early life",
+    "text": "William Hogarth was born at Bartholomew Close in London to Richard Hogarth, a poor Latin school teacher and textbook writer, and Anne Gibbons. In his youth he was apprenticed to the engraver Ellis Gamble in Leicester Fields, where he learned to engrave trade cards and similar products."
+  },
+  "q130777": {
+    "edition": "Studio Years",
+    "anchor": "Early_years_in_Moscow_(1906–1910)",
+    "heading": "Early years in Moscow (1906–1910)",
+    "text": "Malevich settled in Moscow, along with his family and his mother, in the spring of 1906. There, Malevich attended the studio of Fedor Rerberg, who was known to prepare his students for applications to the Moscow School of Painting, Sculpture and Architecture. Despite Malevich's multiple attempts to apply to the Moscow art school, however, he was never offered admission. In 1907, the Blue Rose Exhibition of a group of Moscow Symbolist painters—part of a broader early 20th-century movement that rejected naturalism in favor of mystical themes and dreamlike imagery—left a deep impression on the artist. The impact of Symbolism on Malevich during that period is evident in paintings such as The Triumph of Heaven (1907) and The Shroud of Christ (1908)."
+  },
+  "q7186": {
+    "edition": "Early Life",
+    "anchor": "Early_years",
+    "heading": "Early years",
+    "text": "Maria (nicknamed Mania) Salomea Skłodowska was born on 7 November 1867 in Warsaw, the capital of Congress Poland in the Russian Empire. She was the fifth and youngest child of teachers Bronisława (née Boguska) and Władysław Skłodowski. Her siblings were Zofia (born 1862, nicknamed Zosia), Józef [pl] (born 1863, nicknamed Józio), Bronisława (born 1865, nicknamed Bronia) and Helena (born 1866, nicknamed Hela)."
+  },
+  "q9036": {
+    "edition": "Notable Discoveries",
+    "anchor": "AC_and_the_induction_motor",
+    "heading": "AC and the induction motor",
+    "text": "In late 1886, Tesla met Alfred S. Brown, a Western Union superintendent, and New York attorney Charles Fletcher Peck. The two men were experienced in setting up companies and promoting inventions and patents for financial gain. Based on Tesla's new ideas for electrical equipment, including a thermo-magnetic motor idea, they agreed to back the inventor financially and handle his patents. Together they formed the Tesla Electric Company in April 1887, with an agreement that profits from generated patents would go .mw-parser-output .frac{white-space:nowrap}.mw-parser-output .frac .num,.mw-parser-output .frac .den{font-size:80%;line-height:0;vertical-align:super}.mw-parser-output .frac .den{vertical-align:sub}.mw-parser-output .sr-only{border:0;clip:rect(0,0,0,0);clip-path:polygon(0px 0px,0px 0px,0px 0px);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px}1⁄3 to Tesla, 1⁄3 to Peck and Brown, and 1⁄3 to fund development. They set up a laboratory for Tesla at 89 Liberty Street in Manhattan, where he worked on improving and developing new types of electric motors, generators, and other devices."
+  },
+  "q1035": {
+    "edition": "Field Expedition",
+    "anchor": "Survey_voyage_on_HMS_Beagle",
+    "heading": "Survey voyage on HMS Beagle",
+    "text": "After leaving Sedgwick in Wales, Darwin spent a few days with student friends at Barmouth. He returned home on 29 August to find a letter from Henslow proposing him as a suitable (if unfinished) naturalist for a self-funded supernumerary place on HMS Beagle with captain Robert FitzRoy, a position for a gentleman rather than \"a mere collector\". The ship was to leave in four weeks on an expedition to chart the coastline of South America. Robert Darwin objected to his son's planned two-year voyage, regarding it as a waste of time, but was persuaded by his brother-in-law, Josiah Wedgwood II, to agree to (and fund) his son's participation. Darwin took care to remain in a private capacity to retain control over his collection, intending it for a major scientific institution."
+  },
+  "q8750": {
+    "edition": "Early Life",
+    "anchor": "Early_life",
+    "heading": "Early life",
+    "text": "Michael Faraday was born on 22 September 1791 in Newington Butts, Surrey, which is now part of the London Borough of Southwark. His family was not well off. His father, James, was a member of the Glasite sect of Christianity. James Faraday moved his wife, Margaret (née Hastwell), and two children to London during the winter of 1790 from Outhgill in Westmorland, where he had been an apprentice to the village blacksmith. Michael was born in the autumn of the following year, the third of four children. The young Michael Faraday, having only the most basic school education, had to educate himself."
+  }
+};
 window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
   if (!Number.isInteger(grade) || !['Standard', 'Holographic', 'Full Art'].includes(finish)) return '';
   let hash = 2166136261;
@@ -7,12 +45,14 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
   if (finish === 'Full Art') {
     if (roll < 20) return 'Gilded';
     if (roll < 50) return 'Black & White';
+    if (roll < 65 && !window.ODD_CARDS?.find(c=>c.id===subject)?.featurePrint) return 'Newspaper';
     return '';
   }
   if (roll < 8) return 'Black & White';
   if (roll < 13) return 'Sepia';
   if (roll < 16) return 'Cyanotype';
   if (roll === 16) return 'Color Negative';
+  if (roll >= 31 && roll < 51 && wikiSectionPrints[subject]) return wikiSectionPrints[subject].edition;
   const styles=window.WikiEditions.styles[subject];
   if(styles?.length && roll>=17 && roll<31)return window.WikiEditions.names[styles[(hash>>>8)%styles.length]];
   return '';
@@ -219,6 +259,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       seal.append(glyph('archive'));
       art.append(seal);
     }
+    const treatment = window.WikiPrintTreatment(id,finish,opts.condition);
+    const excerpt=wikiSectionPrints[id]?.edition===treatment ? wikiSectionPrints[id] : null;
     const body = el('div', 'ob-card-body');
     const rarity = el('div', 'ob-card-rarity', card.rarity);
     rarity.prepend(el('i', 'ob-rarity-pip'));
@@ -233,7 +275,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       const lead=body.querySelector('.ob-card-desc');
       if(!lead.textContent)lead.textContent=card.atlas.category;
       window.WikiAlmanac.attach(face,card,info=>{
-        if(info.lead)lead.textContent=info.lead;
+        if(info.lead && !excerpt)lead.textContent=info.lead;
         const facts=info.facts.filter(([,value])=>value.length<=42).slice(0,2);
         if(facts.length){body.append(factList(facts,'ob-print-facts'));face.classList.add('has-atlas-facts');}
       });
@@ -252,7 +294,11 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     for (const type of ['pointerdown', 'pointerup', 'click']) source.addEventListener(type, event => event.stopPropagation());
     bottom.append(source);
     if(Number.isInteger(opts.condition))bottom.append(el('span','ob-float',(opts.condition/1000000).toFixed(6)));
-    const treatment = window.WikiPrintTreatment(id,finish,opts.condition);
+    if(excerpt){
+      body.querySelector('.ob-card-desc').textContent=excerpt.text;
+      source.href=card.url.split('#')[0]+'#'+encodeURIComponent(excerpt.anchor);
+    }
+    if(treatment==='Newspaper')print.append(el('div','news-mast','The Atlas Chronicle'));
     if (treatment) {
       face.dataset.treatment = treatment;
       if (fullArt) edition.textContent += ' · ' + treatment;
@@ -422,7 +468,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     if(grade<550000)return 'Worn corners';
     if(grade<800000)return 'Creased';
     if(grade<920000)return 'Folded';
-    return 'Torn and folded';
+    return grade>=998000?'Ripped in half':'Torn and folded';
   }
 
   function applyWear(face,id,grade){
@@ -431,7 +477,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     face.dataset.wear=label;
     if(label==='Pristine')return;
     let seed=2166136261;
-    for(const ch of id+'/'+grade)seed=Math.imul(seed^ch.charCodeAt(0),16777619);
+    for(const ch of String(grade).padStart(6,'0'))seed=Math.imul(seed^ch.charCodeAt(0),16777619);
     function random(){
       seed=(seed+0x6d2b79f5)|0;
       let n=Math.imul(seed^(seed>>>15),seed|1);
@@ -442,6 +488,24 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     face.style.setProperty('--wear',String(.22+.78*grade/999999));
     face.style.setProperty('--crease-angle',(25+random()*135)+'deg');
     face.style.setProperty('--crease-at',(22+random()*53)+'%');
+    for(let i=0;i<Math.floor(grade/180000);i++){
+      const scratch=el('i','wear-scratch');
+      scratch.style.cssText='left:'+(8+random()*78)+'%;top:'+(8+random()*82)+'%;width:'+(3+random()*9)+'%;transform:rotate('+(random()*165)+'deg)';
+      overlay.append(scratch);
+    }
+    if(grade>=998000){
+      const start=32+random()*30,slope=(random()-.5)*21;
+      const seam=Array.from({length:24},(_,i)=>[i*100/23,start+i*slope/23+(random()-.5)*5]);
+      const path=(row,offset)=>row.map(([x,y])=>x.toFixed(2)+','+(y+offset).toFixed(2)).join(' ');
+      const top='0,0 100,0 '+path([...seam].reverse(),-1.25);
+      const bottom=path(seam,1.25)+' 100,100 0,100';
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="'+top+'"/><polygon points="'+bottom+'"/></svg>';
+      const mask='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
+      face.style.maskImage=mask;face.style.webkitMaskImage=mask;face.style.maskSize='100% 100%';face.style.webkitMaskSize='100% 100%';
+      const fibres=el('i','wear-fibres');
+      const border=[...seam.map(([x,y])=>[x,y-2]),...[...seam].reverse().map(([x,y])=>[x,y+2])];
+      fibres.style.clipPath='polygon('+border.map(([x,y])=>x.toFixed(2)+'% '+y.toFixed(2)+'%').join(',')+')';overlay.append(fibres);
+    }
     if(grade<800000)return;
 
     // Walk the perimeter clockwise. Each side uses the same along-edge / inward coordinates.
@@ -723,10 +787,19 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
       if(data.licenseUrl){terms.href=data.licenseUrl;terms.target='_blank';terms.rel='noopener noreferrer';}
       credit.replaceChildren(source,' · ',terms);
     });
+    const sectionReading=el('section','ob-article-section');
     const display = () => {
       const values=copies.prints?.[finish]||[];
       const which=copies.serials?.[finish]?.indexOf(options.serial)??-1;
       const grade=fromPack&&finish===requestedFinish?api.state.pending.cards[pullIndex].condition:which>=0?values[which]:values.reduce((best,n)=>Math.min(n,best),Infinity);
+      const section=wikiSectionPrints[id];
+      sectionReading.replaceChildren();sectionReading.hidden=true;
+      if(section && window.WikiPrintTreatment(id,finish,grade)===section.edition){
+        const link=el('a','','Wikipedia contributors · '+section.heading);
+        link.href=card.url.split('#')[0]+'#'+encodeURIComponent(section.anchor);link.target='_blank';link.rel='noopener';
+        const license=el('a','','CC BY-SA 4.0');license.href='https://creativecommons.org/licenses/by-sa/4.0/';
+        sectionReading.append(el('h3','',section.edition),el('p','',section.text),link,' · ',license);sectionReading.hidden=false;
+      }
       faceFrame.replaceChildren(cardFace(id,finish,{condition:grade}));
       if(card.source==='catalog')credit.textContent=(finish==='Illustrator'||(finish==='Full Art'&&illustratorIds.has(id)))?'Original AI illustration · Studio series':'Atlas index print';
       else credit.textContent = finish === 'Full Art' ? (window.WikiEditions.authoredFull.includes(id) ? 'Full Art · Original AI-illustrated collector’s print' : 'Full Art · Original article illustration') : finish === 'Illustrator' ? 'AI-illustrated alternate art' : 'Original illustration';
@@ -744,7 +817,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     head.append(setLabel, title);
     if (note?.kind) head.append(el('p', 'ob-kind', note.kind));
     const lead=el('p','ob-detail-desc',card.desc||card.atlas?.category||'');
-    details.append(lead);
+    details.append(sectionReading,lead);
     if(card.source==='catalog'){
       const facts=el('section','ob-quick-facts');details.append(facts);
       window.WikiAlmanac.attach(details,card,info=>{
@@ -898,25 +971,33 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
 
   function renderDeck(container,api,deck){
     const book=el('section','ob-binder'), page=el('section','ob-sheet'), head=el('div','ob-sheet-head');
-    const back=el('a','btn btn-line','Back to decks');back.href='#decks';
+    book.classList.add('deck-spread');
+    const back=el('a','deck-back','‹  Decks');back.href='#decks';
     const group=deckCards(deck,api),count=group.filter(c=>api.owned(c.id)).length,key=deck.binder?deck.id:deck.rewardKey;
     const titles=el('div','ob-sheet-titles'), save=el('button','btn btn-line'), view=el('a','btn btn-line','View in binder');
     view.href='#binder';view.onclick=()=>selectSet(key);save.type='button';
     function savedState(){
       const pinned=api.state.pinnedSets.includes(key);
-      save.textContent=pinned?'Remove from binder':'Add to binder';save.setAttribute('aria-pressed',String(pinned));view.hidden=!pinned;
+      save.textContent=pinned?'✓ Saved to binder':'+ Add to binder';save.setAttribute('aria-pressed',String(pinned));view.hidden=!pinned;save.title=pinned?'Remove from binder':'Save this deck';
     }
     save.onclick=()=>{if(!window.OddEngine.setPinned(key,!api.state.pinnedSets.includes(key)))api.toast?.('Could not save this change.');savedState();};
     savedState();
-    titles.append(el('h1','',deck.title),el('p','',count+' of '+group.length+' collected'),el('p','deck-prize',window.OddEngine.deckRewardLabel(deck)),save,view);
-    if(deck.groups){const notes=el('button','btn btn-line','Explore checklist');notes.onclick=()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'decks',deck.rewardKey);titles.append(notes);}
-    const filters=el('div','ob-filters'),grid=el('div','ob-grid'),more=el('button','btn btn-line','Show more pockets');
+    const progress=el('progress','deck-progress');progress.max=group.length||1;progress.value=count;progress.setAttribute('aria-label','Deck completion');
+    const shortcuts=el('div','deck-shortcuts');shortcuts.append(view);
+    if(deck.groups){const notes=el('button','deck-link','Explore checklist');notes.onclick=()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'decks',deck.rewardKey);shortcuts.append(notes);}
+    titles.append(el('h1','',deck.title),el('p','',count+' of '+group.length+' collected'),progress,el('p','deck-prize',window.OddEngine.deckRewardLabel(deck)));
+    const grid=el('div','ob-grid'),more=el('button','btn btn-line','Show more pockets');
+    const filters=el('select','deck-filter');filters.setAttribute('aria-label','Cards to show');
+    for(const [key,label] of [['All','All cards'],['Missing','Missing cards'],['Collected','Collected cards']]){
+      const option=el('option','',label);option.value=key;filters.append(option);
+    }
+    const toolbar=el('div','deck-toolbar');toolbar.append(save,filters);
     let visible=group,shown=0;
     function next(){for(const c of visible.slice(shown,shown+30))grid.append(pocket(c,api));shown+=30;more.hidden=shown>=visible.length;}
     more.onclick=next;
-    function show(choice){visible=group.filter(c=>choice==='All'||(choice==='Collected')===Boolean(api.owned(c.id)));shown=0;grid.replaceChildren();for(const b of filters.children)b.setAttribute('aria-pressed',String(b.textContent===choice));next();if(!visible.length)grid.append(el('p','ob-no-cards',choice==='Missing'?'Deck complete.':'No collected cards yet.'));}
-    for(const name of ['All','Missing','Collected']){const b=el('button','',name);b.onclick=()=>show(name);filters.append(b);}
-    head.append(titles,filters);page.append(head,grid,more);book.append(back,page);container.replaceChildren(book);show('All');
+    function show(choice){visible=group.filter(c=>choice==='All'||(choice==='Collected')===Boolean(api.owned(c.id)));shown=0;grid.replaceChildren();filters.value=choice;next();if(!visible.length)grid.append(el('p','ob-no-cards',choice==='Missing'?'Deck complete.':'No collected cards yet.'));}
+    filters.onchange=()=>show(filters.value);
+    head.append(titles);page.append(head,toolbar,shortcuts,grid,more);book.append(back,page);container.replaceChildren(book);show('All');
   }
   window.OddBinder = { applyWear, renderDeck, render, inspect, cardFace, selectSet, setProgress };
 })();
