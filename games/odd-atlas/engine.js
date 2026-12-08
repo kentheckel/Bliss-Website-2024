@@ -144,7 +144,7 @@
   const validRewardKey = key => typeof key === 'string' && safeKey(key) && /^[a-zA-Z][a-zA-Z0-9:_.-]{0,95}$/.test(key);
 
   const setIds = new Set([...window.ODD_SETS.map(set => set.id), ...collectingDecks.keys()]);
-  const state = { version, collection: {}, story: {}, pinnedSets: [], packsOpened: 0, pending: null, sound: false,
+  const state = { version, collection: {}, story: {}, pinnedSets: [], pulledEditions: {}, packsOpened: 0, pending: null, sound: false,
     pocket: pocket.starter(), wallet: exchange.fresh(), rewards: {}, hunt: null };
   let storageAvailable = true;
   let protectedSave = false;
@@ -320,7 +320,7 @@
           Object.values(wallet.deckHonors).some(mark=>!isObject(mark) || !isCount(mark.cents) || typeof mark.seen !== 'boolean'))) return null;
       const pinnedSets = Array.isArray(parsed.pinnedSets)
         ? [...new Set(parsed.pinnedSets.filter(id => setIds.has(id)))] : [];
-      return completePrints({ version, wallet, collection, story: parsed.story, pinnedSets, pending, packsOpened: parsed.packsOpened, sound: parsed.sound, pocket: inventory, rewards, hunt });
+      return completePrints({ version, wallet, collection, story: parsed.story, pinnedSets, pending, pulledEditions:Object.fromEntries(Object.entries(parsed.pulledEditions||{}).filter(([name,n])=>name.length<=100&&isCount(n)).slice(0,256)), packsOpened: parsed.packsOpened, sound: parsed.sound, pocket: inventory, rewards, hunt });
     } catch {
       return null;
     }
@@ -338,6 +338,7 @@
     state.pinnedSets = record.pinnedSets;
     state.pending = record.pending;
     state.packsOpened = record.packsOpened;
+    state.pulledEditions = record.pulledEditions || {};
     state.sound = record.sound;
     state.pocket = record.pocket;
     state.wallet = record.wallet;
@@ -847,7 +848,11 @@
     const pack = currentPack(expectedTicket);
     if (!pack?.faceUp || pack.index !== pack.cards.length - 1) return null;
     exchange.onFile(state.wallet,pack.packType,pack.cards.map(pull=>byId.get(pull.id)));
-    for (const card of pack.cards) credit(card.id, card.finish, card.condition, pack.purchased,card.serial);
+    for (const card of pack.cards) {
+      credit(card.id, card.finish, card.condition, pack.purchased,card.serial);
+      const edition=window.WikiPrintTreatment?.(card.id,card.finish,card.condition)||card.finish;
+      state.pulledEditions[edition]=(state.pulledEditions[edition]||0)+1;
+    }
     state.packsOpened = Math.min(Number.MAX_SAFE_INTEGER, state.packsOpened + 1);
     state.pending = null;
     persist();
