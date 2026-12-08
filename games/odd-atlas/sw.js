@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "wikitcg-market-hall-3";
+const edition = "wikitcg-print-gallery-4";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition;

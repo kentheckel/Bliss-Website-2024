@@ -72,7 +72,7 @@
       desk.append(stack,quote);body.append(desk);
       const rules=el('details',undefined,'desk-rules');rules.append(el('summary','How offers work'));body.append(rules);
       body.append(window.WikiFavorites.control(()=>{selection.clear();sale();}));
-      body.append(action('Card marketplace',()=>window.WikiMarket.open()));
+      if(!document.querySelector('.collector-market-room[open]'))body.append(action('Card marketplace',()=>window.WikiMarket.open()));
       if(!hasQuote){
         if(!loadingQuote&&!quoteError){loadingQuote=true;window.WikiMarket.book().then(()=>{hasQuote=true;},()=>{
           if(!navigator.onLine&&!window.OddAccount?.signedIn)hasQuote=true;
@@ -103,7 +103,12 @@
         const number=items.reduce((n,r)=>n+r.quantity,0);
         quote.lastChild.textContent=number?number+' selected':'Choose extra prints below';
         quote.querySelector('strong').textContent=ex.cash(items.reduce((n,r)=>n+r.quantity*r.unit,0));
-        stack.replaceChildren(...(items.length?items:rows).slice(0,3).map(r=>window.WikiDeckGallery.cover(r.card)));
+        stack.replaceChildren(...(items.length?items:rows).slice(0,3).map(r=>{
+          const counts=e.state.collection[r.id],best=ex.finishes.find(f=>counts[f]>0);
+          const first=ex.eligibleCopies(counts,r.finish,policy!=='best'||r.finish===best)[0];
+          const face=window.OddBinder.cardFace(r.id,r.finish,{interactive:false,compact:true,condition:first?.grade});
+          face.inert=true;return face;
+        }));
 const total=items.reduce((sum,r)=>sum+r.quantity*r.unit,0);review.textContent='Review sale · '+ex.cash(total);review.disabled=!items.length;}
       for(const r of rows){
         const row=el('div',undefined,'sale-row'),img=el('img');img.src='./'+r.card.image;img.alt='';img.loading='lazy';

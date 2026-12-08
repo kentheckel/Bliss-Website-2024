@@ -2,6 +2,12 @@
   'use strict';
   const world=window.OddWorldAtlas;
   const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+  function finderCover(card,name,shelf){
+    if(!card||!document.querySelector('.collector-market-room[open]'))return window.WikiDeckGallery.cover(card,name,shelf);
+    const stage=make('span',undefined,'mx-finder-print');
+    const face=window.OddBinder.cardFace(card.id,'Standard',{interactive:false,compact:true});
+    face.inert=true;stage.append(face);return stage;
+  }
   function labeled(text,input){const label=make('label',text);input.setAttribute('aria-label',text);label.append(input);return label;}
   function action(text,click){const el=make('button',text,'btn btn-line');el.type='button';el.onclick=click;return el;}
   function pick(options,selected){const el=make('select');for(const value of options)el.append(new Option(value,value));el.value=selected;return el;}
@@ -105,7 +111,7 @@
       if(!current){
         const list=make('div',undefined,'atlas-results');results.append(make('p',visible.length?visible.length+' matching decks and sets':'No matching decks or cards.'),list);
         for(const deck of visible.slice(0,limit)){
-          const b=action(deck.title,()=>{decks.value=String(all.indexOf(deck));select();});b.prepend(window.WikiDeckGallery.cover(deck.cards[0],deck.title,deck.shelf));b.append(make('small',deck.cards.length+' cards · '+deck.shelf));list.classList.add('finder-tiles');list.append(b);
+          const b=action(deck.title,()=>{decks.value=String(all.indexOf(deck));select();});b.prepend(finderCover(deck.cards[0],deck.title,deck.shelf));b.append(make('small',deck.cards.length+' cards · '+deck.shelf));list.classList.add('finder-tiles');list.append(b);
         }
         if(limit<visible.length)results.append(action('Show more decks',()=>{limit+=24;show();}));
         return;
@@ -167,7 +173,7 @@
       if(editions.full.includes(card.id)||editions.authoredFull.includes(card.id))styles.unshift('Full Art (original color, Black & White, Gilded)');
       if(editions.illustrators.includes(card.id)||['luna','aurora','nautilus','orrery'].includes(card.id))styles.unshift('Illustrator');
       if(styles.length)body.append(make('h3','Special editions'),make('p',styles.join(' · ')));
-      body.prepend(window.WikiDeckGallery.cover(card));body.lastElementChild?.classList.add('edition-notes');body.append(make('h3','Packs for this card'));
+      body.prepend(finderCover(card));body.lastElementChild?.classList.add('edition-notes');body.append(make('h3','Packs for this card'));
       if(paths.length)body.append(routeList([card],api,id=>{dialog.close();selectPack(id);}));
       else body.append(make('p',earnedHow(card)));
       if(ownedStoryPrint(card))body.append(action('View your filed story edition',()=>{dialog.close();location.hash='#binder/campaign';}));
@@ -211,7 +217,7 @@
         rows.classList.toggle('deck-subjects',decks);rows.classList.toggle('finder-tiles',!decks);
         for(const card of matches.slice(0,limit)){
           const b=action(card.article,()=>detail(card));
-          b.prepend(window.WikiDeckGallery.cover(card));
+          b.prepend(finderCover(card));
           const held=selected.binder&&decks?api.owned(card.id):ownsSubject(card);
           b.append(make('small',held?'Collected':'Missing'));
           if(decks&&!held){
