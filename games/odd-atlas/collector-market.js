@@ -30,17 +30,57 @@ async function bulk(policy,items){
  }
  return (await window.OddAccount.trade('bulk',{policy,copies})).cash;
 }
-function open(onClose){
+function open(onClose,initialCard){
  const d=node('dialog',null,'guide-dlg counter-dlg');d.setAttribute('aria-label','Card marketplace');
  const head=node('div',null,'dialog-top'),title=node('h2','Card marketplace'),section=node('section',null,'guide-inner'),status=node('p','Loading listings…');status.setAttribute('role','status');
  head.append(title,btn('Close',()=>d.close()));d.append(head,status,section);document.body.append(d);d.showModal();
- let data=null,generation=0,mode='buy',working=false,search='',order='price';
+ let data=null,generation=0,mode='buy',working=false,search=initialCard?.title||'',order='price';
  const cards=new Map(window.ODD_CARDS.map(c=>[c.id,c]));
  async function refresh(message){const turn=++generation;try{const next=await book();if(turn!==generation||!d.open)return;data=next;status.textContent=message||'';paint();}catch(err){status.textContent=err.message;section.replaceChildren(btn('Retry',()=>refresh()));}}
+ function history(subject,serial){
+   const sales=(data.sales||[]).filter(s=>s.subject===subject);
+   const box=node('details');box.append(node('summary','Completed sales · '+sales.length));
+   for(const s of sales){
+     const edition=s.finish+processLabel(subject,s.finish,s.grade);
+     box.append(node('p',[ex().cash(s.price),edition,fmt(s.grade),s.sold_at?new Date(s.sold_at).toLocaleString():'Date unavailable',s.serial===serial?'This exact print':'',s.game_trade?'Game-run trade':''].filter(Boolean).join(' · ')));
+   }
+   return box;
+ }
+ function sellerName(id){return data.profiles?.[id]?.name||data.listings.find(l=>l.seller===id)?.dealer||'Collector '+id.slice(0,6);}
+ function profile(id){
+   const info=data.profiles?.[id]||{}, own=id===data.profile;
+   section.replaceChildren(btn('Back to market',paint),node('h2',sellerName(id)));
+   if(info.avatar){const img=node('img');img.src=info.avatar;img.width=96;img.height=96;img.alt='Seller profile picture';section.append(img);}
+   const stats=info.stats||{};
+   if(stats.packs!=null)section.append(node('p',stats.packs+' packs opened · '+stats.total+' cards owned'));
+   const counts={Pulled:stats.pulls||{},Bought:{},Sold:{}};
+   for(const sale of data.sales||[]){
+     const edition=window.WikiPrintTreatment(sale.subject,sale.finish,sale.grade)||sale.finish;
+     for(const [key,who] of [['Bought',sale.buyer],['Sold',sale.seller]])if(who===id)counts[key][edition]=(counts[key][edition]||0)+1;
+   }
+   for(const [label,values] of Object.entries(counts))if(Object.keys(values).length)section.append(node('p',label+' since tracking began · '+Object.entries(values).map(([k,n])=>n+' '+k).join(', ')));
+   if(own){
+     const name=node('input');name.placeholder='Public seller name';name.value=info.name||'';name.maxLength=40;
+     const file=node('input');file.type='file';file.accept='image/*';file.setAttribute('aria-label','Profile picture');
+     section.append(name,file,btn('Save public profile',async()=>{
+       try{let avatar=info.avatar||'';
+         if(file.files[0]){const bmp=await createImageBitmap(file.files[0]);const canvas=document.createElement('canvas');canvas.width=canvas.height=96;
+           const side=Math.min(bmp.width,bmp.height);canvas.getContext('2d').drawImage(bmp,(bmp.width-side)/2,(bmp.height-side)/2,side,side,0,0,96,96);bmp.close();avatar=canvas.toDataURL('image/jpeg',0.75);}
+         await window.OddAccount.trade('profile',{name:name.value,avatar});await refresh();profile(id);
+       }catch(err){status.textContent=err.message;}
+     }));
+   }
+   section.append(node('h3','Showcase'));
+   for(const c of (data.showcase||[]).filter(c=>c.seller===id)){const card=cards.get(c.subject);if(card)section.append(window.WikiDeckGallery.cover(card));section.append(node('p',(card?.title||c.subject)+' · '+c.finish+' · '+fmt(c.grade)),history(c.subject,c.serial));}
+   section.append(node('h3','For sale'));
+   for(const l of data.listings.filter(l=>l.seller===id)){section.append(node('p',cards.get(l.subject)?.title||l.subject),node('small',l.finish+' · '+fmt(l.grade)),history(l.subject,l.serial));
+     if(!l.mine&&window.OddAccount?.signedIn)section.append(btn('Buy now · '+ex().cash(l.ask),()=>confirmTrade('Buy for '+ex().cash(l.ask),cards.get(l.subject)?.title||l.subject,'buy',{serial:l.serial,ask:l.ask})));
+   }
+ }
  function confirmTrade(label,description,op,input){section.replaceChildren(node('h3',label),node('p',description),btn('Back',paint),btn(label,async()=>{if(working)return;working=true;section.querySelectorAll('button').forEach(b=>b.disabled=true);try{if(op==='list'&&window.WikiFavorites.protected(input.copies[0].serial))throw Error('This favorite is protected.');await window.OddAccount.trade(op,input);await refresh(op==='list'?'Listed. Your print is held for the buyer.':op==='buy'?'Purchased. The print is in your binder.':op==='claim'?'Proceeds added to your game balance.':'Listing canceled. The print is back in your binder.');}catch(err){await refresh(err.message);}finally{working=false;}}));}
  function paint(){if(!data)return;const signed=window.OddAccount?.signedIn;
   section.replaceChildren();const tabs=node('div',null,'counter-tabs');
-  for(const [id,label] of [['buy','Browse listings'],['list','List a card'],['mine','My listings']]){const b=btn(label,()=>{mode=id;search='';paint();});b.setAttribute('aria-pressed',String(mode===id));tabs.append(b);}section.append(tabs);
+  for(const [id,label] of [['buy','Browse listings'],['list','List a card'],['mine','My listings']]){const b=btn(label,()=>{mode=id;search='';paint();});b.setAttribute('aria-pressed',String(mode===id));tabs.append(b);}section.append(tabs);if(data.profile)section.append(btn('My seller profile',()=>profile(data.profile)));
   if(!signed)section.append(node('p','Sign in to a collector account to buy or list a card.'));
   if(mode==='list'){if(!signed)return;const form=node('div',null,'trade-form'),filter=node('input'),choice=node('select'),price=node('input');
    filter.placeholder='Find an owned card';filter.setAttribute('aria-label','Find an owned card');choice.setAttribute('aria-label','Choose the exact copy to list');price.type='number';price.min='0.01';price.step='0.01';price.max='100000';price.setAttribute('aria-label','Asking price in game dollars');price.placeholder='Price in game dollars';
@@ -49,7 +89,7 @@ function open(onClose){
      for(const f of ex().finishes){if(!ex().price(card,f))continue;const grades=c.prints?.[f]||[],earned=grades.length-(c.purchased?.[f]||0);
       for(let i=0;i<grades.length;i++){if(options.length>=250)break;const s=c.serials?.[f]?.[i];if(!s||window.WikiFavorites.protected(s))continue;const opt=node('option',card.title+' · '+f+' · '+fmt(grades[i])+processLabel(id,f,grades[i])+(i>=earned?' · purchased pack':''));opt.value=String(options.length);choice.append(opt);options.push({subject:id,finish:f,serial:s,label:opt.textContent});}}}
      review.disabled=!options.length;hint.textContent=options.length?'Choose a copy by its float.':'No tradable copies match. Archive rewards stay in your binder.';};
-   const hint=node('p'),review=btn('Review listing',()=>{const selected=options[Number(choice.value)],ask=Math.round(Number(price.value)*100);if(!selected||!price.checkValidity()||!Number.isSafeInteger(ask)||ask<1){status.textContent='Enter an asking price in game dollars.';return;}confirmTrade('List for '+ex().cash(ask),selected.label+' will leave your binder until it sells or you cancel.','list',{copies:[{subject:selected.subject,finish:selected.finish,serial:selected.serial}],ask});});filter.oninput=update;form.append(window.WikiFavorites.control(update),filter,choice,price,review,hint);section.append(form);update();return;}
+   const hint=node('p'),review=btn('Review listing',()=>{const selected=options[Number(choice.value)],ask=Math.round(Number(price.value)*100);if(!selected||!price.checkValidity()||!Number.isSafeInteger(ask)||ask<1){status.textContent='Enter an asking price in game dollars.';return;}confirmTrade('List for '+ex().cash(ask),selected.label+' will leave your binder until it sells or you cancel.','list',{copies:[{subject:selected.subject,finish:selected.finish,serial:selected.serial}],ask});});filter.oninput=update;const comparisons=node('div');const compare=()=>{const c=options[Number(choice.value)];comparisons.replaceChildren();if(c)comparisons.append(history(c.subject,c.serial));};choice.onchange=compare;filter.oninput=()=>{update();compare();};form.append(window.WikiFavorites.control(update),filter,choice,price,review,hint,comparisons,btn('Toggle showcase for selected copy',async()=>{const c=options[Number(choice.value)];if(!c)return;try{await window.OddAccount.trade('showcase',{copies:[c]});await refresh('Showcase updated.');}catch(err){status.textContent=err.message;}}));section.append(form);update();compare();return;}
   if(mode==='mine'&&data.proceeds)section.append(btn('Collect '+ex().cash(data.proceeds),()=>confirmTrade('Collect proceeds',ex().cash(data.proceeds)+' will move to your game balance.','claim',{})));
   const filtered=data.listings.filter(l=>mode==='mine'?l.mine:true);
   const ranks=new Map(),editions=new Map();
@@ -58,12 +98,13 @@ function open(onClose){
   const sort=node('select');sort.setAttribute('aria-label','Sort listings');
   for(const [value,label] of [['price','Lowest price first'],['grade','Best float first']]){const o=node('option',label);o.value=value;o.selected=value===order;sort.append(o);}
   const results=node('div'),input=node('input');input.placeholder='Find a listed card';input.setAttribute('aria-label','Find a listed card');input.value=search;
-  function render(){results.replaceChildren();const shown=filtered.filter(l=>(cards.get(l.subject)?.title||l.subject).toLowerCase().includes(search.toLowerCase())).sort((a,b)=>order==='grade'?a.grade-b.grade||a.ask-b.ask:a.ask-b.ask||a.grade-b.grade);
+  function render(){results.replaceChildren();const q=search.toLowerCase().trim();const packIds=new Set();if(q)for(const pack of window.OddMerch.editions.filter(p=>p.title.toLowerCase().includes(q)))for(const c of e().poolFor(pack.id))packIds.add(c.id);const shown=filtered.filter(l=>packIds.has(l.subject)||(cards.get(l.subject)?.title||l.subject).toLowerCase().includes(search.toLowerCase())).sort((a,b)=>order==='grade'?a.grade-b.grade||a.ask-b.ask:a.ask-b.ask||a.grade-b.grade);
    if(!shown.length)results.append(node('p',search?'No matching listings.':mode==='mine'?'You have no active listings.':'No cards listed yet. The first collector to list a card sets its asking price.'));
-   for(const l of shown){const name=cards.get(l.subject)?.title||l.subject,line=node('div',null,'market-line'),detail=node('div');detail.append(node('strong',name),node('small',l.finish+' · '+fmt(l.grade)+processLabel(l.subject,l.finish,l.grade)+' · '+ex().cash(l.ask)),node('small','Float rank '+ranks.get(l.serial)[0]+' of '+ranks.get(l.serial)[1]+' listed for this printing'));const b=btn(l.mine?'Cancel listing':ex().cash(l.ask),()=>confirmTrade(l.mine?'Cancel listing':'Buy for '+ex().cash(l.ask),name+' · '+l.finish+' · '+fmt(l.grade),l.mine?'cancel':'buy',{serial:l.serial,ask:l.ask}));b.disabled=!signed;line.append(detail,b);results.append(line);}}
+   for(const l of shown){const name=cards.get(l.subject)?.title||l.subject,line=node('div',null,'market-line'),detail=node('div');detail.append(node('strong',name),node('small',l.finish+' · '+fmt(l.grade)+processLabel(l.subject,l.finish,l.grade)+' · '+ex().cash(l.ask)),node('small','Float rank '+ranks.get(l.serial)[0]+' of '+ranks.get(l.serial)[1]+' listed for this printing'));if(l.seller)detail.append(btn((l.dealer?'Game dealer · ':'')+sellerName(l.seller),()=>profile(l.seller)));const card=cards.get(l.subject);if(card)detail.prepend(window.WikiDeckGallery.cover(card));if(l.expires_at)detail.append(node('small','Available until '+new Date(l.expires_at).toLocaleString()));detail.append(history(l.subject,l.serial));const b=btn(l.mine?'Cancel listing':ex().cash(l.ask),()=>confirmTrade(l.mine?'Cancel listing':'Buy for '+ex().cash(l.ask),name+' · '+l.finish+' · '+fmt(l.grade),l.mine?'cancel':'buy',{serial:l.serial,ask:l.ask}));b.disabled=!signed;line.append(detail,b);results.append(line);}}
   input.oninput=()=>{search=input.value;render();};sort.onchange=()=>{order=sort.value;render();};section.append(input,sort,results,btn('Refresh listings',()=>refresh()));render();
  }
  d.addEventListener('close',()=>{generation++;d.remove();onClose?.();},{once:true});refresh();
 }
-window.WikiMarket={open,book,unit,rankList,bulk};
+async function cardLink(parent,card){const link=btn('Check Card Market',()=>open(null,card));parent.append(link);try{const data=await book();const asks=data.listings.filter(l=>l.subject===card.id&&!l.mine).map(l=>l.ask);link.textContent=asks.length?'Buy now from '+ex().cash(Math.min(...asks)):'Card Market · no copies listed';}catch{}}
+window.WikiMarket={open,cardLink,book,unit,rankList,bulk};
 })();
