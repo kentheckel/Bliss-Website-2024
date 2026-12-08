@@ -80,30 +80,30 @@
   }
   const fresh=()=>({cents:0,storyPaid:[],daily:freshPeriod(day())});
   const dailyGoals=[
-    [{key:'packs',n:1,title:'File a pack',cash:10},{key:'seen',n:2,title:'Inspect two different articles',cash:5}],
-    [{key:'sets',n:3,title:'File cards from three sets',cash:10},{key:'seen',n:3,title:'Inspect three different articles',cash:8}],
-    [{key:'wraps',n:2,title:'File two different wrappers',cash:15},{key:'seen',n:1,title:'Inspect an article',cash:5}],
-    [{key:'packs',n:2,title:'File two packs',cash:15},{key:'seen',n:2,title:'Inspect two different articles',cash:5}]
+    [{key:'packs',n:1,title:'File a pack',cash:30},{key:'seen',n:2,title:'Inspect two different articles',cash:15}],
+    [{key:'sets',n:3,title:'File cards from three sets',cash:30},{key:'seen',n:3,title:'Inspect three different articles',cash:24}],
+    [{key:'wraps',n:2,title:'File two different wrappers',cash:45},{key:'seen',n:1,title:'Inspect an article',cash:15}],
+    [{key:'packs',n:2,title:'File two packs',cash:45},{key:'seen',n:2,title:'Inspect two different articles',cash:15}]
   ];
   const weeklyThemes=['Pocket Puzzles','On the Ice','Egg-Laying Mammals','The Paint Box','Silicon Valley & Beyond','The Social Web'];
   const monthlyThemes=['Beyond the Map','Can You Believe Your Eyes?','Messages That Outlive Us','The Midnight Collection'];
   const weeklyRoutes=[
-    {key:'wraps',n:3,title:'File three different wrappers',cash:50},
-    {key:'sets',n:6,title:'File cards from six different sets',cash:50},
-    {key:'packs',n:5,title:'File five packs',cash:50}
+    {key:'wraps',n:3,title:'File three different wrappers',cash:150},
+    {key:'sets',n:6,title:'File cards from six different sets',cash:150},
+    {key:'packs',n:5,title:'File five packs',cash:150}
   ];
   const monthlyRoutes=[
-    {key:'wraps',n:7,title:'File seven different wrappers',cash:150},
-    {key:'seen',n:16,title:'Inspect sixteen different articles',cash:150},
-    {key:'sets',n:10,title:'File cards from ten different sets',cash:150}
+    {key:'wraps',n:7,title:'File seven different wrappers',cash:600},
+    {key:'seen',n:16,title:'Inspect sixteen different articles',cash:600},
+    {key:'sets',n:10,title:'File cards from ten different sets',cash:600}
   ];
   const deckIds=new Map((window.OddWorldAtlas?.decks||[]).map(deck=>[deck.title,new Set(deck.cards.map(card=>card.id))]));
   const dailyThemes=['Pocket Puzzles','The Paint Box','Egg-Laying Mammals','The Social Web','On the Ice','Silicon Valley & Beyond'];
   const dailyMix=[
-    {key:'sets',n:2,title:'File cards from two different sets',cash:4},
-    {key:'packs',n:2,title:'File two packs',cash:4},
-    {key:'rarities',n:2,title:'File cards from two rarity tiers',cash:5},
-    {key:'wraps',n:2,title:'File two different wrappers',cash:5}
+    {key:'sets',n:2,title:'File cards from two different sets',cash:12},
+    {key:'packs',n:2,title:'File two packs',cash:12},
+    {key:'rarities',n:2,title:'File cards from two rarity tiers',cash:15},
+    {key:'wraps',n:2,title:'File two different wrappers',cash:15}
   ];
   function dailyTheme(at){return dailyThemes[at%dailyThemes.length];}
   function dailyBoard(record){
@@ -114,9 +114,9 @@
     const count=[5,7,9,6,8][index%5], inspected=2+index%2;
     const deck=dailyTheme(index), needed=Math.min(deckIds.get(deck)?.size||1,1+index%2);
     return [...original,
-      {key:'filedSubjects',n:count,title:'File '+count+' different subjects from packs',cash:5},
-      {key:'inspectSets',n:inspected,title:'Inspect articles from '+inspected+' different sets',cash:4},
-      {key:'dailyDeck',deck,n:needed,title:'Inspect '+needed+(needed===1?' article':' different articles')+' from '+deck,cash:5},
+      {key:'filedSubjects',n:count,title:'File '+count+' different subjects from packs',cash:15},
+      {key:'inspectSets',n:inspected,title:'Inspect articles from '+inspected+' different sets',cash:12},
+      {key:'dailyDeck',deck,n:needed,title:'Inspect '+needed+(needed===1?' article':' different articles')+' from '+deck,cash:15},
       mix[Math.floor(index/4)%mix.length]];
   }
   function goalsFor(cadence,record) {
@@ -128,18 +128,22 @@
     const theme=themes[index%themes.length];
     const needed=Math.min(weekly?3:8,deckIds.get(theme)?.size||1);
     const board=[routes[index%routes.length],{
-      key:'deckArticles',deck:theme,n:needed,cash:weekly?75:250,
+      key:'deckArticles',deck:theme,n:needed,cash:weekly?225:1000,
       title:(weekly?'Inspect ':'File ')+needed+' different articles from '+theme
     }];
     if(weekly){
       const count=[24,30,36,28][index%4], inspected=4+index%3, visits=2+index%2;
       const last=board[0].key==='packs'
-        ? {key:'rarities',n:3,title:'File cards from three rarity tiers',cash:12}
-        : {key:'packs',n:8+index%4,title:'File '+(8+index%4)+' packs',cash:12};
-      board.push({key:'filedSubjects',n:count,title:'File '+count+' different subjects from packs',cash:12},
-        {key:'inspectSets',n:inspected,title:'Inspect articles from '+inspected+' different sets',cash:10},
-        {key:'activeDays',n:visits,title:'File a pack or inspect an article on '+visits+' different days',cash:14},last);
+        ? {key:'rarities',n:3,title:'File cards from three rarity tiers',cash:36}
+        : {key:'packs',n:8+index%4,title:'File '+(8+index%4)+' packs',cash:36};
+      board.push({key:'filedSubjects',n:count,title:'File '+count+' different subjects from packs',cash:36},
+        {key:'inspectSets',n:inspected,title:'Inspect articles from '+inspected+' different sets',cash:30},
+        {key:'activeDays',n:visits,title:'File a pack or inspect an article on '+visits+' different days',cash:42},last);
     }
+    if(!weekly)board.push(
+      {key:'filedSubjects',n:40,title:'Field survey: file 40 different subjects',cash:300},
+      {key:'rarities',n:5,title:'Rarity sampler: file five different rarity tiers',cash:200}
+    );
     return board;
   }
   const today=d=>goalsFor('daily',d);
@@ -226,10 +230,8 @@
       const members=cadence==='monthly'?deckIds.get(goalsFor(cadence,p)[1].deck):null;
       for(const card of cards){
         noteDistinct(p.sets,card.set,32);
-        if(cadence!=='monthly'){
-          recordMetric(p,'filedSubjects',card.canonicalId||card.id);
-          recordMetric(p,'rarities',card.rarity);
-        }
+        recordMetric(p,'filedSubjects',card.canonicalId||card.id);
+        recordMetric(p,'rarities',card.rarity);
         if(members?.has(card.id))noteDistinct(p.deckArticles,card.id,32);
       }
     }
