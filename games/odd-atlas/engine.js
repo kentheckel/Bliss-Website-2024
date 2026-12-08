@@ -410,7 +410,8 @@
       if (raw !== lastRaw) window.OddAccount?.changed();
       protectedSave = false;
       storageAvailable = true;
-      lastRaw = raw;
+      const ledgerChanged=lastRaw!==raw;lastRaw = raw;
+      if(ledgerChanged)window.dispatchEvent?.(new Event('atlas:ledger'));
       savedStory = JSON.stringify(state.story);
       savedSound = state.sound;
       return true;

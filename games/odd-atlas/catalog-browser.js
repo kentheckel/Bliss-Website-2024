@@ -96,21 +96,22 @@
     const body=make('section',undefined,'guide-inner'),controls=make('div',undefined,'atlas-controls');
     const input=make('input');input.type='search';input.placeholder='Deck, binder set or card name';
     const decks=make('select'),cards=make('select'),wanted=labeled('Wanted card',cards),results=make('div');
-    controls.append(labeled('Search',input),labeled('Deck or set',decks),wanted);
+    const change=action('‹  Choose another deck',()=>{input.value='';filter();input.focus();});controls.append(labeled('Search decks or cards',input),change,wanted);
     body.append(make('h2','Find packs for a deck'),controls,results);dialog.append(head,body);document.body.append(dialog);
     let visible=[],current,limit=12;
     function show(){
-      results.replaceChildren();wanted.hidden=!current;
+      results.replaceChildren();wanted.hidden=!current;change.hidden=!current;
       if(!current){
         const list=make('div',undefined,'atlas-results');results.append(make('p',visible.length?visible.length+' matching decks and sets':'No matching decks or cards.'),list);
         for(const deck of visible.slice(0,limit)){
-          const b=action(deck.title,()=>{decks.value=String(all.indexOf(deck));select();});b.append(make('small',deck.shelf));list.append(b);
+          const b=action(deck.title,()=>{decks.value=String(all.indexOf(deck));select();});b.prepend(window.WikiDeckGallery.cover(deck.cards[0],deck.title,deck.shelf));b.append(make('small',deck.cards.length+' cards · '+deck.shelf));list.classList.add('finder-tiles');list.append(b);
         }
         if(limit<visible.length)results.append(action('Show more decks',()=>{limit+=24;show();}));
         return;
       }
       const missing=current.cards.filter(c=>!api.owned(c.id)&&(current.binder||!storyOwned.has(c.id)));
       const chosen=cards.value?missing.filter(c=>c.id===cards.value):missing;
+      results.append(make('h3',current.title));
       results.append(make('p',(current.cards.length-missing.length)+' / '+current.cards.length+' collected'));
       if(chosen.length)results.append(routeList(chosen,api,id=>{dialog.close();choosePack(id);}));
       else results.append(make('strong','Deck complete'));
@@ -165,14 +166,14 @@
       if(editions.full.includes(card.id)||editions.authoredFull.includes(card.id))styles.unshift('Full Art (original color, Black & White, Gilded)');
       if(editions.illustrators.includes(card.id)||['luna','aurora','nautilus','orrery'].includes(card.id))styles.unshift('Illustrator');
       if(styles.length)body.append(make('h3','Special editions'),make('p',styles.join(' · ')));
-      body.append(make('h3','Find this article'));
+      body.prepend(window.WikiDeckGallery.cover(card));body.lastElementChild?.classList.add('edition-notes');body.append(make('h3','Packs for this card'));
       if(paths.length)body.append(routeList([card],api,id=>{dialog.close();selectPack(id);}));
       else body.append(make('p',earnedHow(card)));
       if(ownedStoryPrint(card))body.append(action('View your filed story edition',()=>{dialog.close();location.hash='#binder/campaign';}));
       dialog.scrollTop=0;back.focus({preventScroll:true});
     }
     function render(){
-      const decks=mode==='decks',title=make('h2',decks?'Collecting decks':'Article index');
+      const decks=mode==='decks',title=make('h2',decks?'Collecting decks':'Find a card');
       const switcher=action(decks?'Browse articles':'Browse decks',()=>{mode=decks?'index':'decks';query='';limit=40;render();});
       const controls=make('div',undefined,'atlas-controls'),summary=make('p'),rows=make('div',undefined,'atlas-results');
       const input=make('input');input.type='search';input.value=query;input.placeholder='Article name';const checkbox=make('input');checkbox.type='checkbox';checkbox.checked=missing;
@@ -206,10 +207,10 @@
         const matches=cards.filter(c=>(!missing||!ownsSubject(c))&&c.article.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
         summary.textContent=owned.toLocaleString()+' / '+cards.length.toLocaleString()+' collected'+(query||missing?' · '+matches.length.toLocaleString()+' matches':'');
         rows.replaceChildren();
-        rows.classList.toggle('deck-subjects',decks);
+        rows.classList.toggle('deck-subjects',decks);rows.classList.toggle('finder-tiles',!decks);
         for(const card of matches.slice(0,limit)){
           const b=action(card.article,()=>detail(card));
-          if(decks)b.prepend(window.WikiDeckGallery.cover(card));
+          b.prepend(window.WikiDeckGallery.cover(card));
           const held=selected.binder&&decks?api.owned(card.id):ownsSubject(card);
           b.append(make('small',held?'Collected':'Missing'));
           if(decks&&!held){

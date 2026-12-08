@@ -14,10 +14,10 @@
       e.fieldwork();body.replaceChildren();const head=el('div',undefined,'counter-head');
       head.append(el('h2',title),el('strong',ex.cash(e.state.wallet.cents),'counter-cash'));body.append(head);
       const nav=el('div',undefined,'counter-tabs');
-      for(const [id,name] of [['daily','Daily'],['weekly','Weekly'],['monthly','Monthly'],['sale','Sell cards']]){
+      for(const [id,name] of [['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']]){
         const b=action(name,()=>{mode=id;notice='';paint();});b.setAttribute('aria-pressed',String(mode===id));nav.append(b);
       }
-      body.append(nav);status.textContent=notice;body.append(status);
+      if(mode!=='sale')body.append(nav);status.textContent=notice;body.append(status);
     }
     let displayedPeriod=null;
     function challengePage() {
@@ -44,7 +44,7 @@
           copy.append(browse);
         }
         const scope=mode;
-        const claim=action(claimed?'Claimed':full?'Open a pack to make room':'Claim '+prize,async()=>{
+        const claim=action(claimed?'Claimed':full?'Open a pack to make room':'Claim reward',async()=>{
           claim.disabled=true;
           try {
             const success=await e.claimChallenge(goal.key,period.day,scope);
@@ -53,7 +53,7 @@
           if(dialog.isConnected && mode===scope)paint();
         },'btn btn-light');
         claim.disabled=claimed||full||value<goal.n;
-        row.append(copy,claim);body.append(row);
+        row.dataset.state=claimed?'claimed':value>=goal.n?'ready':'active';row.append(copy,claim);body.append(row);
       }
       if(mode==='daily'){
         body.append(el('h3','Story payouts'));
@@ -66,7 +66,11 @@
     }
     let hasQuote=false,loadingQuote=false,quoteError='';
     function sale(){
-      heading('Bulk sell');
+      heading('Trading desk');
+      const desk=el('div',undefined,'trading-mat'),stack=el('div',undefined,'desk-stack'),quote=el('div',undefined,'desk-quote');
+      quote.append(el('small','BUYBACK OFFER'),el('strong',ex.cash(0)),el('span','Choose extra prints below'));
+      desk.append(stack,quote);body.append(desk);
+      const rules=el('details',undefined,'desk-rules');rules.append(el('summary','How offers work'));body.append(rules);
       body.append(window.WikiFavorites.control(()=>{selection.clear();sale();}));
       body.append(action('Card marketplace',()=>window.WikiMarket.open()));
       if(!hasQuote){
@@ -78,14 +82,14 @@
         if(quoteError)body.append(action('Retry',()=>{quoteError='';sale();}));
         return;
       }
-      body.append(el('p','The shop takes the lower of catalog value and the lowest other listing, then pays 25% of that amount. Offers range from 1¢ to $5 per eligible copy. Collectors set their own marketplace prices.'));
+      rules.append(el('p','The shop takes the lower of catalog value and the lowest other listing, then pays 25% of that amount. Offers range from 1¢ to $5 per eligible copy. Collectors set their own marketplace prices.'));
       const label=el('label','Keep in my binder','policy-label');
       const choice=el('select');for(const [id,name] of [['each','One of every finish'],['best','Only the best print of each article']]){
         const opt=el('option',name);opt.value=id;opt.selected=id===policy;choice.append(opt);
       }
       choice.onchange=()=>{policy=choice.value;selection.clear();notice='';sale();};label.append(choice);body.append(label);
       body.append(el('p',policy==='each'?'Your last copy of each finish stays in the binder. Standard Commons can be worth as little as a penny.':'Your best print of each article and all Archive rewards stay. Lower finishes can be sold down to zero.'));
-      body.append(el('p','Choose quantities below, then review the sale to collect game cash. Cards from free refills and earned packs can be sold. Cards from purchased packs can be listed in the player marketplace.'));
+      rules.append(el('p','Choose quantities below, then review the sale to collect game cash. Cards from free refills and earned packs can be sold. Cards from purchased packs can be listed in the player marketplace.'));
       const rows=ex.offers(window.ODD_CARDS,e.state.collection,policy);
       if(!rows.length){body.append(el('p','No eligible extras yet. File a free refill pack to find duplicates, or change which prints you keep.','empty-sale'));return;}
       const eligible=rows.reduce((n,r)=>n+r.available,0);
@@ -95,14 +99,19 @@
       const bar=el('div',undefined,'counter-tabs');bar.append(chooseAll,chooseNone);body.append(bar);
       const review=action('Review sale',()=>confirmSale(rows),'btn btn-light');
       const selected=()=>rows.map(r=>({...r,quantity:Math.min(r.available,selection.get(r.id+'/'+r.finish)||0)})).filter(r=>r.quantity>0);
-      function update(){const items=selected();const total=items.reduce((sum,r)=>sum+r.quantity*r.unit,0);review.textContent='Review sale · '+ex.cash(total);review.disabled=!items.length;}
+      function update(){const items=selected();
+        const number=items.reduce((n,r)=>n+r.quantity,0);
+        quote.lastChild.textContent=number?number+' selected':'Choose extra prints below';
+        quote.querySelector('strong').textContent=ex.cash(items.reduce((n,r)=>n+r.quantity*r.unit,0));
+        stack.replaceChildren(...(items.length?items:rows).slice(0,3).map(r=>window.WikiDeckGallery.cover(r.card)));
+const total=items.reduce((sum,r)=>sum+r.quantity*r.unit,0);review.textContent='Review sale · '+ex.cash(total);review.disabled=!items.length;}
       for(const r of rows){
         const row=el('div',undefined,'sale-row'),img=el('img');img.src='./'+r.card.image;img.alt='';img.loading='lazy';
         const copy=el('div');copy.append(el('strong',r.card.title),el('small',r.finish+' · '+ex.cash(r.unit)+' each'),el('small',r.count+' owned · '+r.available+' available'));
         const qty=el('input');qty.type='number';qty.inputMode='numeric';qty.min='0';qty.max=String(r.available);
         const key=r.id+'/'+r.finish;qty.value=String(Math.min(r.available,selection.get(key)||0));qty.setAttribute('aria-label','Quantity of '+r.card.title+', '+r.finish+' to sell');
         qty.oninput=()=>{const n=Math.min(r.available,Math.max(0,Math.floor(Number(qty.value)||0)));if(qty.value!=='')qty.value=String(n);selection.set(key,n);update();};
-        row.append(img,copy,qty);body.append(row);
+        row.append(window.WikiDeckGallery.cover(r.card),copy,qty);body.append(row);
       }
       bar.append(review);update();
       function confirmSale(){
