@@ -225,6 +225,12 @@
       return p;
     });
   }
+  function pullSerial(pack,index){
+    const pull=pack.cards[index];
+    if(pull.serial)return pull.serial;
+    if(pull.finish==='Archive')return game().state.collection[pull.id]?.serials?.Archive?.[0];
+    return 'arc'+pack.act+String(index)+String(pull.condition||0).padStart(7,'0')+String(pull.id).replace(/[^a-z0-9]/gi,'').toLowerCase().slice(-18);
+  }
   function filePack(act) {
     return game().campaignTransaction((state,credit)=>{
       const p=state.story[wrapperKey(act)];
@@ -234,7 +240,7 @@
       const standard=p.cards.filter(c=>c.id!==headId);
       if (standard.length!==6 || standard.some(pull=>!ordinary(cards.get(pull.id)) || pull.finish!=='Standard')) return false;
       for (const pull of standard) {
-        credit(pull.id,'Standard',pull.condition,false);
+        credit(pull.id,'Standard',pull.condition,false,pullSerial(p,p.cards.indexOf(pull)));
       }
       const filedCards=p.cards.map(pull=>cards.get(pull.id));
       if(window.OddExchange.onFile) window.OddExchange.onFile(state.wallet,p.packType,filedCards);
@@ -369,10 +375,13 @@
     const note=el('p','oc-note', 'Your finale printing is already filed. The other six cards file together after the final reveal.');
     const surface=el('div','oc-pack-surface');
     wrap.append(note,surface);host.replaceChildren(wrap);
-    let visible=pack;
+    function withSerials(current){
+      return {...current,cards:current.cards.map((pull,i)=>({...pull,serial:pullSerial(current,i)}))};
+    }
+    let visible=withSerials(pack);
     const change=(op,edge,dir)=>{
       const result=advancePack(act,op,visible.index,edge,dir);
-      if(result)visible=result;return result;
+      if(result)visible=withSerials(result);return result?visible:result;
     };
     if(!visible.torn){
       activePackCleanup=window.OddTear.mount(surface,{seed:visible.ticket,art,title:'Act '+act+' Archive',

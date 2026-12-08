@@ -397,7 +397,10 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
   function myCards(container,api) {
     const page=el('section','copy-page'),top=el('header','copy-head');
     const back=el('a','btn btn-line','Back to binder');back.href='#binder';
-    top.append(el('h1','ob-page-title','My cards'),back);
+    const sell=el('button','btn btn-line','Sell cards');sell.type='button';
+    sell.onclick=()=>window.OddCounter.open('sale',()=>myCards(container,api));
+    const actions=el('div','gallery-nav');actions.append(sell,back);
+    top.append(el('h1','ob-page-title','My cards'),actions);
     const controls=el('div','copy-controls');
     function picker(label,items){
       const field=el('label','',label),select=el('select');
@@ -407,7 +410,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     }
     const finish=picker('Edition',[['','All editions'],...Object.entries(finishNames)]);
     const sort=picker('Sort by',[['low','Lowest float first'],['high','Highest float first'],['priceDown','Highest sell price'],['priceUp','Lowest sell price'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
-    const status=el('p'),list=el('div','copy-list'),more=el('button','btn btn-line','Show more cards');
+    const status=el('p'),list=el('div','print-gallery'),more=el('button','btn btn-line','Show more cards');
     status.setAttribute('role','status');
     const copies=[];
     for(const [id,holding] of Object.entries(api.state.collection)){
@@ -420,21 +423,53 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
         for(let i=0;i<(holding[kind]||0);i++)copies.push({card,kind,tier,price,grade:holding.prints?.[kind]?.[i],serial:holding.serials?.[kind]?.[i]});
       }
     }
-    let matches=[],offset=0;
-    function next(){
-      for(const {card,kind,grade,serial,price} of matches.slice(offset,offset+30)){
-        const row=el('button','copy-row'),name=el('span','copy-name');
-        const art=cardFace(card.id,kind,{interactive:false,compact:true,condition:grade});
-        art.inert=true;art.setAttribute('aria-hidden','true');
-        const thumb=el('div','copy-thumb');thumb.append(art);
-        name.append(el('strong','',card.title),el('small','',finishNames[kind]+' · '+card.rarity+' · '+(price?window.OddExchange.cash(price)+' buyback':'No buyback')));
-        row.append(thumb,name,el('span','copy-grade',Number.isInteger(grade)?(grade/1e6).toFixed(6):'Ungraded'));
-        row.onclick=()=>inspect(card.id,api,kind,{serial});list.append(row);
+    let matches=[],groups=[],offset=0;
+    const gradeLabel=c=>Number.isInteger(c.grade)?(c.grade/1e6).toFixed(6):'Ungraded';
+    function editionLabel(c){
+      const finish=c.card.campaignFinish||c.kind;
+      const style=(finish==='Full Art'&&c.card.featurePrint)||window.WikiPrintTreatment(c.card.id,finish,c.grade);
+      return [finishNames[finish]||finish,style].filter(Boolean).join(' · ');
+    }
+    function tile(group){
+      const first=group[0],card=first.card;
+      const tile=el('article','gallery-subject'),fan=el('button','gallery-fan');
+      fan.type='button';
+      const variants=new Map();
+      for(const c of group){const label=editionLabel(c);if(!variants.has(label))variants.set(label,c);}
+      const meta=el('div','gallery-meta'),name=el('h2','',card.title),line=el('p','gallery-stats');
+      const selector=el('select','gallery-copies');
+      selector.setAttribute('aria-label','Choose a copy of '+card.title);
+      group.forEach((c,i)=>selector.add(new Option(editionLabel(c)+' · '+gradeLabel(c),String(i))));
+      const tools=el('div','gallery-tools'),starSlot=el('span','gallery-star-slot');
+      const detail=el('button','gallery-detail','View card ↗');detail.type='button';
+      function show(copy){
+        const label=editionLabel(copy);
+        const prints=[...variants].filter(([v])=>v!==label).slice(0,3).map(([,c])=>c).reverse();
+        prints.push(copy);fan.replaceChildren();
+        prints.forEach((c,i)=>{
+          const n=prints.length,pos=n===1?0:i/(n-1)-.5;
+          const leaf=el('span','gallery-leaf');
+          leaf.style.setProperty('--spread',String(pos));leaf.style.setProperty('--lift',String(Math.abs(pos)));
+          const face=cardFace(c.card.id,c.kind,{interactive:false,compact:true,condition:c.grade});
+          face.inert=true;face.setAttribute('aria-hidden','true');leaf.append(face);fan.append(leaf);
+        });
+        fan.setAttribute('aria-label','View '+card.title+', '+label+', '+gradeLabel(copy));
+        fan.onclick=detail.onclick=()=>inspect(card.id,api,copy.kind,{serial:copy.serial,condition:copy.grade});
+        line.textContent=card.rarity+' · '+(copy.price?window.OddExchange.cash(copy.price)+' buyback':'No buyback');
+        starSlot.replaceChildren();if(copy.serial)starSlot.append(window.WikiFavorites.star(copy.serial,card.title+' '+gradeLabel(copy)));
       }
-      offset+=30;more.hidden=offset>=matches.length;
+      selector.onchange=()=>show(group[Number(selector.value)]);
+      const count=el('span','gallery-count',variants.size+' '+(variants.size===1?'edition':'editions')+' · '+group.length+' '+(group.length===1?'copy':'copies'));
+      tools.append(detail,starSlot);meta.append(count,name,line);
+      if(group.length>1)meta.append(selector);else meta.append(el('p','gallery-single',editionLabel(first)+' · '+gradeLabel(first)));
+      meta.append(tools);tile.append(fan,meta);show(first);return tile;
+    }
+    function next(){
+      for(const group of groups.slice(offset,offset+18))list.append(tile(group));
+      offset+=18;more.hidden=offset>=groups.length;
     }
     function update(){
-      matches=copies.filter(c=>!finish.value||c.kind===finish.value);
+      matches=copies.filter(c=>!finish.value||c.kind===finish.value||c.card.campaignFinish===finish.value);
       matches.sort((a,b)=>{
         const title=a.card.title.localeCompare(b.card.title);
         if(sort.value==='title'&&title)return title;
@@ -444,7 +479,12 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
         const graded=Number.isInteger(b.grade)-Number.isInteger(a.grade);
         return graded||(sort.value==='high'?b.grade-a.grade:a.grade-b.grade)||title;
       });
-      list.replaceChildren();offset=0;next();
+      const bySubject=new Map();
+      for(const copy of matches){
+        if(!bySubject.has(copy.card.id))bySubject.set(copy.card.id,[]);
+        bySubject.get(copy.card.id).push(copy);
+      }
+      groups=[...bySubject.values()];list.replaceChildren();offset=0;next();
       status.textContent=matches.length?matches.length.toLocaleString()+' owned '+(matches.length===1?'copy':'copies'):'No cards in this edition yet.';
     }
     more.onclick=next;finish.onchange=sort.onchange=update;
@@ -458,7 +498,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     }
     range.oninput=preview;demo.ontoggle=()=>{if(demo.open)preview();};
     demo.append(summary,frame,range,caption);
-    page.append(top,controls,demo,status,list,more);container.replaceChildren(page);update();
+    page.append(top,controls,status,list,more,demo);container.replaceChildren(page);update();
   }
 
   function wearLabel(grade){

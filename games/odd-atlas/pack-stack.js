@@ -60,7 +60,8 @@
     const titleLine = el('div', 'os-status-line');
     const title = el('h3', 'os-title');
     const count = el('span', 'os-count');
-    titleLine.append(title, count);
+    const favorite=el('span','reveal-favorite');
+    titleLine.append(title, count, favorite);
     const stage = el('div', 'os-stage');
     stage.setAttribute('role', 'group');
     const table = el('div', 'os-table');
@@ -253,6 +254,11 @@
       count.hidden = !drawing;
       count.textContent = drawing ? pack.cards.length + ' cards' : '';
       title.textContent = drawing ? 'Draw the stack' : pack.faceUp ? 'Card ' + step + ' of ' + pack.cards.length : 'Turn the deck';
+      const pull=pack.cards[viewedIndex];
+      const serial=pack.faceUp && pull.serial;
+      favorite.replaceChildren();
+      if(serial && window.WikiFavorites)favorite.append(window.WikiFavorites.star(serial,'this pull'));
+      favorite.hidden=!favorite.childElementCount;
       read.hidden = !pack.faceUp || typeof options.onRead !== 'function';
       if (document.activeElement === previous && viewedIndex === 0) primary.focus({ preventScroll: true });
       previous.hidden = !pack.faceUp || viewedIndex === 0;
