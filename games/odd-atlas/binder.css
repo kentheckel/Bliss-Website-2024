@@ -695,19 +695,14 @@
 .ob-card[data-feature-print="Double Exposure"] .ob-illustration{filter:contrast(1.3) drop-shadow(5px 0 #733470)}
 .famous-checklist{padding:10px 0}.famous-checklist summary{cursor:pointer;padding:8px 0}.famous-checklist p{display:flex;flex-wrap:wrap;gap:5px}
 
-/* The reverse of the stock shows where the upper corner has turned over. */
-.ob-card:is([data-wear="Folded"],[data-wear="Torn and folded"]){
-  clip-path:polygon(0 0,calc(100% - var(--fold-size)) 0,100% var(--fold-size),100% 100%,0 100%);
+/* Paper stock exposed along tears and turned-back corners. */
+.ob-card .wear-flap,.ob-card .wear-fibres{position:absolute;inset:0;pointer-events:none}
+.ob-card .wear-flap{z-index:1;background:linear-gradient(var(--crease-angle),#877863,#e0d3b9 40%,#fff1d6 62%,#aa987a)}
+.ob-card .wear-fibres{background:repeating-linear-gradient(117deg,#eadfc9 0 1px,#ae9676 1px 2px,#fff3da 2px 3px)}
+.ob-card:is([data-wear="Creased"],[data-wear="Folded"],[data-wear="Torn and folded"]) .copy-wear:before{
+  background:linear-gradient(var(--crease-angle),transparent calc(var(--crease-at) - 1.3%),#31292066 calc(var(--crease-at) - .25%),#fff9 var(--crease-at),transparent calc(var(--crease-at) + 1.2%));
 }
-.ob-card .paper-fold{
-  position:absolute;z-index:1;right:0;top:0;width:var(--fold-size);height:var(--fold-size);
-  clip-path:polygon(0 0,100% 100%,0 100%);background:linear-gradient(132deg,#877960,#eee6ce 55%,#ae9f84 92%,#453c32);
+.ob-card:is([data-wear="Folded"],[data-wear="Torn and folded"]) .copy-wear:after{
+  background:conic-gradient(from var(--crease-angle) at var(--crease-at) 54%,transparent,#fff3 36deg,#18130f33 39deg,transparent 60deg,#fff2 123deg,#2116 126deg,transparent 155deg,#fff4 226deg,#0003 228deg,transparent 260deg);
 }
-.ob-card[data-wear="Torn and folded"]{
-  clip-path:polygon(0 0,calc(100% - var(--fold-size)) 0,100% var(--fold-size),100% 100%,0 100%,0 calc(var(--tear-at) + 2%),3% var(--tear-at),4% calc(var(--tear-at) + .4%),var(--tear-depth) calc(var(--tear-at) - 3%),3% calc(var(--tear-at) - 1%),0 var(--tear-at));
-}
-.ob-card .paper-tear{
-  position:absolute;left:0;top:calc(var(--tear-at) - 3.4%);width:calc(var(--tear-depth) + .8%);height:6%;
-  clip-path:polygon(0 50%,33% 27%,45% 31%,100% 0,65% 40%,39% 60%,22% 63%,0 100%);
-  background:repeating-linear-gradient(112deg,#efe7d4 0 1px,#bfac90 1px 2px,#e3d8c0 2px 4px);
-}
+

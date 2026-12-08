@@ -430,17 +430,51 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade) {
     if(!label)return;
     face.dataset.wear=label;
     if(label==='Pristine')return;
-    let seed=grade;
-    for(const char of id)seed=(Math.imul(seed,31)+char.charCodeAt(0))>>>0;
+    let seed=2166136261;
+    for(const ch of id+'/'+grade)seed=Math.imul(seed^ch.charCodeAt(0),16777619);
+    function random(){
+      seed=(seed+0x6d2b79f5)|0;
+      let n=Math.imul(seed^(seed>>>15),seed|1);
+      n^=n+Math.imul(n^(n>>>7),n|61);
+      return ((n^(n>>>14))>>>0)/4294967296;
+    }
+    const overlay=el('i','copy-wear');overlay.setAttribute('aria-hidden','true');face.append(overlay);
     face.style.setProperty('--wear',String(.22+.78*grade/999999));
-    face.style.setProperty('--crease-angle',(120+seed%28)+'deg');
-    face.style.setProperty('--tear-at',(36+seed%25)+'%');
-    face.style.setProperty('--tear-depth',(4+Math.max(0,grade-920000)/10000)+'%');
-    face.style.setProperty('--fold-size',(5+Math.max(0,grade-800000)/22000)+'%');
-    const overlay=el('i','copy-wear');overlay.setAttribute('aria-hidden','true');
-    if(grade>=800000)overlay.append(el('i','paper-fold'));
-    if(grade>=920000)overlay.append(el('i','paper-tear'));
-    face.append(overlay);
+    face.style.setProperty('--crease-angle',(25+random()*135)+'deg');
+    face.style.setProperty('--crease-at',(22+random()*53)+'%');
+    if(grade<800000)return;
+
+    // Walk the perimeter clockwise. Each side uses the same along-edge / inward coordinates.
+    function point(side,along,inward){
+      return [[along,inward],[100-inward,along],[100-along,100-inward],[inward,100-along]][side]
+        .map(n=>n.toFixed(2)+'%').join(' ');
+    }
+    const outline=[];
+    function patch(kind,points){
+      const paper=el('i',kind);paper.style.clipPath='polygon('+points.join(',')+')';overlay.append(paper);
+    }
+    const fold=Math.floor(random()*4), torn=(fold+1+Math.floor(random()*3))%4;
+    const cuts=[[],[],[],[]], first=Math.floor(random()*4);
+    const count=grade<880000?0:grade<920000?1:grade<970000?2:4;
+    for(let i=0;i<count;i++)cuts[(first+i)%4].push(26+random()*48);
+    const size=6+random()*4+(grade-800000)/45000;
+    for(let side=0;side<4;side++){
+      const prev=(side+3)%4;
+      if(side===fold){
+        const a=point(prev,100-size,0),b=point(side,size,0);
+        outline.push(a,b);patch('wear-flap',[a,b,point(side,size,size)]);
+      }else if(side===torn&&grade>=920000){
+        const bite=5+random()*5;
+        const rim=[point(prev,100-bite,0),point(side,1,bite*.77),point(side,2.4,bite*.81),point(side,bite*.52,bite*.25),point(side,bite*.65,bite*.32),point(side,bite,0)];
+        outline.push(...rim);patch('wear-fibres',[...rim,point(side,bite+1,0),point(side,1,bite+1),point(prev,99-bite,0)]);
+      }else outline.push(point(side,0,0));
+      for(const at of cuts[side]){
+        const depth=2+random()*3+(grade-880000)/19000;
+        const rim=[point(side,at-2,0),point(side,at-.8,depth*.45),point(side,at+.1,depth*.38),point(side,at+1.8,depth),point(side,at+.9,depth*.29),point(side,at+2,0)];
+        outline.push(...rim);patch('wear-fibres',[...rim,point(side,at+2.7,0),point(side,at+2.2,depth+.8),point(side,at-1.2,depth*.54),point(side,at-2.6,0)]);
+      }
+    }
+    face.style.clipPath='polygon('+outline.join(',')+')';
   }
 
   function render(container, api) {
