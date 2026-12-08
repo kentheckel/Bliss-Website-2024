@@ -30,13 +30,47 @@ async function bulk(policy,items){
  }
  return (await window.OddAccount.trade('bulk',{policy,copies})).cash;
 }
-function open(onClose,initialCard,settings=false){
+function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenShop(id)){
  const d=node('dialog',null,'guide-dlg counter-dlg collector-market-room');d.setAttribute('aria-label','Card marketplace');
  const head=node('div',null,'dialog-top'),title=node('h2','Card marketplace'),section=node('section',null,'guide-inner'),status=node('p','Loading listings…');status.setAttribute('role','status');
- head.append(title,btn('Close',()=>d.close()));d.append(head,status,section);document.body.append(d);d.showModal();
- let data=null,generation=0,mode='buy',working=false,search=initialCard?.title||'',order='price';
+ const profileButton=btn('Seller profile',()=>openProfile(false));
+ const editButton=btn('Profile settings',()=>openProfile(true));
+ const close=btn('Close',()=>d.close());
+ head.append(title,close);
+ const tools=node('nav',null,'exchange-stations');tools.setAttribute('aria-label','Marketplace services');
+ const hero=node('header',null,'exchange-hero'),identity=node('div',null,'exchange-identity');
+ identity.append(profileButton,editButton);hero.append(identity);
+ const actions=[
+   ['Browse listings','Cards for sale',()=>{settings=false;mode='buy';paint();}],
+   ['List a card','Choose a copy and price',()=>{settings=false;mode='list';paint();}],
+   ['My listings','Sales and proceeds',()=>{settings=false;mode='mine';paint();}],
+   ['Bulk sell','Trade your extras for cash',()=>window.OddCounter.open('sale',()=>refresh())],
+   ['Find packs for a deck','Hunt a missing pull',()=>window.OddCatalogBrowser.findDeckPacks(e(),goPack)],
+   ['Find a specific card','Search the article index',()=>window.OddCatalogBrowser.open(e(),goPack,'index')]
+ ];
+ for(const [label,hint,fn] of actions){const b=btn(label,fn);b.append(node('small',hint));tools.append(b);}
+ function goPack(id){d.addEventListener('close',()=>choosePack(id),{once:true});d.close();}
+ d.append(head,hero,tools,status,section);document.body.append(d);d.showModal();
+ let data=null,onlyMissing=false,generation=0,mode='buy',working=false,search=initialCard?.title||'',order='price';
  const cards=new Map(window.ODD_CARDS.map(c=>[c.id,c]));
- async function refresh(message){const turn=++generation;try{const next=await book();if(turn!==generation||!d.open)return;data=next;status.textContent=message||'';if(settings&&data.profile){settings=false;profile(data.profile,true);}else paint();}catch(err){status.textContent=err.message;section.replaceChildren(btn('Retry',()=>refresh()));}}
+ function signIn(){const a=node('a','Sign in to your player account','btn btn-light');a.href='./player/';return a;}
+ function openProfile(editing){
+   mode=editing?'settings':'profile';
+   if(data?.profile){profile(data.profile,editing);return;}
+   section.replaceChildren(node('h2',editing?'Profile settings':'My seller profile'));
+   if(window.OddAccount?.signedIn){section.append(node('p','Your seller profile is unavailable.'),btn('Reload profile',()=>refresh()));}
+   else{section.append(node('p','Sign in to choose your seller name, upload a profile picture and showcase cards from your binder.'),signIn());}
+ }
+ async function refresh(message){
+   const turn=++generation;
+   try{const next=await book();if(turn!==generation||!d.open)return;data=next;status.textContent=message||'';
+     const avatar=data.profiles?.[data.profile]?.avatar;
+     profileButton.replaceChildren();
+     if(avatar){const img=node('img');img.src=avatar;img.alt='';profileButton.append(img);}
+     profileButton.append('My seller profile');
+   }catch(err){if(turn!==generation||!d.open)return;data=null;status.textContent=err.message;}
+   paint();
+ }
  function history(subject,serial){
    const sales=(data.sales||[]).filter(s=>s.subject===subject);
    const box=node('details');box.append(node('summary','Completed sales · '+sales.length));
@@ -49,7 +83,7 @@ function open(onClose,initialCard,settings=false){
  function sellerName(id){return data.profiles?.[id]?.name||data.listings.find(l=>l.seller===id)?.dealer||'Collector '+id.slice(0,6);}
  function profile(id,editing=false){
    const info=data.profiles?.[id]||{}, own=id===data.profile;
-   section.replaceChildren(btn('Back to market',paint),node('h2',sellerName(id)));
+   section.replaceChildren(btn('Back to listings',()=>{mode='buy';paint();}),node('h2',sellerName(id)));
    if(info.avatar){const img=node('img');img.src=info.avatar;img.width=96;img.height=96;img.alt='Seller profile picture';section.append(img);}
    const stats=info.stats||{};
    if(stats.packs!=null)section.append(node('p',stats.packs+' packs opened · '+stats.total+' cards owned'));
@@ -71,11 +105,13 @@ function open(onClose,initialCard,settings=false){
      section.append(deckPicker);
      const name=node('input');name.placeholder='Public seller name';name.value=info.name||'';name.maxLength=40;
      const file=node('input');file.type='file';file.accept='image/*';file.setAttribute('aria-label','Profile picture');
-     section.append(name,file,btn('Save public profile',async()=>{
+     const nameLabel=node('label','Public seller name'),fileLabel=node('label','Profile picture');
+     nameLabel.append(name);fileLabel.append(file);
+     section.append(nameLabel,fileLabel,btn('Save public profile',async()=>{
        try{let avatar=info.avatar||'';
          if(file.files[0]){const bmp=await createImageBitmap(file.files[0]);const canvas=document.createElement('canvas');canvas.width=canvas.height=96;
            const side=Math.min(bmp.width,bmp.height);canvas.getContext('2d').drawImage(bmp,(bmp.width-side)/2,(bmp.height-side)/2,side,side,0,0,96,96);bmp.close();avatar=canvas.toDataURL('image/jpeg',0.75);}
-         await window.OddAccount.trade('profile',{name:name.value,avatar,deckPins:[...deckPins]});await refresh();profile(id);
+         await window.OddAccount.trade('profile',{name:name.value,avatar,deckPins:[...deckPins]});mode='profile';await refresh('Public profile saved.');
        }catch(err){status.textContent=err.message;}
      }));
      const search=node('input');search.type='search';search.placeholder='Find a card to pin';search.setAttribute('aria-label',search.placeholder);
@@ -103,10 +139,14 @@ function open(onClose,initialCard,settings=false){
    }
  }
  function confirmTrade(label,description,op,input){section.replaceChildren(node('h3',label),node('p',description),btn('Back',paint),btn(label,async()=>{if(working)return;working=true;section.querySelectorAll('button').forEach(b=>b.disabled=true);try{if(op==='list'&&window.WikiFavorites.protected(input.copies[0].serial))throw Error('This favorite is protected.');await window.OddAccount.trade(op,input);await refresh(op==='list'?'Listed. Your print is held for the buyer.':op==='buy'?'Purchased. The print is in your binder.':op==='claim'?'Proceeds added to your game balance.':'Listing canceled. The print is back in your binder.');}catch(err){await refresh(err.message);}finally{working=false;}}));}
- function paint(){if(!data)return;const signed=window.OddAccount?.signedIn;
-  section.replaceChildren();const tabs=node('div',null,'counter-tabs');
-  for(const [id,label] of [['buy','Browse listings'],['list','List a card'],['mine','My listings']]){const b=btn(label,()=>{mode=id;search='';paint();});b.setAttribute('aria-pressed',String(mode===id));tabs.append(b);}section.append(tabs);if(data.profile)section.append(btn('My seller profile',()=>profile(data.profile)));
-  if(!signed)section.append(node('p','Sign in to a collector account to buy or list a card.'));
+ function paint(){
+  if(settings){settings=false;mode='settings';}
+  Array.from(tools.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(['buy','list','mine'][i]===mode)));
+  if(mode==='profile'||mode==='settings'){openProfile(mode==='settings');return;}
+  const signed=window.OddAccount?.signedIn;
+  section.replaceChildren(node('h2',mode==='list'?'List a card':mode==='mine'?'My listings':'Cards for sale'));
+  if(!signed&&mode!=='buy'){section.append(node('p','Sign in to manage your listings.'),signIn());return;}
+  if(!data){section.append(btn('Reload listings',()=>refresh()));return;}
   if(mode==='list'){if(!signed)return;const form=node('div',null,'trade-form'),filter=node('input'),choice=node('select'),price=node('input');
    filter.placeholder='Find an owned card';filter.setAttribute('aria-label','Find an owned card');choice.setAttribute('aria-label','Choose the exact copy to list');price.type='number';price.min='0.01';price.step='0.01';price.max='100000';price.setAttribute('aria-label','Asking price in game dollars');price.placeholder='Price in game dollars';
    let options=[];const update=()=>{options=[];choice.replaceChildren();for(const [id,c] of Object.entries(e().state.collection)){
@@ -123,11 +163,13 @@ function open(onClose,initialCard,settings=false){
   const sort=node('select');sort.setAttribute('aria-label','Sort listings');
   for(const [value,label] of [['price','Lowest price first'],['grade','Best float first']]){const o=node('option',label);o.value=value;o.selected=value===order;sort.append(o);}
   const results=node('div',null,'collector-listing-grid'),input=node('input');input.placeholder='Find a listed card';input.setAttribute('aria-label','Find a listed card');input.value=search;
-  function render(){results.replaceChildren();const q=search.toLowerCase().trim();const packIds=new Set();if(q)for(const pack of window.OddMerch.editions.filter(p=>p.title.toLowerCase().includes(q)))for(const c of e().poolFor(pack.id))packIds.add(c.id);const shown=filtered.filter(l=>packIds.has(l.subject)||(cards.get(l.subject)?.title||l.subject).toLowerCase().includes(search.toLowerCase())).sort((a,b)=>order==='grade'?a.grade-b.grade||a.ask-b.ask:a.ask-b.ask||a.grade-b.grade);
-   if(!shown.length)results.append(node('p',search?'No matching listings.':mode==='mine'?'You have no active listings.':'No cards listed yet. The first collector to list a card sets its asking price.'));
+  function render(){results.replaceChildren();const q=search.toLowerCase().trim();const packIds=new Set();if(q)for(const pack of window.OddMerch.editions.filter(p=>p.title.toLowerCase().includes(q)))for(const c of e().poolFor(pack.id))packIds.add(c.id);const shown=filtered.filter(l=>!onlyMissing||mode!=='buy'||!e().owned(l.subject)).filter(l=>packIds.has(l.subject)||(cards.get(l.subject)?.title||l.subject).toLowerCase().includes(search.toLowerCase())).sort((a,b)=>order==='grade'?a.grade-b.grade||a.ask-b.ask:a.ask-b.ask||a.grade-b.grade);
+   if(!shown.length)results.append(node('p',search?'No matching listings.':mode==='mine'?'You have no active listings.':onlyMissing?'No listed cards are missing from your binder.':'No cards listed yet. The first collector to list a card sets its asking price.'));
    for(const l of shown){const name=cards.get(l.subject)?.title||l.subject,line=node('div',null,'market-line'),detail=node('div');detail.append(node('strong',name),node('small',l.finish+' · '+fmt(l.grade)+processLabel(l.subject,l.finish,l.grade)+' · '+ex().cash(l.ask)),node('small','Float rank '+ranks.get(l.serial)[0]+' of '+ranks.get(l.serial)[1]+' listed for this printing'));if(l.seller)detail.append(btn((l.dealer?'Game dealer · ':'')+sellerName(l.seller),()=>profile(l.seller)));const card=cards.get(l.subject);if(card)detail.prepend(window.WikiDeckGallery.cover(card));if(l.expires_at)detail.append(node('small','Available until '+new Date(l.expires_at).toLocaleString()));detail.append(history(l.subject,l.serial));const b=btn(l.mine?'Cancel listing':ex().cash(l.ask),()=>confirmTrade(l.mine?'Cancel listing':'Buy for '+ex().cash(l.ask),name+' · '+l.finish+' · '+fmt(l.grade),l.mine?'cancel':'buy',{serial:l.serial,ask:l.ask}));b.disabled=!signed;line.append(detail,b);results.append(line);}}
-  input.oninput=()=>{search=input.value;render();};sort.onchange=()=>{order=sort.value;render();};section.append(input,sort,results,btn('Refresh listings',()=>refresh()));render();
+  input.oninput=()=>{search=input.value;render();};sort.onchange=()=>{order=sort.value;render();};if(mode==='buy'){const missing=btn('Missing from my binder',()=>{onlyMissing=!onlyMissing;missing.setAttribute('aria-pressed',String(onlyMissing));render();});missing.setAttribute('aria-pressed',String(onlyMissing));section.append(missing);}
+  section.append(input,sort,results,btn('Refresh listings',()=>refresh()));render();
  }
+ if(settings)paint();
  d.addEventListener('close',()=>{generation++;d.remove();onClose?.();},{once:true});refresh();
 }
 async function cardLink(parent,card){const link=btn('Check Card Market',()=>open(null,card));parent.append(link);try{const data=await book();const asks=data.listings.filter(l=>l.subject===card.id&&!l.mine).map(l=>l.ask);link.textContent=asks.length?'Buy now from '+ex().cash(Math.min(...asks)):'Card Market · no copies listed';}catch{}}
