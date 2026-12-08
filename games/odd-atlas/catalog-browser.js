@@ -74,6 +74,7 @@
     for(const c of cards.filter(c=>!catalogRoutes().routes.has(c.id))){
       box.append(make('p',c.title+' · '+earnedHow(c)));
     }
+    if(cards.length===1)window.WikiMarket.cardLink(box,cards[0]);
     return box;
   }
   function showCardRoutes(card,api,choosePack=window.WikiOpenShop) {
