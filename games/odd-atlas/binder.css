@@ -706,3 +706,19 @@
   background:conic-gradient(from var(--crease-angle) at var(--crease-at) 54%,transparent,#fff3 36deg,#18130f33 39deg,transparent 60deg,#fff2 123deg,#2116 126deg,transparent 155deg,#fff4 226deg,#0003 228deg,transparent 260deg);
 }
 
+
+.wear-scratch{position:absolute;height:1px;background:linear-gradient(90deg,transparent,#eee0c4b5 38%,#694f3644 90%,transparent);pointer-events:none}
+.ob-card[data-treatment="Newspaper"] .ob-print{background:#e9dfc7;color:#241e18;border:1cqw double #302923}
+.ob-card[data-treatment="Newspaper"] .news-mast{position:absolute;z-index:2;inset:7% 3% auto;text-align:center;font:900 8.4cqw/1 Georgia,serif;letter-spacing:-.07em;border-block:double currentColor;padding:1% 0}
+.ob-card[data-treatment="Newspaper"] .ob-art{inset:19% 3% 35%;filter:grayscale(1) sepia(.22) contrast(1.18)}
+.ob-card[data-treatment="Newspaper"] .ob-art::after{background:repeating-linear-gradient(0deg,transparent 0 2px,#352a1d20 2px 3px)}
+.ob-card[data-treatment="Newspaper"] .ob-card-body{inset:auto 3% 7%;color:#241e18;background:#e9dfc7;text-shadow:none;padding:2%;border-top:double currentColor}
+.ob-card[data-treatment="Newspaper"] :is(.ob-card-name,.ob-card-desc,.ob-card-rarity,.ob-band,.ob-family,.ob-finish,.ob-float,.ob-card-serial,.ob-card-source){color:#302923;text-shadow:none}
+.ob-card[data-treatment="Newspaper"] .ob-card-name{font:900 7cqw/.98 Georgia,serif;letter-spacing:-.045em}
+.ob-card[data-treatment="Newspaper"] .ob-bottom{background:#e9dfc7}
+.deck-spread .deck-back,.deck-spread .deck-shortcuts :is(a,button){display:inline-flex;align-items:center;min-height:44px;background:none;border:0;color:inherit;padding:0;text-decoration:underline;text-underline-offset:4px;font:inherit}
+.deck-spread .ob-sheet-head{display:block}.deck-spread .ob-sheet-titles{display:block}
+.deck-progress{width:min(100%,30rem);height:7px;accent-color:#9c7841;display:block;margin:.5rem 0}
+.deck-toolbar,.deck-shortcuts{display:flex;align-items:center;flex-wrap:wrap;gap:0 1rem}
+.deck-toolbar{justify-content:space-between;margin:.5rem 0}.deck-toolbar>*{min-height:44px}
+.deck-filter{font:inherit;max-width:100%;border-radius:6px;padding:4px 8px}.deck-shortcuts [hidden]{display:none!important}
