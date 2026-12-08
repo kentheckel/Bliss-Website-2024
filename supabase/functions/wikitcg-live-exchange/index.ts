@@ -22,6 +22,14 @@ function validate(save,action,input){
    if(action==='buy'&&(!Number.isSafeInteger(input.ask)||input.ask<1||input.ask>cash))reject('You need more game cash for this listing.');
    return {serial:input.serial,ask:input.ask,balance:cash};
  }
+ if(action==='profile'){
+   const avatar=String(input.avatar||'');
+   if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,24000}$/.test(avatar)&&avatar!=='')reject('Choose a smaller profile picture.');
+   const name=String(input.name||'').trim().slice(0,40);
+   if(!name)reject('Enter a seller name.');
+   return {avatar,name};
+ }
+ if(action==='showcase')return validate(save,'list',{copies:input.copies,ask:1});
  if(!['list','bulk'].includes(action))reject('Unknown exchange action.');
  const refs=input.copies;if(!Array.isArray(refs)||!refs.length||refs.length>5000||(action==='list'&&refs.length!==1))reject('Select up to 5,000 eligible copies per sale.');
  if(action==='list'&&(!Number.isInteger(input.ask)||input.ask<1||input.ask>10000000))reject('Enter a price between 0.01 and 100,000 game dollars.');
@@ -90,7 +98,10 @@ Deno.serve(async req=>{
    if(next.wallet?.marketHold||(next.wallet?.marketStamp||null)!==(save?.wallet?.marketStamp||null))return json({error:'Restore the current traded binder.'},409);
    const r=await fetch(upstream,{method:'PUT',headers,body:JSON.stringify(proposed)});return json(await r.json(),r.status);
   }
-  if(action==='browse')return json(await sql(actor,'browse',null,{}));
+  if(action==='browse'){
+   const total=Object.values(save?.collection||{}).reduce((sum:number,c:any)=>sum+Object.values(c.prints||{}).reduce((n:number,g:any)=>n+(Array.isArray(g)?g.length:0),0),0);
+   return json(await sql(actor,'browse',null,{packs:save?.packsOpened||0,total,pulls:save?.pulledEditions||{}}));
+ }
   if(!save||packet.revision!==remote.revision)return json({error:'Sync your binder and review the trade again.'},409);
   const command=validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
   if((action==='buy'||action==='cancel')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
