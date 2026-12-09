@@ -119,7 +119,9 @@
     famous.onclick=()=>{filter.value='';shelf.value='Famous Faces';limit=20;update();};
     const cabinet=node('button','Cabinet Editions','btn btn-light');cabinet.type='button';
     cabinet.onclick=()=>{filter.value='';shelf.value='Cabinet Editions';limit=24;update();};
-    actions.append(mySets,cabinet,famous,pocket,gallery,custom);
+    const weird=node('button','The Weird Desk','btn btn-light');weird.type='button';
+    weird.onclick=()=>{filter.value='';shelf.value='The Weird Desk';limit=24;update();};
+    actions.append(mySets,weird,cabinet,famous,pocket,gallery,custom);
     const head=node('div',null,'pagehead');head.append(node('h1','Collecting decks'),actions);
     const banner=node('div',null,'deck-banner');
     for(const [id,label,title] of [['q74363','Seahorse','Coastal Waters'],['q30535','Peregrine falcon','Birds of Prey'],['q2191516','Pangolin','Mammal Diversity']]){
