@@ -86,7 +86,7 @@
   }
   for (const pack of shopEditions) {
     const core = originals.get(pack.title);
-    if (pack.pocketSeries || core.length >= 240 || pack.title === 'Top 25 • Issue One') continue;
+    if (pack.pocketSeries || pack.fixedPool || core.length >= 240 || pack.title === 'Top 25 • Issue One') continue;
     const titles = themes[pack.title] || shopEditions.filter(p => p.merchTopic === pack.merchTopic).map(p => p.title);
     const added = new Set(), coreIds = new Set(core);
     const target = Math.max(175,Math.min(320,core.length*2));
@@ -113,6 +113,7 @@
   const collectingDecks = new Map([...window.OddCatalogBrowser.collectingDecks(), ...window.OACampaignCollection.rewardDecks].map(deck=>[deck.rewardKey,deck]));
   const storyEditions = cards.filter(card=>card.canonicalId && card.canonicalId!==card.id);
   function deckPrize(deck) {
+    if (deck.prizeCents !== undefined) return deck.prizeCents;
     if (deck.campaign) return 10000;
     const size = deck.cards.length;
     if (size < 12) return 2500;

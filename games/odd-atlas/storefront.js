@@ -165,6 +165,7 @@
         ${mast()}<button type="button" class="market-back" data-back>← Browse boosters</button>
         <div class="market-detail"><div class="market-showcase ${format===20?'is-box':''}" style="${ink(pack)}">${format===20?displayBox(pack,'eager'):wrap(pack,'eager')}</div>
         <div class="market-info"><small>${esc(row.topic)}</small><h2 id="guide-title">${esc(pack.title)}</h2>
+        ${pack.fixedPool?'<p>'+esc(pack.description)+'</p>':''}
         <p><strong>${row.missing} of ${row.pool.length}</strong> subjects still missing from your binder.</p>
         <p class="market-samples">${pack.focusSet ? esc("Four cards from "+window.ODD_SETS.find(s=>s.id===pack.focusSet).title+" per booster.") : evidence(pack)||esc(row.samples.join(" · "))}</p>
         <button type="button" class="market-text" data-store-pool>See all possible pulls</button>

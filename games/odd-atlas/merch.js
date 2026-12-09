@@ -186,6 +186,53 @@
       atlas.sources.get(card.id).push(pack);
     }
   }
+  // Cabinet wrappers have fixed pools. A collecting deck can draw on several wrappers.
+  const cabinet = window.WikiCabinet;
+  const cabinetShelf = 'Cabinet Editions';
+  const cabinetSet = 'cabinet-accessions';
+  window.ODD_SETS.push({id:cabinetSet, title:'The Complete Cabinet Archive'});
+  for (const [qid, article, summary, filename, tier, views, label] of cabinet.subjects) {
+    const id = qid.toLowerCase();
+    if (atlas.byId.has(id)) continue;
+    const url = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(article.replaceAll(' ', '_'));
+    const card = {
+      id, title:label || article, article, number:nextNumber++, set:cabinetSet, source:'catalog',
+      desc:summary, url, image:'assets/chart.svg', rarity:'Tier ' + tier,
+      atlas:{qid, tier, saleValue:4, filename, origin:cabinetShelf, category:cabinetShelf, shelf:cabinetShelf}
+    };
+    if (views !== null) {
+      card.readership = views;
+      card.readershipPeriod = 'December 2–7, 2026 · six-day snapshot';
+    }
+    window.ODD_CARDS.push(card);
+    atlas.cards.push(card);
+    atlas.byId.set(id,card);
+  }
+  const cabinetPacks = [];
+  for (const {slug, title, description, cost, seconds, ids} of cabinet.packs) {
+    const articles = ids.map(id => atlas.byId.get(id));
+    const pack = {id:'cabinet-' + slug, family:cabinetShelf, sets:[], atlas:true, fixedPool:true,
+      title, description, price:cost, cost, seconds, articles, art:'assets/packs/press/cabinet-' + slug + '.webp'};
+    physical.push(pack);
+    allPacks.set(pack.id,pack);
+    keep(pack,cabinetShelf,title);
+    cabinetPacks.push(pack);
+    for (const card of articles) {
+      if (!atlas.sources.has(card.id)) atlas.sources.set(card.id,[]);
+      atlas.sources.get(card.id).push(pack);
+    }
+  }
+  atlas.shelves.set(cabinetShelf,cabinetPacks);
+  for (const [title, prizeCents, description, ids] of cabinet.decks) {
+    const cards = ids.map(id => atlas.byId.get(id));
+    const members = new Set(cards);
+    const wrappers = cabinetPacks.filter(pack => pack.articles.some(card => members.has(card)));
+    atlas.decks.push({title, shelf:cabinetShelf, prizeCents, description, cards, wrappers});
+    for (const id of ids) {
+      if (!atlas.decksById.has(id)) atlas.decksById.set(id,[]);
+      atlas.decksById.get(id).push(title);
+    }
+  }
   function resolve(pack) {
     const stored = typeof pack === 'string' ? allPacks.get(pack) : allPacks.get(pack?.id);
     return editionFor.get(stored) || null;
