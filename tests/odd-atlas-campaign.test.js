@@ -275,7 +275,7 @@ test('a Desk Treasures booster files the exact Cube printing that was revealed',
 
 test('Cabinet wrappers keep their illustrated draw pools from the shelf through filing',()=>{
   const game=open(), engine=game.OddEngine;
-  const packs=game.OddMerch.editions.filter(pack=>pack.fixedPool);
+  const packs=game.OddMerch.editions.filter(pack=>pack.family==='Cabinet Editions' && pack.fixedPool);
   assert.equal(packs.length,12);
   assert.equal(new Set(packs.map(pack=>pack.art)).size,packs.length);
   for(const pack of packs){
@@ -300,7 +300,7 @@ test('Cabinet wrappers keep their illustrated draw pools from the shelf through 
 
 test('Cabinet decks have real cross-pack checklists and pay the displayed reward once',()=>{
   const game=open(), engine=game.OddEngine;
-  const decks=game.OddCatalogBrowser.collectingDecks().filter(d=>d.wrappers);
+  const decks=game.OddCatalogBrowser.collectingDecks().filter(d=>d.shelf==='Cabinet Editions' && d.wrappers);
   const retail=game.OddMerch.editions.map(p=>new Set(engine.poolFor(p.id).map(c=>c.id)));
   assert.equal(decks.length,22);
   for(const deck of decks) {
@@ -321,4 +321,34 @@ test('Cabinet decks have real cross-pack checklists and pay the displayed reward
   assert.ok(engine.dismissReward(engine.peekReward().key));
   engine.save();
   assert.equal(engine.parseSave(JSON.stringify(engine.state)).wallet.cents,before+deck.prizeCents);
+});
+
+test('The Weird Desk keeps six illustrated pools and its all-six-wrapper finale',()=>{
+  const game=open(),engine=game.OddEngine;
+  const packs=game.OddMerch.editions.filter(p=>p.family==='The Weird Desk');
+  assert.equal(packs.length,6);
+  const decks=game.OddCatalogBrowser.collectingDecks().filter(d=>d.shelf==='The Weird Desk');
+  assert.equal(decks.length,13);
+  for(const pack of packs){
+    assert.equal(new Set(engine.poolFor(pack.id)).size,pack.articles.length);
+    assert.ok(pack.articles.length>=20);
+    const art=readFileSync(new URL('../games/odd-atlas/'+pack.art,import.meta.url),'utf8');
+    assert.ok(art.includes('data:image/jpeg;base64,'));
+    assert.ok(engine.equip(pack.id));
+    engine.state.pocket.since=Date.now()-pack.seconds*1000;
+    const draw=engine.deal(pack.id);
+    assert.equal(new Set(draw.cards.map(c=>c.id)).size,7);
+    assert.ok(draw.cards.every(c=>pack.articles.some(a=>a.id===c.id)));
+    engine.tear(draw.ticket);engine.extract(draw.ticket);engine.flip(draw.ticket);
+    for(let n=1;n<7;n++)engine.next(draw.ticket);
+    assert.ok(engine.file(draw.ticket));
+  }
+  for(const d of decks){
+    assert.equal(new Set(d.cards).size,d.cards.length);
+    assert.ok(d.cards.every(c=>d.wrappers.some(p=>p.articles.includes(c))));
+    assert.equal(engine.deckPrize(d),d.prizeCents);
+  }
+  const finale=decks.find(d=>d.title==='Please Delete the Group Chat');
+  assert.equal(finale.wrappers.length,6);
+  assert.equal(finale.prizeCents,12500);
 });
