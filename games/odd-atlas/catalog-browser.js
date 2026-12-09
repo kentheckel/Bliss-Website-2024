@@ -195,13 +195,15 @@
         controls.append(labeled('Shelf',family),labeled('Deck',edition));
         const key=selected.binder?selected.id:selected.rewardKey;
         const saved=api.state.pinnedSets.includes(key);
-        const save=action(saved?'Remove from binder':'Save to binder',()=>{
+        const save=action(saved?'Unpin from My Sets':'Pin to My Sets',()=>{
           if(!window.OddEngine.setPinned(key,!saved)){api.toast?.('Could not save this change.');return;}
+          if(!saved)window.OddBinder.selectSet(key);
+          api.toast?.(selected.title+(saved?' unpinned.':' pinned to My Sets.'));
           render();
           body.querySelector('[data-save-deck]')?.focus({preventScroll:true});
         });
         save.dataset.saveDeck='';save.setAttribute('aria-pressed',String(saved));controls.append(save);
-        if(saved)controls.append(action('View in binder',()=>{window.OddBinder.selectSet(key);dialog.close();location.hash='#binder';}));
+        if(saved)controls.append(action('Open in My Sets',()=>{dialog.close();location.hash='#binder/'+encodeURIComponent(key);}));
       }else{
         const pickShelf=pick(['All subjects',...new Set(sorted.map(c=>c.atlas.shelf).sort())],articleShelf||'All subjects');
         pickShelf.onchange=()=>{articleShelf=pickShelf.value==='All subjects'?'':pickShelf.value;limit=40;update();};

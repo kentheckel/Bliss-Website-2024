@@ -204,6 +204,22 @@ test('a new collecting deck can be saved empty, restored, and removed',()=>{
   assert.deepEqual([...e.parseSave(JSON.stringify(e.state)).pinnedSets],[]);
 });
 
+test('My Sets includes saved catalog decks alongside original sets, newest first',()=>{
+  const game=open(), engine=game.OddEngine;
+  vm.runInContext(read('binder.js'),game);
+  const artists=game.OddCatalogBrowser.collectingDecks().find(deck=>deck.title==='Artists at Work');
+  const original=game.ODD_SETS[0];
+  assert.ok(engine.setPinned(original.id,true));
+  assert.ok(engine.setPinned(artists.rewardKey,true));
+  const pins=()=>Array.from(game.OddBinder.setProgress(engine)).filter(row=>row.pinned);
+  assert.deepEqual(pins().map(row=>row.set.id),[artists.rewardKey,original.id]);
+  assert.equal(pins()[0].amount,0);
+  engine.grant(artists.cards[0].id,'Standard');
+  assert.equal(pins()[0].amount,1);
+  assert.ok(engine.setPinned(artists.rewardKey,false));
+  assert.deepEqual(pins().map(row=>row.set.id),[original.id]);
+});
+
 test('the Cube can mint every registered printing and keeps a seasonal print after December', () => {
   const game=open(), engine=game.OddEngine, prints=game.WikiSpecialPrints;
   const cube=game.ODD_CARDS.find(card=>card.id==='cube');

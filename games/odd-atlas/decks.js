@@ -13,7 +13,7 @@
       top.append(make('span','Collection binder'),btn('Close',()=>dialog.close()));
       const body=make('section');body.className='guide-inner';dialog.replaceChildren(top,body);
       if(!deck) {
-        body.append(make('h2','Your decks'));
+        body.append(make('h2','Custom decks'));
         if(!decks.length)body.append(make('p','Give a deck a name and pick the articles you want to keep together.'));
         const covers=make('div');covers.className='personal-deck-grid';
         decks.forEach((d,i)=>{
@@ -110,7 +110,8 @@
     const filter=node('input');filter.type='search';filter.placeholder='Search decks or card names';filter.setAttribute('aria-label',filter.placeholder);
     const shelf=node('select');shelf.setAttribute('aria-label','Deck shelf');shelf.add(new Option('All shelves',''));
     [...new Set(entries.map(e=>e.deck.shelf))].sort().forEach(s=>shelf.add(new Option(s,s)));
-    const custom=node('button','My decks','btn btn-line');custom.type='button';custom.onclick=()=>window.OddDecks.open(api);
+    const custom=node('button','Custom decks','btn btn-line');custom.type='button';custom.onclick=()=>window.OddDecks.open(api);
+    const mySets=node('a','My Sets','btn btn-light');mySets.href='#binder';
     const gallery=node('button','Full Art gallery','btn btn-light');gallery.type='button';gallery.onclick=fullArtGallery;
     const actions=node('div',null,'full-art-actions');const pocket=node('button','Pocket Series','btn btn-light');pocket.type='button';
     pocket.onclick=()=>{filter.value='';shelf.value='Pocket Series';limit=20;update();};
@@ -118,7 +119,7 @@
     famous.onclick=()=>{filter.value='';shelf.value='Famous Faces';limit=20;update();};
     const cabinet=node('button','Cabinet Editions','btn btn-light');cabinet.type='button';
     cabinet.onclick=()=>{filter.value='';shelf.value='Cabinet Editions';limit=24;update();};
-    actions.append(cabinet,famous,pocket,gallery,custom);
+    actions.append(mySets,cabinet,famous,pocket,gallery,custom);
     const head=node('div',null,'pagehead');head.append(node('h1','Collecting decks'),actions);
     const banner=node('div',null,'deck-banner');
     for(const [id,label,title] of [['q74363','Seahorse','Coastal Waters'],['q30535','Peregrine falcon','Birds of Prey'],['q2191516','Pangolin','Mammal Diversity']]){
@@ -143,7 +144,9 @@
         const c=matched||deck.cards.find(c=>studio.has(c.id))||deck.cards.find(c=>c.source!=='catalog')||deck.cards.find(c=>c.atlas?.filename)||deck.cards[0];
         const progress=node('progress');progress.max=deck.cards.length;progress.value=held;progress.setAttribute('aria-label',deck.title+' collected');
         b.append(cover(c,deck.title,deck.shelf),node('small',deck.shelf),node('strong',deck.title),node('span',held+' / '+deck.cards.length+' collected'),progress,
-          node('span',window.OddEngine.deckRewardLabel(deck),'deck-prize'));if(matched)b.append(node('small','Includes '+matched.article));grid.append(b);
+          node('span',window.OddEngine.deckRewardLabel(deck),'deck-prize'));
+        if(api.state.pinnedSets.includes(deck.binder?deck.id:deck.rewardKey))b.append(node('small','Pinned in My Sets','deck-pin-label'));
+        if(matched)b.append(node('small','Includes '+matched.article));grid.append(b);
       }
       more.hidden=limit>=found.length;if(!found.length)grid.append(node('p','No decks match this search.'));
     }
