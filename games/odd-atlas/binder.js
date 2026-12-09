@@ -548,6 +548,16 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
   let filter = 'all';
   let completedOpen = false;
   let requestedSet = false;
+  const setSorts = new Map([
+    ['closest','Closest to done'], ['percent','Highest % complete'],
+    ['reward','Highest completion reward'], ['value','Highest set value'], ['name','Name A–Z']
+  ]);
+  const sortKey = (window.OddAccount?.storageKey || 'odd-atlas') + '.other-set-sort';
+  let otherSetSort = 'closest';
+  try {
+    const saved = localStorage.getItem(sortKey);
+    if (setSorts.has(saved)) otherSetSort = saved;
+  } catch {}
   const groups = new Map(sets().map(set => [set.id, []]));
   for (const card of cards()) groups.get(card.set)?.push(card);
 
@@ -831,7 +841,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if (!rows.length) { container.replaceChildren(el('p', 'ob-no-cards', 'No sets available yet.')); return; }
     const complete = rows.filter(item => item.complete);
     const current = rows.find(item => item.set.id === activeSet);
-    if (requestedSet && current?.complete) completedOpen = true;
+    const revealSelection = requestedSet;
+    if (revealSelection && current?.complete) completedOpen = true;
     requestedSet = false;
     const selected = current && (!current.complete || completedOpen) ? current : rows[0];
     const {set, group, amount:acquired} = selected;
@@ -874,12 +885,47 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     summary.dataset.setCompleted = '';
     finished.open = completedOpen;
     finished.append(summary, finishedTabs);
-    rows.forEach(item => (item.complete ? finishedTabs : item.pinned ? pins : tabs).append(setTab(item, item.set.id === set.id, () => {
-      activeSet = item.set.id;
-      filter = 'all';
-      render(container, api);
-      container.querySelector('[data-ob-set="' + CSS.escape(item.set.id) + '"]')?.focus({ preventScroll: true });
-    })));
+    const binderDecks = new Map(window.OddCatalogBrowser.collectingDecks().filter(deck => deck.binder).map(deck => [deck.id,deck]));
+    const otherSets = [];
+    for (const item of rows) {
+      const tab = setTab(item, item.set.id === set.id, () => {
+        activeSet = item.set.id;
+        filter = 'all';
+        render(container, api);
+        container.querySelector('[data-ob-set="' + CSS.escape(item.set.id) + '"]')?.focus({ preventScroll: true });
+      });
+      if (item.complete || item.pinned) {
+        (item.complete ? finishedTabs : pins).append(tab);
+        continue;
+      }
+      const deck = binderDecks.get(item.set.id);
+      const paid = deck && api.state.wallet.deckHonors?.[deck.rewardKey]?.cents;
+      const reward = deck ? Math.max(0, window.OddEngine.deckPrize(deck) - (paid || 0)) : 0;
+      const value = item.group.reduce((sum, card) => sum +
+        (exclusive(card) || card.campaignFinish ? 0 : window.OddExchange.price(card,'Standard')), 0);
+      const metric = el('span','ob-sort-metric');
+      tab.append(metric);
+      otherSets.push({tab,metric,title:item.set.title,missing:item.group.length-item.amount,
+        percent:item.amount / (item.group.length || 1),reward,value,paid});
+    }
+
+    function orderOtherSets() {
+      otherSets.sort((a,b) => {
+        if (otherSetSort === 'name') return a.title.localeCompare(b.title);
+        const primary = otherSetSort === 'closest' ? 0 : b[otherSetSort] - a[otherSetSort];
+        return primary || a.missing-b.missing || b.percent-a.percent || a.title.localeCompare(b.title);
+      });
+      for (const item of otherSets) {
+        const cash = window.OddExchange.cash;
+        let label = item.missing + (item.missing === 1 ? ' card left' : ' cards left');
+        if (otherSetSort === 'percent') label = Math.floor(item.percent * 100) + '% complete';
+        if (otherSetSort === 'reward') label = item.paid && !item.reward ? 'Reward collected' : cash(item.reward) + ' reward';
+        if (otherSetSort === 'value') label = cash(item.value) + ' set value';
+        item.metric.textContent = label;
+      }
+      tabs.replaceChildren(...otherSets.map(item => item.tab));
+      tabs.scrollLeft = 0;
+    }
 
     const page = el('section', 'ob-sheet');
     page.setAttribute('aria-label', set.title);
@@ -982,7 +1028,26 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     setNavigator.append(setCaption,pinHead);
     if(pins.childElementCount)setNavigator.append(pins);
     else setNavigator.append(el('p','sets-empty','Pin a deck to follow it here and in the Pack Room.'));
-    if(tabs.childElementCount)setNavigator.append(el('h3','ob-other-title','Other binder sets'),tabs);
+    if (otherSets.length) {
+      const heading = el('div','ob-other-head');
+      const label = el('label','ob-sort-label','Sort by');
+      const sort = el('select','');
+      sort.setAttribute('aria-label','Sort other binder sets');
+      for (const [value,name] of setSorts) sort.add(new Option(name,value));
+      sort.value = otherSetSort;
+      const hint = el('p','ob-value-hint','Set value adds the catalog prices of one Standard copy of each card.');
+      hint.hidden = otherSetSort !== 'value';
+      sort.onchange = () => {
+        otherSetSort = sort.value;
+        try { localStorage.setItem(sortKey,otherSetSort); } catch {}
+        hint.hidden = otherSetSort !== 'value';
+        orderOtherSets();
+      };
+      orderOtherSets();
+      label.append(sort);
+      heading.append(el('h3','ob-other-title','Other binder sets'),label);
+      setNavigator.append(heading,hint,tabs);
+    }
     if (complete.length) setNavigator.append(finished);
     page.hidden = selected.complete && !completedOpen;
     finished.ontoggle = () => {
@@ -1002,7 +1067,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const heroCopy=el('div','binder-cover-copy');
     const progress=el('progress','');progress.max=group.length||1;progress.value=acquired;progress.setAttribute('aria-label',set.title+' collected');
     heroCopy.append(el('span','binder-eyebrow','Selected set'),el('h2','',set.title),el('p','',acquired+' of '+group.length+' collected'),progress);
-    const rewardDeck=selected.deck || window.OddCatalogBrowser.collectingDecks().find(deck=>deck.binder && deck.id===set.id);
+    const rewardDeck=selected.deck || binderDecks.get(set.id);
     if(rewardDeck)heroCopy.append(el('p','deck-prize',window.OddEngine.deckRewardLabel(rewardDeck)));
     if(group.length-acquired===1){
       const last=group.find(c=>!owned(api,c.id)),finder=window.OddCatalogBrowser,options=finder.routeOptions([last],api);
@@ -1020,8 +1085,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const stats=el('details','binder-stats');stats.append(el('summary','','Album & edition totals'),album,editions);
     book.append(top,setNavigator,hero,page,stats);
     container.replaceChildren(book);
-    if (tabs.querySelector('.is-current') && tabs.scrollWidth > tabs.clientWidth) {
-      tabs.scrollLeft = previousTabScroll;
+    tabs.scrollLeft = previousTabScroll;
+    if (revealSelection && tabs.querySelector('.is-current') && tabs.scrollWidth > tabs.clientWidth) {
       const current = tabs.querySelector('.is-current').getBoundingClientRect();
       const view = tabs.getBoundingClientRect();
       if (current.right > view.right) tabs.scrollLeft += current.right - view.right + 6;
