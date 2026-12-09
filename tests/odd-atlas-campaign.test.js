@@ -366,6 +366,11 @@ test('each collecting checklist needs at least twenty unique cards and three ret
     }
   }
   const decks=[...game.OddCatalogBrowser.collectingDecks(),...game.OACampaignCollection.rewardDecks];
+  const sizes=decks.map(deck=>deck.cards.length);
+  for(const [low,high] of [[20,49],[50,99],[100,149],[150,200]]){
+    assert.ok(sizes.filter(size=>size>=low&&size<=high).length>=10,
+      'Keep a selection of collecting decks in the '+low+'–'+high+' card range');
+  }
   for(const deck of decks){
     assert.ok(deck.cards.length>=20,deck.title);
     assert.equal(new Set(deck.cards.map(c=>c.id)).size,deck.cards.length,deck.title);
