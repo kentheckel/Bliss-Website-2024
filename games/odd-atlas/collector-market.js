@@ -329,6 +329,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        if(finish&&l.finish!==finish&&edition(l)!==finish)return false;
        if(!mine&&((onlyMissing&&e().owned(l.subject))||(affordable&&l.ask>e().state.wallet.cents)))return false;
        if(!mine&&sellerType&&((sellerType==='dealer')!==Boolean(l.dealer)))return false;
+       if(!mine&&initialCard&&search===initialCard.title)return l.subject===initialCard.id;
        return !q||packIds.has(l.subject)||[titleOf(l),listingEdition(l),l.seller?sellerName(l.seller):''].join(' ').toLowerCase().includes(q);
      }).sort((a,b)=>{
        if(order==='grade')return a.grade-b.grade||a.ask-b.ask;
@@ -382,6 +383,36 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  balance.textContent=ex().cash(e().state.wallet.cents);
  d.addEventListener('close',()=>{generation++;d.remove();onClose?.();},{once:true});refresh();
 }
-async function cardLink(parent,card){const link=btn('Check Card Market',()=>open(null,card));parent.append(link);try{const data=await book();const asks=data.listings.filter(l=>l.subject===card.id&&!l.mine).map(l=>l.ask);link.textContent=asks.length?'Buy now from '+ex().cash(Math.min(...asks)):'Card Market · no copies listed';}catch{}}
+async function cardLink(parent,card){
+ const row=node('section',null,'finder-market');
+ row.setAttribute('aria-label','Card Marketplace');
+ const mark=node('span',null,'finder-market-mark');mark.setAttribute('aria-hidden','true');
+ const copy=node('div',null,'finder-market-copy'),status=node('div',null,'finder-market-status');
+ status.setAttribute('role','status');
+ status.textContent='Checking listings…';
+ copy.append(node('strong','Card Marketplace'),status);
+ let target=card;
+ const link=btn('Open market',()=>open(()=>link.focus({preventScroll:true}),target));
+ link.className='finder-market-link';
+ row.append(mark,copy,link);parent.append(row);
+ try{
+   const data=await book();
+   const listed=data.listings.filter(listing=>listing.subject===card.id);
+   const offers=listed.filter(listing=>!listing.mine);
+   if(offers.length){
+     const lowest=offers.reduce((price,listing)=>Math.min(price,listing.ask),Infinity);
+     const price=node('b',ex().cash(lowest));
+     status.replaceChildren(offers.length===1?'1 copy for sale at ':offers.length+' copies for sale from ',price);
+     link.textContent='View listings';
+     row.classList.add('has-listings');
+   }else if(listed.length){
+     status.textContent='Only your listings';link.textContent='View listings';
+   }else{
+     status.textContent='No copies listed';link.textContent='Browse market';target=null;
+   }
+ }catch{
+   status.textContent='Couldn’t load listings';
+ }
+}
 window.WikiMarket={open,listPrint:copy=>open(null,null,false,undefined,copy),settings:()=>open(null,null,true),cardLink,book,unit,rankList,bulk};
 })();

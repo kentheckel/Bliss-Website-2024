@@ -80,8 +80,12 @@
     for(const c of cards.filter(c=>!catalogRoutes().routes.has(c.id))){
       box.append(make('p',c.title+' · '+earnedHow(c)));
     }
-    if(cards.length===1)window.WikiMarket.cardLink(box,cards[0]);
-    return box;
+    if(cards.length!==1)return box;
+    const routes=make('div',undefined,'finder-routes');
+    window.WikiMarket.cardLink(routes,cards[0]);
+    if(options.length)routes.append(make('h3','Booster packs','finder-pack-heading'));
+    routes.append(box);
+    return routes;
   }
   function showCardRoutes(card,api,choosePack=window.WikiOpenShop) {
     const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','Find '+card.title);
@@ -165,7 +169,6 @@
       const back=action(mode==='decks'?'Back to deck':'Back to index',render);
       const title=make('h2',card.article);
       const info=make('p',[...new Set([card.atlas.shelf,card.atlas.category])].filter(Boolean).join(' · ')+' · Tier '+card.atlas.tier+' · '+(ownsSubject(card)?'Collected':'Missing'));
-      const paths=catalogRoutes().routes.get(card.id)||[];
       const article=make('a','Read on Wikipedia','btn btn-line');article.href=card.url;article.target='_blank';article.rel='noopener noreferrer';
       const credit=make('a','Wikidata','btn btn-line');credit.href='https://www.wikidata.org/wiki/'+card.atlas.qid;credit.target='_blank';credit.rel='noopener noreferrer';
       body.replaceChildren(back,title,info,make('p',card.desc||''),article,credit,make('h3','Collecting decks'),make('p',(world.decksById.get(card.id)||[]).join(' · ')));
@@ -173,9 +176,8 @@
       if(editions.full.includes(card.id)||editions.authoredFull.includes(card.id))styles.unshift('Full Art (original color, Black & White, Gilded)');
       if(editions.illustrators.includes(card.id)||['luna','aurora','nautilus','orrery'].includes(card.id))styles.unshift('Illustrator');
       if(styles.length)body.append(make('h3','Special editions'),make('p',styles.join(' · ')));
-      body.prepend(finderCover(card));body.lastElementChild?.classList.add('edition-notes');body.append(make('h3','Packs for this card'));
-      if(paths.length)body.append(routeList([card],api,id=>{dialog.close();selectPack(id);}));
-      else body.append(make('p',earnedHow(card)));
+      body.prepend(finderCover(card));body.lastElementChild?.classList.add('edition-notes');
+      body.append(routeList([card],api,id=>{dialog.close();selectPack(id);}));
       if(ownedStoryPrint(card))body.append(action('View your filed story edition',()=>{dialog.close();location.hash='#binder/campaign';}));
       dialog.scrollTop=0;back.focus({preventScroll:true});
     }
