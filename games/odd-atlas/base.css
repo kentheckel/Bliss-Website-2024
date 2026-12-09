@@ -92,6 +92,12 @@ img { max-width:100%; display:block; }
 .set-tile:hover strong { text-decoration:underline; text-underline-offset:3px; }
 .tracked-set { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; }
 .tracked-set .set-tile { width:100%; }
+.set-tile { color:inherit; text-decoration:none; overflow-wrap:anywhere; }
+.sets-panel .set-tile .deck-cover { height:44px; border-radius:5px; }
+.sets-panel .set-tile .deck-cover img { height:100%; }
+.sets-panel .set-tile .deck-initial { font-size:22px; color:#fff1ce; }
+.sets-panel .pin-summary { margin:0 0 12px; color:var(--muted); font-size:13px; }
+.suggested-sets-title { margin:0 0 8px; font-size:13px; }
 .set-pin { background:transparent; color:#c9c9c4; border:1px solid #545653; border-radius:5px; padding:4px 9px; min-height:28px; font-family:inherit; font-size:12px; font-weight:600; line-height:1.2; cursor:pointer; }
 .set-pin[aria-pressed="true"] { color:#f6ddb0; border-color:#a08a61; }
 .set-pin:focus-visible,.completed-set-list summary:focus-visible { outline:2px solid #e8bf7c; outline-offset:2px; }

@@ -226,12 +226,16 @@
     const boardStatus=claimable?claimable+' ready to claim':board.filter(goal=>goal.claimed).length+' of '+board.length+' rewards claimed';
     const tracked = binder.setProgress(api).filter(row => row.pinned || setArts.has(row.set.id));
     const finished = tracked.filter(row => row.complete);
+    const pins = tracked.filter(row => row.pinned && !row.complete);
+    const visible = pins.length ? pins.slice(0,9) : tracked.filter(row => !row.complete).slice(0,3);
     function tile({set,group,amount,pinned}) {
       const title = escapeHTML(set.title);
-      const art = setArts.get(set.id) || group[0]?.image || 'assets/chart.svg';
-      return `<div class="tracked-set"><button type="button" class="set-tile" data-set="${set.id}" aria-label="${title}, ${amount} of ${group.length} collected. View set."><img src="./${escapeHTML(art)}" width="115" height="38" alt=""><strong>${title}</strong><span>${amount} / ${group.length}</span></button><button type="button" class="set-pin" data-set-pin="${set.id}" aria-label="${pinned?'Unpin':'Pin'} ${title}" aria-pressed="${pinned}">${pinned?'Unpin':'Pin'}</button></div>`;
+      const id = escapeHTML(set.id);
+      return `<div class="tracked-set"><a class="set-tile" data-set="${id}" href="#binder/${escapeHTML(encodeURIComponent(set.id))}" aria-label="${title}, ${amount} of ${group.length} collected. Open in My Sets."><strong>${title}</strong><span>${amount} / ${group.length}</span></a><button type="button" class="set-pin" data-set-pin="${id}" aria-label="${pinned?'Unpin':'Pin'} ${title}" aria-pressed="${pinned}">${pinned?'Unpin':'Pin'}</button></div>`;
     }
-    const progress = tracked.filter(row => !row.complete).map(tile).join('');
+    const progress = visible.map(tile).join('');
+    const pinSummary = pins.length > visible.length ? `Showing the latest 9 of ${pins.length} active pins.` :
+      pins.length ? `${pins.length} active ${pins.length===1?'pin':'pins'}` : 'Pin a set to track it here.';
     const campaign = window.OACampaign.progress();
     const archived = finished.length ? `<details class="completed-set-list" ${expanded?'open':''}><summary data-set-completed>Completed sets (${finished.length})</summary><div class="set-tiles">${finished.map(tile).join('')}</div></details>` : '';
     main.innerHTML=`
@@ -246,7 +250,7 @@
             <h2>Night Inventory</h2><p>${campaign.completed===36?'Campaign complete.':'Three acts of museum mysteries.'}</p><a class="text-link" href="${campaign.href}">${icon('story',16)} ${campaign.label}</a></div>
           </section>
           <section class="side-panel fieldwork-card"><div><span class="overline">Fieldwork</span><h2>Field challenges</h2><p>Daily, weekly and monthly goals · ${boardStatus}</p></div><button type="button" class="btn btn-line" data-daily>All challenges</button><div class="field-postings"></div></section>
-          <section class="side-panel sets-panel"><div class="sets-head"><h2>Your sets</h2><a href="#binder">View binder</a></div>${progress ? '<div class="set-tiles">'+progress+'</div>' : '<p class="sets-empty">All tracked sets complete. Pin another set in the binder.</p>'}${archived}</section>
+          <section class="side-panel sets-panel"><div class="sets-head"><h2>My Sets</h2><a href="#binder">View all sets</a></div><p class="pin-summary">${pinSummary}</p>${!pins.length && progress ? '<h3 class="suggested-sets-title">Suggested sets</h3>' : ''}${progress ? '<div class="set-tiles">'+progress+'</div>' : ''}${!pins.length ? '<a class="text-link" href="#decks">Browse decks</a>' : ''}${archived}</section>
         </div>
       </div>
       <div class="home-foot"><button type="button" data-sell-cards>Sell cards</button><span aria-hidden="true">·</span>${icon('info',15)} <span>Your mounted wrapper determines the pack refill time.</span><button type="button" id="odds">How pulls work</button><span aria-hidden="true">·</span><button type="button" id="backup">Save &amp; backup</button></div>`;
@@ -295,12 +299,17 @@
     main.querySelector('[data-resume-queue]')?.addEventListener('click',()=>startPack());
     main.querySelector('[data-stop-all]')?.addEventListener('click',()=>{engine.stopOpenAll();home();});
     main.querySelector('[data-multi]')?.addEventListener('click',()=>startPack(current.id,3));
-    main.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{binder.selectSet(b.dataset.set);navigate('binder');});
+    const renderedSets = new Map([...visible,...finished].map(row=>[row.set.id,row]));
+    main.querySelectorAll('[data-set]').forEach(link=>{
+      const {set,group,deck} = renderedSets.get(link.dataset.set);
+      const subject = group.find(card=>card.image===setArts.get(set.id)) || group[0];
+      link.prepend(window.WikiDeckGallery.cover(subject,set.title,deck?.shelf || subject?.atlas?.shelf || 'WikiTCG'));
+    });
     main.querySelectorAll('[data-set-pin]').forEach(button => button.onclick = () => {
       const id = button.dataset.setPin;
       if (!engine.setPinned(id, button.getAttribute('aria-pressed') !== 'true')) { toast('This pin could not be saved.'); return; }
       home();
-      const next = main.querySelector('[data-set-pin="'+id+'"]') || main.querySelector('.sets-head a');
+      const next = main.querySelector('[data-set-pin="'+CSS.escape(id)+'"]') || main.querySelector('.sets-head a');
       next?.focus({preventScroll:true});
     });
     $('#odds').onclick=()=>openGuide('odds');
@@ -342,8 +351,11 @@
     else if(location.hash==='#binder/campaign') { main.onclick=null; window.OACampaignCollection.render(main,api); }
     else if(page==='decks'){main.onclick=null;const deck=window.OddCatalogBrowser.collectingDecks().find(d=>location.hash==='#decks/'+encodeURIComponent(d.rewardKey));if(deck)binder.renderDeck(main,api,deck);else window.WikiDeckGallery.render(main,api);}
     else if(page==='binder') {
-      const setRoute=location.hash.match(/^#binder\/([a-z0-9-]+)$/);
-      if(setRoute && binder.selectSet(setRoute[1])) history.replaceState(history.state,'','#binder');
+      const setRoute=location.hash.match(/^#binder\/([^/]+)$/);
+      if(setRoute){
+        const id=state.pinnedSets.find(key=>encodeURIComponent(key)===setRoute[1]) || setRoute[1];
+        if(binder.selectSet(id))history.replaceState(history.state,'','#binder');
+      }
       binder.render(main,api);
     }
     else {

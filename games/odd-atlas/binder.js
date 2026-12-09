@@ -551,26 +551,31 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
   const groups = new Map(sets().map(set => [set.id, []]));
   for (const card of cards()) groups.get(card.set)?.push(card);
 
-  function deckCards(deck,api) {
+  function ownedSubjectPrints(api) {
+    return new Map(Object.keys(api.state.collection).map(cardById)
+      .filter(card => card?.canonicalId && api.owned(card.id)).map(card => [card.canonicalId, card]));
+  }
+
+  function deckCards(deck,api,prints=ownedSubjectPrints(api)) {
     if(deck.binder)return deck.cards;
-    const prints=new Map(cards().filter(c=>c.canonicalId && api.owned(c.id)).map(c=>[c.canonicalId,c]));
     return deck.cards.map(c=>api.owned(c.id)?c:prints.get(c.id)||c);
   }
 
-  function setProgress(api,includeDecks=false) {
-    const pins = new Set(api.state.pinnedSets);
+  function setProgress(api) {
+    const pins = new Map(api.state.pinnedSets.map((id, index) => [id, index + 1]));
     const rows = sets().map(set => {
       const group = groups.get(set.id);
       const amount = group.reduce((n, card) => n + Number(api.owned(card.id)), 0);
       return { set, group, amount, complete: group.length > 0 && amount === group.length, pinned: pins.has(set.id) };
     });
-    if(includeDecks)for(const deck of window.OddCatalogBrowser.collectingDecks()){
+    const prints = ownedSubjectPrints(api);
+    for(const deck of window.OddCatalogBrowser.collectingDecks()){
       if(deck.binder || !pins.has(deck.rewardKey))continue;
-      const group=deckCards(deck,api), amount=group.filter(c=>api.owned(c.id)).length;
+      const group=deckCards(deck,api,prints), amount=group.filter(c=>api.owned(c.id)).length;
       rows.push({set:{id:deck.rewardKey,title:deck.title},group,amount,pinned:true,complete:amount===group.length,deck});
     }
     return rows.sort((a,b) => Number(a.complete) - Number(b.complete) ||
-      Number(b.pinned) - Number(a.pinned) || Number(b.amount > 0) - Number(a.amount > 0));
+      (pins.get(b.set.id) || 0) - (pins.get(a.set.id) || 0) || Number(b.amount > 0) - Number(a.amount > 0));
   }
 
   function setTab({set, group, amount, pinned}, selected, onClick) {
@@ -822,7 +827,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
 
   function render(container, api) {
     if(location.hash==='#binder/my-cards')return myCards(container,api);
-    const rows = setProgress(api,true);
+    const rows = setProgress(api);
     if (!rows.length) { container.replaceChildren(el('p', 'ob-no-cards', 'No sets available yet.')); return; }
     const complete = rows.filter(item => item.complete);
     const current = rows.find(item => item.set.id === activeSet);
@@ -840,7 +845,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const label = el('h1', 'ob-page-title', 'Collection binder');
     const total = el('div', 'ob-binder-total');
     total.append(el('b', '', String(totalOwned)), el('span', '', ' / ' + subjectTotal), el('small', '', 'Collected'));
-    const decks = el('button','btn btn-line','My decks');
+    const decks = el('button','btn btn-line','Custom decks');
     decks.type='button'; decks.onclick=()=>window.OddDecks.open(api);
     const tools=el('div','binder-tools');const sell=el('button','btn btn-line','Sell cards');sell.type='button';sell.onclick=()=>window.OddCounter.open('sale',()=>render(container,api));
     const atlas=el('button','btn btn-line','Collecting decks');atlas.type='button';
@@ -855,8 +860,12 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const extra=el('details','binder-more'),moreLabel=el('summary','','More tools');extra.append(moreLabel,index,decks,sell,campaignLink);
     tools.replaceChildren(my,atlas,extra);top.append(label,total,tools);
 
-    const previousTabScroll = container.querySelector('.ob-set-tabs')?.scrollLeft || 0;
+    const previousTabScroll = container.querySelector('.ob-other-sets')?.scrollLeft || 0;
+    const pins = el('div', 'ob-set-tabs ob-pin-grid');
+    pins.setAttribute('role', 'group');
+    pins.setAttribute('aria-label', 'Pinned sets');
     const tabs = el('div', 'ob-set-tabs');
+    tabs.classList.add('ob-other-sets');
     tabs.setAttribute('role', 'group');
     tabs.setAttribute('aria-label', 'Choose a set');
     const finishedTabs = el('div', 'ob-set-tabs');
@@ -865,7 +874,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     summary.dataset.setCompleted = '';
     finished.open = completedOpen;
     finished.append(summary, finishedTabs);
-    rows.forEach(item => (item.complete ? finishedTabs : tabs).append(setTab(item, item.set.id === set.id, () => {
+    rows.forEach(item => (item.complete ? finishedTabs : item.pinned ? pins : tabs).append(setTab(item, item.set.id === set.id, () => {
       activeSet = item.set.id;
       filter = 'all';
       render(container, api);
@@ -882,7 +891,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const heading = el('div', 'ob-set-heading');
     heading.append(el('h2', '', set.title));
     if (acquired === group.length && group.length) heading.append(el('span', 'ob-mastered', 'Complete'));
-    const pin = el('button', 'set-pin', selected.deck ? 'Remove from binder' : selected.pinned ? 'Unpin set' : 'Pin set');
+    const pin = el('button', 'set-pin', selected.pinned ? 'Unpin from My Sets' : 'Pin to My Sets');
     pin.type = 'button';
     pin.dataset.setPin = set.id;
     pin.setAttribute('aria-pressed', String(selected.pinned));
@@ -962,12 +971,18 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     }
     const setNavigator = el('div', 'ob-set-navigator');
     const setCaption = el('div', 'ob-set-caption');
-    setCaption.append(el('span', '', 'Sets'), el('span', '', (rows.length - complete.length) + ' unfinished'));
+    setCaption.append(el('h2', '', 'My Sets'));
     const jump=el('select','');jump.setAttribute('aria-label','Jump to binder set');
     for(const row of rows)jump.append(new Option(row.set.title,row.set.id));
     jump.value=set.id;jump.onchange=()=>{selectSet(jump.value);render(container,api);container.querySelector('.ob-set-caption select')?.focus({preventScroll:true});};
-    setCaption.append(jump);setNavigator.append(setCaption, tabs);
-    if (!tabs.childElementCount) tabs.append(el('p','sets-empty','All sets complete.'));
+    setCaption.append(jump);
+    const pinHead=el('div','ob-pin-head');
+    const browse=el('a','','Browse decks');browse.href='#decks';
+    pinHead.append(el('h3','','Pinned sets ('+pins.childElementCount+')'),browse);
+    setNavigator.append(setCaption,pinHead);
+    if(pins.childElementCount)setNavigator.append(pins);
+    else setNavigator.append(el('p','sets-empty','Pin a deck to follow it here and in the Pack Room.'));
+    if(tabs.childElementCount)setNavigator.append(el('h3','ob-other-title','Other binder sets'),tabs);
     if (complete.length) setNavigator.append(finished);
     page.hidden = selected.complete && !completedOpen;
     finished.ontoggle = () => {
@@ -1003,7 +1018,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     }
     hero.append(heroCopy);
     const stats=el('details','binder-stats');stats.append(el('summary','','Album & edition totals'),album,editions);
-    book.append(top,hero,setNavigator,page,stats);
+    book.append(top,setNavigator,hero,page,stats);
     container.replaceChildren(book);
     if (tabs.querySelector('.is-current') && tabs.scrollWidth > tabs.clientWidth) {
       tabs.scrollLeft = previousTabScroll;
@@ -1261,13 +1276,19 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     book.classList.add('deck-spread');
     const back=el('a','deck-back','‹  Decks');back.href='#decks';
     const group=deckCards(deck,api),count=group.filter(c=>api.owned(c.id)).length,key=deck.binder?deck.id:deck.rewardKey;
-    const titles=el('div','ob-sheet-titles'), save=el('button','btn btn-line'), view=el('a','btn btn-line','View in binder');
-    view.href='#binder';view.onclick=()=>selectSet(key);save.type='button';
+    const titles=el('div','ob-sheet-titles'), save=el('button','btn btn-line'), view=el('a','btn btn-line','Open in My Sets');
+    view.href='#binder/'+encodeURIComponent(key);save.type='button';
     function savedState(){
       const pinned=api.state.pinnedSets.includes(key);
-      save.textContent=pinned?'✓ Saved to binder':'+ Add to binder';save.setAttribute('aria-pressed',String(pinned));view.hidden=!pinned;save.title=pinned?'Remove from binder':'Save this deck';
+      save.textContent=pinned?'Unpin from My Sets':'Pin to My Sets';save.setAttribute('aria-pressed',String(pinned));view.hidden=!pinned;
     }
-    save.onclick=()=>{if(!window.OddEngine.setPinned(key,!api.state.pinnedSets.includes(key)))api.toast?.('Could not save this change.');savedState();};
+    save.onclick=()=>{
+      const on=!api.state.pinnedSets.includes(key);
+      if(!window.OddEngine.setPinned(key,on)){api.toast?.('Could not save this change.');return;}
+      if(on)selectSet(key);
+      api.toast?.(deck.title+(on?' pinned to My Sets.':' unpinned.'));
+      savedState();
+    };
     savedState();
     const progress=el('progress','deck-progress');progress.max=group.length||1;progress.value=count;progress.setAttribute('aria-label','Deck completion');
     const shortcuts=el('div','deck-shortcuts');shortcuts.append(view);

@@ -641,6 +641,13 @@
 .ob-binder .ob-set-tab.is-current { border-color:var(--binder-brass); box-shadow:inset 0 -2px var(--binder-brass); }
 .ob-binder .ob-tab-label { font:600 1rem/1.08 var(--ob-serif); }
 .ob-binder .ob-set-count { color:#dfd9c8; font:500 .67rem/1.4 var(--ob-mono); }
+.ob-set-caption h2 { margin:0; font:500 1.65rem/1.15 var(--ob-serif); }
+.ob-pin-head { display:flex; align-items:baseline; justify-content:space-between; gap:.75rem; margin-block:1rem .5rem; }
+.ob-pin-head h3,.ob-other-title { margin:0; font:600 .9rem/1.3 var(--ob-sans); }
+.ob-pin-head a { color:var(--binder-brass); font-size:.85rem; text-underline-offset:3px; }
+.ob-other-title { margin:1rem 0 .5rem; }
+.ob-binder .ob-pin-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(135px,100%),1fr)); overflow:visible; }
+.deck-box .deck-pin-label { color:#f1d59d; }
 .ob-binder .ob-sheet { background:linear-gradient(105deg,#28302e,#161d1d 70%); }
 .ob-binder .ob-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr)); }
 .ob-binder button.hunt-card { display:block; overflow:hidden; cursor:pointer; width:100%; padding:0; aspect-ratio:5/7; text-align:left; color:#f8eddd; border:1px dashed #9c977e; background:#222e2d; }
