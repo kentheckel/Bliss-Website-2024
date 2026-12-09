@@ -22,6 +22,20 @@ function validate(save,action,input){
    if(action==='buy'&&(!Number.isSafeInteger(input.ask)||input.ask<1||input.ask>cash))reject('You need more game cash for this listing.');
    return {serial:input.serial,ask:input.ask,balance:cash};
  }
+ if(action==='profile'){
+   const avatar=String(input.avatar||'');
+   if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,24000}$/.test(avatar)&&avatar!=='')reject('Choose a smaller profile picture.');
+   const name=String(input.name||'').trim().slice(0,40);
+   if(!name)reject('Enter a seller name.');
+   const honors=save.wallet?.deckHonors||{};
+   const deckPins=[...new Set((Array.isArray(input.deckPins)?input.deckPins:[]).filter(k=>typeof k==='string'&&Object.hasOwn(honors,k)))];
+   return {avatar,name,deckPins};
+ }
+ if(action==='showcase'){
+   const r=input.copies?.[0], c=save.collection?.[r?.subject], i=c?.serials?.[r?.finish]?.indexOf(r?.serial);
+   if(!Number.isInteger(i)||i<0)reject('Choose a print in your binder.');
+   return {copies:[{subject:r.subject,finish:r.finish,serial:r.serial,grade:c.prints[r.finish][i]}]};
+ }
  if(!['list','bulk'].includes(action))reject('Unknown exchange action.');
  const refs=input.copies;if(!Array.isArray(refs)||!refs.length||refs.length>5000||(action==='list'&&refs.length!==1))reject('Select up to 5,000 eligible copies per sale.');
  if(action==='list'&&(!Number.isInteger(input.ask)||input.ask<1||input.ask>10000000))reject('Enter a price between 0.01 and 100,000 game dollars.');
@@ -29,6 +43,7 @@ function validate(save,action,input){
  for(const r of refs){
    const c=save.collection?.[r.subject],f=r.finish,rate=base.get(r.subject)*(factors[f]||0);
    if(!rate||!c||!Object.hasOwn(factors,f)||typeof r.serial!=='string'||seen.has(r.serial))reject('One of these copies is unavailable.');
+   if(save.story?.excludePrintStars!==false&&save.story?.printStars?.[r.serial]===true)reject('This favorite is protected.');
    const ids=c.serials?.[f]||[],g=c.prints?.[f]||[],at=ids.indexOf(r.serial);
    const packPurchase=at>=ids.length-(c.purchased?.[f]||0);
    if(at<0||(action==='bulk'&&packPurchase)||!Number.isInteger(g[at]))reject('This copy is unavailable for sale.');
@@ -90,7 +105,10 @@ Deno.serve(async req=>{
    if(next.wallet?.marketHold||(next.wallet?.marketStamp||null)!==(save?.wallet?.marketStamp||null))return json({error:'Restore the current traded binder.'},409);
    const r=await fetch(upstream,{method:'PUT',headers,body:JSON.stringify(proposed)});return json(await r.json(),r.status);
   }
-  if(action==='browse')return json(await sql(actor,'browse',null,{}));
+  if(action==='browse'){
+   const total=Object.values(save?.collection||{}).reduce((sum:number,c:any)=>sum+Object.values(c.prints||{}).reduce((n:number,g:any)=>n+(Array.isArray(g)?g.length:0),0),0);
+   return json(await sql(actor,'browse',null,{packs:save?.packsOpened||0,total,completed:Object.keys(save?.wallet?.deckHonors||{}).length,pulls:save?.pulledEditions||{}}));
+ }
   if(!save||packet.revision!==remote.revision)return json({error:'Sync your binder and review the trade again.'},409);
   const command=validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
   if((action==='buy'||action==='cancel')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);

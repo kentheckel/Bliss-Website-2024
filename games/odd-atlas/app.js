@@ -329,6 +329,11 @@
     if(page==='packs') {
       home();
       const shopRoute=location.hash.match(/^#packs\/store(?:\/([a-z0-9-]+))?$/);
+      if(['#packs/marketplace','#packs/profile'].includes(location.hash)){
+        const profile=location.hash==='#packs/profile';
+        history.replaceState(history.state,'','#packs');
+        if(profile)window.WikiMarket.settings();else window.WikiMarket.open();
+      }
       if(shopRoute) {
         history.replaceState(history.state,'','#packs');
         openShop(shopRoute[1]);
@@ -597,6 +602,7 @@
     } else if(a.phase==='offline') button('Try sync again',()=>a.retry());
     else if(a.phase==='switched') button('Reload account',()=>location.reload());
     else if(a.signedIn && ['ready','saved'].includes(a.phase)){
+      button('Profile settings',()=>window.WikiMarket.settings());
       if(a.hasPassword===false){
         const link=document.createElement('a');link.className='btn btn-line';link.href='./player/?mode=link';link.textContent='Add username and password';target.append(link);
       }

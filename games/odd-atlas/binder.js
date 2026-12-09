@@ -1171,6 +1171,11 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       ownership.textContent+=conditionLabel+(wearLabel(condition)?' · '+wearLabel(condition):'');
       const shownSerial=readingPull?api.state.pending?.cards[pullIndex]?.serial:copies.serials?.[finish]?.[which>=0?which:prints.indexOf(best)];
       if(shownSerial)ownership.append(window.WikiFavorites.star(shownSerial,'this copy'));
+      if(!fromPack&&shownSerial&&window.OddExchange.price(card,finish)){
+        const list=el('button','btn btn-line','List this print');list.type='button';
+        list.onclick=()=>{dismiss();window.WikiMarket.listPrint({subject:id,finish,grade:condition,serial:shownSerial});};
+        ownership.append(list);
+      }
       window.WikiMarket.rankList(ownership,prints,id,finish);
     };
     updateOwnership();

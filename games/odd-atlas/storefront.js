@@ -127,7 +127,7 @@
       inventory();
       body.innerHTML=topBar('Pack store')+`<section class="market">
         ${mast()}<div class="market-heading"><h2 id="guide-title">Booster shop</h2>
-        <div class="market-tools"><button type="button" data-store-market>Card marketplace</button><button type="button" data-store-sale>Bulk sell</button><button type="button" data-deck-finder>Find packs for a deck</button><button type="button" data-article-finder>Find a specific card</button></div></div>
+        <div class="market-tools"><button type="button" class="exchange-door" data-store-market>Card Marketplace ↗</button></div></div>
         <div class="market-search"><label>Search the shop<input type="search" data-search placeholder="Pack, person or subject"></label>
         <label>Topic<select data-topic><option value="">All topics</option>${topics.map(t=>'<option>'+esc(t)+'</option>').join('')}</select></label></div>
         <div class="market-aisle" role="group" aria-label="Shop by format"><button type="button" data-aisle="1" aria-pressed="${browseFormat===1}">Single boosters</button><button type="button" data-aisle="20" aria-pressed="${browseFormat===20}">Booster boxes <span>−15%</span></button></div><div data-listing></div>${pocketHtml()}</section>`;
@@ -136,18 +136,9 @@
       search.value=query;filter.value=topic;
       search.oninput=()=>{query=search.value;limit=12;grid();};
       filter.onchange=()=>{topic=filter.value;limit=12;grid();};
-      body.querySelector('[data-store-market]').onclick=()=>window.WikiMarket.open(()=>{if(dialog.open)browse();});
-      body.querySelector('[data-store-sale]').onclick=()=>{
-        scroll=dialog.scrollTop;
-        window.OddCounter.open('sale',()=>{
-          refresh();
-          if(!dialog.open)return;
-          browse();
-          body.querySelector('[data-store-sale]').focus({preventScroll:true});
-        });
-      };
-      body.querySelector('[data-deck-finder]').onclick=()=>window.OddCatalogBrowser.findDeckPacks(engine,product);
-      body.querySelector('[data-article-finder]').onclick=()=>window.OddCatalogBrowser.open(engine,product,'index');
+      body.querySelector('[data-store-market]').onclick=()=>window.WikiMarket.open(()=>{
+        if(dialog.open){refresh();browse();body.querySelector('[data-store-market]')?.focus({preventScroll:true});}
+      },null,false,id=>product(id));
       body.querySelector('[data-upgrade]')?.addEventListener('click',()=>{if(engine.upgrade()){refresh();browse();body.querySelector('.market-pocket').open=true;}});
       body.querySelectorAll('[data-aisle]').forEach(button=>button.onclick=()=>{
         browseFormat=Number(button.dataset.aisle);
