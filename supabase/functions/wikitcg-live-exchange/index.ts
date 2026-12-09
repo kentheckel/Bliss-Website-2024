@@ -43,6 +43,7 @@ function validate(save,action,input){
  for(const r of refs){
    const c=save.collection?.[r.subject],f=r.finish,rate=base.get(r.subject)*(factors[f]||0);
    if(!rate||!c||!Object.hasOwn(factors,f)||typeof r.serial!=='string'||seen.has(r.serial))reject('One of these copies is unavailable.');
+   if(save.story?.excludePrintStars!==false&&save.story?.printStars?.[r.serial]===true)reject('This favorite is protected.');
    const ids=c.serials?.[f]||[],g=c.prints?.[f]||[],at=ids.indexOf(r.serial);
    const packPurchase=at>=ids.length-(c.purchased?.[f]||0);
    if(at<0||(action==='bulk'&&packPurchase)||!Number.isInteger(g[at]))reject('This copy is unavailable for sale.');

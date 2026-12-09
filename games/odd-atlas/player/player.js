@@ -1,6 +1,8 @@
 (() => {
   const byId = id => document.getElementById(id);
   const form = byId('credentials');
+  const fromMarket = new URLSearchParams(location.search).get('from') === 'marketplace';
+  const gameHome = fromMarket ? '../#packs/marketplace' : '../';
   const preview = location.hostname.endsWith('.vercel.app');
   byId('preview-note').hidden = !preview;
   const requested = new URLSearchParams(location.search).get('mode');
@@ -48,7 +50,7 @@
   };
   byId('continue').onclick = () => {
     byId('secret').textContent = '';
-    location.replace(mode==='recover'?'./':'../');
+    location.replace(mode==='recover'?(fromMarket?'./?from=marketplace':'./'):gameHome);
   };
   form.onsubmit = async event => {
     event.preventDefault();
@@ -65,7 +67,7 @@
         headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
       const result = await response.json().catch(()=>({}));
       if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to complete this request. Please try again.');
-      if (!result.recoveryCode) {location.replace('../');return;}
+      if (!result.recoveryCode) {location.replace(gameHome);return;}
       byId('password').value = byId('recovery').value = '';
       form.hidden = byId('switch').hidden = byId('forgot').hidden = true;
       byId('title').textContent = result.transferred ? 'Your binder is ready' : mode==='recover' ? 'Password updated' : mode==='recovery-code' ? 'Recovery code ready' : 'Player account ready';

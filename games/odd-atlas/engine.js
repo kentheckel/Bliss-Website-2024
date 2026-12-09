@@ -12,7 +12,7 @@
   const cards = window.ODD_CARDS;
   const isExclusive = card => card.source === 'story' || card.source === 'mastery';
   const baseCards = cards.filter(card => !card.source && !card.packOnly);
-  const archiveIds = new Set(['chladni', 'camera', 'voyager', ...cards.filter(isExclusive).map(card => card.id)]);
+  const archiveIds = new Set(['cube', 'chladni', 'camera', 'voyager', ...cards.filter(isExclusive).map(card => card.id)]);
   const packs = new Map(window.ODD_PACKS.map(pack => [pack.id, pack]));
   const packPools = new Map(window.ODD_PACKS.map(pack => {
     if(pack.atlas)return [pack.id,pack.articles];
@@ -260,7 +260,7 @@
         if (counts.purchased!==undefined) {
           if (!isObject(counts.purchased))return null;
           for(const [finish,qty] of Object.entries(counts.purchased)){
-            if(!isCount(qty) || !isFinish(id,finish) || finish==='Archive' ||
+            if(!isCount(qty) || !isFinish(id,finish) || (finish==='Archive' && id!=='cube') ||
               qty>(collection[id].prints?.[finish]?.length||0))return null;
           }
           collection[id].purchased=counts.purchased;
@@ -300,7 +300,7 @@
         const pulls = [];
         for (const pull of p.cards) {
           if (!isObject(pull) || !pool.includes(byId.get(pull.id)) || ids.has(pull.id)) return null;
-          if (pull.finish === 'Archive' || !isFinish(pull.id, pull.finish) || typeof pull.isNew !== 'boolean' || typeof pull.isNewFinish !== 'boolean') return null;
+          if ((pull.finish === 'Archive' && pull.id !== 'cube') || !isFinish(pull.id, pull.finish) || typeof pull.isNew !== 'boolean' || typeof pull.isNewFinish !== 'boolean') return null;
           ids.add(pull.id);
           if(pull.condition!==undefined && !validFloat(pull.condition))return null;
           const restored={id:pull.id,finish:pull.finish,isNew:pull.isNew,isNewFinish:pull.isNewFinish};
@@ -657,20 +657,21 @@
   function chooseAtlasPack(pack) {
     const selected=dealSubjects(pack);
     const firstFoil=state.packsOpened===0?Math.floor(Math.random()*packSize):-1;
-    return [...selected].map((card,i)=>{
-      if(i!==firstFoil){
-        if(illustratorIds.has(card.id) && Math.random()<1/12)return pull(card,'Illustrator');
-        if(fullArtIds.has(card.id) && Math.random()<fullArtOdds)return pull(card,'Full Art');
-      }
-      const foil=i===firstFoil || Math.random()<1/8;
-      return pull(card,foil?'Holographic':'Standard');
-    });
+    return selected.map((card,i)=>drawPrint(card,i===firstFoil));
+  }
+
+  function drawPrint(card, guaranteedFoil) {
+    if (guaranteedFoil) return pull(card,'Holographic');
+    if (card.id === 'cube' && Math.random() < 1/48) return pull(card,'Archive');
+    if (illustratorIds.has(card.id) && Math.random() < 1/12) return pull(card,'Illustrator');
+    if (fullArtIds.has(card.id) && Math.random() < fullArtOdds) return pull(card,'Full Art');
+    return pull(card,Math.random() < 1/8 ? 'Holographic' : 'Standard');
   }
 
   function pull(card, treatment) {
     return {
       id: card.id,
-      condition: mintGrade(), serial:mintSerial(),
+      condition: mintGrade(), serial:window.WikiSpecialPrints.stamp(mintSerial(),card,treatment),
       finish: treatment,
       isNew: !owned(card.id),
       isNewFinish: !state.collection[card.id]?.[treatment]
@@ -680,13 +681,7 @@
   function choosePack(pool, pack) {
     const selected=dealSubjects(pack);
     const firstPackFoil = state.packsOpened === 0 ? Math.floor(Math.random() * selected.length) : -1;
-    const pulls = selected.map((card, index) => {
-      if(index===firstPackFoil)return pull(card,'Holographic');
-      if (illustratorIds.has(card.id) && Math.random() < 1 / 12) return pull(card, 'Illustrator');
-      if (fullArtIds.has(card.id) && Math.random() < fullArtOdds) return pull(card, 'Full Art');
-      const holo = index === firstPackFoil || Math.random() < 1 / 8;
-      return pull(card, holo ? 'Holographic' : 'Standard');
-    });
+    const pulls = selected.map((card,index)=>drawPrint(card,index===firstPackFoil));
     for (let i = pulls.length - 1; i > 0; i--) {
       const other = Math.floor(Math.random() * (i + 1));
       [pulls[i], pulls[other]] = [pulls[other], pulls[i]];
@@ -850,7 +845,7 @@
     exchange.onFile(state.wallet,pack.packType,pack.cards.map(pull=>byId.get(pull.id)));
     for (const card of pack.cards) {
       credit(card.id, card.finish, card.condition, pack.purchased,card.serial);
-      const edition=window.WikiPrintTreatment?.(card.id,card.finish,card.condition)||card.finish;
+      const edition=window.WikiPrintTreatment?.(card.id,card.finish,card.condition,card.serial)||card.finish;
       state.pulledEditions[edition]=(state.pulledEditions[edition]||0)+1;
     }
     state.packsOpened = Math.min(Number.MAX_SAFE_INTEGER, state.packsOpened + 1);

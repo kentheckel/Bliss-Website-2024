@@ -458,13 +458,20 @@
       `<button type="button" class="oc-upgrade" data-pocket-upgrade>${icon('pack',16)} <span>${upgrade.capacity}-slot pocket upgrade available</span></button>` : '';
     const rows = pack.cards.map((pull,index) => {
       const card = byId.get(pull.id);
-      const treatment = window.WikiPrintTreatment(pull.id,pull.finish,pull.condition);
+      const treatment = window.WikiPrintTreatment(pull.id,pull.finish,pull.condition,pull.serial);
       const tag = pull.isNew ? 'New' : pull.isNewFinish ? 'New finish' : '';
       return `<button type="button" class="summary-row" style="--oc-order:${index}" data-inspect="${pull.id}" data-treatment="${escapeHTML(treatment)}" data-finish="${escapeHTML(pull.finish)}" data-print-serial="${escapeHTML(pull.serial||'')}"><img src="${art(pull)}" alt=""><span class="oc-row-copy"><strong>${escapeHTML(card.title)}</strong><small>${escapeHTML(card.rarity)} · ${escapeHTML([edition(pull.finish),treatment].filter(Boolean).join(' · '))}${Number.isInteger(pull.condition)?' · '+(pull.condition/1e6).toFixed(6):''}</small></span>${tag ? `<span class="sum-new">${tag}</span>` : ''}</button>`;
     }).join('');
     packBody.innerHTML = topBar(room.get(pack.packType).title) + `<div class="reveal-wrap oc-receipt"><div class="oc-receipt-head"><div class="oc-file-seal" aria-hidden="true">${icon('binder',25)}</div><div><h2 id="reveal-title" class="reveal-title">Filed in your binder</h2><p class="reveal-tip">${changes}</p></div></div>${completion}${threshold}
       <div class="summary-list">${rows}</div>
       <div class="reveal-actions"><button class="btn btn-line" data-viewbinder>View binder</button>${queued?'<button class="btn btn-line" data-end-opening>Stop opening all</button>':''}<button class="btn btn-light" data-another>${nextLabel}</button></div></div>`;
+    const rowsByOrder=packBody.querySelectorAll('.summary-row');
+    pack.cards.forEach((pull,index)=>{
+      if (!window.WikiSpecialPrints.edition(pull.serial)) return;
+      const thumb=binder.cardFace(pull.id,pull.finish,{interactive:false,compact:true,condition:pull.condition,serial:pull.serial});
+      thumb.classList.add('press-receipt-thumb');thumb.inert=true;thumb.setAttribute('aria-hidden','true');
+      rowsByOrder[index].querySelector('img').replaceWith(thumb);
+    });
     offerNextHunt(pack);
     bindPackClose();
     packBody.querySelector('[data-viewbinder]').onclick=()=>{binder.selectSet(byId.get(pack.cards[0].id).set);hidePack();navigate('binder');};

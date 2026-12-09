@@ -33,6 +33,11 @@ create table wikitcg_live.profiles(owner_hash text primary key,name text,avatar 
 revoke all on wikitcg_live.profiles from public,anon,authenticated;
 create table wikitcg_live.showcase(owner_hash text not null, serial text primary key,subject text not null,finish text not null,grade int not null);
 revoke all on wikitcg_live.showcase,wikitcg_live.market_catalog,wikitcg_live.market_sales,wikitcg_live.market_clock from public,anon,authenticated;
+alter table wikitcg_live.market_catalog enable row level security;
+alter table wikitcg_live.market_clock enable row level security;
+alter table wikitcg_live.market_sales enable row level security;
+alter table wikitcg_live.profiles enable row level security;
+alter table wikitcg_live.showcase enable row level security;
 insert into wikitcg_live.market_sales(serial,subject,finish,grade,price,game_trade,buyer)
 select result->'add'->>'serial', result->'add'->>'subject',result->'add'->>'finish',(result->'add'->>'grade')::int,-(result->>'cash')::int,false,md5('profile/'||owner_hash)
 from wikitcg_live.receipts where result ? 'add' and (result->>'cash')::int<0;
@@ -90,7 +95,12 @@ begin
  if operation='browse' then
  if actor is not null and command ? 'packs' then update profiles set stats=command where owner_hash=actor and stats is distinct from command; end if;
  return jsonb_build_object('listings',coalesce((select jsonb_agg(to_jsonb(l) order by l.ask,l.serial) from
-   (select md5('profile/'||owner_hash) as seller,serial,subject,finish,grade,ask,listed_at,expires_at,case when owner_hash like 'dealer:%' then substr(owner_hash,8) end as dealer,owner_hash=actor as mine from prints where ask is not null and (expires_at is null or expires_at>now()) order by ask,serial limit 2000) l),'[]'::jsonb),
+   (select md5('profile/'||owner_hash) as seller,serial,subject,finish,grade,ask,listed_at,expires_at,
+           case when owner_hash like 'dealer:%' then substr(owner_hash,8) end as dealer,owner_hash=actor as mine
+      from ((select * from prints where ask is not null and owner_hash is distinct from actor
+             and (expires_at is null or expires_at>now()) order by ask,serial limit 2000)
+            union all
+            select * from prints where ask is not null and owner_hash=actor) inventory) l),'[]'::jsonb),
    'floors',coalesce((select jsonb_object_agg(k,price) from(select subject||'/'||finish k,min(ask) price from prints where ask is not null and (expires_at is null or expires_at>now()) and owner_hash is distinct from actor group by subject,finish) f),'{}'::jsonb),
    'profiles',coalesce((select jsonb_object_agg(md5('profile/'||owner_hash),jsonb_build_object('name',name,'avatar',avatar,'deckPins',deck_pins,'stats',stats)) from profiles),'{}'::jsonb),'profile',md5('profile/'||actor),'showcase',coalesce((select jsonb_agg(to_jsonb(c)) from (select md5('profile/'||owner_hash) as seller,serial,subject,finish,grade from showcase) c),'[]'::jsonb),
    'sales',coalesce((select jsonb_agg(to_jsonb(s) order by s.id desc) from market_sales s),'[]'::jsonb),
@@ -120,7 +130,7 @@ begin
      if found and (pr.retired or pr.owner_hash<>actor or pr.ask is not null or pr.grade<>(sale->>'grade')::int or pr.subject<>sale->>'subject' or pr.finish<>sale->>'finish' or pr.pack_purchase<>coalesce((sale->>'packPurchase')::boolean,false)) then raise exception 'This copy is already committed. Refresh your binder.';end if;
      if operation='list' then p=(command->>'ask')::int;
      else
-       select min(ask) into p from prints where subject=sale->>'subject' and finish=sale->>'finish' and ask is not null and owner_hash<>actor;
+       select min(ask) into p from prints where subject=sale->>'subject' and finish=sale->>'finish' and ask is not null and owner_hash<>actor and (expires_at is null or expires_at>now());
        p=greatest(1,least(500,least(coalesce(p,(sale->>'base')::int),(sale->>'base')::int)/4));
        if p is distinct from (sale->>'quote')::int then raise exception 'The lowest listing changed. Review the price again.';end if;
        paid=paid+p;

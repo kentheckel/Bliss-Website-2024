@@ -198,7 +198,7 @@
       for (const [depth, item] of sheets.slice(0, 2).entries()) {
         if (!item.face.childElementCount) {
           const pull = pack.cards[item.index];
-          item.face.append(options.cardFace(pull.id, pull.finish, { interactive: false, condition:pull.condition }));
+          item.face.append(options.cardFace(pull.id, pull.finish, { interactive: false, condition:pull.condition, serial:pull.serial }));
         }
         item.face.setAttribute('aria-hidden', String(depth > 0));
         item.face.inert = depth > 0;

@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "wikitcg-print-gallery-4";
+const edition = "wikitcg-exchange-room-1";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition;
@@ -17,7 +17,7 @@ const cardIds = [
   "deadletter", "tideclock", "pneumatictube", "magiclantern", "planisphere", "curiositycabinet",
   "pantograph", "spirograph", "cameralucida", "zoetrope", "noctilucentcloud", "harmonograph", "aerialtramway", "cardcatalog", "letterlocking","pennyblack","balloonmail","pigeonpost","stereoscope","thaumatrope","jacquard","messagebottle","palimpsest"
 ];
-const files = ["assets/illustrator/q74363.webp","assets/illustrator/q30535.webp","assets/illustrator/q2191516.webp","assets/packs/press/merch-jazz-players-select.webp","assets/packs/press/merch-film-directors-select.webp","assets/packs/press/merch-coastal-waters.webp","assets/packs/press/merch-raptor-watch.webp","assets/packs/press/merch-mammal-cabinet.webp","data/edition-register.js","assets/illustrator/q30178.webp","assets/illustrator/q193.webp","assets/illustrator/q243.webp",
+const files = ["marketplace.css","print-editions.js","print-editions.css","assets/illustrator/cube.webp","assets/illustrator/q74363.webp","assets/illustrator/q30535.webp","assets/illustrator/q2191516.webp","assets/packs/press/merch-jazz-players-select.webp","assets/packs/press/merch-film-directors-select.webp","assets/packs/press/merch-coastal-waters.webp","assets/packs/press/merch-raptor-watch.webp","assets/packs/press/merch-mammal-cabinet.webp","data/edition-register.js","assets/illustrator/q30178.webp","assets/illustrator/q193.webp","assets/illustrator/q243.webp",
   "card-almanac.js","collector-market.js","assets/portraits/q171344.webp","assets/portraits/q130777.webp",
   // Printed store wrappers
   "assets/packs/press/artsplay.webp",
