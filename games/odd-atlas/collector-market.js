@@ -41,7 +41,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  tools.setAttribute('aria-label','Trading');
  let mode=initialPrint?'list':settings?'settings':'buy', data=null, generation=0, working=false;
  let search=initialCard?.title||'', binderQuery='', order='price', finish='', onlyMissing=false, affordable=false, sellerType='';
- let marketPages=1,binderPages=1,mineSection='active';
+ let marketPages=1,binderPages=1,mineSection='active', updateShelf;
  const cards=new Map(window.ODD_CARDS.map(c=>[c.id,c]));
  const identity=node('div',null,'exchange-identity');
  const profileButton=btn('Seller profile',()=>navigate('profile'));
@@ -298,8 +298,23 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    for(const [id,title] of choices){const option=node('option',title);option.value=id;select.append(option);}
    select.value=value;select.onchange=()=>change(select.value);field.append(select);return field;
  }
+ function cabinetWindow(offers){
+   const panel=node('section',null,'mx-cabinet'),head=node('header'),rail=node('div',null,'mx-cabinet-rail');
+   panel.setAttribute('aria-label','Collectors Cabinet rare editions');
+   const next=Math.min(...offers.map(l=>Date.parse(l.expires_at)));
+   head.append(node('h3','Collectors Cabinet'));
+   if(Number.isFinite(next))head.append(node('small','Next rotation by '+new Date(next).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})));
+   for(const l of offers.sort((a,b)=>b.ask-a.ask)){
+     const item=btn('',()=>listing(l)),caption=node('div',null,'mx-cabinet-caption');
+     item.className='mx-cabinet-print';
+     item.setAttribute('aria-label','View '+edition(l)+' '+titleOf(l)+' for '+ex().cash(l.ask));
+     caption.append(node('span',edition(l)),node('strong',titleOf(l)),node('b',ex().cash(l.ask)));
+     item.append(face(l),caption);rail.append(item);
+   }
+   panel.append(head,rail);return panel;
+ }
  function listPage(mine){
-   const available=data.listings.filter(l=>mine?l.mine:true);
+   let available=data.listings.filter(l=>mine?l.mine:true);
    const bar=node('div',null,'mx-search'),input=node('input'),filters=node('div',null,'mx-filters');
    input.type='search';input.placeholder=mine?'Search your listings':'Search cards, editions, packs or sellers';input.setAttribute('aria-label',input.placeholder);
    input.value=search;
@@ -339,11 +354,30 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      });
      result.replaceChildren(node('p',shown.length.toLocaleString()+' '+(shown.length===1?'listing':'listings'),'mx-count'),
        shelf(shown,listingTile,available.length?'No listings match these filters.':mine?'You have no active listings.':'No prints are listed yet.',marketPages,()=>marketPages++));
+     if(!mine&&!q&&!finish&&!onlyMissing&&!affordable&&sellerType!=='collector'&&order==='price'){
+       const special=shown.filter(l=>l.dealer==='Collectors Cabinet'&&l.finish==='Full Art'&&window.WikiSpecialPrints.edition(l.serial));
+       if(special.length)result.prepend(cabinetWindow(special));
+     }
      if(!shown.length)result.append(btn(available.length?'Clear filters':'List a card',()=>{
        if(!available.length){navigate('list');return;}search=finish=sellerType='';onlyMissing=affordable=false;marketPages=1;paint();
      }));
    }
    section.append(bar,filters,result);render();
+   if(!mine)updateShelf=async()=>{
+     if(!bar.isConnected||document.hidden||working||result.contains(document.activeElement))return;
+     const turn=generation;
+     try{
+       const next=await book();
+       if(!bar.isConnected||working||generation!==turn||result.contains(document.activeElement))return;
+       if(JSON.stringify(next.listings)===JSON.stringify(available))return;
+       data=next;available=next.listings;
+       const select=bar.querySelector('select');
+       const choices=new Set(available.flatMap(l=>[l.finish,edition(l)]));
+       if(finish)choices.add(finish);
+       select.replaceChildren(new Option('All editions',''),...[...choices].sort().map(f=>new Option(f,f)));
+       select.value=finish;render();
+     }catch{/* Keep current listings during a temporary connection failure. */}
+   };
  }
  function myListings(){
    const mine=data.listings.filter(l=>l.mine), personal=(data.sales||[]).filter(s=>data.profile&&(s.buyer===data.profile||s.seller===data.profile));
@@ -381,7 +415,8 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  }
  d.addEventListener('cancel',ev=>{if(working)ev.preventDefault();});
  balance.textContent=ex().cash(e().state.wallet.cents);
- d.addEventListener('close',()=>{generation++;d.remove();onClose?.();},{once:true});refresh();
+ const ticker=setInterval(()=>updateShelf?.(),60000);
+ d.addEventListener('close',()=>{clearInterval(ticker);generation++;d.remove();onClose?.();},{once:true});refresh();
 }
 async function cardLink(parent,card){
  const row=node('section',null,'finder-market');
@@ -416,3 +451,4 @@ async function cardLink(parent,card){
 }
 window.WikiMarket={open,listPrint:copy=>open(null,null,false,undefined,copy),settings:()=>open(null,null,true),cardLink,book,unit,rankList,bulk};
 })();
+
