@@ -364,7 +364,7 @@ window.WikiCabinet = {
     {"slug":"afterglow-atelier","title":"Afterglow Atelier","cost":2800,"seconds":43200,"description":"Shop a lighting showroom of articulated arms, stained glass and lamps that make their own weather.","ids":["q540352","lavalamp","q1320906","q637565","q806734","q1145146","q815738","q1164514","q47616","q947686","q821952","q215628","q2284982","q77378","q1928794","q200692","q312950","q548275","q862454","q9545439","q191709","q5431007","q762277","q7162366","q6653030","q7687349"]}
   ],
   decks: [
-    ["One More Turn",100,"Four mechanical puzzles for the five minutes before the bus arrives.",["q1166083","q1322820","q2462468","q3858934"]],
+    ["One More Turn",100,"Go from twisty cubes and pencil puzzles to the isometric steps of Q*bert.",["q1166083","q1322820","q2462468","q3858934"]],
     ["Someone Sent Me This",200,"Rebuild the journey of a cat joke from an image file to somebody else’s dashboard.",["q56","q5976565","q2192","q384060","q2892536"]],
     ["The Buckeye Blue Line",400,"Dress for a Cleveland home game and raise the swallowtail over the rink.",["q992056","q752559","q508918","q2955988","q2315928"]],
     ["Please Get Off the Phone",450,"Log on before broadband. The modem squeals, a webring loads, and something starts dancing.",["q5607","q192731","q1248967","q968598","q1573974","q3401272"]],
@@ -388,3 +388,4 @@ window.WikiCabinet = {
     ["The Museum of Very Specific Things",20000,"Give all twelve cabinets their own gallery. Each pair of exhibits belongs to a different wrapper.",["q1322820","q3858934","q992056","q1443487","q6907896","q2747919","q289241","q23882","q63381627","q15995536","q1602458","q1573974","q1248967","q1347103","q5260099","q663515","q752559","q19427","q159741","q134521","q2629013","q73085","q637565","q806734"]]
   ]
 };
+

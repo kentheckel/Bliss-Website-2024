@@ -558,8 +558,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const saved = localStorage.getItem(sortKey);
     if (setSorts.has(saved)) otherSetSort = saved;
   } catch {}
-  const groups = new Map(sets().map(set => [set.id, []]));
-  for (const card of cards()) groups.get(card.set)?.push(card);
+  const groups=new Map(window.OddCatalogBrowser.collectingDecks()
+    .filter(deck=>deck.binder).map(deck=>[deck.id,deck.cards]));
 
   function ownedSubjectPrints(api) {
     return new Map(Object.keys(api.state.collection).map(cardById)
@@ -1372,12 +1372,18 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     filters.onchange=()=>show(filters.value);
     head.append(titles);page.append(head,toolbar,shortcuts);
     if (deck.description) titles.append(el('p','',deck.description));
-    if (deck.wrappers) {
+    {
       const routes=el('section','cabinet-routes'), list=el('div','cabinet-route-list');
       const held=new Set(group.filter(card=>api.owned(card.id)).map(card=>card.canonicalId||card.id));
       routes.append(el('h3','','Where to open'),list);
-      for (const pack of deck.wrappers) {
-        const slots=deck.cards.filter(card=>pack.articles.includes(card));
+      const missingCards=deck.cards.filter(card=>!held.has(card.id));
+      const offers=window.OddCatalogBrowser.routeOptions(missingCards.length?missingCards:deck.cards,api);
+      const remaining=new Set((missingCards.length?missingCards:deck.cards).map(card=>card.id));
+      for (const {pack} of offers) {
+        const pool=new Set(window.OddEngine.poolFor(pack.id).map(card=>card.id));
+        const slots=deck.cards.filter(card=>pool.has(card.id));
+        if(!slots.some(card=>remaining.has(card.id)))continue;
+        for(const card of slots)remaining.delete(card.id);
         const missing=slots.filter(card=>!held.has(card.id)).length;
         const button=el('button'), art=el('img'), label=el('span','',pack.title);
         button.type='button'; art.src=pack.art; art.alt=''; art.loading='lazy';
@@ -1390,3 +1396,4 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
   }
   window.OddBinder = { applyWear, renderDeck, render, inspect, cardFace, selectSet, setProgress };
 })();
+

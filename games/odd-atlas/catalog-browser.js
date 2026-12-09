@@ -32,20 +32,37 @@
     if(card.source==='mastery'){
       if(card.completesSet==='midnight-index')return 'File all 36 original Midnight Index subjects.';
       const set=window.ODD_SETS.find(item=>item.id===card.completesSet);
-      return set?'File all six subjects in '+set.title+'.':'Complete its original binder set.';
+      return set?'Complete the checklist for '+set.title+'.':'Complete its original binder set.';
     }
     const chapter={magiclantern:'I',deadletter:'II',tideclock:'II',pneumatictube:'II',palimpsest:'III'}[card.id];
     if(card.source==='story')return chapter?'Earn this card in story chapter '+chapter+'.':'Earn this card in the story.';
     return 'No acquisition route is listed.';
   }
 
+  function revisedCards(key, original, byId) {
+    const change=window.WikiDeckChecklists[key];
+    if(!change)return original;
+    const [keep, extra]=change;
+    const retained=keep ? keep.map(id=>byId.get(id)) : original;
+    return retained.concat(extra.map(id=>byId.get(id)));
+  }
   let deckList;
   function collectingDecks() {
     if(deckList)return deckList;
     const binderSets=new Map(window.ODD_SETS.map(s=>[s.id,{id:s.id,title:s.title,shelf:'Binder sets',cards:[],binder:true}]));
     for(const c of window.ODD_CARDS)binderSets.get(c.set)?.cards.push(c);
     deckList=[...binderSets.values()].filter(d=>d.cards.length).concat(world.decks);
-    for(const deck of deckList) deck.rewardKey = deck.binder ? 'set:'+deck.id : 'atlas:'+deck.shelf+'/'+deck.title;
+    const byId=new Map(window.ODD_CARDS.map(card=>[card.id,card]));
+    world.decksById.clear();
+    for(const deck of deckList){
+      deck.rewardKey=deck.binder?'set:'+deck.id:'atlas:'+deck.shelf+'/'+deck.title;
+      deck.originalSize=deck.cards.length;
+      deck.cards=revisedCards(deck.rewardKey,deck.cards,byId);
+      if(!deck.binder)for(const card of deck.cards){
+        if(!world.decksById.has(card.id))world.decksById.set(card.id,[]);
+        world.decksById.get(card.id).push(deck.title);
+      }
+    }
     return deckList;
   }
   function routeOptions(cards,api) {
@@ -138,7 +155,7 @@
       const q=input.value.trim().toLowerCase();limit=12;
       visible=all.filter(d=>!q||d.title.toLowerCase().includes(q)||d.cards.some(c=>c.article.toLowerCase().includes(q)));
       decks.replaceChildren(new Option('All decks and sets',''),...visible.map(d=>new Option(d.title,String(all.indexOf(d)))));
-      const exact=visible.find(d=>preset?d.title===preset:q&&d.title.toLowerCase()===q);
+      const exact=visible.find(d=>preset?(d.rewardKey===preset||d.title===preset):q&&d.title.toLowerCase()===q);
       decks.value=exact?String(all.indexOf(exact)):'';select();
     }
     input.oninput=()=>filter();decks.onchange=select;cards.onchange=show;
@@ -252,7 +269,7 @@
         });
         body.append(spread);
       }
-      if(decks && selected.packId)body.append(action('Shop the '+selected.title+' pack',()=>{dialog.close();window.WikiOpenShop(selected.packId);}));
+      if(decks)body.append(action('Find packs for this deck',()=>{dialog.close();findDeckPacks(api,selectPack,selected.rewardKey);}));
       if(decks)body.append(prize,action('Find packs for this deck',()=>{dialog.close();findDeckPacks(api,selectPack,selected.title);}));
       body.append(rows,more);update();
     }
@@ -272,5 +289,6 @@
     shelf.onchange=()=>{fill();onSelect(packSelect.value);};
     packSelect.onchange=()=>onSelect(packSelect.value);
   }
-  window.OddCatalogBrowser={open,bindPicker,findDeckPacks,collectingDecks,showCardRoutes,routeLabel,routeOptions,earnedHow,controls:'<div class="atlas-controls atlas-wrapper-controls"><label>Store category<select data-atlas-shelf></select></label><label>Wrapper<select data-atlas-pack></select></label></div>'};
+  window.OddCatalogBrowser={revisedCards,open,bindPicker,findDeckPacks,collectingDecks,showCardRoutes,routeLabel,routeOptions,earnedHow,controls:'<div class="atlas-controls atlas-wrapper-controls"><label>Store category<select data-atlas-shelf></select></label><label>Wrapper<select data-atlas-pack></select></label></div>'};
 })();
+
