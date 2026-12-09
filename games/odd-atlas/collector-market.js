@@ -30,7 +30,7 @@ async function bulk(policy,items){
  return (await window.OddAccount.trade('bulk',{policy,copies})).cash;
 }
 function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenShop(id),initialPrint=null){
- const d=node('dialog',null,'guide-dlg counter-dlg collector-market-room');d.setAttribute('aria-label','Card marketplace');
+ const d=node('dialog',null,'guide-dlg counter-dlg collector-market-room');d.setAttribute('aria-label','Card marketplace');d.setAttribute('closedby','any');
  const head=node('header',null,'mx-mast'),brand=node('div',null,'mx-brand'),wallet=node('div',null,'mx-wallet');
  const section=node('section',null,'guide-inner'),status=node('p','Loading listings…','mx-status');
  status.setAttribute('role','status');
