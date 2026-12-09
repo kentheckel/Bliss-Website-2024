@@ -107,15 +107,17 @@
     pack.description = expanded.length+' possible subjects, including '+core.length+' featured in this edition.';
   }
   const drawableIds = new Set([...packPools.values()].flat().map(card => card.id));
+  const catalogDecks=window.OddCatalogBrowser.collectingDecks();
+  const binderChecklists=new Map(catalogDecks.filter(d=>d.binder).map(d=>[d.id,d.cards]));
   const masteries = cards.filter(card => card.source === 'mastery').map(card => ({
-    card, subjects: card.completesSet === 'midnight-index' ? baseCards : baseCards.filter(subject => subject.set === card.completesSet)
+    card, subjects: card.completesSet === 'midnight-index' ? baseCards : binderChecklists.get(card.completesSet) || []
   }));
-  const collectingDecks = new Map([...window.OddCatalogBrowser.collectingDecks(), ...window.OACampaignCollection.rewardDecks].map(deck=>[deck.rewardKey,deck]));
+  const collectingDecks = new Map([...catalogDecks, ...window.OACampaignCollection.rewardDecks].map(deck=>[deck.rewardKey,deck]));
   const storyEditions = cards.filter(card=>card.canonicalId && card.canonicalId!==card.id);
   function deckPrize(deck) {
     if (deck.prizeCents !== undefined) return deck.prizeCents;
     if (deck.campaign) return 10000;
-    const size = deck.cards.length;
+    const size = deck.originalSize ?? deck.cards.length;
     if (size < 12) return 2500;
     if (size < 36) return 5000;
     if (size < 75) return 10000;
@@ -590,16 +592,18 @@
   const tierWeights = [1, .86, .72, .59, .48, .38, .30, .23, .17, .12];
   const tierCaps = [1, 1, 1, 1, 1, .65, .32, .14, .05, 1/75];
 
+  const chaseSubjects=new Set(window.WikiDeckChases);
   function groupPlan(pool, slots, featured, boost) {
     const entries = pool.map(card => {
       const tier = card.popularityTier || card.atlas?.tier || 1;
-      return {card, cap:tierCaps[tier-1], weight:tierWeights[tier-1] * (featured?.has(card) ? boost : 1), p:0};
+      const cap=chaseSubjects.has(card.id)?Math.min(.009,tierCaps[tier-1]):tierCaps[tier-1];
+      return {card, cap, weight:tierWeights[tier-1] * (featured?.has(card) ? boost : 1), p:0};
     });
     // Small, tightly themed pools sometimes require relaxing caps to deal distinct cards.
     // Give that extra capacity to the least-read eligible subjects first.
     let shortage = slots - entries.reduce((sum,e) => sum + e.cap, 0);
     if (shortage > 0) {
-      const ascending = entries.slice().sort((a,b) => (a.card.popularityTier||a.card.atlas?.tier||1)-(b.card.popularityTier||b.card.atlas?.tier||1) || (a.card.readership||0)-(b.card.readership||0));
+      const ascending = entries.slice().sort((a,b) => Number(chaseSubjects.has(a.card.id))-Number(chaseSubjects.has(b.card.id)) || (a.card.popularityTier||a.card.atlas?.tier||1)-(b.card.popularityTier||b.card.atlas?.tier||1) || (a.card.readership||0)-(b.card.readership||0));
       for (const e of ascending) {
         const extra = Math.min(shortage, 1-e.cap);
         e.cap += extra;
@@ -1061,3 +1065,4 @@
     earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     setPinned, get storageAvailable() { return storageAvailable; } };
 })();
+

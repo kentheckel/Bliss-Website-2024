@@ -105,7 +105,7 @@ test('deck rewards scale with size and top up an old receipt exactly once after 
     assert.equal(E.deckPrize({cards:Array(size)}),cents);
   }
   for(const deck of game.OACampaignCollection.rewardDecks)assert.equal(E.deckPrize(deck),10000);
-  const deck=game.OddCatalogBrowser.collectingDecks().find(d=>d.binder && d.cards.length===6);
+  const deck=game.OddCatalogBrowser.collectingDecks().find(d=>d.binder && d.title==='After Dark');
   assert.match(E.deckRewardLabel(deck),/^Complete for \$25/);
   const saved=JSON.parse(JSON.stringify(E.state));
   saved.wallet.cents=50;
@@ -176,19 +176,19 @@ test('each pack deals seven expected subjects and collection progress preserves 
   assert.ok(e.pullChance(history.id,subject.id)>0 && e.pullChance(history.id,subject.id)<=1/75+1e-10);
 });
 
-test('each Pocket Series booster matches its deck and deals seven different subjects',()=>{
+test('each Pocket Series booster keeps its own pool and deals seven different subjects',()=>{
   const g=open(),e=g.OddEngine,decks=g.OddWorldAtlas.decks.filter(d=>d.shelf==='Pocket Series');
   assert.equal(decks.length,20);
   for(const deck of decks){
     const ids=deck.cards.map(c=>c.id),pool=e.poolFor(deck.packId);
     assert.ok(ids.length>=25&&ids.length<=50);
     assert.equal(new Set(ids).size,ids.length);
-    assert.deepEqual(pool.map(c=>c.id),ids);
+    assert.ok(ids.some(id=>!pool.some(c=>c.id===id)));
     assert.equal(g.OddMerch.canonical(deck.packId).cost,75);
     e.campaignTransaction(s=>{s.pending=null;s.pocket.unlocked.push(deck.packId);s.pocket.stock={[deck.packId]:1};return true;});
     const pack=e.deal(deck.packId,1,true);
     assert.equal(new Set(pack.cards.map(c=>c.id)).size,7);
-    assert.ok(pack.cards.every(c=>ids.includes(c.id)));
+    assert.ok(pack.cards.every(c=>pool.some(subject=>subject.id===c.id)));
     assert.ok(e.parseSave(JSON.stringify(e.state)));
   }
 });
@@ -307,7 +307,7 @@ test('Cabinet decks have real cross-pack checklists and pay the displayed reward
     assert.ok(!game.OddMerch.editions.some(p=>p.title===deck.title));
     assert.equal(deck.cards.length,new Set(deck.cards).size);
     assert.equal(engine.deckPrize(deck),deck.prizeCents);
-    assert.ok(deck.cards.every(card=>deck.wrappers.some(pack=>pack.articles.includes(card))));
+    assert.ok(deck.cards.every(card=>retail.some(pool=>pool.has(card.id))));
     if(deck.wrappers.length>1)assert.ok(!retail.some(pool=>deck.cards.every(card=>pool.has(card.id))),deck.title);
   }
   const deck=decks.find(d=>d.title==='Light the Lamp');
@@ -345,10 +345,37 @@ test('The Weird Desk keeps six illustrated pools and its all-six-wrapper finale'
   }
   for(const d of decks){
     assert.equal(new Set(d.cards).size,d.cards.length);
-    assert.ok(d.cards.every(c=>d.wrappers.some(p=>p.articles.includes(c))));
+    assert.ok(d.cards.every(c=>game.OddMerch.editions.some(p=>engine.pullChance(p.id,c.id)>0)));
     assert.equal(engine.deckPrize(d),d.prizeCents);
   }
   const finale=decks.find(d=>d.title==='Please Delete the Group Chat');
   assert.equal(finale.wrappers.length,6);
   assert.equal(finale.prizeCents,12500);
+});
+
+
+test('each collecting checklist needs at least twenty unique cards and three retail boosters',()=>{
+  const game=open(), engine=game.OddEngine, sources=new Map(), bestOdds=new Map();
+  for(const pack of game.OddMerch.editions){
+    for(const card of engine.poolFor(pack.id)){
+      const chance=engine.pullChance(pack.id,card.id);
+      if(!chance)continue;
+      if(!sources.has(card.id))sources.set(card.id,new Set());
+      sources.get(card.id).add(pack.id);
+      bestOdds.set(card.id,Math.max(bestOdds.get(card.id)||0,chance));
+    }
+  }
+  const decks=[...game.OddCatalogBrowser.collectingDecks(),...game.OACampaignCollection.rewardDecks];
+  for(const deck of decks){
+    assert.ok(deck.cards.length>=20,deck.title);
+    assert.equal(new Set(deck.cards.map(c=>c.id)).size,deck.cards.length,deck.title);
+    const ordinary=deck.cards.filter(c=>!c.campaignFinish&&!c.campaignCompanion&&sources.has(c.id));
+    assert.ok(ordinary.some(c=>bestOdds.get(c.id)<.01),deck.title+' needs a chase');
+    const routes=ordinary.map(c=>sources.get(c.id)).sort((a,b)=>a.size-b.size);
+    // Any pair that covers this checklist must include a source for its first card.
+    for(const first of routes[0]){
+      const remaining=routes.filter(set=>!set.has(first));
+      assert.ok(remaining.length && ![...remaining[0]].some(second=>remaining.every(set=>set.has(second))),deck.title);
+    }
+  }
 });

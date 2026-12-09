@@ -349,7 +349,7 @@
   function deckSeats(i) {
     const [,clears,finds]=decks[i];
     const slots=clears.map(n=>prints.get(editionId(n,'clear'))).concat(finds.map(n=>prints.get(editionId(n,'discovery'))));
-    return slots.concat(companions.slice(i*2,i*2+2));
+    return window.OddCatalogBrowser.revisedCards('campaign:'+i,slots.concat(companions.slice(i*2,i*2+2)),cards);
   }
   const rewardDecks=decks.map(([title],i)=>{
     const cards=deckSeats(i);
@@ -397,7 +397,7 @@
     closePackView();
     const state=game().state,main=el('section','oc-collection'),header=el('header','oc-heading');
     header.append(link('← Collection binder','#binder'),el('h1','','Story collection'));
-    const progress=decks.map((_,i)=>deckProgress(i)), complete=progress.filter(n=>n===10).length;
+    const progress=decks.map((_,i)=>deckProgress(i)), complete=progress.filter((n,i)=>n===rewardDecks[i].cards.length).length;
     header.append(el('p','oc-subtitle',complete+' of 6 decks complete'));
     main.append(header);
     const shelf=el('div','oc-shelf');
@@ -422,7 +422,7 @@
       const opened=act===1 || !!state.story['niCleared'+(12*(act-1))] || !!getPack(act) || progress[i]>0;
       const group=el('details','oc-deck');if(opened && i===0)group.open=true;
       const summary=el('summary','');
-      summary.append(el('span','oc-label','Act '+act),el('strong','',opened?name:'Sealed deck'),el('span','oc-counter',progress[i]+' / 10'));
+      summary.append(el('span','oc-label','Act '+act),el('strong','',opened?name:'Sealed deck'),el('span','oc-counter',progress[i]+' / '+rewardDecks[i].cards.length));
       group.append(summary,el('p','oc-deck-prize',game().deckRewardLabel(rewardDecks[i])));
       const seats=el('div','oc-seats');
       for(const c of deckSeats(i)){
@@ -447,4 +447,5 @@
     // These do not expose the title of any unrevealed print in the player-facing UI.
     hasPrint:id=>prints.has(id),closePackView};
 })();
+
 
