@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "wikitcg-exchange-room-2";
+const edition = "wikitcg-cabinet-editions-2";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition;
@@ -159,6 +159,7 @@ const files = ["marketplace.css","print-editions.js","print-editions.css","asset
   ...["slinky", "hotair", "discoball", "dodo", "opal", "pulsar"].map(id => "assets/fullart/" + id + ".webp"),
   ...["luna", "aurora", "nautilus", "orrery"].map(id => "assets/illustrator/" + id + ".webp")
 ];
+files.push('data/cabinet-editions.js', ...["finger-tricks","blue-line-supply","night-shift","circuit-surplus","upload-studio","dial-up-folklore","the-feed","porcelain-borough","statehouse-colors","port-of-colors","form-function","afterglow-atelier"].map(slug => 'assets/packs/press/cabinet-' + slug + '.webp'));
 const urls = files.map(path => new URL(path, scope).href);
 const optionalTags = new URL("data/article-search-tags.js", scope).href;
 const allowed = new Set([...urls, optionalTags]);

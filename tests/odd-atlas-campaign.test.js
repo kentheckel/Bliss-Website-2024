@@ -256,3 +256,53 @@ test('a Desk Treasures booster files the exact Cube printing that was revealed',
   }
   assert.fail('The seeded pack sequence never drew a stamped Cube');
 });
+
+test('Cabinet wrappers keep their illustrated draw pools from the shelf through filing',()=>{
+  const game=open(), engine=game.OddEngine;
+  const packs=game.OddMerch.editions.filter(pack=>pack.fixedPool);
+  assert.equal(packs.length,12);
+  assert.equal(new Set(packs.map(pack=>pack.art)).size,packs.length);
+  for(const pack of packs){
+    assert.match(readFileSync(new URL('../games/odd-atlas/'+pack.art,import.meta.url)).subarray(0,12).toString('ascii'),/^RIFF....WEBP$/s);
+    assert.deepEqual(engine.poolFor(pack.id),pack.articles);
+    assert.equal(new Set(pack.articles).size,pack.articles.length);
+    assert.ok(pack.articles.length>=25);
+    assert.equal(game.OddExchange.buyPrice(pack,20),17*pack.cost);
+    assert.ok(engine.equip(pack.id));
+    const stock=engine.state.pocket;
+    stock.since=Date.now()-pack.seconds*1000;
+    const draw=engine.deal(pack.id);
+    assert.equal(draw.packType,pack.id);
+    assert.equal(new Set(draw.cards.map(c=>c.id)).size,7);
+    assert.ok(draw.cards.every(c=>pack.articles.some(article=>article.id===c.id)));
+    assert.ok(engine.parseSave(JSON.stringify(engine.state)));
+    engine.tear(draw.ticket);engine.extract(draw.ticket);engine.flip(draw.ticket);
+    for(let i=1;i<7;i++)engine.next(draw.ticket);
+    assert.ok(engine.file(draw.ticket));
+  }
+});
+
+test('Cabinet decks have real cross-pack checklists and pay the displayed reward once',()=>{
+  const game=open(), engine=game.OddEngine;
+  const decks=game.OddCatalogBrowser.collectingDecks().filter(d=>d.wrappers);
+  const retail=game.OddMerch.editions.map(p=>new Set(engine.poolFor(p.id).map(c=>c.id)));
+  assert.equal(decks.length,22);
+  for(const deck of decks) {
+    assert.ok(!game.OddMerch.editions.some(p=>p.title===deck.title));
+    assert.equal(deck.cards.length,new Set(deck.cards).size);
+    assert.equal(engine.deckPrize(deck),deck.prizeCents);
+    assert.ok(deck.cards.every(card=>deck.wrappers.some(pack=>pack.articles.includes(card))));
+    if(deck.wrappers.length>1)assert.ok(!retail.some(pool=>deck.cards.every(card=>pool.has(card.id))),deck.title);
+  }
+  const deck=decks.find(d=>d.title==='Light the Lamp');
+  for(const card of deck.cards.slice(0,-1))assert.ok(engine.grant(card.id));
+  assert.ok(!engine.state.wallet.deckHonors[deck.rewardKey]);
+  const before=engine.state.wallet.cents;
+  assert.ok(engine.grant(deck.cards.at(-1).id));
+  assert.equal(engine.state.wallet.cents-before,deck.prizeCents);
+  assert.equal(engine.state.wallet.deckHonors[deck.rewardKey].cents,deck.prizeCents);
+  assert.equal(engine.peekReward().deck.rewardKey,deck.rewardKey);
+  assert.ok(engine.dismissReward(engine.peekReward().key));
+  engine.save();
+  assert.equal(engine.parseSave(JSON.stringify(engine.state)).wallet.cents,before+deck.prizeCents);
+});

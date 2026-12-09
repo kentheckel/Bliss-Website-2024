@@ -116,7 +116,9 @@
     pocket.onclick=()=>{filter.value='';shelf.value='Pocket Series';limit=20;update();};
     const famous=node('button','Famous Faces','btn btn-light');famous.type='button';
     famous.onclick=()=>{filter.value='';shelf.value='Famous Faces';limit=20;update();};
-    actions.append(famous,pocket,gallery,custom);
+    const cabinet=node('button','Cabinet Editions','btn btn-light');cabinet.type='button';
+    cabinet.onclick=()=>{filter.value='';shelf.value='Cabinet Editions';limit=24;update();};
+    actions.append(cabinet,famous,pocket,gallery,custom);
     const head=node('div',null,'pagehead');head.append(node('h1','Collecting decks'),actions);
     const banner=node('div',null,'deck-banner');
     for(const [id,label,title] of [['q74363','Seahorse','Coastal Waters'],['q30535','Peregrine falcon','Birds of Prey'],['q2191516','Pangolin','Mammal Diversity']]){

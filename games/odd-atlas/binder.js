@@ -1284,7 +1284,23 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     more.onclick=next;
     function show(choice){visible=group.filter(c=>choice==='All'||(choice==='Collected')===Boolean(api.owned(c.id)));shown=0;grid.replaceChildren();filters.value=choice;next();if(!visible.length)grid.append(el('p','ob-no-cards',choice==='Missing'?'Deck complete.':'No collected cards yet.'));}
     filters.onchange=()=>show(filters.value);
-    head.append(titles);page.append(head,toolbar,shortcuts,grid,more);book.append(back,page);container.replaceChildren(book);show('All');
+    head.append(titles);page.append(head,toolbar,shortcuts);
+    if (deck.description) titles.append(el('p','',deck.description));
+    if (deck.wrappers) {
+      const routes=el('section','cabinet-routes'), list=el('div','cabinet-route-list');
+      const held=new Set(group.filter(card=>api.owned(card.id)).map(card=>card.canonicalId||card.id));
+      routes.append(el('h3','','Where to open'),list);
+      for (const pack of deck.wrappers) {
+        const slots=deck.cards.filter(card=>pack.articles.includes(card));
+        const missing=slots.filter(card=>!held.has(card.id)).length;
+        const button=el('button'), art=el('img'), label=el('span','',pack.title);
+        button.type='button'; art.src=pack.art; art.alt=''; art.loading='lazy';
+        label.append(el('small','',missing ? missing+' missing · '+window.OddExchange.cash(pack.cost) : 'Filed all '+slots.length));
+        button.append(art,label);button.onclick=()=>window.WikiOpenShop(pack.id);list.append(button);
+      }
+      page.append(routes);
+    }
+    page.append(grid,more);book.append(back,page);container.replaceChildren(book);show('All');
   }
   window.OddBinder = { applyWear, renderDeck, render, inspect, cardFace, selectSet, setProgress };
 })();
