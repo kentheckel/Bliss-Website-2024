@@ -137,3 +137,19 @@ dialog.bulk-counter[open] {width:min(940px,calc(100% - 20px));max-height:94dvh}
   .finder-market { grid-template-columns:28px minmax(0,1fr); gap:3px 10px; }
   .finder-market-link { grid-column:2; margin-top:3px; }
 }
+
+
+.mx-cabinet {margin:20px 0 26px;padding:clamp(14px,2vw,24px);border:1px solid #90794b;border-radius:8px;color:#fff6de;background:linear-gradient(135deg,#122923,#203e36 65%,#122923);box-shadow:inset 0 0 0 4px #ffffff08}
+.mx-cabinet>header {display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;margin-bottom:14px}
+.mx-cabinet h3 {margin:0;font:500 clamp(24px,3vw,38px)/1.1 Georgia,serif;letter-spacing:-.035em;color:#ffedbf}
+.mx-cabinet small {font:500 12px/1.4 system-ui;color:#e0dbc7}
+.mx-cabinet-rail {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.3vw,18px)}
+.mx-cabinet-print {appearance:none;display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid #ad9566;border-radius:5px;background:#182e28;color:inherit;padding:0;text-align:left;cursor:pointer}
+.mx-cabinet-print:hover,.mx-cabinet-print:focus-visible {border-color:#ffe4a7;box-shadow:inset 0 0 0 1px #ffe4a7}
+.mx-cabinet-print:focus-visible {outline:2px solid #ffe4a7;outline-offset:-3px}
+.mx-cabinet-print .mx-stage {box-sizing:border-box;width:100%;padding:clamp(8px,1.2vw,18px);border-bottom:1px solid #b89558;background:radial-gradient(ellipse at 50% 8%,#647060,#253a31 78%)}
+.mx-cabinet-caption {flex:1;display:flex;flex-direction:column;gap:3px;padding:10px 12px}
+.mx-cabinet-caption span {color:#e2ce9e;font:600 12px/1.3 system-ui}
+.mx-cabinet-caption strong {color:#fff8e9;font:500 clamp(16px,1.6vw,24px)/1.1 Georgia,serif;overflow-wrap:anywhere}
+.mx-cabinet-caption b {margin-top:auto;padding-top:6px;color:#ffdf91;font:600 17px/1.2 Georgia,serif}
+@media(max-width:700px){.mx-cabinet-rail{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(61%,175px);overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px}.mx-cabinet-print{scroll-snap-align:start}}
