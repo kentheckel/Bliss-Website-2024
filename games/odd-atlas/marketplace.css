@@ -153,3 +153,50 @@ dialog.bulk-counter[open] {width:min(940px,calc(100% - 20px));max-height:94dvh}
 .mx-cabinet-caption strong {color:#fff8e9;font:500 clamp(16px,1.6vw,24px)/1.1 Georgia,serif;overflow-wrap:anywhere}
 .mx-cabinet-caption b {margin-top:auto;padding-top:6px;color:#ffdf91;font:600 17px/1.2 Georgia,serif}
 @media(max-width:700px){.mx-cabinet-rail{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(61%,175px);overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px}.mx-cabinet-print{scroll-snap-align:start}}
+
+/* Shared price strip stays outside the card face and its art controls. */
+.mh-prices {display:flex;align-items:stretch;gap:0;border-block:1px solid currentColor;border-color:color-mix(in srgb,currentColor 24%,transparent);margin:.4rem 0;max-width:100%;text-align:left;color:inherit;font:500 13px/1.3 system-ui}
+.mh-prices > span,.mh-prices > button {display:grid;align-content:center;gap:3px;min-width:0;flex:1;padding:6px 3px}
+.mh-prices > button {appearance:none;border:0;border-left:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:0;padding-left:10px;margin:0;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.mh-prices small {font:600 10px/1.2 system-ui;letter-spacing:.025em;color:inherit;opacity:.85}
+.mh-prices strong {font:600 13px/1.2 system-ui;color:inherit;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mh-prices > button strong {text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 55%,transparent)}
+.mh-prices button:focus-visible,.mh-dialog :is(button,select):focus-visible {outline:2px solid currentColor;outline-offset:1px}
+.os-prices {width:min(250px,100%);color:#f1f0e9}
+.os-prices[hidden] {display:none}
+.summary-list > .mh-prices {margin:0 0 6px 55px}
+.mh-dialog {box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(600px,calc(100% - 24px));max-width:100%;max-height:calc(100dvh - 26px);padding:0;overflow:auto;overscroll-behavior:contain;border:1px solid #a5aa99;border-radius:16px;background:#f7f3e9;color:#203a2e;box-shadow:0 18px 80px #0008;color-scheme:light;font:400 14px/1.45 system-ui}
+.mh-dialog::backdrop {background:#07100dc2}
+.mh-dialog header {position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:17px 22px;background:#183c30;color:#fff8e7;border-bottom:2px solid #d9bd83}
+.mh-dialog header small {font:600 11px/1.3 system-ui;letter-spacing:.06em;text-transform:uppercase;color:#e8ce94}
+.mh-dialog h2 {margin:3px 0 0;font:500 clamp(23px,5vw,34px)/1.12 Georgia,serif;overflow-wrap:anywhere}
+.mh-dialog button,.mh-dialog select {border:1px solid #839487;border-radius:7px;background:#fffaf0;color:#203a2e;padding:8px 12px;font:600 13px/1.4 system-ui;cursor:pointer}
+.mh-dialog header button {color:inherit;background:transparent}
+.mh-body {padding:16px 22px 22px}
+.mh-body p,.mh-body h3 {margin:0 0 8px}
+.mh-body label {display:flex;align-items:center;gap:8px;font-weight:600}
+.mh-body select {max-width:78%}
+.mh-chart {margin:14px 0 20px;padding:10px 4px 2px;border-block:1px solid #d6d7cb;background:#eeefe4}
+.mh-chart figcaption,.mh-body caption {font:600 15px/1.4 Georgia,serif;text-align:left}
+.mh-chart figcaption {padding:0 10px}
+.mh-chart svg {width:100%;height:auto;display:block}
+.mh-chart text {font:12px system-ui;fill:#46594d}
+.mh-chart .mh-grid {stroke:#bcc6b6}
+.mh-trend {fill:none;stroke:#276449;stroke-width:2.2}
+.mh-chart circle {fill:#173e2e;stroke:#fff7db;stroke-width:1}
+.mh-body table {border-collapse:collapse;width:100%;table-layout:fixed;font-variant-numeric:tabular-nums}
+.mh-body caption {padding:0 0 8px}
+.mh-body th,.mh-body td {padding:8px 4px;border-bottom:1px solid #d0d4c7;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.mh-body th {font:600 11px system-ui;color:#536258}
+.mh-body th:first-child {width:32%}
+.mh-body :is(th,td):last-child {text-align:right;width:22%;font-weight:650}
+.mh-body td small,.mh-match {display:block;font:500 11px/1.4 system-ui;color:#526257}
+.mh-match {font-weight:750;color:#21633e}
+.mh-body table + button {margin-top:12px}
+.mh-body button[hidden] {display:none}
+@media(max-width:440px) {
+  .mh-body,.mh-dialog header {padding-inline:13px}
+  .mh-prices > button {padding-left:5px}
+  .ob-pocket .mh-prices {flex-wrap:wrap}
+  .ob-pocket .mh-prices strong {font-size:11px}
+}

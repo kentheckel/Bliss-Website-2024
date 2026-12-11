@@ -105,7 +105,8 @@
     live.setAttribute('role', 'status');
     live.setAttribute('aria-live', 'polite');
     live.setAttribute('aria-atomic', 'true');
-    footer.append(progress, hint, actions);
+    const prices = el('div', 'os-prices');
+    footer.append(progress, hint, actions, prices);
     root.append(titleLine, stage, footer, live);
     container.replaceChildren(root);
 
@@ -256,6 +257,12 @@
       title.textContent = drawing ? 'Draw the stack' : pack.faceUp ? 'Card ' + step + ' of ' + pack.cards.length : 'Turn the deck';
       const pull=pack.cards[viewedIndex];
       const serial=pack.faceUp && pull.serial;
+      prices.hidden = !pack.faceUp;
+      prices.replaceChildren();
+      if (pack.faceUp) {
+        const card = window.ODD_CARDS.find(c => c.id === pull.id);
+        if (card) prices.append(window.WikiMarketHistory.prices(card,pull.finish,pull.serial));
+      }
       favorite.replaceChildren();
       if(serial && window.WikiFavorites)favorite.append(window.WikiFavorites.star(serial,'this pull'));
       favorite.hidden=!favorite.childElementCount;

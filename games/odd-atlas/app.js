@@ -479,6 +479,7 @@
       <div class="reveal-actions"><button class="btn btn-line" data-viewbinder>View binder</button>${queued?'<button class="btn btn-line" data-end-opening>Stop opening all</button>':''}<button class="btn btn-light" data-another>${nextLabel}</button></div></div>`;
     const rowsByOrder=packBody.querySelectorAll('.summary-row');
     pack.cards.forEach((pull,index)=>{
+      rowsByOrder[index].after(window.WikiMarketHistory.prices(byId.get(pull.id),pull.finish,pull.serial));
       if (!window.WikiSpecialPrints.edition(pull.serial)) return;
       const thumb=binder.cardFace(pull.id,pull.finish,{interactive:false,compact:true,condition:pull.condition,serial:pull.serial});
       thumb.classList.add('press-receipt-thumb');thumb.inert=true;thumb.setAttribute('aria-hidden','true');

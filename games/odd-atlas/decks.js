@@ -95,7 +95,7 @@
         let grade=273501+index*73661;
         while(window.WikiPrintTreatment(id,'Full Art',grade)!==style)grade++;
         const fig=node('figure'),face=window.OddBinder.cardFace(id,'Full Art',{condition:grade,interactive:false});
-        fig.append(face,node('figcaption',style||'Original color'));grid.append(fig);
+        fig.append(face,node('figcaption',style||'Original color'),window.WikiMarketHistory.prices(cards.get(id),'Full Art'));grid.append(fig);
       });
     }
     choice.onchange=show;
