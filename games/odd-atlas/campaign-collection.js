@@ -318,7 +318,9 @@
       el('h2','',card.title),el('p','',card.desc));
     if(m && !card.campaignFinish) details.append(el('p','oc-note',m.views.toLocaleString('en-US')+' English Wikipedia views · November 2026 · '+tiers[m.tier-1][0]+'.'));
     if(card.campaignFinish)details.append(el('p','oc-note',(card.campaignTrigger==='discovery'?'Found during':'Earned by completing')+' chapter '+card.campaignChapter+'. This protected printing remains in your binder.'));
-    const grades=game().state.collection[id]?.prints?.[card.campaignFinish?'Archive':requestedFinish||'Standard']||[];
+    const finish=card.campaignFinish?'Archive':requestedFinish||'Standard';
+    details.append(window.WikiMarketHistory.prices(card,finish,shown?.serial||opts.serial));
+    const grades=game().state.collection[id]?.prints?.[finish]||[];
     window.WikiMarket.rankList(details,grades,id,card.campaignFinish?'Archive':requestedFinish||'Standard');
     details.append(link('Read on Wikipedia ↗',card.url,true));
     if(card.campaignFinish) {
@@ -443,7 +445,7 @@
     host.replaceChildren(main);
   }
   window.addEventListener('hashchange',()=>{if(location.hash!==binderRoute)closePackView();});
-  window.OACampaignCollection={grant,getReward,getPack,advancePack,filePack,render,renderPack,inspect,cardFace,subjectCount,deckProgress,rewardDecks,
+  window.OACampaignCollection={subjectKey,grant,getReward,getPack,advancePack,filePack,render,renderPack,inspect,cardFace,subjectCount,deckProgress,rewardDecks,
     // These do not expose the title of any unrevealed print in the player-facing UI.
     hasPrint:id=>prints.has(id),closePackView};
 })();

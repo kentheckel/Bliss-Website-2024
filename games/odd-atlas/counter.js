@@ -126,7 +126,7 @@
           more.remove();const start=offset;
           for(const r of shown.slice(offset,offset+30)){
             const row=el('div',undefined,'sale-row'),copy=el('div');
-            copy.append(el('strong',r.card.title),el('small',r.finish+' · '+ex.cash(r.unit)+' each'),el('small',r.count+' owned · '+r.available+' available'));
+            copy.append(el('strong',r.card.title),el('small',r.finish+' · '+ex.cash(r.unit)+' each'),el('small',r.count+' owned · '+r.available+' available'), window.WikiMarketHistory.prices(r.card,r.finish));
             const qty=el('input');qty.type='number';qty.inputMode='numeric';qty.min='0';qty.max=String(r.available);
             const key=r.id+'/'+r.finish;qty.value=String(Math.min(r.available,selection.get(key)||0));qty.setAttribute('aria-label','Quantity of '+r.card.title+', '+r.finish+' to sell');
             qty.oninput=()=>{const n=Math.min(r.available,Math.max(0,Math.floor(Number(qty.value)||0)));if(qty.value!=='')qty.value=String(n);selection.set(key,n);update();};

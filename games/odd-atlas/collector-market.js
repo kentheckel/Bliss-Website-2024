@@ -5,7 +5,26 @@ const ex=()=>window.OddExchange,e=()=>window.OddEngine;
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 function btn(text,fn){const b=node('button',text,'btn btn-line');b.type='button';b.onclick=fn;return b;}
 const fmt=n=>(n/1000000).toFixed(6);
-async function book(){const r=await fetch('/api/odd-market',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('Could not load current listings.');const data=await r.json();if(!Array.isArray(data.listings))throw Error('Could not load current listings.');floors=data.floors||{};available=true;return data;}
+let snapshot, pending, freshUntil = 0;
+window.addEventListener('atlas:trade', () => { snapshot = pending = null; freshUntil = 0; });
+function book(allowCached = false) {
+  if (pending) return pending;
+  if (allowCached && snapshot && Date.now() < freshUntil) return Promise.resolve(snapshot);
+  const request = fetch('/api/odd-market', {credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)})
+    .then(async response => {
+      if (!response.ok) throw Error('Could not load current listings.');
+      const data = await response.json();
+      if (!Array.isArray(data.listings)) throw Error('Could not load current listings.');
+      if (pending !== request) return book(true);
+      floors = data.floors || {};
+      available = true;
+      snapshot = data;
+      freshUntil = Date.now() + 30000;
+      return data;
+    }).finally(() => { if (pending === request) pending = null; });
+  pending = request;
+  return request;
+}
 function unit(card,finish){return ex().buyback(ex().price(card,finish),floors[card.id+'/'+finish]);}
 function processLabel(id,finish,grade,serial){const name=window.WikiPrintTreatment(id,finish,grade,serial);return name?' · '+name:'';}
 function rankList(parent,grades,id,finish){if(!grades?.length)return;const serials=e().state.collection[id]?.serials?.[finish]||[];const nums=grades.map((grade,i)=>({grade,serial:serials[i]})).sort((a,b)=>a.grade-b.grade);
@@ -79,15 +98,6 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    }catch(err){if(turn!==generation||!d.open)return;data=null;status.textContent=[message,err.message].filter(Boolean).join(' ');}
    paint();
  }
- function history(subject,serial){
-   const sales=(data.sales||[]).filter(s=>s.subject===subject);
-   const box=node('details');box.append(node('summary','Completed sales · '+sales.length));
-   for(const s of sales){
-     const edition=s.finish+processLabel(subject,s.finish,s.grade,s.serial);
-     box.append(node('p',[ex().cash(s.price),edition,fmt(s.grade),s.sold_at?new Date(s.sold_at).toLocaleString():'Date unavailable',s.serial===serial?'This exact print':'',s.game_trade?'Game-run trade':''].filter(Boolean).join(' · ')));
-   }
-   return box;
- }
  function sellerName(id){return data.profiles?.[id]?.name||data.listings.find(l=>l.seller===id)?.dealer||'Collector '+id.slice(0,6);}
  function profile(id,editing=false){
    const info=data.profiles?.[id]||{}, own=id===data.profile;
@@ -143,7 +153,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      for(const c of (data.showcase||[]).filter(c=>c.seller===id))section.append(btn('Unpin '+(cards.get(c.subject)?.title||c.subject)+' · '+fmt(c.grade),()=>changePin(c)));
    }
    const pins=(data.showcase||[]).filter(c=>c.seller===id);
-   section.append(node('h3','Showcase'),shelf(pins,c=>tile(c,edition(c),'Inspect print',()=>{const notes=detailLayout(c,()=>profile(id));notes.append(history(c.subject,c.serial));}),'No showcased prints yet.'));
+   section.append(node('h3','Showcase'),shelf(pins,c=>tile(c,edition(c),'Inspect print',()=>detailLayout(c,()=>profile(id))),'No showcased prints yet.'));
    section.append(node('h3','For sale'),shelf(data.listings.filter(l=>l.seller===id),listingTile,'No active listings.'));
 
  }
@@ -172,7 +182,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  function tile(copy,detail,action,click){
    const item=node('article',null,'mx-tile'),caption=node('div',null,'mx-caption');
    const preview=btn('',click);preview.className='mx-cover';preview.setAttribute('aria-label',action+' · '+titleOf(copy));preview.append(face(copy));
-   const button=btn(action,click);caption.append(node('h3',titleOf(copy)),node('span',detail),button);item.append(preview,caption);return item;
+   const button=btn(action,click);caption.append(node('h3',titleOf(copy)),node('span',detail),window.WikiMarketHistory.prices(cards.get(copy.subject),copy.finish,copy.serial),button);item.append(preview,caption);return item;
  }
  function facts(rows){
    const box=node('dl',null,'mx-facts');
@@ -184,6 +194,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const panel=node('div',null,'mx-detail'),notes=node('div',null,'mx-notes');
    notes.append(node('h2',titleOf(copy)),node('p',listingEdition(copy),'mx-edition'),
      facts([['Rarity',cards.get(copy.subject)?.rarity||'Unclassified'],['Float',fmt(copy.grade)],['Print ID','…'+copy.serial.slice(-8)]]));
+   notes.append(window.WikiMarketHistory.prices(cards.get(copy.subject),copy.finish,copy.serial));
    panel.append(face(copy),notes);section.replaceChildren(btn('← Back',back),panel);focusPanel();return notes;
  }
  function listingTile(l){
@@ -215,7 +226,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      if(!enough)box.append(node('span','You need '+ex().cash(l.ask-e().state.wallet.cents)+' more game cash.'));
    }
    const peers=data.listings.filter(p=>p.subject===l.subject&&p.finish===l.finish&&edition(p)===edition(l));
-   notes.append(box,node('small','Float rank '+(1+peers.filter(p=>p.grade<l.grade).length)+' of '+peers.length+' listed in this edition. Lower is better.'),history(l.subject,l.serial));
+   notes.append(box,node('small','Float rank '+(1+peers.filter(p=>p.grade<l.grade).length)+' of '+peers.length+' listed in this edition. Lower is better.'));
  }
  function sellBinder(){
    const filter=node('input'),results=node('div');filter.type='search';filter.placeholder='Search your binder';filter.setAttribute('aria-label',filter.placeholder);filter.value=binderQuery;
@@ -268,7 +279,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      confirmTrade('List for '+ex().cash(ask),'Your print will be held here until it sells or you cancel.','list',
        {copies:[{subject:c.subject,finish:c.finish,serial:c.serial}],ask},c,()=>pricePrint(c,copies,price.value));
    };
-   notes.append(form,history(c.subject,c.serial));
+   notes.append(form);
  }
  function confirmTrade(label,description,op,input,copy,back=paint){
    const notes=copy?detailLayout(copy,back):section;
@@ -429,9 +440,9 @@ async function cardLink(parent,card){
  let target=card;
  const link=btn('Open market',()=>open(()=>link.focus({preventScroll:true}),target));
  link.className='finder-market-link';
- row.append(mark,copy,link);parent.append(row);
+ row.append(mark,copy,link);parent.append(row,window.WikiMarketHistory.prices(card,card.campaignFinish?'Archive':'Standard'));
  try{
-   const data=await book();
+   const data=await book(true);
    const listed=data.listings.filter(listing=>listing.subject===card.id);
    const offers=listed.filter(listing=>!listing.mine);
    if(offers.length){

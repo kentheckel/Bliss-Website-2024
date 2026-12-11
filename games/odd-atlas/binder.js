@@ -620,7 +620,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       if(window.WikiFavorites.any(holdings(api,card.id)))stack.append(el('span','pocket-star','★'));
       if (copies > 1) stack.append(el('span', 'ob-copies', '×' + copies));
       button.addEventListener('click', () => api.inspect(card.id));
-      slot.append(stack);
+      slot.append(stack,window.WikiMarketHistory.prices(card,finish,holdings(api,card.id).serials?.[finish]?.[grades.indexOf(grade)]));
     } else {
       const cardback = el('button', 'ob-card-back hunt-card');
       cardback.type='button';
@@ -686,7 +686,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       fan.type='button';
       const variants=new Map();
       for(const c of group){const label=editionLabel(c);if(!variants.has(label))variants.set(label,c);}
-      const meta=el('div','gallery-meta'),name=el('h2','',card.title),line=el('p','gallery-stats');
+      const meta=el('div','gallery-meta'),name=el('h2','',card.title),line=el('div','gallery-stats');
       let position=0;
       const pager=el('div','print-pager'),previous=el('button','','‹'),nextCopy=el('button','','›'),caption=el('span');
       for(const [button,delta,title] of [[previous,-1,'Previous copy'],[nextCopy,1,'Next copy']]){
@@ -709,7 +709,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         });
         fan.setAttribute('aria-label','View '+card.title+', '+label+', '+gradeLabel(copy));
         fan.onclick=detail.onclick=()=>inspect(card.id,api,copy.kind,{serial:copy.serial,condition:copy.grade});
-        line.textContent=card.rarity+' · '+(copy.price?window.OddExchange.cash(copy.price)+' buyback':'No buyback');
+        line.replaceChildren(card.rarity,window.WikiMarketHistory.prices(card,copy.kind,copy.serial));
         starSlot.replaceChildren();if(copy.serial)starSlot.append(window.WikiFavorites.star(copy.serial,card.title+' '+gradeLabel(copy)));
       }
 
@@ -1148,6 +1148,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       credit.replaceChildren(source,' · ',terms);
     });
     const sectionReading=el('section','ob-article-section');
+    const pricing=el('div','ob-market-pricing');
     const display = () => {
       const values=copies.prints?.[finish]||[];
       const which=copies.serials?.[finish]?.indexOf(options.serial)??-1;
@@ -1162,6 +1163,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         sectionReading.append(el('h3','',section.edition),el('p','',section.text),link,' · ',license);sectionReading.hidden=false;
       }
       faceFrame.replaceChildren(cardFace(id,finish,{condition:grade,serial}));
+      pricing.replaceChildren(window.WikiMarketHistory.prices(card,finish,serial));
       if(card.source==='catalog')credit.textContent=(finish==='Illustrator'||(finish==='Full Art'&&illustratorIds.has(id)))?'Original AI illustration · Studio series':'Atlas index print';
       else if (id === 'cube' && finish === 'Illustrator') credit.textContent='Original isometric illustration';
       else credit.textContent = finish === 'Full Art' ? (window.WikiEditions.authoredFull.includes(id) ? 'Full Art · Original AI-illustrated collector’s print' : 'Full Art · Original article illustration') : finish === 'Illustrator' ? 'AI-illustrated alternate art' : 'Original illustration';
@@ -1179,6 +1181,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     head.append(setLabel, title);
     if (note?.kind) head.append(el('p', 'ob-kind', note.kind));
     const lead=el('p','ob-detail-desc',card.desc||card.atlas?.category||'');
+    details.prepend(pricing);
     details.append(sectionReading,lead);
     if(card.source==='catalog'){
       const facts=el('section','ob-quick-facts');details.append(facts);
