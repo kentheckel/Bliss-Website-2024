@@ -9,6 +9,7 @@
     {"source":"/games/wikitcg/","destination":"/games/odd-atlas/","permanent":false},
     {"source":"/games/odd-atlas","destination":"/games/odd-atlas/","permanent":false},
     {"source":"/thumbnailworkshop","destination":"/thumbnailworkshop/","permanent":false},
+    {"source":"/i-have-a-crazy-idea","destination":"/i-have-a-crazy-idea/","permanent":false},
     {"source":"/crazy-idea","destination":"/crazy-idea/","permanent":false},
     {"source":"/deck","destination":"/deck/","permanent":false},
     {"source":"/clubamerica","destination":"/clubamerica/","permanent":false},

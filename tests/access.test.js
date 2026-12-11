@@ -170,12 +170,13 @@ test('Giro is public while private routes and source files remain protected',()=
 
 
 test('every uploaded deck is shipped intact with a public canonical route',()=>{
- const routes=['clubamerica','spurs2026','hornets','utah','allthesmokeOctober','texasAM','giro','crazy-idea','thumbnailworkshop'];
+ const routes=['clubamerica','spurs2026','hornets','utah','allthesmokeOctober','texasAM','giro','crazy-idea','i-have-a-crazy-idea','thumbnailworkshop'];
  const {redirects}=JSON.parse(readFileSync('vercel.json','utf8'));
  const maintenance=process.env.ASFC_MAINTENANCE;
  try {
   for(const route of routes){
-   const source=readFileSync(`${route}/index.html`);
+   const folder=route==='i-have-a-crazy-idea'?'crazy-idea':route;
+   const source=readFileSync(`${folder}/index.html`);
    assert.deepEqual(readFileSync(`public/${route}/index.html`),source,`${route} must be included unchanged`);
    assert.ok(redirects.some(r=>r.source===`/${route}`&&r.destination===`/${route}/`),`${route} canonical redirect`);
    for(const mode of ['true','false',undefined]){
