@@ -11,7 +11,7 @@
   let lastWrapper;
   try { lastWrapper = sessionStorage.getItem(shelfKey); } catch {}
   const preferred = window.ODD_PACKS.some(pack => pack.id === lastWrapper) ? lastWrapper : null;
-  let selectedPack = preferred || state.pending?.packType || state.pocket.batch?.id || Object.keys(state.pocket.openAll || {})[0] ||
+  let selectedPack = preferred ||
     (state.packsOpened ? state.pocket.equipped : 'transit');
   function rememberWrapper(id) {
     selectedPack = room.get(id).id;
@@ -98,7 +98,7 @@
         rememberWrapper(packId);
         if(location.hash!=='#packs')history.pushState(history.state,'','#packs');
         render();
-        startPack(packId,1,true);
+        startPack(packId);
       }
     });
   }
@@ -215,10 +215,9 @@
   function showRewards() {
     return window.OddCelebration.showRewards(api,{after:()=>{if(!packDialog.open) render();}});
   }
-  function selectPack(id, restoreFocus=false) {
+  function selectPack(id) {
     rememberWrapper(id);
     home();
-    if(restoreFocus) main.querySelector('[data-select-pack="'+selectedPack+'"]')?.focus({preventScroll:true});
   }
   window.OddSelectPack=id=>{
     rememberWrapper(id);
@@ -230,13 +229,16 @@
     if(location.hash===`#${name}`) render();
     else location.hash=name;
   }
+  function nextPackId(preferred) {
+    const stock=engine.stock().stock;
+    return stock[preferred]>0 ? preferred : Object.keys(stock).find(id=>stock[id]>0);
+  }
   function home() {
     const count=window.OACampaignCollection.subjectCount(cards,engine.owned);
     const subjectTotal=window.OACampaignCollection.subjectCount(cards);
     const setArts = new Map(['aurora','ammonite','astrolabe','cube','greatwave','theremin'].map(id => [byId.get(id).set, byId.get(id).image]));
     const expanded = main.querySelector('.sets-panel details')?.open;
-    const stock=engine.stock().stock;
-    selectedPack=stock[selectedPack]>0 ? selectedPack : state.pending?.packType || Object.keys(stock).find(id=>stock[id]>0) || state.pocket.equipped;
+    selectedPack=nextPackId(selectedPack) || state.pocket.equipped;
     const current = room.get(selectedPack);
     const board=window.OddExchange.cadences.flatMap(cadence=>{
       const period=engine.fieldwork(cadence);
@@ -298,12 +300,11 @@
       postings.append(row);
     }
     const shelf=main.querySelector('[data-owned-shelf]');
-    const selectedTile=shelf.querySelector('[aria-pressed="true"]');
+    const selectedTile=shelf.querySelector('[aria-current="true"]');
     if(selectedTile && shelf.scrollWidth>shelf.clientWidth){
       const offset=selectedTile.getBoundingClientRect().left-shelf.getBoundingClientRect().left;
       shelf.scrollLeft+=offset-(shelf.clientWidth-selectedTile.offsetWidth)/2;
     }
-    main.querySelectorAll('[data-select-pack]').forEach(b=>b.onclick=()=>selectPack(b.dataset.selectPack,true));
     main.querySelectorAll('[data-fan-select]').forEach(button=>button.onclick=()=>{
       selectPack(button.dataset.fanSelect);
       main.querySelector(button.dataset.fanStep ? '[data-fan-step="'+button.dataset.fanStep+'"]' : '.fan-front')?.focus({preventScroll:true});
@@ -316,14 +317,7 @@
     main.querySelector('[data-sell-cards]').onclick=()=>window.OddCounter.open('sale',()=>{if(location.hash && location.hash!=='#packs')return;home();main.querySelector('[data-sell-cards]')?.focus({preventScroll:true});});
     main.querySelector('[data-pool]')?.addEventListener('click',()=>room.openPool(current,guideDialog,topBar));
     main.querySelector('[data-hunt]')?.addEventListener('click',()=>window.OddHunts.open(api,{selectPack:window.OddSelectPack,onChange:home}));
-    main.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{
-      if(!state.pending && !state.pocket.batch && !state.pocket.openAll && !(engine.stock().stock[current.id]>0)) {shop();return;}
-      startPack(current.id,1,true);
-    });
-    main.querySelector('[data-open-all]')?.addEventListener('click',()=>startPack(current.id,'all'));
-    main.querySelector('[data-resume-queue]')?.addEventListener('click',()=>startPack());
-    main.querySelector('[data-stop-all]')?.addEventListener('click',()=>{engine.stopOpenAll();home();});
-    main.querySelector('[data-multi]')?.addEventListener('click',()=>startPack(current.id,3));
+    main.querySelectorAll('[data-open]').forEach(button=>button.onclick=()=>startPack(button.dataset.open));
     const renderedSets = new Map([...visible,...finished].map(row=>[row.set.id,row]));
     main.querySelectorAll('[data-set]').forEach(link=>{
       const {set,group,deck} = renderedSets.get(link.dataset.set);
@@ -404,28 +398,61 @@
     if(engine.peekReward()) queueMicrotask(showRewards);
   }
   const topBar=label=>`<div class="dialog-top"><span class="overline">${escapeHTML(label)}</span><button type="button" class="close-icon" data-close aria-label="Close">${icon('close')}</button></div>`;
-  function startPack(id=selectedPack,quantity=1,openSingle=false) {
+  let openingRequest;
+  let waitingWrapper=null;
+  async function startPack(id, tear) {
+    if (openingRequest || engine.opening) return;
+    if (engine.peekReward()) {
+      if (waitingWrapper) drawPack();
+      showRewards();
+      return;
+    }
+    const request=new AbortController();
+    openingRequest=request;
     if (!packDialog.open) focusAfterPack=document.activeElement;
-    const pack=quantity==='all' ? engine.startOpenAll(id) : engine.deal(id,quantity,openSingle);
-    if(!pack) {toast('This wrapper is still regenerating.');return;}
-    if(!openSingle)selectedPack=pack.packType;
-    summary=null;
-    if(!packDialog.open)packDialog.showModal();
-    drawPack();
-    chime('paper');
+    try {
+      const pack=await engine.deal(id, request.signal);
+      if (request.signal.aborted) return;
+      if (!pack) {
+        toast(engine.stock().stock[id] ? 'Could not save this pack. Try again.' : 'No sealed packs of this type left.');
+        if (waitingWrapper) hidePack();
+        if (active==='packs') home();
+        return;
+      }
+      waitingWrapper=null;
+      if (tear) engine.tear(pack.ticket,tear.edge,tear.direction);
+      rememberWrapper(pack.packType);
+      summary=null;
+      if(!packDialog.open)packDialog.showModal();
+      drawPack(Boolean(tear));
+      chime('paper');
+    } catch {
+      if (waitingWrapper) hidePack();
+      toast('Could not open this pack. Try again.');
+    } finally {
+      if (openingRequest===request) openingRequest=null;
+    }
   }
   function releaseOpening() {
     cleanupOpening?.();
     cleanupOpening=null;
   }
-  function hidePack() {
+  function endOpening() {
+    waitingWrapper=null;
+    openingRequest?.abort();
+    engine.dismissOpening();
     releaseOpening();
+    summary=null;
+  }
+  function hidePack() {
+    endOpening();
     if(packDialog.open) packDialog.close();
   }
   packDialog.addEventListener('close',()=>{
-    releaseOpening();summary=null;
+    if (packDialog.open) return;
+    endOpening();
     if(active==='packs') home();
-    const focusTarget=focusAfterPack?.isConnected?focusAfterPack:main.querySelector('.hero-details [data-open]');
+    const focusTarget=focusAfterPack?.isConnected?focusAfterPack:main.querySelector('.fan-front, [data-empty-shop]');
     focusTarget?.focus({preventScroll:true});
     if(engine.peekReward()) queueMicrotask(showRewards);
   });
@@ -439,12 +466,12 @@
     }
   }
   function packTopBar() {
-    return `<div class="dialog-top"><span class="overline">${escapeHTML(room.get(state.pending?.packType).title)}</span><div class="pack-dialog-tools">
+    return `<div class="dialog-top"><span class="overline">${escapeHTML(room.get(engine.opening?.packType || waitingWrapper?.packType).title)}</span><div class="pack-dialog-tools">
       <button type="button" class="icon-btn" data-sound aria-label="Turn sound on"></button>
       <button type="button" class="close-icon" data-close aria-label="Close pack opening">${icon('close')}</button></div></div>`;
   }
   function offerNextHunt(pack) {
-    if (state.pocket.batch || state.pocket.openAll || (state.hunt && !engine.owned(state.hunt))) return;
+    if (state.hunt && !engine.owned(state.hunt)) return;
     const atlas = window.OddWorldAtlas;
     const ownedCampaignSubjects = new Set(cards.filter(card => card.campaignFinish && engine.owned(card.id)).map(card => card.canonicalId));
     const related = new Set(pack.cards.flatMap(pull => atlas.decksById.get(pull.id) || []));
@@ -484,8 +511,8 @@
     const updates = [];
     if (novel) updates.push(novel + (novel === 1 ? ' new article' : ' new articles'));
     if (finishes) updates.push(finishes + (finishes === 1 ? ' new finish' : ' new finishes'));
-    const queued=state.pocket.openAll ? Object.values(state.pocket.openAll).reduce((sum,n)=>sum+n,0) : 0;
-    const nextLabel=queued ? 'Open next pack · '+queued+' left' : state.pocket.batch ? 'Open next pack · '+state.pocket.batch.left+' left' : 'Pack shelf';
+    const nextId=nextPackId(pack.packType);
+    const nextLabel=nextId ? 'Open next pack' : 'Back to packs';
     const changes = updates.length ? updates.join(' · ') : pack.cards.length + ' additional copies';
     const newSets = new Set(pack.cards.filter(pull => pull.isNew).map(pull => byId.get(pull.id).set));
     const completed = sets.filter(set => newSets.has(set.id) && cards.filter(card => card.set === set.id).every(card => engine.owned(card.id)));
@@ -501,7 +528,7 @@
     }).join('');
     packBody.innerHTML = topBar(room.get(pack.packType).title) + `<div class="reveal-wrap oc-receipt"><div class="oc-receipt-head"><div class="oc-file-seal" aria-hidden="true">${icon('binder',25)}</div><div><h2 id="reveal-title" class="reveal-title">Filed in your binder</h2><p class="reveal-tip">${changes}</p></div></div>${completion}${threshold}
       <div class="summary-list">${rows}</div>
-      <div class="reveal-actions"><button class="btn btn-line" data-viewbinder>View binder</button>${queued?'<button class="btn btn-line" data-end-opening>Stop opening all</button>':''}<button class="btn btn-light" data-another>${nextLabel}</button></div></div>`;
+      <div class="reveal-actions"><button class="btn btn-line" data-viewbinder>View binder</button><button class="btn btn-light" data-another>${nextLabel}</button></div></div>`;
     const rowsByOrder=packBody.querySelectorAll('.summary-row');
     pack.cards.forEach((pull,index)=>{
       rowsByOrder[index].after(window.WikiMarketHistory.prices(byId.get(pull.id),pull.finish,pull.serial),window.WikiMarket.revealBounty(pull));
@@ -513,9 +540,12 @@
     offerNextHunt(pack);
     bindPackClose();
     packBody.querySelector('[data-viewbinder]').onclick=()=>{binder.selectSet(byId.get(pack.cards[0].id).set);hidePack();navigate('binder');};
-    packBody.querySelector('[data-end-opening]')?.addEventListener('click',()=>{engine.stopOpenAll();hidePack();});
-    packBody.querySelector('[data-another]').onclick=()=>{if(queued && state.pocket.openAll){startPack();return;}if(state.pocket.batch){startPack(state.pocket.batch.id);return;}hidePack();navigate('packs');};
-    if (queued) {
+    packBody.querySelector('[data-another]').onclick=()=>{
+      const id=nextPackId(pack.packType);
+      if(id) startPack(id);
+      else hidePack();
+    };
+    if (nextId) {
       const next=packBody.querySelector('[data-another]');
       next.setAttribute('aria-keyshortcuts','ArrowRight');
       cleanupOpening=window.OddTear.bindOpeningKeys(packBody,()=>next.click());
@@ -539,7 +569,7 @@
   function drawPack(animateEntry=false) {
     releaseOpening();
     if(summary) {revealSummary(summary);return;}
-    const pack=state.pending;
+    const pack=engine.opening || waitingWrapper;
     if(!pack) {hidePack();return;}
     const title=pack.torn?'Open pack':'Break the seal';
     packBody.innerHTML=packTopBar()+`<section class="opening-wrap"><h2 id="reveal-title" class="${pack.torn?'sr-only':'reveal-title'}">${title}</h2><div data-opening></div></section>`;
@@ -551,6 +581,7 @@
         seed:pack.ticket, sound:chime, art:room.get(pack.packType).art, title:room.get(pack.packType).title,
         onTear(edge,direction) {
           if (!packDialog.open) return;
+          if (waitingWrapper) { startPack(pack.packType,{edge,direction});return; }
           const current=engine.tear(pack.ticket,edge,direction);
           if (!current) {drawPack();return;}
           drawPack(true);
@@ -572,12 +603,20 @@
       onExtract:()=>advance(engine.extract),
       onFlip:()=>advance(engine.flip),
       onNext:()=>advance(engine.next),
-      onRead:(id,finish,index)=>binder.inspect(id,api,finish,{pending:true,ticket:pack.ticket,index}),
+      onRead:(id,finish,index)=>binder.inspect(id,api,finish,{fromPack:true,serial:pack.cards[index].serial}),
       onFile() {
         summary=engine.file(pack.ticket);
         if(!summary) {drawPack();return;}
         chime('file');
-        revealSummary(summary);
+        const nextId=nextPackId(pack.packType);
+        try {
+          if (!nextId) {revealSummary(summary);return;}
+          summary=null;
+          waitingWrapper={packType:nextId,ticket:crypto.randomUUID()};
+          drawPack();
+        } finally {
+          if(engine.peekReward()) showRewards();
+        }
       }
     });
   }
@@ -594,7 +633,7 @@
       <p>Story puzzles award exclusive stamped cards. Completing any original set of six reveals another article. File all 36 original articles to finish the Midnight Index. Every article counts once, whichever finish you discover first.</p></details>
     <details ${tab==='save'?'open':''}><summary>Save or transfer your collection</summary><div data-account-panel></div>
       <p><strong>${engine.storageAvailable?'Automatic saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
-      <p>Your account keeps your binder, decks, pocket, and story together, including the exact card in an unfinished pack. Open this address with the same account on another device.</p>
+      <p>Opening a pack adds every card to your binder right away. Your account keeps your binder, sealed packs, decks, and story together. Open this address with the same account on another device.</p>
       <p>You can also keep a private backup code or restore an earlier collection.</p>
       <label for="save-code">Save code</label><textarea id="save-code" class="save-area" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Create a code or paste a saved one"></textarea>
       <div class="small-btns"><button class="btn btn-line" id="export-code">Copy current save</button><button class="btn btn-line" id="restore-code">Restore a save</button></div>
@@ -663,11 +702,18 @@
   $('#account').onclick=()=>{if(window.OddAccount.phase==='guest') location.assign('./player/'); else openGuide('save');};
   accountPanel();
   setInterval(()=>{if(active==='packs')room.tick(main,selectedPack,home);},1000);
+  window.addEventListener('atlas:ledger',()=>{
+    queueMicrotask(()=>{
+      if(!openingRequest && !engine.opening && engine.peekReward()) showRewards();
+    });
+  });
   window.addEventListener('atlas:trade',()=>render());
-  window.addEventListener('atlas:restored',()=>{if(packDialog.open)hidePack();if(guideDialog.open)guideDialog.close();render();});
+  window.addEventListener('atlas:restored',()=>{hidePack();if(guideDialog.open)guideDialog.close();render();});
   $('#settings').onclick=()=>openGuide();
+  window.addEventListener('pagehide',hidePack);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)hidePack();});
   window.addEventListener('hashchange',()=>{
-    if(packDialog.open)hidePack();
+    hidePack();
     if(guideDialog.open)guideDialog.close();
     render();
   });

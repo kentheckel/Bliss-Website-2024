@@ -278,8 +278,8 @@
       } else {
         const item = pack.cards[viewedIndex];
         const discovery = item.isNew ? 'New to your binder.' : item.isNewFinish ? 'New finish.' : 'Another copy for your binder.';
-        hint.textContent = discovery + ' ' + (last ? 'File this pack to keep your cards.' : 'Swipe it aside for the next card.');
-        primary.textContent = last ? 'File pack' : 'Next card';
+        hint.textContent = discovery + ' ' + (last ? 'All cards are in your binder.' : 'Swipe it aside for the next card.');
+        primary.textContent = last ? (window.OddEngine.stock().total ? 'Next pack' : 'View pack summary') : 'Next card';
       }
       stage.setAttribute('aria-label', drawing ? 'Opened wrapper with ' + remaining + ' face-down cards' : pack.faceUp ? 'Card ' + step + ' of ' + pack.cards.length + ', face up' : 'Face-down deck of ' + remaining + ' cards');
       for (let i = 0; i < progress.children.length; i++) {

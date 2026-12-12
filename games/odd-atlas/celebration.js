@@ -41,7 +41,7 @@
   }
 
   function newPull({ pull, pack, api, anchor }) {
-    if (!pull?.isNew || !pack?.faceUp || !anchor?.isConnected || api.owned(pull.id)) return;
+    if (!pull?.isNew || !pack?.faceUp || !anchor?.isConnected) return;
     const current = pack.cards[pack.index];
     if (current?.id !== pull.id || current.finish !== pull.finish) return;
     const card = cards().find(item => item.id === pull.id);
@@ -56,8 +56,8 @@
     if (seen.has(pack.index)) return;
     seen.add(pack.index);
     const members = cards().filter(item => item.set === set.id);
-    const dealt = new Set(pack.cards.slice(0, pack.index + 1).map(item => item.id));
-    const count = members.filter(item => api.owned(item.id) || dealt.has(item.id)).length;
+    const unseen = new Set(pack.cards.slice(pack.index + 1).filter(item => item.isNew).map(item => item.id));
+    const count = members.filter(item => api.owned(item.id) && !unseen.has(item.id)).length;
     const room = anchor.closest('.os-room') || anchor.querySelector('.os-room') || anchor;
     const strip = room.querySelector('.os-hint');
     pullToast?.();
@@ -158,7 +158,7 @@
 
   function otherModal(engine) {
     return Array.from(document.querySelectorAll('dialog[open]')).some(dialog =>
-      dialog.id !== 'pack-dialog' || Boolean(engine.state.pending)
+      dialog.id !== 'pack-dialog' || Boolean(engine.opening)
     );
   }
 
