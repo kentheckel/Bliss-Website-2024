@@ -663,7 +663,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const page=el('section','copy-page'),top=el('header','copy-head');
     const back=el('a','btn btn-line','My sets');back.href='#binder';
     const sell=el('button','btn btn-line','Sell cards');sell.type='button';
-    sell.onclick=()=>window.OddCounter.open('sale',()=>myCards(container,api));
+    sell.onclick=()=>window.OddCounter.open('sale',()=>{if(location.hash==='#binder/my-cards')myCards(container,api);});
     const actions=el('div','gallery-nav');actions.append(back,sell);
     top.append(el('h1','ob-page-title','My cards'),actions);
     const controls=el('div','copy-controls');
@@ -676,7 +676,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       controls.append(select);return select;
     }
     const finish=picker('Edition',[['','All editions'],...Object.entries(finishNames),['section','Article sections']]);
-    const sort=picker('Sort by',[['low','Lowest float first'],['high','Highest float first'],['priceDown','Highest sell price'],['priceUp','Lowest sell price'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
+    const sort=picker('Sort by',[['low','Lowest float'],['high','Highest float'],['priceDown','Highest sell price'],['priceUp','Lowest sell price'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
     const status=el('p'),list=el('div','print-gallery'),more=el('button','btn btn-line','Show more cards');
     status.setAttribute('role','status');
     const copies=[];
@@ -877,7 +877,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     total.append(el('b', '', String(totalOwned)), el('span', '', ' / ' + subjectTotal), el('small', '', 'Collected'));
     const decks = el('button','btn btn-line','Custom decks');
     decks.type='button'; decks.onclick=()=>window.OddDecks.open(api);
-    const tools=el('div','binder-tools');const sell=el('button','btn btn-line','Sell cards');sell.type='button';sell.onclick=()=>window.OddCounter.open('sale',()=>render(container,api));
+    const tools=el('div','binder-tools');const sell=el('button','btn btn-line','Sell cards');sell.type='button';sell.onclick=()=>window.OddCounter.open('sale',()=>{if(location.hash==='#binder')render(container,api);});
     const index=el('button','btn btn-line','Article index');index.type='button';
     index.onclick=()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'index');
     const campaignLink=el('a','btn btn-line','Story collection');

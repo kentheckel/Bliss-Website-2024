@@ -122,7 +122,7 @@
     const owned=new Set(Object.keys(api.state.collection).filter(api.owned));
     for(const c of window.ODD_CARDS)if(c.canonicalId&&owned.has(c.id))owned.add(c.canonicalId);
     const entries=window.OddCatalogBrowser.collectingDecks().map(deck=>({deck,held:deck.cards.reduce((n,c)=>n+Number(deck.binder?api.owned(c.id):owned.has(c.id)),0)}));
-    const filter=node('input');filter.type='search';filter.placeholder='Search decks or card names';filter.setAttribute('aria-label',filter.placeholder);
+    const filter=node('input');filter.type='search';filter.placeholder='Deck or card';filter.setAttribute('aria-label','Search decks or card names');
     const shelf=node('select');shelf.setAttribute('aria-label','Deck shelf');shelf.add(new Option('All shelves',''));
     [...new Set(entries.map(e=>e.deck.shelf))].sort().forEach(s=>shelf.add(new Option(s,s)));
     const custom=node('button','Custom decks','btn btn-line');custom.type='button';custom.onclick=()=>window.OddDecks.open(api);

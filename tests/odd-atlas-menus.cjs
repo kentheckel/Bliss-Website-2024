@@ -1,0 +1,110 @@
+// node --test tests/odd-atlas-menus.cjs   (requires Playwright Chromium)
+// Local game assets only. No account requests or trades leave the test browser.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const path = require('node:path');
+const { existsSync } = require('node:fs');
+const game = path.resolve(__dirname, '../games/odd-atlas');
+const url = 'http://localhost/games/odd-atlas/';
+const listings = ['cube','aurora','opal','nautilus','greatwave','astrolabe','wombat','amber','pulsar','luna','theremin','origami'].map((subject,i)=>({
+  subject, serial:String(40+i).repeat(10), grade:123456+i, ask:1000+i*100,
+  finish:i%2?'Holographic':'Standard', dealer:'Local Dealer', seller:'local'
+}));
+const market = { listings, profile:'test', profiles:{test:{name:'Local Collector'}}, sales:[], notices:[], bounties:[], auctions:[] };
+
+test('WikiTCG menus work with a local account and market', async t=>{
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  for (const [width,height] of [[320,670],[375,812],[768,1024],[1366,856]]) {
+    await t.test(width+'px', async t=>{
+      const page=await browser.newPage({viewport:{width,height},hasTouch:width<800,serviceWorkers:'block'});
+      t.after(()=>page.close());
+      const errors=[];
+      page.on('pageerror',error=>errors.push(error.message));
+      page.setDefaultTimeout(8000);
+      await page.route('**/*',route=>{
+        const request=route.request(),u=new URL(request.url());
+        if(u.host!=='localhost')return route.abort();
+        if(u.pathname==='/api/odd-market'){
+          if(u.searchParams.get('op')==='save')return route.fulfill({status:401,json:{}});
+          if(request.method()==='POST'){
+            if(request.postDataJSON().action!=='interest')errors.push('Unexpected trade');
+            return route.fulfill({json:{count:1}});
+          }
+          return route.fulfill({json:market});
+        }
+        const file=path.resolve(game,u.pathname.slice('/games/odd-atlas/'.length)||'index.html');
+        if(!file.startsWith(game+path.sep)||!existsSync(file))return route.abort();
+        return route.fulfill({path:file});
+      });
+      const click=selector=>page.locator(selector).first().click();
+      const byText=text=>page.getByText(text,{exact:true}).first().click();
+      const checkWidth=async()=>assert.equal(await page.evaluate(()=>{
+        const view=[...document.querySelectorAll('dialog[open]')].at(-1)||document.documentElement;
+        return view.scrollWidth-view.clientWidth;
+      }),0);
+      await page.goto(url);
+      await page.waitForSelector('.shop-header',{timeout:20000});
+      await page.evaluate(()=>{
+        Object.defineProperty(OddAccount,'signedIn',{value:true});
+        OddEngine.state.wallet.cents=151225;
+        OddEngine.state.collection.cube={Standard:2,prints:{Standard:[234567,345678]},serials:{Standard:['1'.repeat(20),'2'.repeat(20)]}};
+      });
+      await click('.mast-shop');
+      await checkWidth();
+      assert.ok((await page.locator('.market-tile').first().boundingBox()).y < height/2);
+      await click('[data-aisle="20"]');
+      await click('.market-tile');
+      assert.equal(await page.getAttribute('[data-qty="20"]','aria-pressed'),'true');
+      await click('[data-store-pool]');
+      await click('[data-close]');
+      await click('[data-back]');
+      await click('[data-store-market]');
+      await page.waitForSelector('.mx-cover');
+      await checkWidth();
+      assert.ok((await page.locator('.mx-ticket').first().boundingBox()).y < height);
+      await click('.mx-filter-toggle');
+      await page.selectOption('.mx-search select[aria-label=Edition]','Standard');
+      assert.equal(await page.locator('.mx-cover').count(),6);
+      await click('.mx-filter-toggle');
+      await page.locator('.mx-cover').last().scrollIntoViewIfNeeded();
+      const top=await page.locator('.collector-market-room').evaluate(d=>d.scrollTop);
+      await page.locator('.mx-cover').last().click();
+      await byText('Review purchase');
+      await byText('← Back');
+      await byText('← Back');
+      assert.equal(await page.locator('.mx-cover').count(),6);
+      await page.waitForFunction(y=>Math.abs(document.querySelector('.collector-market-room').scrollTop-y)<3,top);
+      await click('.mx-more summary');await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.collector-market-room[open]').count(),1);
+      await click('[data-mode=list]');await click('.mx-cover');await click('.mx-cover');
+      await page.selectOption('.mx-offer select','auction');
+      await page.fill('.mx-offer input','21');
+      await byText('Review listing');
+      await page.waitForSelector('.mx-offer h3');
+      assert.equal(await page.innerText('.mx-offer h3'),'Review auction');
+      await click('.collector-market-room .store-close');await click('#guide-dialog .store-close');
+      await page.evaluate(()=>location.hash='binder');
+      await click('.binder-more summary');await checkWidth();
+      const rect=await page.locator('.binder-more .menu-sheet').boundingBox();
+      assert.ok(rect.x>=0 && rect.x+rect.width<=width);
+      await page.keyboard.press('Escape');await click('.binder-tools a[href="#binder/my-cards"]');
+      await page.fill('.copy-controls input','cube');
+      assert.equal(await page.locator('.gallery-subject').count(),1);
+      await click('.gallery-nav button');
+      await page.waitForSelector('.bulk-results .sale-row');
+      assert.equal(await page.locator('.bulk-checkout').isVisible(),false);
+      await byText('Select all');await click('.bulk-checkout .btn-light');
+      assert.equal(await page.innerText('.bulk-counter h2'),'Review your sale');
+      await page.keyboard.press('Escape');
+      await page.evaluate(()=>location.hash='decks');await page.fill('.deck-tools input','cube');
+      assert.equal(await page.locator('.deck-banner').isVisible(),false);
+      await checkWidth();
+      await page.evaluate(()=>location.hash='story');await click('.cw-act:nth-child(2) summary');
+      assert.equal(await page.locator('.cw-act:nth-child(2) .cw-chapter').count(),12);
+      await checkWidth();
+      assert.deepEqual(errors,[]);
+    });
+  }
+});

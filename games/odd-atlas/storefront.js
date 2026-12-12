@@ -173,7 +173,7 @@
         ${pack.fixedPool?'<p>'+esc(pack.description)+'</p>':''}
         <p><strong>${row.missing} of ${row.pool.length}</strong> missing from your binder</p>
         <p class="market-samples">${pack.focusSet ? esc("Four cards from "+window.ODD_SETS.find(s=>s.id===pack.focusSet).title+" per booster.") : evidence(pack)||esc(row.samples.join(" · "))}</p>
-        <button type="button" class="market-text" data-store-pool>See all possible pulls</button>
+        <button type="button" class="market-text" data-store-pool>View possible pulls</button>
         ${(v.stock[pack.id]||0)>0?'<button type="button" class="btn btn-line" data-held-pack>Go to sealed packs · '+v.stock[pack.id]+' owned</button>':''}
         <div class="market-mount"><span><strong>Free refill</strong>One pack every ${esc(time(pack))}</span><button type="button" data-equip="${pack.id}" ${(equipped||locked)?'disabled':''}>${equipped?'Mounted':locked?'Locked':needsMount?'Unlock & mount':'Mount pack'}</button></div>
 
@@ -194,8 +194,8 @@
       body.querySelector('[data-back]').onclick=()=>browse(pack.id);
       body.querySelector('[data-held-pack]')?.addEventListener('click',()=>{dialog.close();window.OddSelectPack(pack.id);});
       body.querySelector('[data-store-pool]').onclick=()=>{
-        window.OddPackRoom.openPool(pack,dialog,topBar);
-        const back=body.querySelector('[data-close]');back.textContent='← Back to pack';back.className='btn btn-line';back.setAttribute('aria-label','Back to pack');back.onclick=()=>product(pack.id,'',true);
+        const top=dialog.scrollTop;window.OddPackRoom.openPool(pack,dialog,topBar);dialog.scrollTop=0;
+        const back=body.querySelector('[data-close]');back.textContent='← Back to pack';back.className='btn btn-line';back.setAttribute('aria-label','Back to pack');back.onclick=()=>{product(pack.id,'',true);dialog.scrollTop=top;body.querySelector('[data-store-pool]').focus({preventScroll:true});};
       };
       body.querySelectorAll('[data-qty]').forEach(b=>b.onclick=()=>{format=Number(b.dataset.qty);product(pack.id,'',true);body.querySelector('[data-qty="'+format+'"]').focus({preventScroll:true});});
       body.querySelector('[data-equip]').onclick=()=>{
@@ -216,7 +216,7 @@
         }catch{if(dialog.open&&body.contains(clicked))product(pack.id,'Could not confirm the purchase. Check your shelf before trying again.',true);}
         finally{processing=false;}
       };
-      if(!preserve){dialog.scrollTop=0;const title=body.querySelector('h2');title.tabIndex=-1;title.focus({preventScroll:true});}
+      if(!preserve){dialog.scrollTop=0;const title=body.querySelector('#guide-title');title.tabIndex=-1;title.focus({preventScroll:true});}
     }
     if(initialId){inventory();product(initialId);}else browse();
   }
