@@ -311,6 +311,7 @@
     });
     const shop=()=>openShop();
     main.querySelector('[data-shop]').onclick=shop;
+    main.querySelector('[data-sell-packs]')?.addEventListener('click',()=>window.WikiPackMarket.open({tab:'sell',pack:current.id,onClose:render}));
     main.querySelector('[data-empty-shop]')?.addEventListener('click',shop);
     room.tick(main,current.id);
     main.querySelector('[data-daily]').onclick=()=>window.OddCounter.open('daily',home);

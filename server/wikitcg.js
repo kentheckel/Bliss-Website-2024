@@ -20,7 +20,7 @@ export async function exchange(req, res, save, env) {
     .find(value => value.startsWith(env.cookie + '='))?.slice(env.cookie.length + 1);
   const signedIn = typeof session === 'string' && /^[A-Za-z0-9_-]{43}$/.test(session);
   if ((save || !read) && !signedIn) return res.status(401).json({error:'Sign in to sync or trade.'});
-  let message = {action:save ? 'read' : 'browse'};
+  let message = {action:save ? 'read' : req.query?.op === 'packs' ? 'packBrowse' : 'browse'};
   if (!read) {
     if (!req.headers['content-type']?.startsWith('application/json')) return res.status(415).end();
     try {
@@ -29,7 +29,7 @@ export async function exchange(req, res, save, env) {
       const body = JSON.parse(raw);
       if (save) message = {action:'write', data:body};
       else {
-        if (!['bounty','auction','bid','deliver','seen','interest','bulk','buy','list','claim','cancel','showcase','profile'].includes(body?.action)) return res.status(400).json({error:'Unknown trade.'});
+        if (!['packRetail','packList','packBuy','packWithdraw','bounty','auction','bid','deliver','seen','interest','bulk','buy','list','claim','cancel','showcase','profile'].includes(body?.action)) return res.status(400).json({error:'Unknown trade.'});
         message = {action:body.action, input:body.input, revision:body.revision};
       }
     } catch { return res.status(400).json({error:'Invalid request.'}); }

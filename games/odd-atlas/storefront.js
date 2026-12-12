@@ -18,6 +18,8 @@
 
   function open(dialog,topBar,refresh,initialId,actions){
     const body=dialog.querySelector('#guide-content');
+    const sealed=window.WikiPackMarket;
+    let displayed='';
     const editions=merch.editions;
     const topics=[...new Set(editions.map(pack=>merch.topic(pack)))].sort();
     const bag=()=>engine.state.pocket;
@@ -87,12 +89,15 @@
       if(!found.count) return '<span class="market-match">Matches this edition’s name or topic</span>';
       return '<span class="market-match" data-match-count="'+found.count+'"><b>'+found.count+' matching '+(found.count===1?'subject':'subjects')+'</b> · '+esc(found.matches.slice(0,3).join(' · '))+'</span>';
     }
+    function packMarket(id='',tab='browse'){
+      sealed.open({pack:id,tab,onClose:()=>{if(dialog.open)load(displayed);}});
+    }
     function productCard(row){
       const {pack}=row;
       return `<button class="market-tile" type="button" data-product="${pack.id}" style="${ink(pack)}">
         <span class="market-plate">${browseFormat===20?displayBox(pack):wrap(pack)}<span class="market-rate">${browseFormat===20?'Save 15%':esc(time(pack))+' refill'}</span></span>
         <span class="market-caption"><small>${esc(row.topic)}</small><strong>${esc(pack.title)}</strong>
-        ${evidence(pack)}<span>${row.available ? row.missing+' of '+row.pool.length+' uncollected' : 'Unlock at '+row.level+' subjects'}</span>
+        ${evidence(pack)}<span class="market-drop">${esc(sealed.retailLabel(pack.id))}</span><span>${row.available ? row.missing+' of '+row.pool.length+' uncollected' : 'Unlock at '+row.level+' subjects'}</span>
         <b>${cash(exchange.buyPrice(pack,browseFormat))}${browseFormat===20?' / box':''}</b></span></button>`;
     }
     function grid(){
@@ -108,28 +113,34 @@
         });
         rows.sort((a,b)=>search.compare(matchById.get(a.pack.id),matchById.get(b.pack.id),input));
       } else if(!topic) rows=varied(rows);
-      const feature=!topic&&!needle && rows[0]?.available && rows[0].newGround>0 ? rows[0] : null;
       const dest=body.querySelector('[data-listing]');
-      dest.innerHTML='<div class="market-section"><h3>'+(needle?'Search results':esc(topic||(browseFormat===20?'Booster boxes':'All boosters')))+'</h3><span>'+rows.length+' editions</span></div>'+
-        (rows.length?'<div class="market-grid">'+rows.slice(0,limit).map(productCard).join('')+'</div>':'<p>No matching packs. Try a subject, a person, or another topic.</p>')+
-        (rows.length>limit?'<button class="market-more" type="button" data-more>Show more packs</button>':'');
-      if(feature){
-        const tile=dest.querySelector('.market-tile');
-        tile.classList.add('shop-pick');
-        const tag=document.createElement('small');
-        tag.textContent='Suggested';
-        tag.title=feature.newGround+' missing subjects outside your mounted pack';
-        tile.querySelector('.market-plate').append(tag);
+      const section=(title,items,detail='')=>'<div class="market-section"><h3>'+esc(title)+'</h3><span>'+esc(detail)+'</span></div><div class="market-grid">'+items.map(productCard).join('')+'</div>';
+      const active=rows.filter(row=>sealed.offer(row.pack.id));
+      if(needle || topic) {
+        const other=rows.filter(row=>!sealed.offer(row.pack.id));
+        dest.innerHTML=(active.length?section('In this rotation',active):'')+
+          (other.length?section('Outside the shop rotation',other.slice(0,limit),'Check player listings'):'')+
+          (other.length>limit?'<button class="market-more" type="button" data-more>Show more packs</button>':'')+
+          (!rows.length?'<p>No packs match this search.</p>':'');
+      } else {
+        dest.innerHTML=['daily','weekly','monthly'].map(cadence=>{
+          const items=active.filter(row=>sealed.offer(row.pack.id).cadence===cadence);
+          return items.length?section(cadence[0].toUpperCase()+cadence.slice(1)+' packs',items,'Rotates '+sealed.reset(sealed.offer(items[0].pack.id).ends)):'';
+        }).join('') || '<p>Refreshing the shop rotation…</p>';
+        const pick=active.find(r=>r.available && sealed.offer(r.pack.id).left && r.newGround>0);
+        const tile=pick && dest.querySelector('[data-product="'+pick.pack.id+'"]');
+        if(tile){const tag=document.createElement('small');tag.textContent='Suggested';tag.title=pick.newGround+' missing subjects outside your mounted pack';tile.classList.add('shop-pick');tile.querySelector('.market-plate').append(tag);}
       }
       bindChoices(dest);
       dest.querySelector('[data-more]')?.addEventListener('click',()=>{const old=limit;limit+=12;grid();dest.querySelectorAll('.market-tile')[old]?.focus({preventScroll:true});});
     }
     function browse(focusId){
-      inventory();
+      displayed='';inventory();
       body.innerHTML=mast(true)+`<section class="market">
         <div class="market-aisle" role="group" aria-label="Shop by format">
           <button type="button" data-aisle="1" aria-pressed="${browseFormat===1}">Boosters</button>
           <button type="button" data-aisle="20" aria-pressed="${browseFormat===20}">Boxes <span>−15%</span></button>
+          <button type="button" data-pack-market>Pack market</button>
           <button type="button" data-store-market>Card Marketplace</button>
         </div>
         <div class="market-search">
@@ -141,6 +152,7 @@
       search.value=query;filter.value=topic;
       search.oninput=()=>{query=search.value;limit=12;grid();};
       filter.onchange=()=>{topic=filter.value;limit=12;grid();};
+      body.querySelector('[data-pack-market]').onclick=()=>packMarket();
       body.querySelector('[data-store-market]').onclick=()=>{scroll=dialog.scrollTop;window.WikiMarket.open(()=>{
         if(dialog.open){refresh();browse();body.querySelector('[data-store-market]')?.focus({preventScroll:true});}
       },null,false,id=>product(id));};
@@ -156,12 +168,16 @@
     function product(id,receipt='',preserve=false,justBought=false){
       const pack=merch.canonical(id);
       if(!pack||!map.has(pack.id)){browse();return;}
-      const row=map.get(pack.id);
+      displayed=pack.id;
+      const row=map.get(pack.id), offer=sealed.offer(pack.id), available=offer?.left||0;
+      const offers=sealed.liveListings(pack.id), lowest=offers[0]?.unit;
       if(!preserve)format=browseFormat;
       const v=engine.stock(),free=bag().capacity-v.total,unit=exchange.buyPrice(pack),price=exchange.buyPrice(pack,format);
       const box=exchange.buyPrice(pack,20),equipped=bag().equipped===pack.id;
       const locked=!row.available,needsMount=!pack.atlas&&!bag().unlocked.includes(pack.id);
       const blockers=[];
+      if(!window.OddAccount.signedIn)blockers.push('Sign in to buy sealed packs.');
+      if(offer && available<format)blockers.push('Only '+available+' packs remain in this drop.');
       if(locked)blockers.push('Collect '+row.level+' different subjects to unlock this wrapper.');
       else if(needsMount)blockers.push('Mount this original wrapper once to unlock purchases.');
       if(free<format)blockers.push('Needs '+format+' free pocket '+(format===1?'slot':'slots')+'. You have '+free+'.');
@@ -175,16 +191,21 @@
         <p class="market-samples">${pack.focusSet ? esc("Four cards from "+window.ODD_SETS.find(s=>s.id===pack.focusSet).title+" per booster.") : evidence(pack)||esc(row.samples.join(" · "))}</p>
         <button type="button" class="market-text" data-store-pool>View possible pulls</button>
         ${(v.stock[pack.id]||0)>0?'<button type="button" class="btn btn-line" data-held-pack>Go to sealed packs · '+v.stock[pack.id]+' owned</button>':''}
-        <div class="market-mount"><span><strong>Free refill</strong>One pack every ${esc(time(pack))}</span><button type="button" data-equip="${pack.id}" ${(equipped||locked)?'disabled':''}>${equipped?'Mounted':locked?'Locked':needsMount?'Unlock & mount':'Mount pack'}</button></div>
-
-        </div></div><div class="market-checkout"><h3>Buy sealed packs</h3>
+        <div class="market-mount"><span><strong>Free refill</strong>One pack every ${esc(time(pack))}</span><button type="button" data-equip="${pack.id}" ${(equipped||locked||!available)?'disabled':''}>${equipped?'Mounted':!available?'Off shelf':locked?'Locked':needsMount?'Unlock & mount':'Mount pack'}</button></div>
+        </div></div><div class="market-checkout"><h3>${offer?'Buy sealed packs':'Out of rotation'}</h3>
+        ${offer?'<p class="market-drop">'+esc(offer.cadence)+' drop · '+available+' packs left · rotates '+esc(sealed.reset(offer.ends))+'</p>':'<p>This wrapper is off the shop shelf. Check the pack market for sealed copies.</p>'}
+        ${offer?`
         <div class="market-formats" role="group" aria-label="Choose booster quantity">
         <button type="button" data-qty="1" aria-pressed="${format===1}"><strong>Single booster</strong><span>7 cards</span><b>${cash(unit)}</b></button>
         <button type="button" data-qty="20" aria-pressed="${format===20}"><strong>Booster box</strong><span>20 packs · 15% off</span><b><s>${cash(unit*20)}</s> ${cash(box)}</b></button></div>
         <div class="market-buy"><span>${free} / ${bag().capacity} pocket slots free</span><button type="button" data-buy="${pack.id}" ${blockers.length?'disabled':''}>Buy ${format===20?'box':'booster'} · ${cash(price)}</button></div>
-        <p class="market-help">${esc(blockers.join(' ')||'Purchased packs go straight to your shelf.')}</p></div>
+        <p class="market-help">${esc(blockers.join(' ')||'Purchased packs go straight to your shelf.')}</p>${window.OddAccount.signedIn?'':'<a class="btn btn-line" href="./player/?from=marketplace">Sign in to trade</a>'}`:''}
+        <button type="button" class="exchange-door" data-player-offers>${lowest?'Player offers from '+cash(lowest):'Check pack market'} ↗</button>
+        ${(v.stock[pack.id]||0)>0?'<button type="button" class="market-text" data-list-held>Sell sealed copies</button>':''}</div>
         <div class="market-purchase-result"><p class="market-receipt" role="status">${esc(receipt)}</p>${justBought?'<button type="button" class="btn btn-light" data-open-purchase>'+esc('Open '+pack.title)+'</button>':''}</div></section>`;
       launchDialog();
+      body.querySelector('[data-player-offers]').onclick=()=>packMarket(pack.id);
+      body.querySelector('[data-list-held]')?.addEventListener('click',()=>packMarket(pack.id,'sell'));
       const openPurchase=body.querySelector('[data-open-purchase]');
       if(openPurchase){
         openPurchase.onclick=()=>{dialog.close();actions.openPack(pack.id);};
@@ -203,7 +224,7 @@
         const ok=engine.equip(pack.id);refresh();inventory();
         product(pack.id,ok?pack.title+' mounted. Your refill timer is on the shelf.':'Unable to mount this pack.',true);
       };
-      body.querySelector('[data-buy]').onclick=async event=>{
+      body.querySelector('[data-buy]')?.addEventListener('click',async event=>{
         if(processing)return;
         const clicked=event.currentTarget,count=format;
         processing=true;clicked.disabled=true;
@@ -211,14 +232,33 @@
         try{
           const ok=await engine.buy(pack.id,count);
           if(ok)actions.purchased(pack.id,count);
+          await sealed.book();
           refresh();inventory();
           if(dialog.open&&body.contains(clicked))product(pack.id,ok?count+' sealed '+(count===1?'pack':'packs')+' added to your shelf.':'Purchase could not be completed. Check game cash and pocket space.',true,ok);
-        }catch{if(dialog.open&&body.contains(clicked))product(pack.id,'Could not confirm the purchase. Check your shelf before trying again.',true);}
+        }catch(err){try{await sealed.book();}catch{}if(dialog.open&&body.contains(clicked))product(pack.id,err.message||'Check your shelf before trying again.',true);}
         finally{processing=false;}
-      };
+      });
       if(!preserve){dialog.scrollTop=0;const title=body.querySelector('#guide-title');title.tabIndex=-1;title.focus({preventScroll:true});}
     }
-    if(initialId){inventory();product(initialId);}else browse();
+    const session=Symbol();dialog.packShop=session;
+    let timer;
+    async function load(id) {
+      clearTimeout(timer);
+      if(!dialog.open || dialog.packShop!==session)return;
+      try {
+        const current=await sealed.book();
+        if(!dialog.open||dialog.packShop!==session)return;
+        if(id){inventory();product(id);}else browse();
+        const next=Math.min(...current.retail.map(r=>r.ends));
+        timer=setTimeout(()=>{if(body.querySelector('.market'))load(displayed);},Math.max(1000,next-Date.now()+250));
+      }catch{
+        if(!dialog.open||dialog.packShop!==session)return;
+        body.innerHTML=topBar('Pack store')+'<section class="market"><h2 id="guide-title">Booster shop</h2><p>The shop could not load its stock.</p><button class="btn btn-line" data-retry>Try again</button></section>';
+        launchDialog();body.querySelector('[data-retry]').onclick=()=>load(id);
+      }
+    }
+    body.innerHTML=topBar('Pack store')+'<section class="market"><h2 id="guide-title">Booster shop</h2><p role="status">Loading this rotation…</p></section>';
+    launchDialog();dialog.addEventListener('close',()=>clearTimeout(timer),{once:true});load(initialId);
   }
   window.OddStore={open};
 })();

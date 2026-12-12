@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import {applyPack, preparePack, rotation} from '../supabase/functions/wikitcg-live-exchange/sealed.js';
 
 const game = new URL('../games/odd-atlas/',import.meta.url);
 const read = file => readFileSync(new URL(file,game),'utf8');
@@ -24,6 +25,42 @@ function open(storage = new Map()) {
   for(let i=1;i<=3;i++)vm.runInContext(read('campaign-act'+i+'.js'),context);
   return context;
 }
+
+// Pin a real rotation for the wrapper under test, independent of the calendar today.
+function servePack(game,id) {
+  const epoch=Date.UTC(2027,0,1), day=86400000;
+  let at=epoch, offer;
+  for(let offset=0;offset<365&&!offer;offset++){
+    at=epoch+offset*day;
+    offer=rotation(at).find(row=>row.pack===id);
+  }
+  assert.ok(offer);
+  game.WikiPackMarket={offer:pack=>pack===id?{...offer,left:offer.limit}:null};
+  game.OddAccount={changed(){},trade:async(action,input)=>{
+    assert.equal(action,'packRetail');
+    const engine=game.OddEngine, save=JSON.parse(JSON.stringify(engine.state));
+    save.pocket.since=at;
+    const command=preparePack(save,action,input,at);
+    save.wallet.cents-=command.total;
+    applyPack(save,{pack:id,delta:input.qty,paid:input.qty,at});
+    save.pocket.since=Date.now();
+    assert.ok(engine.applySnapshot(JSON.stringify(save)));
+  }};
+}
+
+test('shop rotation restricts new mounts while the existing mount continues to refill',async()=>{
+  const game=open(),engine=game.OddEngine;
+  servePack(game,'transit');
+  assert.equal(engine.equip('detour'),false);
+  assert.equal(await engine.buy('detour'),false);
+  assert.equal(engine.equip('transit'),true);
+  servePack(game,'midnight');
+  assert.equal(engine.state.pocket.equipped,'transit');
+  engine.state.pocket.since=Date.now()-600000;
+  assert.ok(engine.stock().stock.transit>1);
+  engine.equip('midnight');
+  assert.equal(engine.equip('transit'),false);
+});
 
 test('campaign chapters have valid inputs and twelve intermediate discoveries',()=>{
   const game=open();
@@ -128,6 +165,7 @@ test('legacy queues leave unopened stock available and a purchased pack credits 
     else saved.pocket.openAll={midnight:3};
     assert.ok(E.applySnapshot(JSON.stringify(saved)));
     const quantity=queue==='batch'?1:20;
+    servePack(game,'transit');
     assert.ok(await E.buy('transit',quantity));
     const balance=E.state.wallet.cents;
     assert.equal(await E.deal('detour'),null);
@@ -365,6 +403,7 @@ test('Cabinet wrappers keep their illustrated draw pools from the shelf through 
     assert.equal(new Set(pack.articles).size,pack.articles.length);
     assert.ok(pack.articles.length>=25);
     assert.equal(game.OddExchange.buyPrice(pack,20),17*pack.cost);
+    servePack(game,pack.id);
     assert.ok(engine.equip(pack.id));
     const stock=engine.state.pocket;
     stock.since=Date.now()-pack.seconds*1000;
@@ -415,6 +454,7 @@ test('The Weird Desk keeps six illustrated pools and its all-six-wrapper finale'
     assert.ok(pack.articles.length>=20);
     const art=readFileSync(new URL('../games/odd-atlas/'+pack.art,import.meta.url),'utf8');
     assert.ok(art.includes('data:image/jpeg;base64,'));
+    servePack(game,pack.id);
     assert.ok(engine.equip(pack.id));
     engine.state.pocket.since=Date.now()-pack.seconds*1000;
     const draw=await engine.deal(pack.id);
