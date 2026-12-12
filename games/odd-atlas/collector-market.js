@@ -109,7 +109,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const b=btn(label,()=>navigate(id));b.dataset.mode=id;tools.append(b);
  }
  const bounty=btn('Collector bounties',()=>navigate('bounties')),alerts=btn('Auction alerts',()=>navigate('alerts'));
- sheet.append(bounty,alerts,btn('Bulk sell',()=>window.OddCounter.open('sale',()=>refresh())),
+ sheet.append(btn('Sealed pack market',()=>window.WikiPackMarket.open({onClose:()=>refresh()})),bounty,alerts,btn('Bulk sell',()=>window.OddCounter.open('sale',()=>refresh())),
    node('hr'),btn('Find packs for a deck',()=>window.OddCatalogBrowser.findDeckPacks(e(),goPack)),
    btn('Find a specific card',()=>window.OddCatalogBrowser.open(e(),goPack,'index')),
    node('hr'),profileButton,editButton);

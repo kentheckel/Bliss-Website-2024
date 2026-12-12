@@ -507,7 +507,7 @@
 
   function equip(id) {
     sync();
-    if (!packs.has(id)) return false;
+    if (!packs.has(id) || (state.pocket.equipped!==id && !window.WikiPackMarket?.offer(id)?.left)) return false;
     const bag=state.pocket;
     if (!bag.unlocked.includes(id)) {
       if (cards.filter(card=>owned(card.id)).length < pocket.unlockAt[id]) return false;
@@ -896,25 +896,6 @@
     return claim();
   }
 
-  function checkout(id, quantity, price, expectedPurchased) {
-    sync();
-    const bag = state.pocket;
-    const pack = packs.get(id);
-    const now = Date.now();
-    if (protectedSave || (!pack.atlas && !bag.unlocked.includes(id)) ||
-        (bag.purchased?.[id] || 0) !== expectedPurchased || state.wallet.cents < price ||
-        bag.capacity - pocket.view(bag, now).total < quantity) return false;
-    const before = clone(state);
-    pocket.settle(bag, now);
-    if (!bag.unlocked.includes(id)) bag.unlocked.push(id);
-    bag.stock[id] = (bag.stock[id] || 0) + quantity;
-    (bag.purchased ??= {})[id] = expectedPurchased + quantity;
-    state.wallet.cents -= price;
-    if (persist(false, true)) return true;
-    adopt(before);
-    return false;
-  }
-
   // A read-write IndexedDB transaction runs exclusively across tabs, including
   // on browsers without Web Locks. The save stays in its existing account slot.
   function checkoutWithDatabaseLock(action) {
@@ -946,21 +927,11 @@
     return checkoutWithDatabaseLock(action);
   }
 
-  let purchasePending = false;
   async function buy(id, quantity = 1) {
-    const price = exchange.buyPrice(packs.get(id), quantity);
-    if (purchasePending || price === null) return false;
-    sync();
-    const expectedPurchased = state.pocket.purchased?.[id] || 0;
-    const action = () => checkout(id, quantity, price, expectedPurchased);
-    purchasePending = true;
-    try {
-      return await withPocketLock(action);
-    } catch {
-      return false;
-    } finally {
-      purchasePending = false;
-    }
+    const offer=window.WikiPackMarket?.offer(id);
+    if (protectedSave || !offer || ![1,20].includes(quantity) || offer.left<quantity) return false;
+    await window.OddAccount.trade('packRetail',{pack:id,qty:quantity,unit:offer.unit,ends:offer.ends});
+    return true;
   }
 
   function sell(policy,order) {

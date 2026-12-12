@@ -56,7 +56,7 @@
       </div>
       <div class="hero-details shop-details"><div><h2>${esc(current.title)}</h2><p>${esc(current.focusSet?'Four pulls from '+nameOf(current.focusSet)+'. Three more from its expanded pool.':current.description)}</p>${chase?`<p class="shop-progress">${esc(chase)}</p>`:''}</div>
       <button type="button" data-pool class="shop-pool">View pool <b>${pool.length}</b></button></div>
-      <div class="shop-order"><p data-pocket-line></p><div class="pocket-actions"><button type="button" class="btn btn-light" data-open="${current.id}">${icon('pack',17)} Open packs</button></div></div>
+      <div class="shop-order"><p data-pocket-line></p><div class="pocket-actions"><button type="button" class="btn btn-light" data-open="${current.id}">${icon('pack',17)} Open packs</button><button type="button" class="btn btn-line" data-sell-packs>Sell sealed packs</button></div></div>
       <button type="button" class="shop-find" data-hunt>${icon('search',17)} <span>${activeHunt?esc((engine.owned(activeHunt.id)?'Found · ':'Hunting · ')+activeHunt.title):'Find a card to hunt'}</span></button>
     </section>`;
   }

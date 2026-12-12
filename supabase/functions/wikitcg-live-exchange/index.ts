@@ -1,3 +1,4 @@
+import {isPackAction,rotation,preparePack,applyPack} from './sealed.js';
 import baseGroups from './prices.json' with {type:'json'};
 const base=new Map<string,number>();
 for(const [price,ids] of Object.entries(baseGroups))for(const id of ids.split(' '))base.set(id,Number(price));
@@ -9,7 +10,10 @@ const encoder=new TextEncoder(),toHex=(b)=>Array.from(new Uint8Array(b),x=>x.toS
 const signing=crypto.subtle.importKey('raw',encoder.encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);
 async function sign(s){return toHex(await crypto.subtle.sign('HMAC',await signing,encoder.encode(s)));}
 async function sql(actor,operation,token,command){
- const r=await fetch(db+'/rest/v1/rpc/wikitcg_live_exchange',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({actor,operation,token,command})});
+ const packs=isPackAction(operation);
+ const rpc=packs?'wikitcg_pack_exchange':'wikitcg_live_exchange';
+ const payload=packs?{realm:'live',actor,operation,token,command}:{actor,operation,token,command};
+ const r=await fetch(db+'/rest/v1/rpc/'+rpc,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(payload)});
  if(!r.ok)throw Error('Exchange ledger unavailable');return r.json();
 }
 function reject(msg){throw new RangeError(msg);}
@@ -34,6 +38,7 @@ function validate(save,action,input){
    if(action==='bid'&&(!Number.isInteger(input.maximum)||input.maximum<1||input.maximum>10000000))reject('Enter a valid maximum bid.');
    return {lot:input.lot,maximum:input.maximum,balance:cash};
  }
+ if(isPackAction(action))return preparePack(save,action,input);
  if(action==='claim')return {balance:cash};
  if(action==='buy'||action==='cancel'){
    if(!/^[a-z0-9]{12,36}$/.test(input.serial||''))reject('Choose a listing.');
@@ -77,6 +82,7 @@ function validate(save,action,input){
 }
 function apply(save,effect){
  if(!effect.error){
+  if(effect.pack)applyPack(save,effect.pack);
   for(const p of effect.remove||[]){
    const c=save.collection[p.subject],i=c.serials[p.finish].indexOf(p.serial);
    if(i<0||c.prints[p.finish][i]!==p.grade)throw Error('Escrow inventory mismatch');
@@ -96,6 +102,7 @@ Deno.serve(async req=>{
   const gatewayKey=req.headers.get('x-wiki-gateway')||'';
   if(toHex(await crypto.subtle.digest('SHA-256',encoder.encode(gatewayKey)))!=='998d6d6d89bd0ff2a062ccd7f63bc4fe7146888e344babfcdcdca2bb6e1c9599')return json({error:'Open WikiTCG to use this exchange.'},403);
   const packet=await req.json(),action=packet.action,session=req.headers.get('x-wiki-session')||'';
+  if(action==='packBrowse'&&!session)return json(await sql(null,action,null,{offers:rotation()}));
   if(action==='browse'&&!session)return json(await sql(null,'browse',null,{}));
   if(!/^[A-Za-z0-9_-]{43}$/.test(session))return json({error:'Sign in to trade.'},401);
   const headers={Authorization:'Bearer '+session,'Content-Type':'application/json',Origin:game};
@@ -120,6 +127,7 @@ Deno.serve(async req=>{
     if(!Number.isInteger(at)||at<0||!Number.isInteger(i.ask)||i.ask<1||i.ask>10000000)return json({error:'Choose a print and price.'},400);
     return json(await sql(actor,'interest',null,{subject:i.subject,finish:i.finish,serial:i.serial,grade:g.prints[i.finish][at],ask:i.ask,auction:i.auction===true}));
   }
+  if(action==='packBrowse')return json(await sql(actor,action,null,{offers:rotation()}));
   if(action==='read')return json(remote);
   if(action==='write'){
    const proposed=packet.data;
