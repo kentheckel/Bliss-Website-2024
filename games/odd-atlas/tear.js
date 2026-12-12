@@ -39,7 +39,7 @@
     });
   }
 
-  function mount(container, { onTear, sound, seed, art = 'assets/pack-wikitcg.svg', title = 'Midnight Edition' } = {}) {
+  function mount(container, { onTear, onBrowse, sound, seed, art = 'assets/pack-wikitcg.svg', title = 'Midnight Edition' } = {}) {
     const root = document.createElement('div');
     root.className = 'ot-tear';
     root.innerHTML = `<div class="ot-stage">
@@ -316,6 +316,32 @@
       const way = direction === 'right' ? 'right' : 'left';
       guide.textContent = 'Keep pulling ' + way + ' along the ' + edge + ' seam.';
       live.textContent = edge + ' seam ' + Math.round(progress * 100) + '% open.';
+    }
+    if (onBrowse) {
+      let swipe=null;
+      guide.prepend('Swipe the middle to change packs. ');
+      const nav=document.createElement('div');
+      nav.className='ot-choices';
+      for (const [step,label] of [[-1,'Previous pack'],[1,'Next pack']]) {
+        const button=document.createElement('button');
+        button.type='button';
+        button.textContent=label;
+        listen(button,'click',()=>{if(!finishing && !assisted)onBrowse(step);});
+        nav.append(button);
+      }
+      guide.before(nav);
+      listen(stage,'pointerdown',event=>{
+        if(event.target.closest('.ot-hit') || !event.isPrimary || event.button!==0 || finishing || assisted) return;
+        swipe={id:event.pointerId,x:event.clientX,y:event.clientY};
+        stage.setPointerCapture(event.pointerId);
+      });
+      listen(stage,'pointerup',event=>{
+        if(swipe?.id!==event.pointerId) return;
+        const dx=event.clientX-swipe.x, dy=event.clientY-swipe.y;
+        swipe=null;
+        if(!finishing && !assisted && Math.abs(dx)>=40 && Math.abs(dx)>1.4*Math.abs(dy)) onBrowse(dx<0?1:-1);
+      });
+      listen(stage,'lostpointercapture',()=>{swipe=null;});
     }
     for (const hit of hits) {
       listen(hit, 'pointerdown', down);

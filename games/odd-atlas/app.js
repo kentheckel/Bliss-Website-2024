@@ -412,6 +412,15 @@
       showRewards();
       return;
     }
+    if (!tear) {
+      const available=nextPackId(id);
+      if (!available) { hidePack(); return; }
+      waitingWrapper={packType:available,ticket:crypto.randomUUID()};
+      summary=null;
+      if (!packDialog.open) {focusAfterPack=document.activeElement;packDialog.showModal();}
+      drawPack();
+      return;
+    }
     const request=new AbortController();
     openingRequest=request;
     if (!packDialog.open) focusAfterPack=document.activeElement;
@@ -582,7 +591,14 @@
     bindPackClose();
     packDialog.scrollTop=0;
     if(!pack.torn) {
+      const stock=engine.stock().stock;
+      const types=Object.keys(stock).filter(id=>stock[id]>0);
       cleanupOpening=window.OddTear.mount(surface,{
+        onBrowse:waitingWrapper && types.length>1 ? step=>{
+          if (openingRequest) return;
+          const at=types.indexOf(pack.packType);
+          startPack(types[(at+step+types.length)%types.length]);
+        } : null,
         seed:pack.ticket, sound:chime, art:room.get(pack.packType).art, title:room.get(pack.packType).title,
         onTear(edge,direction) {
           if (!packDialog.open) return;

@@ -4,6 +4,7 @@
   text-align: center;
 }
 .ot-stage {
+  touch-action: pan-y;
   position: relative;
   isolation: isolate;
   width: 100%;
