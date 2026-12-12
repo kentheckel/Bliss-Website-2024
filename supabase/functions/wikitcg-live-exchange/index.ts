@@ -1,3 +1,4 @@
+import {collectorActions,collectorCommand} from './collector.ts';
 import baseGroups from './prices.json' with {type:'json'};
 const base=new Map<string,number>();
 for(const [price,ids] of Object.entries(baseGroups))for(const id of ids.split(' '))base.set(id,Number(price));
@@ -9,7 +10,7 @@ const encoder=new TextEncoder(),toHex=(b)=>Array.from(new Uint8Array(b),x=>x.toS
 const signing=crypto.subtle.importKey('raw',encoder.encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);
 async function sign(s){return toHex(await crypto.subtle.sign('HMAC',await signing,encoder.encode(s)));}
 async function sql(actor,operation,token,command){
- const r=await fetch(db+'/rest/v1/rpc/wikitcg_live_exchange',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({actor,operation,token,command})});
+ const r=await fetch(db+'/rest/v1/rpc/wikitcg_live_'+(collectorActions.has(operation)&&(operation!=='showcase'||command.caseSize!=null)?'collector':'exchange'),{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({actor,operation,token,command})});
  if(!r.ok)throw Error('Exchange ledger unavailable');return r.json();
 }
 function reject(msg){throw new RangeError(msg);}
@@ -133,8 +134,8 @@ Deno.serve(async req=>{
    return json(await sql(actor,'browse',null,{packs:save?.packsOpened||0,total,completed:Object.keys(save?.wallet?.deckHonors||{}).length,pulls:save?.pulledEditions||{}}));
  }
   if(!save||packet.revision!==remote.revision)return json({error:'Sync your binder and review the trade again.'},409);
-  const command=validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
-  if((action==='buy'||action==='cancel'||action==='deliver')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
+  const command=collectorActions.has(action)?collectorCommand(save,action,packet.input||{},base,validate):validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
+  if((action==='collectOffer'||action==='buy'||action==='cancel'||action==='deliver')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
   save.wallet.marketHold={body,mac:await sign(actor+body)};
   remote.revision=await put(remote.owner,remote.revision,save);
   const effect=await resolveHold();return json({remote,error:effect.error||null,cash:effect.cash||0});

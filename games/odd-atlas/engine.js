@@ -506,9 +506,9 @@
   function stock() { sync(); return pocket.view(state.pocket); }
 
   function equip(id,slot=0) {
+    sync();
     if(packs.get(id)?.collectorBase)return false;
     if(state.pocket.mounts)return gear.mount(id,slot);
-    sync();
     if (!packs.has(id)) return false;
     const bag=state.pocket;
     if (!bag.unlocked.includes(id)) {

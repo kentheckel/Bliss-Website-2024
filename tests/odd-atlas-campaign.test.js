@@ -465,3 +465,86 @@ test('each collecting checklist needs at least twenty unique cards and three ret
     }
   }
 });
+
+test('collector mounts preserve accrued stock, pay once, and stop after one ready pack',async()=>{
+  const storage=new Map(),game=open(storage),e=game.OddEngine,g=e.gear;
+  e.state.packsOpened=25;e.state.wallet.cents=10000;
+  e.state.pocket.since=Date.now()-125000;e.save();
+  const stock=e.stock().total;
+  assert.equal(await g.unlock('second'),true);
+  assert.equal(e.stock().total,stock);
+  assert.equal(await g.unlock('second'),false);
+  assert.equal(e.state.wallet.cents,7500);
+  assert.equal(await e.equip('midnight',1),false);
+  assert.equal(await e.equip('transit',1),true);
+  e.state.pocket.mounts[1].since=1;e.save();
+  const restored=open(storage).OddEngine, sealed=restored.stock().total;
+  assert.equal(await restored.gear.collect(1),true);
+  assert.equal(await restored.gear.collect(1),false);
+  assert.equal(restored.stock().total,sealed+1);
+  assert.equal(restored.state.pocket.mounts[0].id,'midnight');
+  assert.equal(await restored.gear.unlock('third'),false);
+});
+
+test('reservation survives the following day and cannot be redeemed twice',async()=>{
+  const game=open(),e=game.OddEngine,g=e.gear;let now=Date.UTC(2026,11,12,12);
+  game.clock=()=>now;vm.runInContext('Date.now=clock',game);
+  e.state.pocket.since=now;e.state.packsOpened=25;e.state.wallet.cents=100000;e.save();
+  const a=g.pick(),starting=e.state.wallet.cents;
+  assert.equal(await g.unlock('reserve'),true);
+  assert.equal(await g.counter(a.pack.id,a.day,true),true);
+  now+=86400000;e.state.pocket.since=now;e.save();
+  const b=g.pick();
+  assert.equal(await g.counter(b.pack.id,b.day,false),true);
+  assert.equal(await g.counter(a.pack.id,a.day,false),true);
+  assert.equal(await g.counter(a.pack.id,a.day,false),false);
+  assert.equal(await g.counter(b.pack.id,b.day,false),false);
+  assert.equal(e.state.wallet.cents,starting-500-a.price-b.price);
+  assert.equal(g.held(e.state.pocket),null);
+});
+
+test('completed decks earn a durable foil wrapper once with the original subject odds',async()=>{
+  const storage=new Map(),game=open(storage),e=game.OddEngine,g=e.gear;
+  const deck=game.OddCatalogBrowser.collectingDecks().find(d=>g.qualifies(d));
+  e.state.wallet.deckHonors[deck.rewardKey]={cents:e.deckPrize(deck),seen:true};e.save();
+  const reward=g.booster(deck),pool=e.poolFor(reward.id);
+  assert.equal(await g.claim(deck.rewardKey),true);assert.equal(await g.claim(deck.rewardKey),false);
+  assert.equal(await e.buy(reward.id),false);
+  for(const card of pool)assert.equal(e.pullChance(reward.id,card.id),e.pullChance(reward.collectorBase,card.id));
+  const restored=open(storage).OddEngine;
+  const pack=await restored.deal(reward.id);
+  assert.equal(pack.cards.length,7);
+  assert.equal(new Set(pack.cards.map(p=>p.id)).size,7);
+  assert.equal(pack.cards.filter(c=>c.finish==='Holographic'&&c.serial.endsWith('zcollectorfoil')).length,1);
+  assert.ok(restored.parseSave(JSON.stringify(restored.state)));
+});
+
+test('collector snapshots round trip through the shared cloud store without changing legacy saves',async()=>{
+  const {translateSnapshot}=await import('../server/wikitcg.js');
+  const e=open().OddEngine;
+  const current={owner:'fixture',revision:21,snapshot:JSON.stringify(e.state)};
+  const stored=translateSnapshot(current,true);
+  assert.equal(JSON.parse(stored.snapshot).version,7);
+  assert.equal(translateSnapshot(stored,false).snapshot,current.snapshot);
+  const legacy={...current,snapshot:JSON.stringify({...e.state,version:7})};
+  assert.equal(translateSnapshot(legacy,true),legacy);
+  assert.equal(translateSnapshot(legacy,false),legacy);
+  assert.ok(e.parseSave(legacy.snapshot));
+});
+
+test('weekly specialty mount carries its final pack across a theme change and a full pocket',async()=>{
+  const game=open(),e=game.OddEngine,g=e.gear;let now=Date.UTC(2026,11,12,12);
+  game.clock=()=>now;vm.runInContext('Date.now=clock',game);
+  e.state.packsOpened=200;e.state.wallet.cents=100000;e.state.pocket.since=now;
+  const keys=game.OddCatalogBrowser.collectingDecks().slice(0,5);
+  for(const d of keys)e.state.wallet.deckHonors[d.rewardKey]={cents:e.deckPrize(d),seen:true};
+  e.save();assert.ok(await g.unlock('second'));assert.ok(await g.unlock('third'));
+  const p=game.OddMerch.editions.find(p=>p.merchTopic===g.theme()&&p.id!==e.state.pocket.equipped);
+  const wrong=game.OddMerch.editions.find(p=>p.merchTopic!==g.theme());
+  assert.equal(await e.equip(wrong.id,2),false);assert.ok(await e.equip(p.id,2));
+  now+=7*86400000;
+  assert.notEqual(g.theme(),p.merchTopic);
+  const bag=e.state.pocket,extra=bag.capacity-e.stock().total;
+  bag.stock.midnight+=extra;e.save();assert.equal(await g.collect(2),false);
+  e.state.pocket.stock.midnight--;e.save();assert.ok(await g.collect(2));assert.equal(e.state.pocket.mounts[2],null);
+});

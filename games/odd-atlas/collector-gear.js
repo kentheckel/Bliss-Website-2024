@@ -23,7 +23,7 @@ window.createCollectorGear=function({state,pocket,packs,pools,editions,decks,cha
   function mount(id,i){
     return change(b=>{
       const p=packs.get(id),m=b.mounts?.[i];
-      if(!p||p.collectorBase||!Number.isInteger(i)||i<0||i>=b.mounts.length||(i===2&&p.merchTopic!==theme()))return false;
+      if(!b.mounts||!p||p.collectorBase||!Number.isInteger(i)||i<0||i>=b.mounts.length||(i===2&&p.merchTopic!==theme()))return false;
       const canonical=id=>window.OddMerch.canonical(id)?.id||id;
       if(b.mounts.some((slot,j)=>slot&&j!==i&&canonical(slot.id)===canonical(id)))return false;
       if(m?.id===id)return true;

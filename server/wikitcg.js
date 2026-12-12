@@ -1,6 +1,17 @@
 const canonical = 'www.antisocialfriendsclub.com';
 const edgeRoot = 'https://aupolmxluoewdcpamqqm.supabase.co/functions/v1/wikitcg-';
 
+// The shared save service accepts storage format 7. Older game tabs must still see
+// a newer client version so they protect mounted timers and earned-wrapper inventory.
+export function translateSnapshot(record,toStorage){
+  if(typeof record?.snapshot!=='string')return record;
+  const state=JSON.parse(record.snapshot);
+  if(toStorage && state?.version===8){state.version=7;state.collectorFormat=8;}
+  else if(!toStorage && state?.version===7 && state.collectorFormat===8){state.version=8;delete state.collectorFormat;}
+  else return record;
+  return {...record,snapshot:JSON.stringify(state)};
+}
+
 export function gameEnvironment(req) {
   const preview = process.env.VERCEL_ENV === 'preview' || process.env.VERCEL_ENV === 'development' || process.env.ODD_ATLAS_PRIVATE_PREVIEW === '1';
   const host = req.headers.host;
@@ -27,9 +38,9 @@ export async function exchange(req, res, save, env) {
       const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
       if (!raw || Buffer.byteLength(raw) > 4400000) return res.status(413).end();
       const body = JSON.parse(raw);
-      if (save) message = {action:'write', data:body};
+      if (save) message = {action:'write', data:translateSnapshot(body,true)};
       else {
-        if (!['bounty','auction','bid','deliver','seen','interest','bulk','buy','list','claim','cancel','showcase','profile'].includes(body?.action)) return res.status(400).json({error:'Unknown trade.'});
+        if (!['postOffer','withdrawOffer','fillOffer','collectOffer','bounty','auction','bid','deliver','seen','interest','bulk','buy','list','claim','cancel','showcase','profile'].includes(body?.action)) return res.status(400).json({error:'Unknown trade.'});
         message = {action:body.action, input:body.input, revision:body.revision};
       }
     } catch { return res.status(400).json({error:'Invalid request.'}); }
@@ -43,6 +54,8 @@ export async function exchange(req, res, save, env) {
       method:'POST', headers, body:JSON.stringify(message), signal:AbortSignal.timeout(23000)
     });
     if (!result.headers.get('content-type')?.includes('application/json')) throw Error('Exchange unavailable');
-    return res.status(result.status).json(await result.json());
+    const data=await result.json();
+    if(data?.remote)data.remote=translateSnapshot(data.remote,false);
+    return res.status(result.status).json(translateSnapshot(data,false));
   } catch { return res.status(503).json({error:'Exchange temporarily unavailable. Your binder stays on this device.'}); }
 }
