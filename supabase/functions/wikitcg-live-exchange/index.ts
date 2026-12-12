@@ -16,6 +16,16 @@ function reject(msg){throw new RangeError(msg);}
 function validate(save,action,input){
  const cash=save.wallet?.cents;
  if(!Number.isSafeInteger(cash)||cash<0)reject('Check your binder and game balance.');
+ if(action==='auction')action='list';
+ if(action==='seen'){
+   if(!Number.isSafeInteger(input.until)||input.until<1)reject('Choose a notification.');
+   return {until:input.until};
+ }
+ if(action==='bid'||action==='deliver'){
+   if(!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(input.lot))reject('Choose an auction.');
+   if(action==='bid'&&(!Number.isInteger(input.maximum)||input.maximum<1||input.maximum>10000000))reject('Enter a valid maximum bid.');
+   return {lot:input.lot,maximum:input.maximum,balance:cash};
+ }
  if(action==='claim')return {balance:cash};
  if(action==='buy'||action==='cancel'){
    if(!/^[a-z0-9]{12,36}$/.test(input.serial||''))reject('Choose a listing.');
@@ -97,6 +107,11 @@ Deno.serve(async req=>{
    return effect;
   }
   if(save?.wallet?.marketHold)await resolveHold();
+  if(action==='interest'){
+    const i=packet.input||{},g=save?.collection?.[i.subject],at=g?.serials?.[i.finish]?.indexOf(i.serial);
+    if(!Number.isInteger(at)||at<0||!Number.isInteger(i.ask)||i.ask<1||i.ask>10000000)return json({error:'Choose a print and price.'},400);
+    return json(await sql(actor,'interest',null,{subject:i.subject,finish:i.finish,serial:i.serial,grade:g.prints[i.finish][at],ask:i.ask,auction:i.auction===true}));
+  }
   if(action==='read')return json(remote);
   if(action==='write'){
    const proposed=packet.data;
@@ -111,7 +126,7 @@ Deno.serve(async req=>{
  }
   if(!save||packet.revision!==remote.revision)return json({error:'Sync your binder and review the trade again.'},409);
   const command=validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
-  if((action==='buy'||action==='cancel')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
+  if((action==='buy'||action==='cancel'||action==='deliver')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
   save.wallet.marketHold={body,mac:await sign(actor+body)};
   remote.revision=await put(remote.owner,remote.revision,save);
   const effect=await resolveHold();return json({remote,error:effect.error||null,cash:effect.cash||0});
