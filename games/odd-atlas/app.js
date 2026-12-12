@@ -10,7 +10,7 @@
   const shelfKey = window.OddAccount.storageKey + '.selected-wrapper';
   let lastWrapper;
   try { lastWrapper = sessionStorage.getItem(shelfKey); } catch {}
-  const preferred = window.ODD_PACKS.some(pack => pack.id === lastWrapper) ? lastWrapper : null;
+  const preferred = engine.gear.pack(lastWrapper) ? lastWrapper : null;
   let selectedPack = preferred ||
     (state.packsOpened ? state.pocket.equipped : 'transit');
   function rememberWrapper(id) {
@@ -312,6 +312,11 @@
     const shop=()=>openShop();
     main.querySelector('[data-shop]').onclick=shop;
     main.querySelector('[data-empty-shop]')?.addEventListener('click',shop);
+    main.querySelectorAll('[data-mount-slot]').forEach(b=>b.onclick=async()=>{
+      b.disabled=true;const i=Number(b.dataset.mountSlot),id=state.pocket.mounts[i].id;
+      if(await engine.gear.collect(i)){rememberWrapper(id);toast('Pack added to your pocket.');}home();
+    });
+    main.querySelectorAll('[data-mount-shop]').forEach(b=>b.onclick=()=>openShop());
     room.tick(main,current.id);
     main.querySelector('[data-daily]').onclick=()=>window.OddCounter.open('daily',home);
     main.querySelector('[data-sell-cards]').onclick=()=>window.OddCounter.open('sale',()=>{if(location.hash && location.hash!=='#packs')return;home();main.querySelector('[data-sell-cards]')?.focus({preventScroll:true});});

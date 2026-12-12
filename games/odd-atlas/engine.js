@@ -5,10 +5,10 @@
   const pocket = window.OddPocket;
   const exchange = window.OddExchange;
   // Keep this key stable: old open tabs protect versions they cannot read.
-  const version = 7;
+  const version = 8;
   const packSize = 7;
-  const backupPrefix = 'ODDATLAS7.';
-  const supportedPrefixes = [backupPrefix, 'ODDATLAS6.', 'ODDATLAS5.', 'ODDATLAS4.', 'ODDATLAS3.', 'ODDATLAS2.', 'ODDATLAS1.'];
+  const backupPrefix = 'ODDATLAS8.';
+  const supportedPrefixes = [backupPrefix, 'ODDATLAS7.', 'ODDATLAS6.', 'ODDATLAS5.', 'ODDATLAS4.', 'ODDATLAS3.', 'ODDATLAS2.', 'ODDATLAS1.'];
   const cards = window.ODD_CARDS;
   const isExclusive = card => card.source === 'story' || card.source === 'mastery';
   const baseCards = cards.filter(card => !card.source && !card.packOnly);
@@ -127,7 +127,7 @@
     const earned = state.wallet.deckHonors?.[deck.rewardKey];
     const value = '$' + ((earned?.cents ?? deckPrize(deck)) / 100);
     const mastery = deck.binder && masteries.find(entry=>entry.card.completesSet===deck.id);
-    return (earned ? 'Earned ' : 'Complete for ') + value + (deck.bonus?' + '+deck.bonus.title+' Full Art':'') + (mastery ? ' + ' + mastery.card.title + ' (Archive)' : '');
+    return (earned ? 'Earned ' : 'Complete for ') + value + (gear.qualifies(deck)?' + Collector’s Edition booster':'') + (deck.bonus?' + '+deck.bonus.title+' Full Art':'') + (mastery ? ' + ' + mastery.card.title + ' (Archive)' : '');
   }
   const illustratorIds = new Set(['luna', 'aurora', 'nautilus', 'orrery']);
   const fullArtIds = new Set(window.WikiEditions.authoredFull);
@@ -229,7 +229,7 @@
     if (typeof raw !== 'string' || raw.length > 3_000_000) return null;
     try {
       const parsed = JSON.parse(raw);
-      if (!isObject(parsed) || ![1, 2, 3, 4, 5, 6, version].includes(parsed.version) || !isCount(parsed.packsOpened) || typeof parsed.sound !== 'boolean') return null;
+      if (!isObject(parsed) || ![1, 2, 3, 4, 5, 6, 7, version].includes(parsed.version) || !isCount(parsed.packsOpened) || typeof parsed.sound !== 'boolean') return null;
       if (!isObject(parsed.collection) || !isObject(parsed.story) || !safeStoryValue(parsed.story)) return null;
       const collection = {};
       for (const [id, counts] of Object.entries(parsed.collection)) {
@@ -505,7 +505,9 @@
 
   function stock() { sync(); return pocket.view(state.pocket); }
 
-  function equip(id) {
+  function equip(id,slot=0) {
+    if(packs.get(id)?.collectorBase)return false;
+    if(state.pocket.mounts)return gear.mount(id,slot);
     sync();
     if (!packs.has(id)) return false;
     const bag=state.pocket;
@@ -556,7 +558,7 @@
       if (!Number.isSafeInteger(state.wallet.cents+cents)) continue;
       state.wallet.cents+=cents;
       if(!honor&&deck.bonus)credit(deck.bonus.id,'Full Art');
-      honors[key]={cents:prize,seen:honor?.seen ?? false};
+      honors[key]={...honor,cents:prize,seen:honor?.seen ?? false};
     }
   }
 
@@ -726,9 +728,16 @@
       const before = clone(state);
       pocket.settle(bag);
       const purchased = bag.stock[packId] === (bag.purchased?.[packId] || 0);
+      const base=type.collectorBase?packs.get(type.collectorBase):type;
+      const drawn=base.atlas?chooseAtlasPack(base):choosePack(pool,base);
+      if(type.collectorBase){
+        const i=Math.floor(Math.random()*drawn.length);
+        drawn[i]=pull(byId.get(drawn[i].id),'Holographic');
+        drawn[i].serial+='zcollectorfoil';
+      }
       const pack = {
         ticket: crypto.randomUUID(), packType: packId, purchased,
-        cards: type.atlas ? chooseAtlasPack(type) : choosePack(pool, type),
+        cards: drawn,
         index: 0, torn: false, edge: null, direction: null, extracted: false, faceUp: false
       };
       if (purchased && --bag.purchased[packId] === 0) delete bag.purchased[packId];
@@ -848,7 +857,7 @@
   // Use the same marginal inclusion probabilities that dealSubjects samples.
   function pullChance(packId,id) {
     const pack=packs.get(packId);
-    return pack ? subjectPlan(pack).odds.get(id) || 0 : 0;
+    return pack ? subjectPlan(pack.collectorBase?packs.get(pack.collectorBase):pack).odds.get(id) || 0 : 0;
   }
 
   const challengePacks=new Map();
@@ -949,7 +958,7 @@
   let purchasePending = false;
   async function buy(id, quantity = 1) {
     const price = exchange.buyPrice(packs.get(id), quantity);
-    if (purchasePending || price === null) return false;
+    if (packs.get(id)?.collectorBase || purchasePending || price === null) return false;
     sync();
     const expectedPurchased = state.pocket.purchased?.[id] || 0;
     const action = () => checkout(id, quantity, price, expectedPurchased);
@@ -1003,6 +1012,13 @@
     return persist(true);
   }
 
+  const gear=window.createCollectorGear({state,pocket,packs,pools:packPools,editions:shopEditions,decks:collectingDecks,owned,
+    change:action=>withPocketLock(()=>{
+      sync();if(protectedSave)return false;
+      const before=clone(state);
+      if(action(state.pocket)&&persist(false,true))return true;
+      adopt(before);return false;
+    })});
   sync();
   // Test writes at startup so the UI can flag a memory-only run before play.
   persist();
@@ -1011,6 +1027,6 @@
   });
   window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
-    setPinned, get storageAvailable() { return storageAvailable; } };
+    gear,setPinned, get storageAvailable() { return storageAvailable; } };
 })();
 
