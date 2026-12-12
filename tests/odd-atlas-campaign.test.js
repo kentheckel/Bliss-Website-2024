@@ -246,6 +246,39 @@ test('the Cube can mint every registered printing and keeps a seasonal print aft
   assert.equal(prints.edition(restored.collection.cube.serials['Full Art'][0]).name,'Christmas Lights');
 });
 
+test('gallery specimens can be pulled, stamped and restored on their named subjects', () => {
+  const game = open();
+  const prints = game.WikiSpecialPrints;
+  const decks = game.OddMerch.editions.flatMap(pack => game.OddEngine.poolFor(pack.id));
+  const drawable = new Set(decks.map(card => card.id));
+  const snapshot = JSON.parse(JSON.stringify(game.OddEngine.state));
+  const serial = '0123456789abcdef0123';
+  const specimens = [...prints.series.values()].flat();
+  assert.equal(new Set(specimens.map(s => s.edition.key)).size, 24);
+  for (const [index, {edition, subject}] of specimens.entries()) {
+    const card = game.ODD_CARDS.find(c => c.id === subject || c.article === subject);
+    assert.ok(drawable.has(card.id), subject);
+    const choices = prints.pool(card);
+    const position = choices.indexOf(edition);
+    assert.ok(position >= 0, edition.name + ' is unavailable for ' + subject);
+    const roll = (position + .5) / choices.length;
+    vm.runInContext('Math.random=(()=>{const rolls=[0,' + roll + ']; return ()=>rolls.shift()})()', game);
+    const stamped = prints.stamp(index.toString(16).padStart(20, '0'), card, 'Full Art');
+    assert.equal(prints.edition(stamped), edition);
+    snapshot.collection[card.id] = {Standard:0,Holographic:0,Illustrator:0,Archive:0,'Full Art':1,
+      prints:{'Full Art':[42]}, serials:{'Full Art':[stamped]}};
+    assert.equal(prints.stamp(serial, card, 'Standard'), serial);
+  }
+  const restored = game.OddEngine.parseSave(JSON.stringify(snapshot));
+  assert.ok(restored);
+  for (const [subject, copies] of Object.entries(snapshot.collection))
+    assert.equal(restored.collection[subject].serials['Full Art'][0], copies.serials['Full Art'][0]);
+  for (const title of ['Jade Goody', 'Hugo Weaving']) {
+    const card = game.ODD_CARDS.find(c => c.article === title);
+    assert.equal(prints.pool(card).filter(edition => edition.group).length, 0);
+  }
+});
+
 test('a Desk Treasures booster files the exact Cube printing that was revealed', () => {
   const game=open(), engine=game.OddEngine;
   vm.runInContext('Math.random=(()=>{let n=72;return ()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)})()',game);

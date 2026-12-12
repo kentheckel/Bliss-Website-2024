@@ -192,7 +192,8 @@
       const editions=window.WikiEditions, styles=(editions.styles[card.id]||[]).map(i=>editions.names[i]);
       if(editions.full.includes(card.id)||editions.authoredFull.includes(card.id))styles.unshift('Full Art (original color, Black & White, Gilded)');
       if(editions.illustrators.includes(card.id)||['luna','aurora','nautilus','orrery'].includes(card.id))styles.unshift('Illustrator');
-      if(styles.length)body.append(make('h3','Special editions'),make('p',styles.join(' · ')));
+      if (!card.featurePrint) styles.push(...window.WikiSpecialPrints.pool(card).map(edition => edition.name));
+      if(styles.length)body.append(make('h3','Special editions'),make('p',[...new Set(styles)].join(' · ')));
       body.prepend(finderCover(card));body.lastElementChild?.classList.add('edition-notes');
       body.append(routeList([card],api,id=>{dialog.close();selectPack(id);}));
       if(ownedStoryPrint(card))body.append(action('View your filed story edition',()=>{dialog.close();location.hash='#binder/campaign';}));

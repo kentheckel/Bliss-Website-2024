@@ -82,12 +82,27 @@
     const styles=['','Gilded','Black & White'];
     const cards=new Map(window.ODD_CARDS.map(card=>[card.id,card]));
     const choice=node('select');
+    const specimens = window.WikiSpecialPrints.series;
+    const cardsByArticle = new Map(window.ODD_CARDS.filter(card=>!card.campaignFinish).map(card=>[card.article,card]));
+    for (const group of specimens.keys()) choice.add(new Option(group, group));
     choice.add(new Option('Featured prints',''));
     for(const id of plates)choice.add(new Option(cards.get(id).title,id));
     const filter=node('label','Compare prints');filter.append(choice);
     const grid=node('div',null,'full-art-grid');
     function show(){
       grid.replaceChildren();
+      if (specimens.has(choice.value)) {
+        for (const {edition, detail, subject} of specimens.get(choice.value)) {
+          const card = cards.get(subject) || cardsByArticle.get(subject);
+          const figure = node('figure');
+          const face = window.OddBinder.cardFace(card.id, 'Full Art', {previewEdition:edition, interactive:false});
+          const caption = node('figcaption');
+          caption.append(node('strong', edition.name), node('span', detail));
+          figure.append(face, caption);
+          grid.append(figure);
+        }
+        return;
+      }
       const ids=choice.value?styles.map(()=>choice.value):plates;
       ids.forEach((id,index)=>{
         const style=styles[index%styles.length];
@@ -99,7 +114,7 @@
       });
     }
     choice.onchange=show;
-    dialog.append(head,node('p','Preview the three finishes on the same subject, or browse the featured prints.'),filter,grid);
+    dialog.append(head,node('p','Preview each edition on a subject that can pull it. Choose a named card to compare its finishes.'),filter,grid);
     document.body.append(dialog);show();dialog.showModal();
   }
   function render(root,api){

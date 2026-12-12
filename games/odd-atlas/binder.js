@@ -454,7 +454,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       seal.append(glyph('archive'));
       art.append(seal);
     }
-    const treatment = window.WikiPrintTreatment(id,finish,opts.condition,opts.serial);
+    const special = fullArt && (opts.previewEdition || window.WikiSpecialPrints.edition(opts.serial));
+    const treatment = special?.name || window.WikiPrintTreatment(id,finish,opts.condition,opts.serial);
     const excerpt=wikiSectionPrints[id]?.edition===treatment ? wikiSectionPrints[id] : null;
     const body = el('div', 'ob-card-body');
     const rarity = el('div', 'ob-card-rarity', card.rarity);
@@ -493,9 +494,31 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       body.querySelector('.ob-card-desc').textContent=excerpt.text;
       source.href=card.url.split('#')[0]+'#'+encodeURIComponent(excerpt.anchor);
     }
-    const special = fullArt && window.WikiSpecialPrints.edition(opts.serial);
     if (special) {
       face.dataset.press = special.key;
+      if (special.group) face.dataset.pressGroup = special.group;
+      if (special.key === 'terminal') {
+        const command = el('span', 'press-command', '> ' + card.title);
+        command.setAttribute('aria-hidden', 'true');
+        art.append(command);
+      }
+      if (special.key === 'contact') {
+        // Mirror the resolved Commons image as well as locally bundled illustrations.
+        const sheet = el('div', 'press-contact-sheet');
+        sheet.setAttribute('aria-hidden', 'true');
+        for (const label of ['01', '02', '03', '04']) {
+          const frame = el('div', 'press-exposure');
+          const number = el('span', '', label);
+          frame.append(number);
+          sheet.append(frame);
+        }
+        const updateSheet = () => {
+          if (img.naturalWidth) sheet.style.setProperty('--exposure', 'url(' + JSON.stringify(img.currentSrc || img.src) + ')');
+        };
+        img.addEventListener('load', updateSheet);
+        updateSheet();
+        art.append(sheet);
+      }
       if (id === 'cube' && special.key !== 'article') {
         const drawing=el('div','press-cube');
         drawing.innerHTML=window.WikiCubeDrawing(special.key);

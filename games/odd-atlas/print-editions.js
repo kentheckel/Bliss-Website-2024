@@ -5,6 +5,10 @@ window.WikiSpecialPrints = (() => {
   function register(key, name, subjects = [], month = 0) {
     const definition = {key, name, month};
     editions.set(key, definition);
+    addSubjects(definition, subjects);
+    return definition;
+  }
+  function addSubjects(definition, subjects) {
     for (const subject of subjects) {
       const id = subject.toLowerCase();
       if (!matches.has(id)) matches.set(id, new Set());
@@ -56,12 +60,62 @@ window.WikiSpecialPrints = (() => {
   function pool(card, date = new Date()) {
     const options = card.id === 'cube' ? [...editions.values()] :
       [...new Set([...(matches.get(card.id)||[]), ...(matches.get(card.article?.toLowerCase())||[])])];
-    return options.filter(edition => !edition.month || date.getMonth()+1 === edition.month);
+    return options.filter(edition => (!edition.group || !card.campaignFinish) &&
+      (!edition.month || date.getMonth()+1 === edition.month));
   }
   const full = new Set(window.WikiEditions.full);
-  for (const card of window.ODD_CARDS) {
-    if (card.id === 'cube' || matches.has(card.id) || matches.has(card.article?.toLowerCase())) full.add(card.id);
+  function includeMatchedCards() {
+    for (const card of window.ODD_CARDS) {
+      if (card.id === 'cube' || matches.has(card.id) || matches.has(card.article?.toLowerCase())) full.add(card.id);
+    }
   }
+  // Preserve the printed FA numbers of previously eligible cards before adding stock.
+  includeMatchedCards();
+  addSubjects(editions.get('wood'), ['Hokusai', 'Wood carving', 'Woodworking', 'Wood', 'Carpentry', 'Bentwood', 'Plywood']);
+  addSubjects(editions.get('stone'), ['Rosetta Stone', 'Olmec colossal heads', 'Great Pyramid of Giza', 'Sculpture', 'Acropolis of Athens']);
+
+  // The first subject is the gallery specimen. Only exact article titles or founding
+  // card IDs qualify, so namesakes (e.g. Jade Goody or Hugo Weaving) stay out.
+  const series = new Map();
+  function collection(group, rows) {
+    const specimens = rows.map(([key, name, detail, subjects]) => {
+      const edition = register(key, name, subjects);
+      edition.group = group;
+      return {edition, detail, subject: subjects[0]};
+    });
+    series.set(group, specimens);
+  }
+  collection('Materials', [
+    ['obsidian', 'Obsidian Glass', 'Glossy black volcanic glass with sharp, shell-shaped fractures.', ['Igneous rock', 'Lava', 'Stone Age', 'Aztecs', 'Maya civilization']],
+    ['jade', 'Carved Jade', 'Cloudy green stone edged with a polished, bevelled seal.', ['Jade', 'Jadeite', 'Nephrite', 'Olmecs', 'Maya civilization', 'Māori people']],
+    ['carpet', 'Tufted Carpet', 'A diamond medallion woven in burgundy and ochre, with a fringed edge.', ['jacquard', 'Carpet', 'Weaving', 'Loom', 'Textile', 'Textile manufacturing', 'Wool', 'Tapestry']],
+    ['claytablet', 'Clay Tablet', 'Wedge marks pressed into a rounded slab of terracotta.', ['Cuneiform', 'Epic of Gilgamesh', 'Mesopotamia', 'Babylonia', 'Sumerian language', 'Clay']],
+    ['herbarium', 'Pressed Herbarium', 'A paper specimen mount held by two narrow strips of tape.', ['Fern', 'Ginkgo biloba', 'Flower', 'Lichen', 'Lavandula', 'Carl Linnaeus', 'Saffron']],
+    ['nacre', 'Mother-of-Pearl', 'Pearlescent shell with rippling bands of rose and pale green.', ['nautilus', 'Oyster', 'Mussel', 'Pearl', 'Mollusca']],
+    ['circuit', 'Circuit Board', 'Green solder mask, paired copper traces and gold contact fingers.', ['Printed circuit board', 'Integrated circuit', 'Microprocessor', 'Circuit design', 'Raspberry Pi', 'Arduino', 'Transistor']]
+  ]);
+  collection('Paper & print', [
+    ['endpaper', 'Marbled Endpaper', 'Combed waves of ink inside a clothbound spine.', ['Book', 'Book of Kells', 'Paper', 'History of paper', 'Oxford English Dictionary', 'A Dictionary of the English Language']],
+    ['letterpress', 'Letterpress Proof', 'A two-ink proof sheet with crop marks and a registration target.', ['Typography', 'Johannes Gutenberg', 'Printing', 'Garamond', 'Paper']],
+    ['checkout', 'Library Checkout Slip', 'Ruled lending paper with a crooked DUE DATE stamp.', ['Library of Congress', 'Library', 'History of libraries', 'New York Public Library', 'Shanghai Library', 'Vatican Library']],
+    ['railticket', 'Railway Ticket', 'A punched pasteboard ticket with a detachable numbered stub.', ['funicular', 'Steam locomotive', 'Train', 'Train station', 'Rack railway', 'Flying Scotsman (railway service)', 'Trans-Siberian Railway']],
+    ['contact', 'Contact Sheet', 'Four numbered photographic exposures within a film rebate.', ['camera', 'Photographic film', 'Photography', 'Photographic developer', 'Photographic plate', 'History of photography', 'Single-lens reflex camera']],
+    ['cel', 'Animation Cel', 'A transparent cel laid over a blue pencil grid, with a punched peg bar.', ['Animation', 'Walt Disney', 'Hayao Miyazaki', 'Cartoon', 'The Walt Disney Company']],
+    ['starchart', 'Star Chart', 'A midnight observing chart edged with a graduated right ascension scale.', ['Celestial navigation', 'Astronomy', 'History of astronomy', 'Orion (constellation)', 'Cassiopeia (constellation)', 'Cygnus (constellation)', 'Sirius']]
+  ]);
+  collection('Animated', [
+    ['terminal', 'Digital Terminal', 'A phosphor terminal types the article title at its command prompt.', ['MS-DOS', 'Unix', 'Unix-like', 'Computer programming', 'C (programming language)', 'Programming language']],
+    ['vinyl', 'Spinning Record', 'A grooved disc turns beneath a stationary stylus.', ['voyager', 'Phonograph record', 'Phonograph']],
+    ['radar', 'Radar Sweep', 'A green sweep circles a fixed range grid and reveals a returning echo.', ['Radar', 'Parabolic antenna', 'Meteorology', 'Antenna (radio)']],
+    ['scope', 'Oscilloscope', 'A luminous waveform scrolls across the instrument grid.', ['theremin', 'Oscilloscope', 'Synthesizer', 'Electronic musical instrument', 'Electronic music', 'Wave interference']],
+    ['flapboard', 'Split-Flap Board', 'The station board flips between arrivals and departures.', ['Train station', 'Airport', 'Trans-Siberian Railway', 'Korea Train Express', 'London Underground']],
+    ['crt', 'CRT Broadcast', 'A rolling scan line passes over a rounded television screen.', ['Cathode-ray tube', 'Television', 'Broadcasting', 'BBC', 'Satellite television', 'Video game console']],
+    ['handheld', 'Pocket LCD', 'A pixel sprite hops across a four-shade handheld display.', ['Game Boy', 'Nintendo', 'Tetris', 'Liquid-crystal display', 'Calculator']],
+    ['seismo', 'Seismograph', 'A pen trace travels across a roll of pink graph paper.', ['Earthquake', '1755 Lisbon earthquake', '1935 Shinchiku-Taichū earthquake', 'Seismic tomography', 'Earthquake forecasting']],
+    ['beacon', 'Lighthouse Beacon', 'A warm beam sweeps out from the lantern over a dark sea.', ['lighthouse', 'Lighthouse', 'Lighthouse of Alexandria', 'Augustin-Jean Fresnel', 'Beacon']],
+    ['flipbook', 'Flipbook', 'A bouncing ink dot moves through hand-drawn poses on a stack of pages.', ['Flip book', 'Praxinoscope', 'thaumatrope', 'Chronophotography', 'Eadweard Muybridge', 'Zoopraxiscope', 'Stop motion']]
+  ]);
+  includeMatchedCards();
   window.WikiEditions.full = [...full];
   window.WikiEditions.illustrators.push('cube');
 
@@ -76,7 +130,7 @@ window.WikiSpecialPrints = (() => {
   function edition(serial) {
     return typeof serial === 'string' && serial[20] === 'z' ? editions.get(serial.slice(21)) : undefined;
   }
-  return {pool, stamp, edition};
+  return {pool, stamp, edition, series};
 })();
 
 // Each face is a 3×3 tile grid in an isometric projection.
@@ -89,7 +143,7 @@ window.WikiCubeDrawing = function cubeDrawing(style) {
     const tiles=colors[index].map((color,i)=>{
       const x=(i%3)*24+1.2,y=Math.floor(i/3)*24+1.2;
       let fill=palette[color];
-      if (['stone','wood','metal','sand','shale','wax','contour','chalk','china','diamond','inside'].includes(style))
+      if (['stone','wood','metal','sand','shale','wax','contour','chalk','china','diamond','inside','obsidian','jade','carpet','claytablet','nacre','circuit'].includes(style))
         fill=['var(--tile-light,#ccb591)','var(--tile-mid,#947657)','var(--tile-dark,#70573f)'][index];
       if (['blueprint','xray','clear'].includes(style)) fill='none';
       if (style === 'inside' && index !== 0 && [1,2,4,5].includes(i)) {
