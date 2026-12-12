@@ -310,10 +310,41 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    }
    show(groups.keys().next().value);focusPanel();
  }
+ function suggestedPrice(c){
+   const card=cards.get(c.subject);
+   const clamp=n=>Math.max(1,Math.min(10000000,Math.round(n)));
+   const wear=g=>1.2-.4*Math.max(0,Math.min(1,g/1000000));
+   const peers=data.listings.filter(x=>x.subject===c.subject&&x.finish===c.finish&&edition(x)===edition(c)&&x.serial!==c.serial);
+   const now=Date.now(),month=30*86400000;
+   const sales=(data.sales||[]).filter(x=>x.subject===c.subject&&x.finish===c.finish&&edition(x)===edition(c)&&x.price>0&&Date.parse(x.sold_at)>=now-month&&Date.parse(x.sold_at)<=now);
+   let center,basis;
+   if(sales.length){
+     const comparable=sales.map(s=>({price:s.price*wear(c.grade)/wear(s.grade),weight:1-(now-Date.parse(s.sold_at))/(2*month)})).sort((a,b)=>a.price-b.price);
+     let remaining=comparable.reduce((sum,x)=>sum+x.weight,0)/2;
+     center=comparable.find(x=>(remaining-=x.weight)<=0).price;
+     basis=sales.length+' comparable sale'+(sales.length===1?'':'s')+' in 30 days, adjusted for float. Newer trades carry more weight.';
+   }else{
+     const catalog=Math.max(1,ex().price(card,c.finish));
+     center=catalog*wear(c.grade)*(edition(c)!==c.finish?1.5:1);
+     const competing=peers.filter(x=>!x.mine&&x.ask>0);
+     if(competing.length){
+       const lowest=Math.min(...competing.map(x=>x.ask*wear(c.grade)/wear(x.grade)));
+       center=Math.sqrt(center*lowest);
+       basis='No comparable sale in 30 days. Estimate blends catalog rarity, finish and float with the lowest competing ask.';
+     }else{
+       basis='No comparable sale in 30 days. Estimate uses catalog rarity, finish and float.';
+       if(!peers.length)basis+=' Yours would be the only listed copy of this edition. The wider range leaves room to test a premium.';
+     }
+   }
+   const uncertain=sales.length<3;
+   return {center:clamp(center),low:clamp(center*(uncertain ? .7 : .9)),high:clamp(center*(sales.length===0&&!peers.length?2:uncertain?1.4:1.1)),basis};
+ }
  function pricePrint(c,copies,value='',method='list'){
    const notes=detailLayout(c,copies?()=>pickPrint(copies):paint),price=node('input'),label=node('label','Asking price in game dollars');
    const form=node('form',null,'mx-offer');
-   price.type='number';price.inputMode='decimal';price.min='0.01';price.step='0.01';price.max='100000';price.required=true;price.placeholder='0.00';price.value=value;
+   price.type='number';price.inputMode='decimal';price.min='0.01';price.step='0.01';price.max='100000';price.required=true;price.placeholder='0.00';
+   const suggested=suggestedPrice(c);
+   price.value=value || (suggested.center/100).toFixed(2);
    const interest=node('span','Enter a price to check dealer interest.');
    let seq=0,timer;
    function quote(){
@@ -331,12 +362,13 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    label.replaceChildren(title,price);price.oninput=quote;
    form.append(selectField('Listing type',[['list','Buy Now'],['auction','24-hour auction']],method,v=>{method=v;title.textContent=v==='auction'?'Starting bid in game dollars':'Buy Now price in game dollars';quote();}),label,interest);
    if(price.value)quote();
-   const {floor,last}=comparison(c);
    const refs=node('div',null,'mx-refs');
-   for(const [name,cents] of [['Match lowest ask',floor],['Use last sale',last?.price]]){
-     if(cents)refs.append(btn(name+' · '+ex().cash(cents),()=>{price.value=(cents/100).toFixed(2);price.focus();quote();}));
+   const guide=node('div');
+   guide.append(node('strong','Suggested market price · '+ex().cash(suggested.center)),node('p',suggested.basis));
+   for(const [name,cents] of [['Price lower',suggested.low],['Suggested',suggested.center],['Aim higher',suggested.high]]){
+     refs.append(btn(name+' · '+ex().cash(cents),()=>{price.value=(cents/100).toFixed(2);price.focus();quote();}));
    }
-   if(!refs.childElementCount)refs.append(node('span','No other asks or recorded sales for this edition.'));
+   form.insertBefore(guide,label);
    const review=btn('Review listing',null);review.type='submit';form.append(refs,review);
    const holdings=e().state.collection[c.subject];
    if(holdings?.[c.finish]===1)form.prepend(node('p','This is your last '+c.finish+' copy of '+titleOf(c)+'.'));
