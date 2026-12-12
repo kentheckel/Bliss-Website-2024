@@ -380,6 +380,10 @@
   }
   const topBar=label=>`<div class="dialog-top"><span class="overline">${escapeHTML(label)}</span><button type="button" class="close-icon" data-close aria-label="Close">${icon('close')}</button></div>`;
   function startPack(id=selectedPack,quantity=1,openSingle=false) {
+    if (!state.pending && engine.peekReward()) {
+      showRewards();
+      return;
+    }
     if (!packDialog.open) focusAfterPack=document.activeElement;
     const pack=quantity==='all' ? engine.startOpenAll(id) : engine.deal(id,quantity,openSingle);
     if(!pack) {toast('This wrapper is still regenerating.');return;}
@@ -393,7 +397,12 @@
     cleanupOpening?.();
     cleanupOpening=null;
   }
-  function hidePack() {
+  function hidePack(fileOpened = true) {
+    const ticket = packDialog.open && packDialog.dataset.ticket;
+    if (fileOpened && ticket && state.pending?.ticket === ticket && !engine.file(ticket, true)) {
+      toast('Could not save this pack. Try closing it again.');
+      return;
+    }
     releaseOpening();
     if(packDialog.open) packDialog.close();
   }
@@ -404,9 +413,10 @@
     focusTarget?.focus({preventScroll:true});
     if(engine.peekReward()) queueMicrotask(showRewards);
   });
+  packDialog.addEventListener('cancel',event=>{event.preventDefault();hidePack();});
   packDialog.addEventListener('click',event=>{if(event.target===packDialog)hidePack();});
   function bindPackClose() {
-    packBody.querySelector('[data-close]').onclick=hidePack;
+    packBody.querySelector('[data-close]').onclick=()=>hidePack();
     const toggle=packBody.querySelector('[data-sound]');
     if(toggle) {
       toggle.onclick=toggleSound;
@@ -462,9 +472,9 @@
     const queued=state.pocket.openAll ? Object.values(state.pocket.openAll).reduce((sum,n)=>sum+n,0) : 0;
     const nextLabel=queued ? 'Open next pack · '+queued+' left' : state.pocket.batch ? 'Open next pack · '+state.pocket.batch.left+' left' : 'Pack shelf';
     const changes = updates.length ? updates.join(' · ') : pack.cards.length + ' additional copies';
-    const newSets = new Set(pack.cards.filter(pull => pull.isNew).map(pull => byId.get(pull.id).set));
-    const completed = sets.filter(set => newSets.has(set.id) && cards.filter(card => card.set === set.id).every(card => engine.owned(card.id)));
-    const completion = completed.length ? `<p class="completed-sets">${icon('check',14)} ${completed.map(set => escapeHTML(set.title)).join(' · ')} complete</p>` : '';
+    const completion = pack.completedDecks.map(deck =>
+      `<p class="completed-sets">${icon('check',14)} ${escapeHTML(deck.title)} complete · +$${engine.deckPrize(deck)/100} game cash</p>`
+    ).join('');
     const upgrade = window.OddPocket.nextUpgrade(state.pocket);
     const threshold = upgrade && state.packsOpened === upgrade.requirement ?
       `<button type="button" class="oc-upgrade" data-pocket-upgrade>${icon('pack',16)} <span>${upgrade.capacity}-slot pocket upgrade available</span></button>` : '';
@@ -509,13 +519,13 @@
     packDialog.scrollTop=0;
     packBody.querySelector('#reveal-title').setAttribute('tabindex','-1');
     packBody.querySelector('#reveal-title').focus({preventScroll:true});
-    if(engine.peekReward()) queueMicrotask(showRewards);
   }
   function drawPack(animateEntry=false) {
     releaseOpening();
     if(summary) {revealSummary(summary);return;}
     const pack=state.pending;
     if(!pack) {hidePack();return;}
+    packDialog.dataset.ticket=pack.ticket;
     const title=pack.torn?'Open pack':'Break the seal';
     packBody.innerHTML=packTopBar()+`<section class="opening-wrap"><h2 id="reveal-title" class="${pack.torn?'sr-only':'reveal-title'}">${title}</h2><div data-opening></div></section>`;
     const surface=packBody.querySelector('[data-opening]');
@@ -550,9 +560,9 @@
       onRead:(id,finish,index)=>binder.inspect(id,api,finish,{pending:true,ticket:pack.ticket,index}),
       onFile() {
         summary=engine.file(pack.ticket);
-        if(!summary) {drawPack();return;}
+        if(!summary) {if(state.pending?.ticket===pack.ticket)toast('Could not save this pack. Try filing it again.');drawPack();return;}
         chime('file');
-        revealSummary(summary);
+        try { revealSummary(summary); } finally { if(engine.peekReward()) showRewards(); }
       }
     });
   }
@@ -637,7 +647,7 @@
   accountPanel();
   setInterval(()=>{if(active==='packs')room.tick(main,selectedPack,home);},1000);
   window.addEventListener('atlas:trade',()=>render());
-  window.addEventListener('atlas:restored',()=>{if(packDialog.open)hidePack();if(guideDialog.open)guideDialog.close();render();});
+  window.addEventListener('atlas:restored',()=>{if(packDialog.open)hidePack(false);if(guideDialog.open)guideDialog.close();render();});
   $('#settings').onclick=()=>openGuide();
   window.addEventListener('hashchange',()=>{
     if(packDialog.open)hidePack();
