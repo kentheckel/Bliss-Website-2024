@@ -844,9 +844,10 @@
     return pack;
   }
 
-  function file(expectedTicket) {
+  function file(expectedTicket, finishOpening = false) {
     const pack = currentPack(expectedTicket);
-    if (!pack?.faceUp || pack.index !== pack.cards.length - 1) return null;
+    if (!pack || (!finishOpening && (!pack.faceUp || pack.index !== pack.cards.length - 1))) return null;
+    const before = clone(state);
     exchange.onFile(state.wallet,pack.packType,pack.cards.map(pull=>byId.get(pull.id)));
     for (const card of pack.cards) {
       credit(card.id, card.finish, card.condition, pack.purchased,card.serial);
@@ -855,8 +856,15 @@
     }
     state.packsOpened = Math.min(Number.MAX_SAFE_INTEGER, state.packsOpened + 1);
     state.pending = null;
-    persist();
-    return pack;
+    if (!persist(false, true)) {
+      adopt(before);
+      sync();
+      return null;
+    }
+    const completedDecks = Object.keys(state.wallet.deckHonors)
+      .filter(key => !before.wallet.deckHonors?.[key])
+      .map(key => collectingDecks.get(key));
+    return { ...pack, completedDecks };
   }
 
   function exportSave() {
