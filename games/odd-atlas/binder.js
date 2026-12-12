@@ -231,6 +231,7 @@ const wikiSectionPrints = {
 };
 window.WikiPrintTreatment = function printTreatment(subject, finish, grade, serial) {
   if (!Number.isInteger(grade) || !['Standard', 'Holographic', 'Full Art'].includes(finish)) return '';
+  if(finish==='Holographic' && serial?.slice(20)==='zcollectorfoil')return 'Collector Foil';
   const stamped = finish === 'Full Art' && window.WikiSpecialPrints.edition(serial);
   if (stamped) return stamped.name;
   let hash = 2166136261;

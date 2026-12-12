@@ -145,3 +145,14 @@ body:has(.collector-market-room[open]) .sale-row{background:#25332b;border:1px s
 .mx-finder-print{display:grid;place-items:center;padding:8px;width:100%;box-sizing:border-box;background:#304337;border-radius:6px}.mx-finder-print .ob-card{width:min(100%,155px)}
 .desk-stack>.ob-card{position:absolute;width:min(42%,90px);top:50%;left:8%;transform:translateY(-50%) rotate(-10deg)}
 .desk-stack>.ob-card:nth-child(2){left:24%;transform:translateY(-50%) rotate(-1deg)}.desk-stack>.ob-card:nth-child(3){left:40%;transform:translateY(-50%) rotate(9deg)}
+.collector-desk{padding:.7rem 0;border-block:1px solid #89877455}
+.collector-desk summary{cursor:pointer;font-weight:700}
+.gear-row,.mount-entry{display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:.6rem 0}
+.gear-row span,.mount-entry span{flex:1;min-width:0}
+.gear-row small,.gear-row strong,.mount-entry small,.mount-entry b{display:block}
+.gear-row img{width:40px;height:57px;object-fit:contain}
+.gear-row button,.mount-entry button{font:inherit;padding:.45rem .65rem;border:1px solid currentColor;border-radius:6px;cursor:pointer}
+.mount-rack{padding:.3rem .9rem;background:#254942;color:#fff3d8}
+.mount-entry+.mount-entry,.gear-row+.gear-row{border-top:1px solid #a89e7844}
+.mount-options,.gear-row>div{display:grid;gap:.35rem}
+[data-treatment="Collector Foil"] .ob-treatment{background:#18433d;color:#f9dca3;border:1px solid #e8c37b}

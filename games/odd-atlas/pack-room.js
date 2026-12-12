@@ -4,7 +4,7 @@
   const engine = window.OddEngine;
   const sets = window.ODD_SETS;
   const cardById = new Map(window.ODD_CARDS.map(c => [c.id,c]));
-  const get = id => packs.find(p => p.id === id) || packs[0];
+  const get = id => engine.gear.pack(id) || packs[0];
   const base = p => p.parent ? get(p.parent) : p;
   const nameOf = id => sets.find(s => s.id === id)?.title || id;
   const families = {midnight:'Original sets',nightglass:'Natural world',workshop:'Objects & inventions',detour:'Places & culture'};
@@ -41,7 +41,7 @@
     }).join('');
     const header=`<section class="hero shop-hero" aria-label="Pack shelf">
       <div class="shop-header"><h2>Your packs</h2><button type="button" class="shop-ink" data-shop>${icon('pack',17)} <b>Booster shop · <span data-stock-total>${stock.total}</span>/${bag.capacity}</b></button></div>
-      <div class="mounted-wrapper"><span>Mounted · <strong data-mounted-name>${esc(get(bag.equipped).title)}</strong></span><b data-mounted-time role="timer"></b></div>
+      ${bag.mounts?'<div class="mount-rack">'+bag.mounts.map((m,i)=>`<div class="mount-entry"><span><small>${i===2?'Specialty · '+esc(engine.gear.theme()):'Mount '+(i+1)}</small><b>${m?esc(get(m.id).title):'Empty mount'}</b></span>${m?`<button type="button" data-mount-slot="${i}"></button>`:'<button type="button" data-mount-shop>Choose pack</button>'}</div>`).join('')+'</div>':`<div class="mounted-wrapper"><span>Mounted · <strong data-mounted-name>${esc(get(bag.equipped).title)}</strong></span><b data-mounted-time role="timer"></b></div>`}
       <div class="shop-shelf" data-owned-shelf role="group" aria-label="Your sealed packs">${tiles}</div>`;
     if(!stock.total){
       const mounted=get(bag.equipped);
@@ -82,8 +82,14 @@
     const timer=root.querySelector('[data-mounted-time]');
     const hours=Math.floor(v.seconds/3600),minutes=Math.floor(v.seconds/60)%60;
     const time=(hours?hours+':':'')+(hours?String(minutes).padStart(2,'0'):minutes)+':'+String(v.seconds%60).padStart(2,'0');
-    timer.textContent=v.full?'Paused · shelf full':'Next pack in '+time;
-    const clock=root.querySelector('[data-refill-clock]');if(clock)clock.textContent=time;
+    for(const b of root.querySelectorAll('[data-mount-slot]')){
+      const m=bag.mounts?.[Number(b.dataset.mountSlot)];if(!m){refresh?.();return;}
+      const left=engine.gear.nowReady(m);
+      b.disabled=!!left||v.full;
+      b.textContent=left?Math.floor(left/3600)+'h '+Math.floor(left/60)%60+'m '+left%60+'s':v.full?'Ready · pocket full':'Collect pack';
+    }
+    if(timer)timer.textContent=v.full?'Paused · shelf full':'Next pack in '+time;
+    const clock=root.querySelector('[data-refill-clock]');if(clock)clock.textContent=bag.mounts&&!v.seconds?"Ready to collect":time;
     const line=root.querySelector('[data-pocket-line]');
     if(line) line.textContent=n+' sealed on your shelf';
   }

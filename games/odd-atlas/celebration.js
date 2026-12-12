@@ -194,6 +194,7 @@
     title.id = 'oc-heading';
     heading.append(kicker, title);
     if (mastery && goal) heading.append(el('p', 'oc-total', members.length + ' of ' + goal + ' articles collected'), setStrip(montage.slice(0,6)));
+    if(reward.deck && window.OddEngine.gear.qualifies(reward.deck))heading.append(el('p','oc-payout','Collector’s Edition booster earned · Collect in the Booster Shop'));
     if (prize) heading.append(el('p','oc-payout','+'+prize+' game cash added to your wallet'));
     const plinth = el('div', 'oc-plinth');
     const stage = el('div', 'oc-stage');
