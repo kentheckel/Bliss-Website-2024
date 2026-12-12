@@ -374,7 +374,8 @@
   }
   const topBar=label=>`<div class="dialog-top"><span class="overline">${escapeHTML(label)}</span><button type="button" class="close-icon" data-close aria-label="Close">${icon('close')}</button></div>`;
   let openingRequest;
-  async function startPack(id) {
+  let waitingWrapper=null;
+  async function startPack(id, tear) {
     if (openingRequest || engine.opening) return;
     const request=new AbortController();
     openingRequest=request;
@@ -384,15 +385,19 @@
       if (request.signal.aborted) return;
       if (!pack) {
         toast(engine.stock().stock[id] ? 'Could not save this pack. Try again.' : 'No sealed packs of this type left.');
+        if (waitingWrapper) hidePack();
         if (active==='packs') home();
         return;
       }
+      waitingWrapper=null;
+      if (tear) engine.tear(pack.ticket,tear.edge,tear.direction);
       rememberWrapper(pack.packType);
       summary=null;
       if(!packDialog.open)packDialog.showModal();
-      drawPack();
+      drawPack(Boolean(tear));
       chime('paper');
     } catch {
+      if (waitingWrapper) hidePack();
       toast('Could not open this pack. Try again.');
     } finally {
       if (openingRequest===request) openingRequest=null;
@@ -403,6 +408,7 @@
     cleanupOpening=null;
   }
   function endOpening() {
+    waitingWrapper=null;
     openingRequest?.abort();
     engine.dismissOpening();
     releaseOpening();
@@ -430,7 +436,7 @@
     }
   }
   function packTopBar() {
-    return `<div class="dialog-top"><span class="overline">${escapeHTML(room.get(engine.opening?.packType).title)}</span><div class="pack-dialog-tools">
+    return `<div class="dialog-top"><span class="overline">${escapeHTML(room.get(engine.opening?.packType || waitingWrapper?.packType).title)}</span><div class="pack-dialog-tools">
       <button type="button" class="icon-btn" data-sound aria-label="Turn sound on"></button>
       <button type="button" class="close-icon" data-close aria-label="Close pack opening">${icon('close')}</button></div></div>`;
   }
@@ -533,7 +539,7 @@
   function drawPack(animateEntry=false) {
     releaseOpening();
     if(summary) {revealSummary(summary);return;}
-    const pack=engine.opening;
+    const pack=engine.opening || waitingWrapper;
     if(!pack) {hidePack();return;}
     const title=pack.torn?'Open pack':'Break the seal';
     packBody.innerHTML=packTopBar()+`<section class="opening-wrap"><h2 id="reveal-title" class="${pack.torn?'sr-only':'reveal-title'}">${title}</h2><div data-opening></div></section>`;
@@ -545,6 +551,7 @@
         seed:pack.ticket, sound:chime, art:room.get(pack.packType).art, title:room.get(pack.packType).title,
         onTear(edge,direction) {
           if (!packDialog.open) return;
+          if (waitingWrapper) { startPack(pack.packType,{edge,direction});return; }
           const current=engine.tear(pack.ticket,edge,direction);
           if (!current) {drawPack();return;}
           drawPack(true);
@@ -571,7 +578,12 @@
         summary=engine.file(pack.ticket);
         if(!summary) {drawPack();return;}
         chime('file');
-        revealSummary(summary);
+        const nextId=nextPackId(pack.packType);
+        if (!nextId) {revealSummary(summary);return;}
+        summary=null;
+        waitingWrapper={packType:nextId,ticket:crypto.randomUUID()};
+        drawPack();
+        if(engine.peekReward()) queueMicrotask(showRewards);
       }
     });
   }
