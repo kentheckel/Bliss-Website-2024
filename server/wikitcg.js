@@ -29,7 +29,7 @@ export async function exchange(req, res, save, env) {
       const body = JSON.parse(raw);
       if (save) message = {action:'write', data:body};
       else {
-        if (!['auction','bid','deliver','seen','interest','bulk','buy','list','claim','cancel','showcase','profile'].includes(body?.action)) return res.status(400).json({error:'Unknown trade.'});
+        if (!['bounty','auction','bid','deliver','seen','interest','bulk','buy','list','claim','cancel','showcase','profile'].includes(body?.action)) return res.status(400).json({error:'Unknown trade.'});
         message = {action:body.action, input:body.input, revision:body.revision};
       }
     } catch { return res.status(400).json({error:'Invalid request.'}); }

@@ -16,6 +16,14 @@ function reject(msg){throw new RangeError(msg);}
 function validate(save,action,input){
  const cash=save.wallet?.cents;
  if(!Number.isSafeInteger(cash)||cash<0)reject('Check your binder and game balance.');
+ if(action==='bounty'){
+   if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(input.bounty)||!Number.isInteger(input.ask)||input.ask<1)reject('Review the collector offer.');
+   if(input.listed===true){
+     if(!/^[a-z0-9]{12,36}$/.test(input.serial)||save.story?.excludePrintStars!==false&&save.story?.printStars?.[input.serial])reject('Choose an unprotected listing.');
+     return {bounty:input.bounty,listed:true,serial:input.serial,ask:input.ask,balance:cash};
+   }
+   return {...validate(save,'list',input),bounty:input.bounty};
+ }
  if(action==='auction')action='list';
  if(action==='seen'){
    if(!Number.isSafeInteger(input.until)||input.until<1)reject('Choose a notification.');

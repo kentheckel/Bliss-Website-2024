@@ -261,7 +261,7 @@
       prices.replaceChildren();
       if (pack.faceUp) {
         const card = window.ODD_CARDS.find(c => c.id === pull.id);
-        if (card) prices.append(window.WikiMarketHistory.prices(card,pull.finish,pull.serial));
+        if (card) prices.append(window.WikiMarketHistory.prices(card,pull.finish,pull.serial),window.WikiMarket.revealBounty(pull));
       }
       favorite.replaceChildren();
       if(serial && window.WikiFavorites)favorite.append(window.WikiFavorites.star(serial,'this pull'));
