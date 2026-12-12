@@ -178,7 +178,7 @@
         <button type="button" data-qty="20" aria-pressed="${format===20}"><strong>Booster box</strong><span>20 packs · 15% off</span><b><s>${cash(unit*20)}</s> ${cash(box)}</b></button></div>
         <div class="market-buy"><span>${free} / ${bag().capacity} pocket slots free</span><button type="button" data-buy="${pack.id}" ${blockers.length?'disabled':''}>Buy ${format===20?'box':'booster'} · ${cash(price)}</button></div>
         <p class="market-help">${esc(blockers.join(' ')||'Purchased packs go straight to your shelf.')}</p></div>
-        <div class="market-purchase-result"><p class="market-receipt" role="status">${esc(receipt)}</p>${justBought?'<button type="button" class="btn btn-light" data-open-purchase>'+esc(engine.state.pending?'Resume '+window.OddPackRoom.get(engine.state.pending.packType).title:'Open '+pack.title)+'</button>':''}</div></section>`;
+        <div class="market-purchase-result"><p class="market-receipt" role="status">${esc(receipt)}</p>${justBought?'<button type="button" class="btn btn-light" data-open-purchase>'+esc('Open '+pack.title)+'</button>':''}</div></section>`;
       launchDialog();
       const openPurchase=body.querySelector('[data-open-purchase]');
       if(openPurchase){

@@ -6,14 +6,14 @@ import vm from 'node:vm';
 const game = new URL('../games/odd-atlas/',import.meta.url);
 const read = file => readFileSync(new URL(file,game),'utf8');
 
-function open() {
-  const storage = new Map();
+function open(storage = new Map()) {
   const context = vm.createContext({
     crypto:globalThis.crypto, console, structuredClone, TextEncoder, TextDecoder,
     localStorage:{
       getItem:key=>storage.get(key)??null,
       setItem:(key,value)=>storage.set(key,value), removeItem:key=>storage.delete(key)
     },
+    navigator:{locks:{request:async (_key, action)=>action()}},
     addEventListener() {}
   });
   context.window=context;
@@ -118,10 +118,9 @@ test('deck rewards scale with size and top up an old receipt exactly once after 
   assert.equal(E.state.wallet.cents,2450);
 });
 
-test('a purchased wrapper opens directly with an idle queue and cannot replace a live pack',async()=>{
+test('legacy queues leave unopened stock available and a purchased pack credits its original prints once',async()=>{
   for(const queue of ['batch','openAll']){
     const game=open(), E=game.OddEngine;
-    game.navigator={locks:{request:async(_key,action)=>action()}};
     const saved=JSON.parse(JSON.stringify(E.state));
     saved.wallet.cents=25000;saved.pocket.capacity=25;
     saved.pocket.stock={midnight:3,transit:0};
@@ -131,19 +130,68 @@ test('a purchased wrapper opens directly with an idle queue and cannot replace a
     const quantity=queue==='batch'?1:20;
     assert.ok(await E.buy('transit',quantity));
     const balance=E.state.wallet.cents;
-    assert.equal(E.deal('detour',1,true),null);
-    assert.ok(E.state.pocket[queue]);
-    const pack=E.deal('transit',1,true);
+    assert.equal(await E.deal('detour'),null);
+    assert.ok(!E.state.pocket[queue]);
+    const pack=await E.deal('transit');
     assert.equal(pack.packType,'transit');
     assert.equal(pack.purchased,true);
     assert.equal(E.stock().stock.midnight,3);
     assert.equal(E.stock().stock.transit||0,quantity-1);
-    assert.ok(!E.state.pocket[queue]);
-    assert.equal(E.deal('midnight',1,true).ticket,pack.ticket);
+    assert.equal(E.state.packsOpened,1);
+    for (const pull of pack.cards) {
+      const copies=E.state.collection[pull.id];
+      assert.equal(copies.purchased[pull.finish],1);
+      assert.ok(copies.serials[pull.finish].includes(pull.serial));
+    }
+    assert.equal((await E.deal('midnight')).ticket,pack.ticket);
     assert.equal(E.stock().stock.midnight,3);
     assert.equal(E.state.wallet.cents,balance);
     assert.ok(E.parseSave(JSON.stringify(E.state)));
   }
+});
+
+test('leaving or reloading during a reveal keeps every original print and the remaining sealed packs', async()=>{
+  const storage=new Map(), game=open(storage), e=game.OddEngine;
+  const before=JSON.parse(JSON.stringify(e.state));
+  const pack=await e.deal('midnight');
+  e.tear(pack.ticket);e.extract(pack.ticket);e.flip(pack.ticket);e.next(pack.ticket);
+  const saved=storage.get('odd-atlas.collection.v1');
+  assert.equal(JSON.parse(saved).pending,null);
+  e.dismissOpening();
+  assert.equal(e.file(pack.ticket),null);
+  assert.equal(storage.get('odd-atlas.collection.v1'),saved);
+  const fresh=open(storage).OddEngine;
+  assert.equal(fresh.opening,null);
+  assert.equal(fresh.state.packsOpened,1);
+  assert.equal(fresh.state.pocket.stock.midnight,before.pocket.stock.midnight-1);
+  for(const card of pack.cards){
+    const copies=fresh.state.collection[card.id];
+    assert.deepEqual([...copies.serials[card.finish]],[card.serial]);
+    assert.deepEqual([...copies.prints[card.finish]],[card.condition]);
+  }
+  // A legacy pending wrapper already spent its stock, but never credited its pulls.
+  before.pending=pack;
+  before.pocket.stock.midnight--;
+  before.pocket.openAll={midnight:2,transit:1};
+  storage.set('odd-atlas.collection.v1',JSON.stringify(before));
+  const migrated=open(storage).OddEngine;
+  assert.equal(migrated.state.packsOpened,1);
+  assert.equal(migrated.state.pocket.stock.midnight,2);
+  assert.equal(migrated.state.pocket.stock.transit,1);
+  assert.equal(migrated.state.pocket.openAll,undefined);
+  assert.equal(migrated.opening,null);
+  const again=open(storage).OddEngine;
+  assert.equal(again.state.packsOpened,1);
+  for(const c of pack.cards) assert.deepEqual([...again.state.collection[c.id].serials[c.finish]],[c.serial]);
+});
+
+test('a failed save leaves the wrapper and binder intact', async()=>{
+  const g=open(), e=g.OddEngine;
+  const before=JSON.stringify(e.state);
+  g.localStorage.setItem=()=>{throw new Error('storage full');};
+  assert.equal(await e.deal('midnight'),null);
+  assert.equal(e.opening,null);
+  assert.equal(JSON.stringify(e.state),before);
 });
 
 test('themed challenges grant exactly one sealed booster and wait for shelf space',()=>{
@@ -176,7 +224,7 @@ test('each pack deals seven expected subjects and collection progress preserves 
   assert.ok(e.pullChance(history.id,subject.id)>0 && e.pullChance(history.id,subject.id)<=1/75+1e-10);
 });
 
-test('each Pocket Series booster keeps its own pool and deals seven different subjects',()=>{
+test('each Pocket Series booster keeps its own pool and deals seven different subjects',async()=>{
   const g=open(),e=g.OddEngine,decks=g.OddWorldAtlas.decks.filter(d=>d.shelf==='Pocket Series');
   assert.equal(decks.length,20);
   for(const deck of decks){
@@ -185,8 +233,9 @@ test('each Pocket Series booster keeps its own pool and deals seven different su
     assert.equal(new Set(ids).size,ids.length);
     assert.ok(ids.some(id=>!pool.some(c=>c.id===id)));
     assert.equal(g.OddMerch.canonical(deck.packId).cost,75);
-    e.campaignTransaction(s=>{s.pending=null;s.pocket.unlocked.push(deck.packId);s.pocket.stock={[deck.packId]:1};return true;});
-    const pack=e.deal(deck.packId,1,true);
+    e.dismissOpening();
+    e.campaignTransaction(s=>{s.pocket.unlocked.push(deck.packId);s.pocket.stock={[deck.packId]:1};return true;});
+    const pack=await e.deal(deck.packId);
     assert.equal(new Set(pack.cards.map(c=>c.id)).size,7);
     assert.ok(pack.cards.every(c=>pool.some(subject=>subject.id===c.id)));
     assert.ok(e.parseSave(JSON.stringify(e.state)));
@@ -279,7 +328,7 @@ test('gallery specimens can be pulled, stamped and restored on their named subje
   }
 });
 
-test('a Desk Treasures booster files the exact Cube printing that was revealed', () => {
+test('a Desk Treasures booster files the exact Cube printing that was revealed', async () => {
   const game=open(), engine=game.OddEngine;
   vm.runInContext('Math.random=(()=>{let n=72;return ()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)})()',game);
   const starter=JSON.parse(JSON.stringify(engine.state));
@@ -289,14 +338,13 @@ test('a Desk Treasures booster files the exact Cube printing that was revealed',
   assert.ok(engine.pullChance('desktreasures','cube')>0);
   for(let i=0;i<2500;i++) {
     assert.ok(engine.applySnapshot(JSON.stringify(starter)));
-    const pack=engine.deal('desktreasures');
+    const pack=await engine.deal('desktreasures');
     const cube=pack.cards.find(pull=>pull.id==='cube' && game.WikiSpecialPrints.edition(pull.serial));
     if(!cube)continue;
     const name=game.WikiSpecialPrints.edition(cube.serial).name;
     assert.ok(engine.applySnapshot(JSON.stringify(engine.state)));
-    engine.tear(pack.ticket);engine.extract(pack.ticket);engine.flip(pack.ticket);
-    for(let j=1;j<pack.cards.length;j++)engine.next(pack.ticket);
-    assert.ok(engine.file(pack.ticket));
+    assert.equal(engine.opening,null);
+    assert.equal(engine.file(pack.ticket),null);
     const after=engine.parseSave(JSON.stringify(engine.state));
     const saved=after.collection.cube.serials['Full Art'][0];
     assert.equal(saved,cube.serial);
@@ -306,7 +354,7 @@ test('a Desk Treasures booster files the exact Cube printing that was revealed',
   assert.fail('The seeded pack sequence never drew a stamped Cube');
 });
 
-test('Cabinet wrappers keep their illustrated draw pools from the shelf through filing',()=>{
+test('Cabinet wrappers keep their illustrated draw pools from the shelf through filing',async()=>{
   const game=open(), engine=game.OddEngine;
   const packs=game.OddMerch.editions.filter(pack=>pack.family==='Cabinet Editions' && pack.fixedPool);
   assert.equal(packs.length,12);
@@ -320,7 +368,7 @@ test('Cabinet wrappers keep their illustrated draw pools from the shelf through 
     assert.ok(engine.equip(pack.id));
     const stock=engine.state.pocket;
     stock.since=Date.now()-pack.seconds*1000;
-    const draw=engine.deal(pack.id);
+    const draw=await engine.deal(pack.id);
     assert.equal(draw.packType,pack.id);
     assert.equal(new Set(draw.cards.map(c=>c.id)).size,7);
     assert.ok(draw.cards.every(c=>pack.articles.some(article=>article.id===c.id)));
@@ -356,7 +404,7 @@ test('Cabinet decks have real cross-pack checklists and pay the displayed reward
   assert.equal(engine.parseSave(JSON.stringify(engine.state)).wallet.cents,before+deck.prizeCents);
 });
 
-test('The Weird Desk keeps six illustrated pools and its all-six-wrapper finale',()=>{
+test('The Weird Desk keeps six illustrated pools and its all-six-wrapper finale',async()=>{
   const game=open(),engine=game.OddEngine;
   const packs=game.OddMerch.editions.filter(p=>p.family==='The Weird Desk');
   assert.equal(packs.length,6);
@@ -369,7 +417,7 @@ test('The Weird Desk keeps six illustrated pools and its all-six-wrapper finale'
     assert.ok(art.includes('data:image/jpeg;base64,'));
     assert.ok(engine.equip(pack.id));
     engine.state.pocket.since=Date.now()-pack.seconds*1000;
-    const draw=engine.deal(pack.id);
+    const draw=await engine.deal(pack.id);
     assert.equal(new Set(draw.cards.map(c=>c.id)).size,7);
     assert.ok(draw.cards.every(c=>pack.articles.some(a=>a.id===c.id)));
     engine.tear(draw.ticket);engine.extract(draw.ticket);engine.flip(draw.ticket);

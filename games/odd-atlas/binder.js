@@ -1119,21 +1119,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
 
   let dismissActive;
 
-  function isRevealedPull(id, finish, pending, ticket, index) {
-    if (!pending?.torn || !pending.extracted || !pending.faceUp) return false;
-    if (ticket != null && pending.ticket !== ticket) return false;
-    if (!Number.isInteger(index) || index < 0 || index > pending.index) return false;
-    const pull = pending.cards[index];
-    return pull?.id === id && pull.finish === finish;
-  }
-
   function inspect(id, api, requestedFinish, options = {}) {
     const card = cardById(id);
-    const fromPack = options.pending === true;
-    const pullIndex = options.index ?? api.state.pending?.index;
-    const canRead = () => fromPack
-      ? isRevealedPull(id, requestedFinish, api.state.pending, options.ticket, pullIndex)
-      : owned(api, id);
+    const canRead = () => owned(api, id);
     if (!card || !canRead()) return;
     if (card.campaignFinish || card.campaignCompanion) return window.OACampaignCollection.inspect(id,api,requestedFinish,options);
     if (dismissActive) dismissActive();
@@ -1151,7 +1139,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     close.append(glyph('exit'));
 
     const holder = el('div', 'ob-inspector-face');
-    let finish = fromPack || copies[requestedFinish] > 0 ? requestedFinish : finishFor(api, id);
+    let finish = copies[requestedFinish] > 0 ? requestedFinish : finishFor(api, id);
     const credit = el('div', 'ob-art-credit');
     const faceFrame = el('div', 'ob-face-frame');
     const zoom = el('button', 'ob-zoom', 'Enlarge card');
@@ -1175,8 +1163,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const display = () => {
       const values=copies.prints?.[finish]||[];
       const which=copies.serials?.[finish]?.indexOf(options.serial)??-1;
-      const grade=fromPack&&finish===requestedFinish?api.state.pending.cards[pullIndex].condition:which>=0?values[which]:values.reduce((best,n)=>Math.min(n,best),Infinity);
-      const serial=fromPack&&finish===requestedFinish?api.state.pending.cards[pullIndex].serial:copies.serials?.[finish]?.[which>=0?which:values.indexOf(grade)];
+      const grade=which>=0?values[which]:values.reduce((best,n)=>Math.min(n,best),Infinity);
+      const serial=copies.serials?.[finish]?.[which>=0?which:values.indexOf(grade)];
       const section=wikiSectionPrints[id];
       sectionReading.replaceChildren();sectionReading.hidden=true;
       if(section && [section.edition,'Article View'].includes(window.WikiPrintTreatment(id,finish,grade,serial))){
@@ -1260,24 +1248,21 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       }
       details.append(stat);
     }
-    const visibleFinishes = Object.keys(finishNames).filter(type => copies[type] > 0 || (fromPack && requestedFinish === type));
+    const visibleFinishes = Object.keys(finishNames).filter(type => copies[type] > 0);
     const tray = el('div', 'ob-finish-tray');
     const ownership = el('div', 'ob-ownership');
     const updateOwnership = () => {
       const inBinder = copies[finish] || 0;
-      const readingPull = fromPack && finish === requestedFinish;
       const prints=copies.prints?.[finish]||[];
       const best=prints.length?prints.reduce((a,b)=>Math.min(a,b)):null;
       const which=copies.serials?.[finish]?.indexOf(options.serial)??-1;
-      const condition=readingPull?api.state.pending?.cards[pullIndex]?.condition:which>=0?prints[which]:best;
-      const conditionLabel=condition==null?'':' · '+(readingPull||which>=0?'Print condition ':'Best condition ')+(condition/1000000).toFixed(6);
-      ownership.textContent = readingPull
-        ? 'In the open pack · ' + (inBinder ? inBinder + ' already in binder' : 'awaiting filing')
-        : inBinder + (inBinder === 1 ? ' copy' : ' copies') + ' in your binder';
+      const condition=which>=0?prints[which]:best;
+      const conditionLabel=condition==null?'':' · '+(which>=0?'Print condition ':'Best condition ')+(condition/1000000).toFixed(6);
+      ownership.textContent = inBinder + (inBinder === 1 ? ' copy' : ' copies') + ' in your binder';
       ownership.textContent+=conditionLabel+(wearLabel(condition)?' · '+wearLabel(condition):'');
-      const shownSerial=readingPull?api.state.pending?.cards[pullIndex]?.serial:copies.serials?.[finish]?.[which>=0?which:prints.indexOf(best)];
+      const shownSerial=copies.serials?.[finish]?.[which>=0?which:prints.indexOf(best)];
       if(shownSerial)ownership.append(window.WikiFavorites.star(shownSerial,'this copy'));
-      if(!fromPack&&shownSerial&&window.OddExchange.price(card,finish)){
+      if(!options.fromPack&&shownSerial&&window.OddExchange.price(card,finish)){
         const list=el('button','btn btn-line','List this print');list.type='button';
         list.onclick=()=>{dismiss();window.WikiMarket.listPrint({subject:id,finish,grade:condition,serial:shownSerial});};
         ownership.append(list);

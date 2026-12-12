@@ -150,6 +150,7 @@
   const state = { version, collection: {}, story: {}, pinnedSets: [], pulledEditions: {}, packsOpened: 0, pending: null, sound: false,
     pocket: pocket.starter(), wallet: exchange.fresh(), rewards: {}, hunt: null };
   let storageAvailable = true;
+  let opening = null;
   let protectedSave = false;
   let lastRaw;
   let savedStory = '{}';
@@ -339,7 +340,7 @@
   function adopt(record) {
     state.collection = record.collection;
     state.pinnedSets = record.pinnedSets;
-    state.pending = record.pending;
+    state.pending = null;
     state.packsOpened = record.packsOpened;
     state.pulledEditions = record.pulledEditions || {};
     state.sound = record.sound;
@@ -348,6 +349,11 @@
     state.rewards = record.rewards;
     state.hunt = record.hunt;
     setStory(record.story);
+    // Older saves already deducted their active wrapper. The rest of a queue is still sealed stock.
+    if (record.pending) creditPack(record.pending);
+    state.pocket.batch = null;
+    delete state.pocket.openAll;
+    delete state.pocket.openAllPurchased;
   }
 
   function preserveUnrecognized(raw) {
@@ -707,103 +713,43 @@
     return (packPools.get(packId) || []).slice();
   }
 
-  function stopOpenAll() {
-    sync();
-    const bag=state.pocket;
-    if (!bag.openAll) return true;
-    const before=clone(bag);
-    delete bag.openAll;
-    delete bag.openAllPurchased;
-    if (persist(false,true)) return true;
-    state.pocket=before;
-    sync();
-    return false;
-  }
+  async function deal(packId, signal) {
+    return withPocketLock(() => {
+      if (signal?.aborted) return null;
+      if (opening) return opening;
+      sync();
+      const bag = state.pocket;
+      const type = packs.get(packId);
+      const pool = packPools.get(packId);
+      if (protectedSave || !type || pool.length < packSize || !(pocket.view(bag).stock[packId] > 0)) return null;
 
-  function startOpenAll(preferred) {
-    sync();
-    const bag=state.pocket;
-    if (!bag.openAll) {
+      const before = clone(state);
       pocket.settle(bag);
-      const first=state.pending?.packType || bag.batch?.id || preferred;
-      const order=new Set([first,...Object.keys(bag.stock)]);
-      const entries=[];
-      for (const id of order) {
-        if (bag.stock[id]>0 && packPools.get(id)?.length>=packSize) entries.push([id,bag.stock[id]]);
-      }
-      if (!entries.length) return state.pending;
-      const before=clone(bag);
-      bag.batch=null;
-      bag.openAll=Object.fromEntries(entries);
-      const paid=entries.filter(([id])=>bag.purchased?.[id]>0).map(([id])=>[id,bag.purchased[id]]);
-      if (paid.length) bag.openAllPurchased=Object.fromEntries(paid);
-      if (!persist(false,true)) {
-        state.pocket=before;
+      const purchased = bag.stock[packId] === (bag.purchased?.[packId] || 0);
+      const pack = {
+        ticket: crypto.randomUUID(), packType: packId, purchased,
+        cards: type.atlas ? chooseAtlasPack(type) : choosePack(pool, type),
+        index: 0, torn: false, edge: null, direction: null, extracted: false, faceUp: false
+      };
+      if (purchased && --bag.purchased[packId] === 0) delete bag.purchased[packId];
+      bag.stock[packId]--;
+      creditPack(pack);
+      if (!persist(false, true)) {
+        adopt(before);
         sync();
         return null;
       }
-    }
-    return deal();
+      opening = pack;
+      return pack;
+    });
   }
 
-  function deal(packId = 'midnight', quantity = 1, openSingle = false) {
-    sync();
-    if (state.pending) return state.pending;
-    const bag = state.pocket;
-    const before=bag.openAll || (openSingle && bag.batch) ? clone(bag) : null;
-    if (openSingle) {
-      if (!(pocket.view(bag).stock[packId]>0) || !(packPools.get(packId)?.length>=packSize) || quantity!==1) return null;
-      bag.batch=null;
-      delete bag.openAll;
-      delete bag.openAllPurchased;
-    } else if (bag.openAll) {
-      // A previously saved queue is a fixed list. New purchases and generated packs wait for another opening.
-      for (const id of Object.keys(bag.openAll)) {
-        bag.openAll[id]=Math.min(bag.openAll[id],bag.stock[id] || 0);
-        if (!bag.openAll[id]) delete bag.openAll[id];
-        if (bag.openAllPurchased?.[id]) {
-          const paid=Math.min(bag.openAllPurchased[id],bag.purchased?.[id] || 0,bag.openAll[id] || 0);
-          if (paid) bag.openAllPurchased[id]=paid;
-          else delete bag.openAllPurchased[id];
-        }
-      }
-      packId=Object.keys(bag.openAll)[0];
-      if (!packId) { stopOpenAll(); return null; }
-      quantity=1;
-    } else if (bag.batch) packId = bag.batch.id;
-    const type = packs.get(packId);
-    const pool = packPools.get(packId);
-    if (!type || pool.length < packSize || ![1,3].includes(quantity)) return null;
-    if ((pocket.view(bag).stock[packId] || 0) < quantity) return null;
-    pocket.settle(bag);
-    // File earned copies first within the inventory the player selected.
-    const purchased=bag.openAll ? bag.openAll[packId]===(bag.openAllPurchased?.[packId] || 0) : bag.stock[packId]===(bag.purchased?.[packId] || 0);
-    if (bag.openAll) {
-      if (purchased && --bag.openAllPurchased[packId]===0) delete bag.openAllPurchased[packId];
-      if (bag.openAllPurchased && !Object.keys(bag.openAllPurchased).length) delete bag.openAllPurchased;
-      if (--bag.openAll[packId]===0) delete bag.openAll[packId];
-      if (!Object.keys(bag.openAll).length) delete bag.openAll;
-    } else if (bag.batch) { if (--bag.batch.left === 0) bag.batch = null; }
-    else if (quantity === 3) bag.batch = {id:packId,left:2};
-    if(purchased && --bag.purchased[packId]===0)delete bag.purchased[packId];
-    bag.stock[packId]--;
-    state.pending = {
-      ticket: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${state.packsOpened}`,
-      ...(purchased?{purchased:true}:{}),packType: packId, cards: type.atlas ? chooseAtlasPack(type) : choosePack(pool, type), index: 0, torn: false, edge: null, direction: null, extracted: false, faceUp: false
-    };
-    if (before && !persist(false,true)) {
-      state.pocket=before;
-      state.pending=null;
-      sync();
-      return state.pending;
-    }
-    if (!before) persist();
-    return state.pending;
+  function currentPack(ticket) {
+    return opening?.ticket === ticket ? opening : null;
   }
 
-  function currentPack(expectedTicket = state.pending?.ticket) {
-    sync();
-    return expectedTicket && state.pending?.ticket === expectedTicket ? state.pending : null;
+  function dismissOpening() {
+    opening = null;
   }
 
   function tear(expectedTicket, edge = 'top', direction = 'right') {
@@ -811,7 +757,6 @@
     const pack = currentPack(expectedTicket);
     if (pack && !pack.torn) {
       Object.assign(pack, { torn: true, edge, direction });
-      persist();
     }
     return pack;
   }
@@ -820,7 +765,6 @@
     const pack = currentPack(expectedTicket);
     if (pack?.torn && !pack.extracted) {
       pack.extracted = true;
-      persist();
     }
     return pack;
   }
@@ -829,7 +773,6 @@
     const pack = currentPack(expectedTicket);
     if (pack?.extracted && !pack.faceUp) {
       pack.faceUp = true;
-      persist();
     }
     return pack;
   }
@@ -839,7 +782,6 @@
     if (pack?.faceUp && pack.index < pack.cards.length - 1) {
       // cards[] stays in face-reading order for the whole life of this pack.
       pack.index++;
-      persist();
     }
     return pack;
   }
@@ -847,6 +789,11 @@
   function file(expectedTicket) {
     const pack = currentPack(expectedTicket);
     if (!pack?.faceUp || pack.index !== pack.cards.length - 1) return null;
+    dismissOpening();
+    return pack;
+  }
+
+  function creditPack(pack) {
     exchange.onFile(state.wallet,pack.packType,pack.cards.map(pull=>byId.get(pull.id)));
     for (const card of pack.cards) {
       credit(card.id, card.finish, card.condition, pack.purchased,card.serial);
@@ -854,9 +801,6 @@
       state.pulledEditions[edition]=(state.pulledEditions[edition]||0)+1;
     }
     state.packsOpened = Math.min(Number.MAX_SAFE_INTEGER, state.packsOpened + 1);
-    state.pending = null;
-    persist();
-    return pack;
   }
 
   function exportSave() {
@@ -880,6 +824,7 @@
       const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
       const record = parseSave(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
       if (!record || window.OddAccount?.signedIn && (state.wallet.marketStamp||null)!==(record.wallet.marketStamp||null)) return false;
+      dismissOpening();
       adopt(record);
       // Even if persistent storage is blocked, the imported run is playable
       // in this tab and can be exported again.
@@ -996,6 +941,11 @@
     });
   }
 
+  function withPocketLock(action) {
+    if (window.navigator?.locks?.request) return window.navigator.locks.request(storageKey + ':checkout', action);
+    return checkoutWithDatabaseLock(action);
+  }
+
   let purchasePending = false;
   async function buy(id, quantity = 1) {
     const price = exchange.buyPrice(packs.get(id), quantity);
@@ -1005,10 +955,7 @@
     const action = () => checkout(id, quantity, price, expectedPurchased);
     purchasePending = true;
     try {
-      if (window.navigator?.locks?.request) {
-        return await window.navigator.locks.request(storageKey + ':checkout', action);
-      }
-      return await checkoutWithDatabaseLock(action);
+      return await withPocketLock(action);
     } catch {
       return false;
     } finally {
@@ -1051,6 +998,7 @@
   function applySnapshot(raw) {
     const record = parseSave(raw);
     if (!record) return false;
+    dismissOpening();
     adopt(record);
     return persist(true);
   }
@@ -1061,7 +1009,7 @@
   window.addEventListener('storage', event => {
     if (event.key === storageKey || event.key === null) sync();
   });
-  window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, startOpenAll, stopOpenAll, tear, extract, flip, next, file, exportSave, importSave,
+  window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     setPinned, get storageAvailable() { return storageAvailable; } };
 })();
