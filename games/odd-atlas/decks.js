@@ -122,22 +122,14 @@
     const owned=new Set(Object.keys(api.state.collection).filter(api.owned));
     for(const c of window.ODD_CARDS)if(c.canonicalId&&owned.has(c.id))owned.add(c.canonicalId);
     const entries=window.OddCatalogBrowser.collectingDecks().map(deck=>({deck,held:deck.cards.reduce((n,c)=>n+Number(deck.binder?api.owned(c.id):owned.has(c.id)),0)}));
-    const filter=node('input');filter.type='search';filter.placeholder='Search decks or card names';filter.setAttribute('aria-label',filter.placeholder);
+    const filter=node('input');filter.type='search';filter.placeholder='Deck or card';filter.setAttribute('aria-label','Search decks or card names');
     const shelf=node('select');shelf.setAttribute('aria-label','Deck shelf');shelf.add(new Option('All shelves',''));
     [...new Set(entries.map(e=>e.deck.shelf))].sort().forEach(s=>shelf.add(new Option(s,s)));
     const custom=node('button','Custom decks','btn btn-line');custom.type='button';custom.onclick=()=>window.OddDecks.open(api);
-    const mySets=node('a','My Sets','btn btn-light');mySets.href='#binder';
-    const gallery=node('button','Full Art gallery','btn btn-light');gallery.type='button';gallery.onclick=fullArtGallery;
-    const actions=node('div',null,'full-art-actions');const pocket=node('button','Pocket Series','btn btn-light');pocket.type='button';
-    pocket.onclick=()=>{filter.value='';shelf.value='Pocket Series';limit=20;update();};
-    const famous=node('button','Famous Faces','btn btn-light');famous.type='button';
-    famous.onclick=()=>{filter.value='';shelf.value='Famous Faces';limit=20;update();};
-    const cabinet=node('button','Cabinet Editions','btn btn-light');cabinet.type='button';
-    cabinet.onclick=()=>{filter.value='';shelf.value='Cabinet Editions';limit=24;update();};
-    const weird=node('button','The Weird Desk','btn btn-light');weird.type='button';
-    weird.onclick=()=>{filter.value='';shelf.value='The Weird Desk';limit=24;update();};
-    actions.append(mySets,weird,cabinet,famous,pocket,gallery,custom);
-    const head=node('div',null,'pagehead');head.append(node('h1','Collecting decks'),actions);
+    const gallery=node('button','Full Art gallery','btn btn-line');gallery.type='button';gallery.onclick=fullArtGallery;
+    const actions=node('div',null,'full-art-actions');
+    actions.append(gallery,custom);
+    const head=node('div',null,'pagehead');head.classList.add('decks-head');head.append(node('h1','Decks'),actions);
     const banner=node('div',null,'deck-banner');
     for(const [id,label,title] of [['q74363','Seahorse','Coastal Waters'],['q30535','Peregrine falcon','Birds of Prey'],['q2191516','Pangolin','Mammal Diversity']]){
       const card=world.byId.get(id);
@@ -152,6 +144,7 @@
     let limit=18;
     function update(){
       const q=filter.value.trim().toLowerCase();
+      banner.hidden=!!(q||shelf.value);
       const featured=new Set(['Screen Actors','Film Directors','Jazz Players','Artists at Work','Lives in Science','Inventors at Work','The Writers’ Desk','Expeditions','Company Founders','Sporting Lives']);
       const found=entries.filter(({deck:d})=>(!shelf.value||d.shelf===shelf.value)&&(d.title.toLowerCase().includes(q)||d.cards.some(c=>c.article.toLowerCase().includes(q)))).sort((a,b)=>Number(b.held>0)-Number(a.held>0)||Number(featured.has(b.deck.title))-Number(featured.has(a.deck.title))||a.deck.title.localeCompare(b.deck.title));
       count.textContent=found.length+' collecting decks';grid.replaceChildren();
@@ -168,7 +161,7 @@
       more.hidden=limit>=found.length;if(!found.length)grid.append(node('p','No decks match this search.'));
     }
     filter.oninput=shelf.onchange=()=>{limit=18;update();};more.onclick=()=>{limit+=18;update();};
-    root.replaceChildren(head,banner,tools,count,grid,more);update();
+    root.replaceChildren(head,tools,banner,count,grid,more);update();
   }
   window.WikiDeckGallery={render,cover};
 })();

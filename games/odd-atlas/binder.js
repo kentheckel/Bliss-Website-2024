@@ -661,28 +661,22 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
 
   function myCards(container,api) {
     const page=el('section','copy-page'),top=el('header','copy-head');
-    const back=el('a','btn btn-line','Back to binder');back.href='#binder';
+    const back=el('a','btn btn-line','My sets');back.href='#binder';
     const sell=el('button','btn btn-line','Sell cards');sell.type='button';
-    sell.onclick=()=>window.OddCounter.open('sale',()=>myCards(container,api));
-    const actions=el('div','gallery-nav');actions.append(sell,back);
+    sell.onclick=()=>window.OddCounter.open('sale',()=>{if(location.hash==='#binder/my-cards')myCards(container,api);});
+    const actions=el('div','gallery-nav');actions.append(back,sell);
     top.append(el('h1','ob-page-title','My cards'),actions);
     const controls=el('div','copy-controls');
+    const search=el('input','');search.type='search';search.placeholder='Search my cards';
+    search.setAttribute('aria-label',search.placeholder);controls.append(search);
     function picker(label,items){
-      const wrap=el('div','gallery-picker'), choices=el('div','print-choices');
-      choices.setAttribute('role','group');choices.setAttribute('aria-label',label);
-      const state={value:items[0][0]},sortMenu=label==='Sort by'?el('details','gallery-sort'):null;
-      const caption=el('summary','','Sort · '+items[0][1]);
-      for(const [value,title] of items){
-        const chip=el('button','print-chip',title);chip.type='button';
-        chip.setAttribute('aria-pressed',String(value===state.value));
-        chip.onclick=()=>{state.value=value;for(const other of choices.children)other.setAttribute('aria-pressed',String(other===chip));if(sortMenu){caption.textContent='Sort · '+title;sortMenu.open=false;caption.focus();}state.onchange?.();};
-        choices.append(chip);
-      }
-      if(sortMenu){sortMenu.append(caption,choices);wrap.append(sortMenu);}else wrap.append(choices);
-      controls.append(wrap);return state;
+      const select=el('select','');
+      select.setAttribute('aria-label',label);
+      for(const [value,title] of items)select.add(new Option(title,value));
+      controls.append(select);return select;
     }
     const finish=picker('Edition',[['','All editions'],...Object.entries(finishNames),['section','Article sections']]);
-    const sort=picker('Sort by',[['low','Lowest float first'],['high','Highest float first'],['priceDown','Highest sell price'],['priceUp','Lowest sell price'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
+    const sort=picker('Sort by',[['low','Lowest float'],['high','Highest float'],['priceDown','Highest sell price'],['priceUp','Lowest sell price'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
     const status=el('p'),list=el('div','print-gallery'),more=el('button','btn btn-line','Show more cards');
     status.setAttribute('role','status');
     const copies=[];
@@ -746,7 +740,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       offset+=18;more.hidden=offset>=groups.length;
     }
     function update(){
-      matches=copies.filter(c=>finish.value==='section' ? !!wikiSectionPrints[c.card.id] && window.WikiPrintTreatment(c.card.id,c.kind,c.grade,c.serial)===wikiSectionPrints[c.card.id].edition : !finish.value||c.kind===finish.value||c.card.campaignFinish===finish.value);
+      const q=search.value.trim().toLowerCase();
+      matches=copies.filter(c=>!q||c.card.title.toLowerCase().includes(q)||editionLabel(c).toLowerCase().includes(q))
+        .filter(c=>finish.value==='section' ? !!wikiSectionPrints[c.card.id] && window.WikiPrintTreatment(c.card.id,c.kind,c.grade,c.serial)===wikiSectionPrints[c.card.id].edition : !finish.value||c.kind===finish.value||c.card.campaignFinish===finish.value);
       matches.sort((a,b)=>{
         const title=a.card.title.localeCompare(b.card.title);
         if(sort.value==='title'&&title)return title;
@@ -762,9 +758,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         bySubject.get(copy.card.id).push(copy);
       }
       groups=[...bySubject.values()];list.replaceChildren();offset=0;next();
-      status.textContent=matches.length?matches.length.toLocaleString()+' owned '+(matches.length===1?'copy':'copies'):'No cards in this edition yet.';
+      status.textContent=matches.length?matches.length.toLocaleString()+' owned '+(matches.length===1?'copy':'copies'):q?'No cards match your search.':copies.length?'No cards in this edition yet.':'Open a pack to add your first cards.';
     }
-    more.onclick=next;finish.onchange=sort.onchange=update;
+    more.onclick=next;search.oninput=finish.onchange=sort.onchange=update;
     const demo=el('details','copy-demo'),summary=el('summary','','Try condition on Luna Moth');
     const frame=el('div','copy-example'),range=el('input'),caption=el('output');
     range.type='range';range.min=0;range.max=999999;range.value=0;range.setAttribute('aria-label','Sample wear float');
@@ -876,23 +872,22 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     book.setAttribute('aria-label', 'Collection binder');
 
     const top = el('div', 'ob-binder-heading');
-    const label = el('h1', 'ob-page-title', 'Collection binder');
+    const label = el('h1', 'ob-page-title', 'Binder');
     const total = el('div', 'ob-binder-total');
     total.append(el('b', '', String(totalOwned)), el('span', '', ' / ' + subjectTotal), el('small', '', 'Collected'));
     const decks = el('button','btn btn-line','Custom decks');
     decks.type='button'; decks.onclick=()=>window.OddDecks.open(api);
-    const tools=el('div','binder-tools');const sell=el('button','btn btn-line','Sell cards');sell.type='button';sell.onclick=()=>window.OddCounter.open('sale',()=>render(container,api));
-    const atlas=el('button','btn btn-line','Collecting decks');atlas.type='button';
-    atlas.onclick=()=>{location.hash='decks';};
+    const tools=el('div','binder-tools');const sell=el('button','btn btn-line','Sell cards');sell.type='button';sell.onclick=()=>window.OddCounter.open('sale',()=>{if(location.hash==='#binder')render(container,api);});
     const index=el('button','btn btn-line','Article index');index.type='button';
     index.onclick=()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'index');
-    tools.append(total,atlas,index,decks,sell);
     const campaignLink=el('a','btn btn-line','Story collection');
     campaignLink.href='#binder/campaign';
-    tools.append(campaignLink);
     const my=el('a','btn btn-light','My cards');my.href='#binder/my-cards';tools.prepend(my);
-    const extra=el('details','binder-more'),moreLabel=el('summary','','More tools');extra.append(moreLabel,index,decks,sell,campaignLink);
-    tools.replaceChildren(my,atlas,extra);top.append(label,total,tools);
+    const extra=el('details','binder-more game-menu'),moreLabel=el('summary','','Tools');
+    const sheet=el('div','menu-sheet');
+    sheet.append(index,decks,sell,campaignLink);
+    extra.append(moreLabel,sheet);
+    tools.append(extra);top.append(label,total,tools);
 
     const previousTabScroll = container.querySelector('.ob-other-sets')?.scrollLeft || 0;
     const pins = el('div', 'ob-set-tabs ob-pin-grid');
@@ -1040,7 +1035,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     }
     const setNavigator = el('div', 'ob-set-navigator');
     const setCaption = el('div', 'ob-set-caption');
-    setCaption.append(el('h2', '', 'My Sets'));
+    setCaption.append(el('h2', '', 'My sets'));
     const jump=el('select','');jump.setAttribute('aria-label','Jump to binder set');
     for(const row of rows)jump.append(new Option(row.set.title,row.set.id));
     jump.value=set.id;jump.onchange=()=>{selectSet(jump.value);render(container,api);container.querySelector('.ob-set-caption select')?.focus({preventScroll:true});};

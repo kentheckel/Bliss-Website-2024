@@ -101,8 +101,11 @@
     page.append(el('p','cw-status',completed+' of 36 campaign chapters complete'),meter,originalArchive());
     const shelves = el('div','cw-acts');
     for(let act=0;act<3;act++){
-      const section=el('section','cw-act');
-      section.append(el('h2','','Act '+acts[act]),el('p','cw-count',Array.from({length:12},(_,i)=>cleared(act*12+i+1)).filter(Boolean).length+' of 12 complete'));
+      const section=el('details','cw-act'),title=el('summary','');
+      const filed=Array.from({length:12},(_,i)=>cleared(act*12+i+1)).filter(Boolean).length;
+      section.open=act===Math.min(2,Math.floor(completed/12));
+      title.append(el('strong','','Act '+acts[act]),el('span','cw-count',filed+' of 12 complete'));
+      section.append(title);
       const slots=el('div','cw-chapters');
       for(let j=1;j<=12;j++){
         const n=act*12+j, number=String(n).padStart(2,'0');

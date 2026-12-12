@@ -15,7 +15,10 @@
       head.append(el('h2',title),el('strong',ex.cash(e.state.wallet.cents),'counter-cash'));body.append(head);
       const nav=el('div',undefined,'counter-tabs');
       for(const [id,name] of [['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']]){
-        const b=action(name,()=>{mode=id;notice='';paint();});b.setAttribute('aria-pressed',String(mode===id));nav.append(b);
+        const b=action(name,()=>{
+          mode=id;notice='';paint();dialog.scrollTop=0;
+          body.querySelector('.counter-tabs [aria-pressed=true]')?.focus({preventScroll:true});
+        });b.setAttribute('aria-pressed',String(mode===id));nav.append(b);
       }
       if(mode!=='sale')body.append(nav);status.textContent=notice;body.append(status);
     }
@@ -23,8 +26,7 @@
     function challengePage() {
       const period=e.fieldwork(mode);
       displayedPeriod=period.day;
-      const labels={daily:'Daily challenges',weekly:'Weekly challenges',monthly:'Monthly challenges'};
-      heading(labels[mode]);
+      heading('Challenges');
       const reset=ex.nextReset(mode,period.day);
       const local=reset.toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
       body.append(el('p','Next reset '+local+'.'));
@@ -53,7 +55,10 @@
           if(dialog.isConnected && mode===scope)paint();
         },'btn btn-light');
         claim.disabled=claimed||full||value<goal.n;
-        row.dataset.state=claimed?'claimed':value>=goal.n?'ready':'active';row.append(copy,claim);body.append(row);
+        row.dataset.state=claimed?'claimed':value>=goal.n?'ready':'active';row.append(copy);
+        if(claimed)copy.append(el('small','Claimed','claim-state'));
+        else if(value>=goal.n)row.append(claim);
+        body.append(row);
       }
       if(mode==='daily'){
         body.append(el('h3','Story payouts'));
@@ -70,10 +75,10 @@
       dialog.setAttribute('aria-label','Bulk sell');heading('Bulk sell');
       const desk=el('div',undefined,'trading-mat'),stack=el('div',undefined,'desk-stack'),quote=el('div',undefined,'desk-quote');
       quote.append(el('small','BUYBACK OFFER'),el('strong',ex.cash(0)),el('span','Choose extra prints below'));
-      desk.append(stack,quote);body.append(desk);
+      desk.append(stack,quote);
       const rules=el('details',undefined,'desk-rules');rules.append(el('summary','How offers work'));body.append(rules);
       body.append(window.WikiFavorites.control(()=>{selection.clear();sale();}));
-      if(!document.querySelector('.collector-market-room[open]'))body.append(action('Card marketplace',()=>window.WikiMarket.open()));
+      if(!document.querySelector('.collector-market-room[open]'))rules.append(action('Card marketplace',()=>window.WikiMarket.open()));
       if(!hasQuote){
         if(!loadingQuote&&!quoteError){loadingQuote=true;window.WikiMarket.book().then(()=>{hasQuote=true;},()=>{
           if(!navigator.onLine&&!window.OddAccount?.signedIn)hasQuote=true;
@@ -89,16 +94,16 @@
         const opt=el('option',name);opt.value=id;opt.selected=id===policy;choice.append(opt);
       }
       choice.onchange=()=>{policy=choice.value;selection.clear();notice='';sale();};label.append(choice);body.append(label);
-      body.append(el('p',policy==='each'?'Your last copy of each finish stays in the binder. Standard Commons can be worth as little as a penny.':'Your best print of each article and all Archive rewards stay. Lower finishes can be sold down to zero.'));
+      rules.append(el('p',policy==='each'?'Your last copy of each finish stays in the binder. Standard Commons can be worth as little as a penny.':'Your best print of each article and all Archive rewards stay. Lower finishes can be sold down to zero.'));
       rules.append(el('p','Choose quantities below, then review the sale to collect game cash. Cards from free refills and earned packs can be sold. Cards from purchased packs can be listed in the player marketplace.'));
       const rows=ex.offers(window.ODD_CARDS,e.state.collection,policy);
       if(!rows.length){body.append(el('p','No eligible extras yet. File a free refill pack to find duplicates, or change which prints you keep.','empty-sale'));return;}
-      const eligible=rows.reduce((n,r)=>n+r.available,0);
-      body.append(el('p',eligible+' eligible extra '+(eligible===1?'print':'prints')));
+      const eligible=el('span',undefined,'bulk-count');
       const matches=()=>rows.filter(r=>(r.card.title+' '+r.finish).toLowerCase().includes(bulkQuery.trim().toLowerCase()));
-      const chooseAll=action('Select matching extras',()=>{for(const r of matches())selection.set(r.id+'/'+r.finish,r.available);sale();});
+      const chooseAll=action('Select all',()=>{for(const r of matches())selection.set(r.id+'/'+r.finish,r.available);sale();});
       const chooseNone=action('Clear selection',()=>{selection.clear();sale();});
-      const bar=el('div',undefined,'counter-tabs');bar.append(chooseAll,chooseNone);body.append(bar);
+      const bar=el('div',undefined,'bulk-buttons');bar.append(eligible,chooseAll);
+      const checkout=el('div',undefined,'bulk-checkout');
       const review=action('Review sale',()=>confirmSale(),'btn btn-light');
       const selected=()=>rows.map(r=>({...r,quantity:Math.min(r.available,selection.get(r.id+'/'+r.finish)||0)})).filter(r=>r.quantity>0);
       function update(){const items=selected();
@@ -114,7 +119,7 @@
         const total=items.reduce((sum,r)=>sum+r.quantity*r.unit,0);
         const tooMany=window.OddAccount?.signedIn&&number>5000;
         review.textContent=tooMany?'Choose up to 5,000 prints':'Review sale · '+ex.cash(total);
-        review.disabled=!items.length||tooMany;
+        review.disabled=!items.length||tooMany;checkout.hidden=!items.length;
       }
       const search=el('input');search.type='search';search.placeholder='Find extras by card or finish';
       search.setAttribute('aria-label',search.placeholder);search.value=bulkQuery;
@@ -132,6 +137,10 @@
             qty.oninput=()=>{const n=Math.min(r.available,Math.max(0,Math.floor(Number(qty.value)||0)));if(qty.value!=='')qty.value=String(n);selection.set(key,n);update();};
             row.append(window.WikiDeckGallery.cover(r.card),copy,qty);results.append(row);offset++;
           }
+          const total=shown.reduce((n,r)=>n+r.available,0);
+          eligible.textContent=total+' extra '+(total===1?'print':'prints');
+          chooseAll.textContent=bulkQuery.trim()?'Select matches':'Select all';
+          chooseAll.disabled=!total;
           if(offset<shown.length)results.append(more);
           if(focus)results.children[start]?.querySelector('input')?.focus({preventScroll:true});
         }
@@ -139,7 +148,10 @@
         page();
       }
       search.oninput=()=>{bulkQuery=search.value;drawRows();};
-      bar.append(review);body.append(search,results);drawRows();update();
+      checkout.append(chooseNone,review);
+      body.append(search,bar,results,checkout);
+      rules.insertAdjacentElement('beforebegin',desk);
+      drawRows();update();
       function confirmSale(){
         const items=selected();if(!items.length)return;
         const gross=items.reduce((sum,r)=>sum+r.quantity*r.unit,0);

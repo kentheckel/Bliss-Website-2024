@@ -270,8 +270,7 @@
         });
         body.append(spread);
       }
-      if(decks)body.append(action('Find packs for this deck',()=>{dialog.close();findDeckPacks(api,selectPack,selected.rewardKey);}));
-      if(decks)body.append(prize,action('Find packs for this deck',()=>{dialog.close();findDeckPacks(api,selectPack,selected.title);}));
+      if(decks)body.append(prize,action('Find packs for this deck',()=>{dialog.close();findDeckPacks(api,selectPack,selected.rewardKey);}));
       body.append(rows,more);update();
     }
     render();dialog.showModal();
