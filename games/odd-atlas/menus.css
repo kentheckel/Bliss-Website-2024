@@ -1,0 +1,290 @@
+/* Navigation and collecting tools. Keep the card artwork and game surfaces independent. */
+:root {
+  --pine:#173e33;
+  --vellum:#faf6ec;
+  --gilt:#e8c888;
+  --edge:#3b4541;
+}
+.visually-hidden {
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip-path:inset(50%);white-space:nowrap;border:0;
+}
+:is(.guide-dlg,.copy-page,#main) [hidden] {display:none}
+:where(summary,select,input):focus-visible {outline:2px solid var(--gilt);outline-offset:3px}
+:where(button,select,summary) {touch-action:manipulation}
+.mast {background:#121a18;border-color:var(--edge)}
+.mast .mast-in {min-height:60px}
+.mast .brand-star {color:var(--gilt)}
+.mast .mast-shop,#auction-bell,.game-menu>summary {
+  display:inline-flex;justify-content:center;align-items:center;min-height:44px;
+  border:0;border-radius:6px;gap:7px;color:#ede8da;background:transparent;
+  font:600 14px/1.2 system-ui;list-style:none;cursor:pointer;
+}
+.game-menu summary::-webkit-details-marker,.mx-refine summary::-webkit-details-marker,.cw-act summary::-webkit-details-marker {display:none}
+.mast .mast-shop {width:auto;padding-inline:10px;color:var(--gilt)}
+#auction-bell {position:relative;min-width:44px}
+#auction-bell span:not(:empty) {
+  position:absolute;right:0;top:1px;font:700 10px/18px var(--mono);
+  min-width:18px;padding:0 4px;color:#14201a;background:var(--gilt);border-radius:18px;
+}
+.mast-ledger {
+  padding:0;max-width:1264px;padding-inline:clamp(22px,5vw,64px);
+  margin:auto;gap:14px;color:#cecbbf;letter-spacing:0;font:500 13px/1.3 system-ui;
+}
+.mast-ledger :is(a,button) {min-height:34px;font-variant-numeric:tabular-nums}
+.mast-ledger #account {margin-right:auto;max-width:none;min-width:0;color:#b9c8bf}
+.mast-ledger #account:before {content:none}
+.mast-ledger #account span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mast-ledger #account:is([data-cloud-phase=conflict],[data-cloud-phase=error],[data-cloud-phase=switched]) {color:#ffcb78}
+.mast-ledger button:last-child {color:var(--gilt)}
+.mast-ledger button:last-child:before {content:'';width:10px;height:10px;border:1px solid var(--gilt);border-radius:100%;box-shadow:inset 0 0 0 2px #192921;background:var(--gilt)}
+.mast-ledger a:before {content:'';width:8px;height:11px;border:1px solid;border-radius:2px;box-shadow:-2px 2px #819488}
+:is(.desktop-nav,.mobile-nav) .nav-link[aria-current=page] {color:var(--gilt);background:#23332c}
+body>#mobile-nav {background:#121a18;border-color:var(--edge)}
+.mast-actions :is(button,summary):hover,.mast-more[open]>summary {background:#2c3934}
+.game-menu {position:relative}
+.game-menu>summary:after,.cw-act>summary:after {
+  content:'';margin:0 1px 3px 3px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  width:6px;height:6px;transform:rotate(45deg);
+}
+.game-menu[open]>summary:after,.cw-act[open]>summary:after {transform:rotate(225deg);margin-block:4px 0}
+.game-menu .menu-sheet {
+  position:absolute;z-index:14;right:0;top:calc(100% + 3px);display:grid;
+  width:min(244px,80vw);max-height:60dvh;overflow:auto;overscroll-behavior:contain;
+  border:1px solid #53605b;background:#1e2b26;color:#f7f2e6;
+  border-radius:12px;padding:6px;box-shadow:0 12px 30px #0006;
+}
+.game-menu .menu-sheet hr {width:100%;border:0;border-top:1px solid currentColor;opacity:.2;margin:4px 0}
+.game-menu .menu-sheet>:is(label,button,a),.ob-binder .binder-tools .menu-sheet .btn,.collector-market-room .menu-sheet .btn {
+  display:flex;align-items:center;justify-content:start;gap:10px;min-height:44px;text-decoration:none;
+  border:0;background:transparent;color:inherit;text-align:left;padding:8px 12px;border-radius:6px;
+  font:550 14px/1.25 system-ui;white-space:normal;
+}
+.game-menu .menu-sheet>:is(label,button,a):hover,.ob-binder .binder-tools .menu-sheet .btn:hover,.collector-market-room .menu-sheet .btn:hover {background:color-mix(in srgb,currentColor 10%,transparent)}
+.mast-tray label .icon-btn {width:20px;min-width:20px;height:22px;min-height:22px}
+.menu-sheet img {width:24px;height:24px;object-fit:cover;border-radius:50%}
+#main {padding-top:clamp(18px,2vw,30px)}
+#main .pagehead {margin-bottom:16px;align-items:center}
+#main :is(.pagehead,.copy-head,.ob-binder-heading) h1 {
+  font:400 clamp(34px,3.5vw,50px)/1.08 var(--serif);letter-spacing:-.045em;
+  color:var(--paper);margin:0;
+}
+.field-tally {grid-area:1/2/4/3;align-self:center;color:#d2d9ce;font:500 12px var(--mono);text-align:right}
+.shop-hero .shop-header .shop-ink {background:none;border:none;padding-inline:2px;min-height:44px;color:var(--gilt)}
+.shop-hero .shop-shelf [aria-pressed=true] {border-color:#c4a96d;color:#fff2d3;background:#302f26;box-shadow:inset 0 -2px var(--gilt)}
+.pocket-actions .btn-light {background:var(--gilt);color:#172821;border-color:var(--gilt)}
+
+/* Matching shop and trading windows */
+:is(#guide-dialog:has(.market),dialog.collector-market-room)[open] {
+  --pad:clamp(14px,2.6vw,30px);
+  --mx-ink:#192e26;--mx-muted:#4d6057;--mx-green:var(--pine);--mx-line:#d6d4c7;
+  width:min(1060px,calc(100% - 28px));height:min(930px,95dvh);
+  background:var(--vellum);color:var(--mx-ink);border-color:#676a58;
+  overscroll-behavior:contain;scroll-padding-top:80px;
+}
+.store-head,.collector-market-room .mx-mast {
+  display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:18;
+  background:var(--pine);border-bottom:2px solid var(--gilt);
+  color:#fff6df;padding:10px var(--pad);min-height:66px;
+}
+.store-head h2,.mx-brand h1 {
+  font:400 clamp(24px,3vw,36px)/1.08 var(--serif);letter-spacing:-.04em;
+  margin:0 auto 0 0;color:inherit;
+}
+.mx-wallet {font:500 11px/1.1 system-ui;color:#e7decb}
+.mx-wallet strong {font:550 17px/1.24 system-ui;color:#ffebb9}
+.store-close {padding:0;border:none;width:44px;flex:none;height:44px;background:#ffffff12;color:inherit;border-radius:50%;font:300 27px/1 system-ui}
+.store-close:hover {background:#ffffff25}
+.market {padding:0 var(--pad) 24px;background:var(--vellum);--green:var(--pine);--ink:var(--mx-ink);--border:var(--mx-line)}
+.market .market-aisle,.collector-market-room .mx-rail {
+  display:flex;flex-wrap:nowrap;align-items:center;gap:clamp(12px,2.4vw,30px);
+  width:100%;border:0;border-radius:0;border-bottom:1px solid var(--mx-line);margin:0;
+  padding:0;background:transparent;
+}
+.collector-market-room .mx-rail {padding-inline:var(--pad);justify-content:flex-start}
+.collector-market-room .exchange-stations {flex-wrap:nowrap;gap:inherit}
+.market .market-aisle button,.collector-market-room .mx-rail .exchange-stations button,.mx-rail .mx-more>summary {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:48px;padding:2px 0 0;white-space:nowrap;
+  color:var(--mx-muted);background:transparent;border:0;border-bottom:3px solid transparent;
+  font:600 14px/1.2 system-ui;letter-spacing:-.015em;border-radius:0;
+}
+.market .market-aisle button[aria-pressed=true],.collector-market-room .mx-rail button.btn[aria-pressed=true],.mx-rail .mx-more>summary.current {
+  border-color:var(--pine);color:var(--pine);background:none;
+}
+.market .market-aisle button:hover,.collector-market-room .mx-rail .exchange-stations button:hover,.mx-rail .mx-more>summary:hover {color:#864a18}
+.market .market-aisle span {color:#784917;font-weight:bold}
+.market .market-aisle button[data-store-market],.mx-rail .mx-more {margin-left:auto;color:var(--pine)}
+.market .market-aisle button[data-store-market]:after {content:'';width:6px;height:6px;border:solid;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin-inline:3px}
+.mx-more .menu-sheet {background:#fffcf5;color:var(--pine);border-color:#c4c2b4;box-shadow:0 10px 36px #1b322735}
+.collector-market-room .guide-inner {padding:18px var(--pad) 10px}
+.collector-market-room .guide-inner>h2,.mx-notes>h2 {font:500 clamp(28px,3vw,38px)/1.08 var(--serif);letter-spacing:-.035em}
+.market-search,.mx-query {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,32%);gap:10px;align-items:start;margin:18px 0 0}
+.mx-query {grid-template-columns:minmax(0,1fr) auto;margin:0}
+.market .market-search :is(input,select),.collector-market-room :is(.mx-query,.mx-toolbar) :is(input:not([type=checkbox]),select),.mx-refine summary {
+  min-width:0;width:100%;background:#fffcf6;border:1px solid #a6ad9f;color:var(--pine);height:46px;
+  border-radius:8px;font:500 16px/1.3 system-ui;padding:0 12px;
+}
+.market .market-search input,.collector-market-room .mx-query input[type=search],.collector-market-room .mx-toolbar input[type=search],
+#main .deck-tools input[type=search],#main .copy-controls input[type=search] {
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='19' height='19' viewBox='0 0 24 24' fill='none' stroke='%23839085' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:12px center;padding-left:38px;
+}
+.mx-query input::placeholder,.market input::placeholder {color:#627266}
+.mx-query .mx-refine {border:none;display:contents}
+.mx-query .mx-refine>summary {display:flex;align-items:center;gap:6px;list-style:none;font-size:14px;min-height:46px}
+.mx-refine[open]>summary,.mx-refine summary:has(span:last-child:not(:empty)){background:#e0ecdf;color:#15372b;border-color:#477460}
+.mx-refine summary span:last-child:empty {display:none}
+.mx-refine summary span:last-child:not(:empty) {font-size:12px;background:var(--pine);color:white;border-radius:100%;padding:2px 5px}
+.mx-refine .mx-search,.mx-refine .mx-filters {grid-column:1/-1;margin:0}
+.mx-refine .mx-search,.mx-refine .mx-search:has(>label:nth-child(4)){grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+.mx-result-line,.market-section {display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:48px;margin:0}
+.market-section h3 {font-size:21px}
+.market-section>span,.mx-result-line>span,.collector-market-room p.mx-count {font:600 12px/1.3 system-ui;color:#58655d;letter-spacing:.01em}
+.mx-refresh {font:600 13px system-ui;background:none;border:none;min-height:44px;color:var(--pine);padding:0 3px}
+.mx-refresh:hover {text-decoration:underline}
+.mx-result-line+.mx-gallery,.mx-result-line+div>.mx-gallery,.mx-result-line+div>.mx-cabinet:first-child {margin-top:0}
+.market-grid,.mx-gallery {gap:clamp(10px,1.45vw,18px)}
+.market-grid .market-tile,.mx-gallery .mx-tile {
+  background:#fffdf7;border:1px solid #d6d4c7;border-radius:10px;
+  box-shadow:0 2px 4px #202d230a;transition:border-color .18s,box-shadow .18s;
+}
+.market-grid .market-tile:hover,.mx-tile:has(.mx-cover:hover) {border-color:#667b68;box-shadow:0 4px 14px #12291d25}
+.market-grid .market-plate {height:clamp(146px,19vw,210px)}
+.market-grid .market-plate>img {width:100%;height:83%;max-height:180px}
+.market-tile.shop-pick .market-plate>small {position:absolute;top:8px;left:8px;border-radius:4px;background:var(--pine);color:#f7e3ae;font:600 11px system-ui;padding:4px 7px}
+.market .market-caption {padding:13px;gap:6px}
+.market-caption>b {font:650 16px system-ui}
+.market .market-caption>strong {font-weight:500;font-size:clamp(19px,2vw,23px)}
+.market-caption>small,.mx-caption .mx-seller {color:#58655d;font:600 10px/1.25 system-ui;overflow-wrap:anywhere;letter-spacing:.04em}
+.mx-caption {padding:12px;gap:4px}
+.mx-caption>span {margin:0;overflow-wrap:anywhere}
+.mx-ticket {align-items:start;margin:0;border:0;padding:0}
+.mx-ticket strong {color:#18533f;font:700 17px/1.3 system-ui;overflow-wrap:anywhere}
+.mx-tile:has(.mx-cover) {position:relative}
+.mx-cover:after {content:'';position:absolute;inset:0;z-index:1}
+.mx-caption .mh-prices {margin:auto 0 0;border-bottom:none;position:relative;z-index:2}
+.mx-caption .mx-seller {margin-bottom:6px}
+.mx-caption .mx-next {color:#205742;font:650 14px system-ui;padding-block:6px}
+.mx-cover:focus-visible:after {box-shadow:inset 0 0 0 3px #edbd67;border-radius:10px}
+.mx-notes .mx-offer input,.mx-notes .mx-offer select {font-size:16px}
+.market-product .market-back {margin:0;min-height:48px}
+.market .market-purchase-result:empty {display:none}
+.market-product .market-buy button,.market-product .market-mount button {min-height:44px}
+
+/* Binder, galleries and campaign */
+#main :is(.decks-head,.ob-binder-heading,.copy-head) {display:flex;align-items:center;gap:12px;justify-content:space-between;padding:0;margin:0 0 16px}
+#main .ob-binder-heading .ob-binder-total {margin-right:auto}
+#main :is(.full-art-actions,.gallery-nav,.binder-tools) {width:auto;gap:12px;align-items:center;display:flex}
+#main :is(.full-art-actions,.gallery-nav,.binder-tools)>.btn,.binder-tools .game-menu>summary {
+  background:transparent;color:var(--gilt);border:0;min-height:44px;padding:2px 4px;
+  font:600 14px system-ui;white-space:nowrap;
+}
+#main :is(.full-art-actions,.gallery-nav,.binder-tools)>.btn:hover,.binder-tools .game-menu>summary:hover {color:#fff1cb}
+#main :is(.deck-tools,.copy-controls) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,32%);gap:10px;margin:0 0 16px}
+#main .copy-controls {grid-template-columns:minmax(0,1fr) minmax(0,24%) minmax(0,26%)}
+#main :is(.deck-tools,.copy-controls) :is(input,select),.ob-binder .ob-set-navigator select,
+.guide-dlg:not(.collector-market-room) .guide-inner :is(select,input[type=search],input[type=text]),.oh-dialog input[type=search] {
+  min-width:0;max-width:100%;width:100%;min-height:46px;padding:8px 10px;
+  border:1px solid #47544e;border-radius:8px;background:#1b2421;color:#f3eddc;font:500 16px system-ui;
+}
+#main :is(.deck-tools,.copy-controls) input::placeholder {color:#aab9b0}
+#main .deck-banner {margin:16px 0}
+.ob-binder .ob-set-navigator {margin:0 0 18px}
+.ob-binder .ob-set-navigator select {width:auto;max-width:60%}
+.ob-binder .ob-sort-label select {max-width:100%}
+#main .oa-campaign {padding-top:0}
+.oa-campaign .cw-acts {grid-template-columns:1fr;gap:10px}
+.cw-acts .cw-act {background:#19231f;border-color:#42534c;padding:0 16px}
+.cw-act summary {display:flex;align-items:center;gap:12px;min-height:62px;cursor:pointer;list-style:none}
+.cw-act summary strong {font:400 24px var(--serif);margin-right:auto}
+.cw-act summary span {font:500 13px system-ui;color:#ccdbd1}
+.cw-act .cw-chapters {grid-template-columns:repeat(12,minmax(0,1fr));padding-bottom:16px}
+.cw-act .cw-chapter {min-height:44px}
+.guide-dlg:not(.collector-market-room):not(:has(.market)),.oh-dialog {border-color:#42534c;background:#19201e}
+.guide-dlg:not(.collector-market-room) .dialog-top {background:#161f1c;border-bottom:1px solid var(--edge);color:var(--gilt);padding:6px 14px}
+.guide-dlg:not(.collector-market-room) .dialog-top .btn {min-height:44px;border:none;background:none;padding:0 10px}
+.guide-dlg:not(.collector-market-room) .guide-inner {padding-block:18px}
+.counter-dlg:not(.bulk-counter) .counter-tabs {display:flex;gap:0;border-bottom:1px solid #555d52}
+.counter-dlg:not(.bulk-counter) .counter-tabs .btn {
+  flex:1;min-height:44px;padding:0;border:none;border-bottom:2px solid transparent;
+  background:transparent;color:#b6c5ba;border-radius:0;font-size:14px;
+}
+.counter-dlg:not(.bulk-counter) .counter-tabs [aria-pressed=true].btn {border-bottom-color:var(--gilt);color:var(--gilt)}
+.counter-dlg .challenge-row[data-state=active],.counter-dlg .challenge-row[data-state=claimed] {grid-template-columns:minmax(0,1fr);gap:0}
+.counter-dlg .challenge-row[data-state=active] {border:0;border-radius:0;border-bottom:1px solid var(--edge);background:none;margin:0;padding:14px 0}
+.counter-dlg .challenge-row progress {height:5px;accent-color:#aecdac}
+.counter-dlg .counter-head {margin-bottom:10px}
+.counter-dlg .counter-head h2 {margin:0}
+.bulk-counter .guide-inner .desk-rules {border-top:0}
+.bulk-counter .guide-inner>.btn:not(.btn-light) {border-color:var(--edge);color:var(--gilt)}
+@media(max-width:950px) {
+  .mast .mast-in {grid-template-columns:auto 1fr auto;padding-inline:16px}
+  .mast .desktop-nav {justify-self:center}
+  .desktop-nav .nav-link {padding-inline:7px}
+  .mast .wordmark {font-size:26px}
+  .mast-ledger {padding-inline:16px}
+  .mast .mast-actions {gap:2px}
+}
+@media(max-width:750px) {
+  .mast .mast-in {grid-template-columns:1fr auto;min-height:50px;padding-inline:14px 8px}
+  .mast .mast-shop {padding-inline:6px}
+  .mast-ledger {padding-inline:12px;font-size:12px;gap:8px}
+  .mast-ledger :is(a,button) {min-height:32px;padding-inline:2px}
+  .mast .brand-star {width:23px}
+  .mast .wordmark {gap:6px}
+  .cw-act .cw-chapters {grid-template-columns:repeat(6,minmax(0,1fr))}
+  #main .copy-controls {grid-template-columns:1fr 1fr}
+  #main .copy-controls input {grid-column:1/-1}
+  #main .deck-tools {grid-template-columns:minmax(0,1fr) minmax(0,36%)}
+  #main :is(.full-art-actions,.gallery-nav,.binder-tools) {gap:10px}
+  #main :is(.full-art-actions,.gallery-nav,.binder-tools)>.btn,.binder-tools .game-menu>summary {padding-inline:0;font-size:13px}
+  .deck-tools input::placeholder {text-overflow:ellipsis}
+  #main :is(.ob-binder-heading,.copy-head,.decks-head) {margin-bottom:12px}
+  .ob-binder .ob-set-navigator .ob-sort-label {flex:1;justify-content:flex-end}
+  .ob-binder .ob-sort-label select {font-size:14px;max-width:160px}
+  .mx-refine .mx-search,.mx-refine .mx-search:has(>label:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mx-refine .mx-search label:last-child:nth-child(odd) {grid-column:1/-1}
+  .mx-detail>.mx-stage {width:min(100%,210px);padding:14px}
+  .mx-detail {gap:14px}
+  .mx-caption {padding:10px}
+  .mx-ticket {flex-direction:column;gap:3px}
+  .mx-caption .mh-prices {font-size:12px}
+  .market .market-caption {padding:10px;gap:4px}
+}
+@media(max-width:560px) {
+  :is(#guide-dialog:has(.market),dialog.collector-market-room)[open] {
+    --pad:14px;border:none;border-radius:0;width:100%;height:100dvh;max-height:100dvh;
+    padding-bottom:max(env(safe-area-inset-bottom),14px);
+  }
+  .store-head,.collector-market-room .mx-mast {gap:10px;padding:max(env(safe-area-inset-top),8px) 10px 8px var(--pad);min-height:60px}
+  .store-head h2,.mx-brand h1 {font-size:23px}
+  .mx-wallet strong {font-size:15px}
+  .mx-rail .mx-more>summary,.market .market-aisle button,.collector-market-room .mx-rail .exchange-stations button {font-size:13px;min-height:46px}
+  .market .market-aisle,.collector-market-room .mx-rail {gap:12px}
+  .collector-market-room .exchange-stations {justify-content:space-between;flex:1}
+  .collector-market-room .mx-rail {gap:18px}
+  .market-search {margin-top:14px;grid-template-columns:minmax(0,1fr) minmax(0,36%);gap:8px}
+  .collector-market-room .guide-inner {padding-top:14px}
+  .mx-query {gap:8px}
+  .market-grid .market-plate {height:154px}
+  .market .market-search select {padding-inline:6px}
+  .market .market-search input,.collector-market-room .mx-query input[type=search] {padding-right:5px}
+  .market .market-aisle button[data-store-market] {gap:3px}
+  .market .market-section {min-height:46px}
+  .market-info .market-mount {margin-top:2px}
+  .market-product .market-showcase {height:158px}
+  .market-product .market-checkout {padding-top:12px;margin-top:12px}
+  .market-product .market-help {margin-bottom:8px}
+  .market-product .market-buy {gap:6px}
+  .market-product .market-buy button {padding-inline:12px}
+}
+@media(max-width:365px) {
+  .mast .wordmark {font-size:22px}
+  .mast-actions .mast-shop span {display:none}
+  .mast .mast-shop {min-width:44px}
+  .market .market-aisle,.collector-market-room .mx-rail,.collector-market-room .exchange-stations {gap:8px}
+  .market .market-aisle button,.collector-market-room .mx-rail .exchange-stations button,.mx-rail .mx-more>summary {font-size:12px}
+  .store-head h2,.mx-brand h1 {font-size:21px}
+  .market .market-aisle button[data-store-market]:after {display:none}
+}

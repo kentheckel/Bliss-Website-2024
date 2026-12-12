@@ -23,8 +23,7 @@
     function challengePage() {
       const period=e.fieldwork(mode);
       displayedPeriod=period.day;
-      const labels={daily:'Daily challenges',weekly:'Weekly challenges',monthly:'Monthly challenges'};
-      heading(labels[mode]);
+      heading('Challenges');
       const reset=ex.nextReset(mode,period.day);
       const local=reset.toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
       body.append(el('p','Next reset '+local+'.'));
@@ -53,7 +52,10 @@
           if(dialog.isConnected && mode===scope)paint();
         },'btn btn-light');
         claim.disabled=claimed||full||value<goal.n;
-        row.dataset.state=claimed?'claimed':value>=goal.n?'ready':'active';row.append(copy,claim);body.append(row);
+        row.dataset.state=claimed?'claimed':value>=goal.n?'ready':'active';row.append(copy);
+        if(claimed)copy.append(el('small','Claimed','claim-state'));
+        else if(value>=goal.n)row.append(claim);
+        body.append(row);
       }
       if(mode==='daily'){
         body.append(el('h3','Story payouts'));
@@ -89,7 +91,7 @@
         const opt=el('option',name);opt.value=id;opt.selected=id===policy;choice.append(opt);
       }
       choice.onchange=()=>{policy=choice.value;selection.clear();notice='';sale();};label.append(choice);body.append(label);
-      body.append(el('p',policy==='each'?'Your last copy of each finish stays in the binder. Standard Commons can be worth as little as a penny.':'Your best print of each article and all Archive rewards stay. Lower finishes can be sold down to zero.'));
+      rules.append(el('p',policy==='each'?'Your last copy of each finish stays in the binder. Standard Commons can be worth as little as a penny.':'Your best print of each article and all Archive rewards stay. Lower finishes can be sold down to zero.'));
       rules.append(el('p','Choose quantities below, then review the sale to collect game cash. Cards from free refills and earned packs can be sold. Cards from purchased packs can be listed in the player marketplace.'));
       const rows=ex.offers(window.ODD_CARDS,e.state.collection,policy);
       if(!rows.length){body.append(el('p','No eligible extras yet. File a free refill pack to find duplicates, or change which prints you keep.','empty-sale'));return;}

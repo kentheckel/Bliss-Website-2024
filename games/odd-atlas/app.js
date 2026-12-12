@@ -47,22 +47,42 @@
   $('#mobile-nav').innerHTML = menu();
   const shopButton=document.createElement('button');
   shopButton.type='button';shopButton.className='icon-btn mast-shop';shopButton.title='Booster shop';
-  shopButton.setAttribute('aria-label','Booster shop');shopButton.innerHTML=icon('shop',21);
+  shopButton.setAttribute('aria-label','Booster shop');shopButton.innerHTML=icon('shop',20)+'<span>Shop</span>';
   $('.mast-actions').prepend(shopButton);
   const utilities=document.createElement('details'),trigger=document.createElement('summary'),tray=document.createElement('div');
-  utilities.className='mast-more';trigger.textContent='Menu';tray.className='mast-tray';
-  const sound=$('#sound'),settings=$('#settings');
+  utilities.className='mast-more game-menu';trigger.textContent='Menu';tray.className='mast-tray menu-sheet';
+  const account=$('#account'),sound=$('#sound'),settings=$('#settings');
+  const quickMarket=document.createElement('button');
+  quickMarket.type='button';quickMarket.innerHTML=icon('cards')+'Card Marketplace';
+  quickMarket.onclick=()=>window.WikiMarket.open();
+  account.insertAdjacentHTML('afterbegin',icon('binder'));
+  tray.append(quickMarket);
   for(const [button,label] of [[sound,'Game sound'],[settings,'Field guide']]){
     const row=document.createElement('label');row.htmlFor=button.id;row.textContent=label;row.prepend(button);tray.append(row);
   }
   tray.append($('.arcade-return'));utilities.append(trigger,tray);$('.mast-actions').append(utilities);
-  tray.addEventListener('click',event=>{if(event.target.closest('button,a'))utilities.open=false;});
-  document.addEventListener('click',event=>{if(utilities.open&&!utilities.contains(event.target))utilities.open=false;});
-  utilities.addEventListener('keydown',event=>{if(event.key==='Escape'){utilities.open=false;trigger.focus();}});
+  // Use native disclosures for keyboard support. Only dismiss transient action lists.
+  function dismiss(menu){menu.open=false;menu.querySelector('summary').focus({preventScroll:true});}
+  document.addEventListener('click',event=>{
+    for(const menu of document.querySelectorAll('details.game-menu[open]')){
+      if(!menu.contains(event.target))menu.open=false;
+      else if(event.target.closest('button,a'))menu.open=false;
+    }
+  },true);
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape')return;
+    const menu=event.target.closest('details.game-menu[open]');
+    if(menu){event.preventDefault();dismiss(menu);}
+  });
+  document.addEventListener('focusin',event=>{
+    for(const menu of document.querySelectorAll('details.game-menu[open]')){
+      if(!menu.contains(event.target))menu.open=false;
+    }
+  });
   const ledger=document.createElement('div');ledger.className='mast-ledger';
   const inventory=document.createElement('a');inventory.href='#binder/my-cards';
   const balance=document.createElement('button');balance.type='button';balance.onclick=()=>openShop();
-  ledger.append(inventory,balance);document.querySelector('.mast').append(ledger);
+  ledger.append(account,inventory,balance);document.querySelector('.mast').append(ledger);
   function updateLedger(){
     const n=Object.values(state.collection).reduce((sum,h)=>sum+Object.values(h).reduce((v,x)=>v+(Number.isSafeInteger(x)?x:0),0),0);
     inventory.textContent=n.toLocaleString()+' cards';balance.textContent=window.OddExchange.cash(state.wallet.cents)+' cash';
@@ -82,7 +102,7 @@
   }
   window.WikiOpenShop=openShop;
   shopButton.onclick=()=>window.WikiOpenShop();
-  $('#settings').innerHTML = icon('settings',22);
+  $('#settings').innerHTML = icon('bookOpen',19);
   const edition = finish => finish === 'Illustrator' ? 'Illustrator Edition' : finish === 'Archive' ? 'Archive Edition' : finish;
   function escapeHTML(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function art(pull) {
@@ -239,7 +259,7 @@
     const campaign = window.OACampaign.progress();
     const archived = finished.length ? `<details class="completed-set-list" ${expanded?'open':''}><summary data-set-completed>Completed sets (${finished.length})</summary><div class="set-tiles">${finished.map(tile).join('')}</div></details>` : '';
     main.innerHTML=`
-      <div class="pagehead"><div><h1>Pack room</h1><p>Tear a wrapper. Turn the stack. See what made it through the post.</p></div>
+      <div class="pagehead"><div><h1>Pack room</h1></div>
       <div class="collection-count" aria-label="${count} of ${subjectTotal} articles collected">${icon('cards',17)} <b>${count} / ${subjectTotal}</b><span>collected</span></div></div>
       ${engine.storageAvailable?'':'<p class="save-warning">This browser can only save for this session. Copy your save code in the field guide before closing.</p>'}
       <div class="desk-layout">
@@ -270,7 +290,10 @@
       button.type='button';button.textContent=claimed?'Claimed':ready?'Claim reward':value+' / '+goal.n;button.disabled=claimed||!ready||!!(reward&&engine.stock().full);
       if(ready&&!claimed&&reward&&engine.stock().full)button.textContent='Pack pocket full';
       button.onclick=async()=>{button.disabled=true;try{const ok=await engine.claimChallenge(goal.key,period.day,cadence);toast(ok?'Reward collected':'Reward could not be collected.');}catch{toast('Could not save reward.');}if(main.contains(row))home();updateLedger();};
-      row.append(label,title,progress,button);postings.append(row);
+      row.append(label,title,progress);
+      if(!button.disabled)row.append(button);
+      else {const tally=document.createElement('span');tally.className='field-tally';tally.textContent=button.textContent;row.append(tally);}
+      postings.append(row);
     }
     const shelf=main.querySelector('[data-owned-shelf]');
     const selectedTile=shelf.querySelector('[aria-pressed="true"]');
@@ -601,7 +624,9 @@
   guideDialog.addEventListener('close',()=>{if(engine.peekReward()) queueMicrotask(showRewards);});
   function accountPanel() {
     const a=window.OddAccount, target=document.querySelector('[data-account-panel]');
-    const pill=$('#account'); pill.dataset.cloudPhase=a.phase; pill.querySelector('span').textContent=['conflict','switched','error'].includes(a.phase)?'Check save':a.phase==='guest'?'Sign in':a.phase==='ready'?'Account connected':a.phase==='saved'?'Saved to account':a.phase==='offline'?'On device':'Saving…';
+    const pill=$('#account'); pill.dataset.cloudPhase=a.phase;
+    trigger.classList.toggle('needs-attention',['conflict','switched','error'].includes(a.phase)); pill.querySelector('span').textContent=['conflict','switched','error'].includes(a.phase)?'Check save':a.phase==='guest'?'Sign in':a.phase==='ready'?'Account connected':a.phase==='saved'?'Saved to account':a.phase==='offline'?'On device':'Saving…';
+    pill.setAttribute('aria-label',a.phase==='guest'?'Sign in':'Account and saves · '+pill.querySelector('span').textContent);
     if(!target) return;
     const line=document.createElement('p');line.textContent=a.message;target.replaceChildren(line);
     const button=(label,act)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-line';b.textContent=label;b.onclick=act;target.append(b);};

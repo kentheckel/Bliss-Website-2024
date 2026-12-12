@@ -76,8 +76,10 @@
       return '<details class="market-pocket"><summary>Your pocket · '+v.total+' / '+bag().capacity+' sealed</summary>'+
         (n?'<p>File '+n.requirement.toLocaleString()+' packs to unlock '+n.capacity+' slots. You’ve filed '+engine.state.packsOpened.toLocaleString()+'.</p><button type="button" class="btn btn-line" data-upgrade '+(engine.state.packsOpened<n.requirement?'disabled':'')+'>Upgrade to '+n.capacity+' slots</button>':'<p>All pocket upgrades collected.</p>')+'</details>';
     }
-    function mast(){
-      return '<div class="market-mast"><span>WikiTCG</span><span>Game cash <b>'+cash(engine.state.wallet.cents)+'</b></span></div>';
+    function mast(browsing=false){
+      return '<header class="store-head"><h2 '+(browsing?'id="guide-title"':'')+'>Booster shop</h2>'+
+        '<div class="mx-wallet"><span>Game cash</span><strong>'+cash(engine.state.wallet.cents)+'</strong></div>'+
+        '<button type="button" class="store-close" data-close aria-label="Close">×</button></header>';
     }
     function evidence(pack){
       const found=matchById.get(pack.id);
@@ -106,39 +108,42 @@
         });
         rows.sort((a,b)=>search.compare(matchById.get(a.pack.id),matchById.get(b.pack.id),input));
       } else if(!topic) rows=varied(rows);
-      const feature=!topic&&!needle && rows[0]?.available && rows[0].newGround>0 ? rows.shift() : null;
+      const feature=!topic&&!needle && rows[0]?.available && rows[0].newGround>0 ? rows[0] : null;
       const dest=body.querySelector('[data-listing]');
-      let hero='';
-      if(feature){
-        const {pack}=feature;
-        hero=`<button class="market-feature" type="button" data-product="${pack.id}" style="${ink(pack)}">
-          <span class="market-feature-art">${browseFormat===20?displayBox(pack,'eager'):wrap(pack,'eager')}</span>
-          <span class="market-feature-copy"><small>Try a different pack</small><strong>${esc(pack.title)}</strong>
-          <span>${feature.newGround} uncollected subjects outside your mounted pack’s pool.</span>
-          <em>${esc(feature.samples.join(' · '))}</em><b>${browseFormat===20?'Explore box':'Explore pack'} &nbsp; →</b></span></button>`;
-      }
-      dest.innerHTML=hero+'<div class="market-section"><h3>'+(needle?'Search results':esc(topic||(browseFormat===20?'Booster boxes':'Browse boosters')))+'</h3><span>'+rows.length+' editions</span></div>'+
+      dest.innerHTML='<div class="market-section"><h3>'+(needle?'Search results':esc(topic||(browseFormat===20?'Booster boxes':'All boosters')))+'</h3><span>'+rows.length+' editions</span></div>'+
         (rows.length?'<div class="market-grid">'+rows.slice(0,limit).map(productCard).join('')+'</div>':'<p>No matching packs. Try a subject, a person, or another topic.</p>')+
         (rows.length>limit?'<button class="market-more" type="button" data-more>Show more packs</button>':'');
+      if(feature){
+        const tile=dest.querySelector('.market-tile');
+        tile.classList.add('shop-pick');
+        const tag=document.createElement('small');
+        tag.textContent='Suggested';
+        tag.title=feature.newGround+' missing subjects outside your mounted pack';
+        tile.querySelector('.market-plate').append(tag);
+      }
       bindChoices(dest);
       dest.querySelector('[data-more]')?.addEventListener('click',()=>{const old=limit;limit+=12;grid();dest.querySelectorAll('.market-tile')[old]?.focus({preventScroll:true});});
     }
     function browse(focusId){
       inventory();
-      body.innerHTML=topBar('Pack store')+`<section class="market">
-        ${mast()}<div class="market-heading"><h2 id="guide-title">Booster shop</h2>
-        <div class="market-tools"><button type="button" class="exchange-door" data-store-market>Card Marketplace ↗</button></div></div>
-        <div class="market-search"><label>Search the shop<input type="search" data-search placeholder="Pack, person or subject"></label>
-        <label>Topic<select data-topic><option value="">All topics</option>${topics.map(t=>'<option>'+esc(t)+'</option>').join('')}</select></label></div>
-        <div class="market-aisle" role="group" aria-label="Shop by format"><button type="button" data-aisle="1" aria-pressed="${browseFormat===1}">Single boosters</button><button type="button" data-aisle="20" aria-pressed="${browseFormat===20}">Booster boxes <span>−15%</span></button></div><div data-listing></div>${pocketHtml()}</section>`;
+      body.innerHTML=mast(true)+`<section class="market">
+        <div class="market-aisle" role="group" aria-label="Shop by format">
+          <button type="button" data-aisle="1" aria-pressed="${browseFormat===1}">Boosters</button>
+          <button type="button" data-aisle="20" aria-pressed="${browseFormat===20}">Boxes <span>−15%</span></button>
+          <button type="button" data-store-market>Card Marketplace</button>
+        </div>
+        <div class="market-search">
+          <input type="search" aria-label="Search the shop" data-search placeholder="Pack or subject">
+          <select aria-label="Topic" data-topic><option value="">All topics</option>${topics.map(t=>'<option>'+esc(t)+'</option>').join('')}</select>
+        </div><div data-listing></div>${pocketHtml()}</section>`;
       launchDialog();
       const search=body.querySelector('[data-search]'),filter=body.querySelector('[data-topic]');
       search.value=query;filter.value=topic;
       search.oninput=()=>{query=search.value;limit=12;grid();};
       filter.onchange=()=>{topic=filter.value;limit=12;grid();};
-      body.querySelector('[data-store-market]').onclick=()=>window.WikiMarket.open(()=>{
+      body.querySelector('[data-store-market]').onclick=()=>{scroll=dialog.scrollTop;window.WikiMarket.open(()=>{
         if(dialog.open){refresh();browse();body.querySelector('[data-store-market]')?.focus({preventScroll:true});}
-      },null,false,id=>product(id));
+      },null,false,id=>product(id));};
       body.querySelector('[data-upgrade]')?.addEventListener('click',()=>{if(engine.upgrade()){refresh();browse();body.querySelector('.market-pocket').open=true;}});
       body.querySelectorAll('[data-aisle]').forEach(button=>button.onclick=()=>{
         browseFormat=Number(button.dataset.aisle);
@@ -161,17 +166,17 @@
       else if(needsMount)blockers.push('Mount this original wrapper once to unlock purchases.');
       if(free<format)blockers.push('Needs '+format+' free pocket '+(format===1?'slot':'slots')+'. You have '+free+'.');
       if(engine.state.wallet.cents<price)blockers.push('You need '+cash(price-engine.state.wallet.cents)+' more in game cash.');
-      body.innerHTML=topBar('Pack store')+`<section class="market">
-        ${mast()}<button type="button" class="market-back" data-back>← Browse boosters</button>
+      body.innerHTML=mast()+`<section class="market market-product">
+        <button type="button" class="market-back" data-back>← Browse boosters</button>
         <div class="market-detail"><div class="market-showcase ${format===20?'is-box':''}" style="${ink(pack)}">${format===20?displayBox(pack,'eager'):wrap(pack,'eager')}</div>
         <div class="market-info"><small>${esc(row.topic)}</small><h2 id="guide-title">${esc(pack.title)}</h2>
         ${pack.fixedPool?'<p>'+esc(pack.description)+'</p>':''}
-        <p><strong>${row.missing} of ${row.pool.length}</strong> subjects still missing from your binder.</p>
+        <p><strong>${row.missing} of ${row.pool.length}</strong> missing from your binder</p>
         <p class="market-samples">${pack.focusSet ? esc("Four cards from "+window.ODD_SETS.find(s=>s.id===pack.focusSet).title+" per booster.") : evidence(pack)||esc(row.samples.join(" · "))}</p>
         <button type="button" class="market-text" data-store-pool>See all possible pulls</button>
         ${(v.stock[pack.id]||0)>0?'<button type="button" class="btn btn-line" data-held-pack>Go to sealed packs · '+v.stock[pack.id]+' owned</button>':''}
         <div class="market-mount"><span><strong>Free refill</strong>One pack every ${esc(time(pack))}</span><button type="button" data-equip="${pack.id}" ${(equipped||locked)?'disabled':''}>${equipped?'Mounted':locked?'Locked':needsMount?'Unlock & mount':'Mount pack'}</button></div>
-        ${locked?'<p>'+esc(blockers[0])+'</p>':''}
+
         </div></div><div class="market-checkout"><h3>Buy sealed packs</h3>
         <div class="market-formats" role="group" aria-label="Choose booster quantity">
         <button type="button" data-qty="1" aria-pressed="${format===1}"><strong>Single booster</strong><span>7 cards</span><b>${cash(unit)}</b></button>
