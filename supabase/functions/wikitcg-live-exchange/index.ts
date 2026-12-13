@@ -66,7 +66,7 @@ function validate(save,action,input){
    if(!Number.isInteger(i)||i<0)reject('Choose a print in your binder.');
    return {copies:[{subject:r.subject,finish:r.finish,serial:r.serial,grade:c.prints[r.finish][i]}]};
  }
- if(!['list','bulk'].includes(action))reject('Unknown exchange action.');
+ if(!['list','bulk','batchList'].includes(action))reject('Unknown exchange action.');
  const refs=input.copies;if(!Array.isArray(refs)||!refs.length||refs.length>5000||(action==='list'&&refs.length!==1))reject('Select up to 5,000 eligible copies per sale.');
  if(action==='list'&&(!Number.isInteger(input.ask)||input.ask<1||input.ask>10000000))reject('Enter a price between 0.01 and 100,000 game dollars.');
  const seen=new Set(),groups=new Map(),copies=[];
@@ -77,9 +77,10 @@ function validate(save,action,input){
    const ids=c.serials?.[f]||[],g=c.prints?.[f]||[],at=ids.indexOf(r.serial);
    const packPurchase=at>=ids.length-(c.purchased?.[f]||0);
    if(at<0||(action==='bulk'&&packPurchase)||!Number.isInteger(g[at]))reject('This copy is unavailable for sale.');
+   if(action==='batchList'&&(!Number.isInteger(r.ask)||r.ask<1||r.ask>10000000))reject('Review the listing prices.');
    seen.add(r.serial);const groupKey=r.subject+'/'+f;groups.set(groupKey,[c,f]);
    if(action==='bulk'&&(!Number.isInteger(r.quote)||r.quote<1))reject('Review the bulk-sale quote.');
-   copies.push({subject:r.subject,finish:f,serial:r.serial,grade:g[at],packPurchase,base:rate,quote:r.quote});
+   copies.push({subject:r.subject,finish:f,serial:r.serial,grade:g[at],packPurchase,base:rate,quote:r.quote,...(action==='batchList'?{ask:r.ask}:{})});
  }
  if(action==='bulk')for(const [c,f] of groups.values()){
    const keep=input.policy==='best'?['Archive','Full Art','Illustrator','Holographic','Standard'].find(k=>c[k]>0)===f:true;
@@ -176,7 +177,12 @@ Deno.serve(async req=>{
   const command=collectorEnabled(action)?collectorCommand(save,action,packet.input||{},base,validate):validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
   if((action==='collectOffer'||action==='buy'||action==='cancel'||action==='deliver')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
   save.wallet.marketHold={body,mac:await sign(actor+body)};
-  remote.revision=await put(remote.owner,remote.revision,save);
-  const effect=await resolveHold();return json({remote,error:effect.error||null,cash:effect.cash||0});
+  const settle=async()=>{
+    remote.revision=await put(remote.owner,remote.revision,save);
+    return await resolveHold();
+  };
+  const work=settle();
+  if(action==='batchList')EdgeRuntime.waitUntil(work.then(()=>{},()=>{}));
+  const effect=await work;return json({remote,error:effect.error||null,cash:effect.cash||0});
  }catch(e){return json({error:e instanceof RangeError?e.message:'The exchange could not finish. Reopen it to recover your transaction.'},e instanceof RangeError?409:503);}
 });

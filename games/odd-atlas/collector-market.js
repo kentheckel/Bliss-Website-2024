@@ -316,6 +316,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        for(const copy of copies){
          if(window.WikiFavorites.protected(copy.serial)||(scope==='extras'&&retained.has(copy)))continue;
          const ask=suggestedPrice(copy).center;
+         if(rows.length>=5000)continue;
          rows.push({copy,ask});total+=ask;
          if(redeemable.has(copy.serial))buyback+=unit(card,finish);
        }
@@ -332,25 +333,20 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    }
    page();review.append(more);
    const submit=btn('List '+rows.length+' at market prices',async()=>{
-     if(working||!rows.length)return;
-     working=true;let count=0,stop=false,error='';
-     const halt=btn('Stop after current print',()=>{stop=true;halt.disabled=true;});
-     section.replaceChildren(node('h2','Listing cards'),halt);
-     rail.inert=true;close.disabled=true;d.setAttribute('closedby','none');
+     if(submit.disabled)return;
+     if(rows.some(({copy})=>window.WikiFavorites.protected(copy.serial))){navigate('bulkList');return;}
+     submit.disabled=true;
+     const copies=rows.map(({copy,ask})=>({subject:copy.subject,finish:copy.finish,serial:copy.serial,ask}));
+     section.replaceChildren(node('h2','Submitting listings'),node('p','You can close the shop. Check My listings when the exchange finishes.'));
+     rail.inert=true;
      try{
-       for(const {copy,ask} of rows){
-         if(stop)break;
-         if(window.WikiFavorites.protected(copy.serial))throw Error('Favorite protection changed.');
-         status.textContent='Listing '+(count+1)+' of '+rows.length+'…';
-         await window.OddAccount.trade('list',{copies:[{subject:copy.subject,finish:copy.finish,serial:copy.serial}],ask});
-         count++;
-       }
-     }catch(err){error=err.message||'Refresh your binder before retrying.';}
-     finally{working=false;rail.inert=false;close.disabled=false;d.setAttribute('closedby','any');}
-     mode='mine';mineSection='active';search='';
-     await refresh(count+' of '+rows.length+' listings confirmed. '+error);
+       await window.OddAccount.trade('batchList',{copies});
+       if(d.open){mode='mine';mineSection='active';search='';await refresh(rows.length+' cards listed.');}
+     }catch(err){if(d.open)await refresh(err.message);}
+     finally{rail.inert=false;}
    });
    submit.disabled=!rows.length;
+   if(rows.length===5000)section.append(node('p','This batch includes the first 5,000 eligible prints.'));
    section.append(picker,node('p','Each print gets its own Buy Now price. Game cash is paid when a buyer purchases it. Favorite protection applies.'),
      facts([['Prints',rows.length],['Total if all sell',ex().cash(total)],['Instant buyback for qualifying extras',ex().cash(buyback)]]),review,submit);
  }
