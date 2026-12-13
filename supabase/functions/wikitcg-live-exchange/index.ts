@@ -30,9 +30,13 @@ function validate(save,action,input){
    if(!Number.isSafeInteger(input.until)||input.until<1)reject('Choose a notification.');
    return {until:input.until};
  }
- if(action==='bid'||action==='deliver'){
+ if(action==='relist'||action==='bid'||action==='deliver'){
    if(!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(input.lot))reject('Choose an auction.');
    if(action==='bid'&&(!Number.isInteger(input.maximum)||input.maximum<1||input.maximum>10000000))reject('Enter a valid maximum bid.');
+   if(action==='relist'){
+     if(!Number.isInteger(input.ask)||input.ask<1||input.ask>10000000)reject('Enter a valid starting bid.');
+     return {lot:input.lot,ask:input.ask};
+   }
    return {lot:input.lot,maximum:input.maximum,balance:cash};
  }
  if(action==='claim')return {balance:cash};
