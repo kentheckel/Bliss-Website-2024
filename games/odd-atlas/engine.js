@@ -702,6 +702,48 @@
     return pulls;
   }
 
+  // Preserve the 20-character base and edition suffix across trades.
+  const epoch=18262;
+  const packCodes=new Map();
+  function code(id){return (hash(id,2166136261)>>>0).toString(36).padStart(7,'0').slice(-4);}
+  function origin(serial){
+    if(!/^p[a-z0-9]{19}(z[a-z0-9]+)?$/.test(serial))return null;
+    if(!packCodes.size)for(const p of packs.values()){
+      const key=code(p.id);
+      packCodes.set(key,packCodes.has(key)?null:p.title);
+    }
+    return {date:new Date((epoch+parseInt(serial.slice(1,4),36))*86400000),pack:packCodes.get(serial.slice(4,8))};
+  }
+  function surprise(drawn){
+    const roll=Math.floor(Math.random()*1000);
+    if(roll>6)return '';
+    const names=['God Pack','Time Capsule · 2000s','Misprint','Double Exposure','Golden Ticket','Factory Fresh','Lost Shipment'];
+    if(roll===0)drawn.forEach((c,i)=>drawn[i]=pull(byId.get(c.id),'Holographic'));
+    if(roll===1){
+      const era=['Wikipedia','Myspace','Facebook','YouTube','Reddit','Spotify','Tumblr','Android (operating system)','Avatar (2009 film)'];
+      const group=era.map(t=>cards.find(c=>c.article===t&&drawableIds.has(c.id))).filter(Boolean);
+      if(group.length<7)return '';
+      shuffleDraw(group).slice(0,7).forEach((c,i)=>drawn[i]=drawPrint(c,false));
+    }
+    if(roll===2){
+      drawn[0]=pull(byId.get(drawn[0].id),'Holographic');
+      drawn[0].serial+='zmisprint';
+    }
+    if(roll===3){
+      drawn[0]=pull(byId.get('ammonite'),'Holographic');
+      drawn[0].serial+='zdouble';
+    }
+    if(roll===4)state.story.goldTickets=(state.story.goldTickets||0)+1;
+    if(roll===5)for(const c of drawn)c.condition%=1000;
+    if(roll===6){
+      const retired=Array.from(packs.values()).filter(p=>!p.collectorBase&&!shopEditions.some(q=>q.id===p.id)&&packPools.get(p.id)?.length>=7);
+      if(!retired.length)return '';
+      const p=retired[Math.floor(Math.random()*retired.length)];
+      drawn.splice(0,7,...choosePack(packPools.get(p.id),p));
+      return names[roll]+' · '+p.title;
+    }
+    return names[roll];
+  }
   function setHunt(id) {
     if (id !== null && !drawableIds.has(id)) return false;
     sync();
@@ -735,8 +777,14 @@
         drawn[i]=pull(byId.get(drawn[i].id),'Holographic');
         drawn[i].serial+='zcollectorfoil';
       }
+      const event=state.packsOpened&&!type.collectorBase?surprise(drawn):'';
+      const prefix='p'+(Math.floor(Date.now()/86400000)-epoch).toString(36).padStart(3,'0')+code(packId);
+      for(const c of drawn){
+        const random=BigInt('0x'+crypto.randomUUID().replaceAll('-','').slice(-16));
+        c.serial=prefix+random.toString(36).padStart(12,'0').slice(-12)+c.serial.slice(20);
+      }
       const pack = {
-        ticket: crypto.randomUUID(), packType: packId, purchased,
+        ticket: crypto.randomUUID(), packType: packId, purchased,event,
         cards: drawn,
         index: 0, torn: false, edge: null, direction: null, extracted: false, faceUp: false
       };
@@ -1027,6 +1075,6 @@
   });
   window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
-    gear,setPinned, get storageAvailable() { return storageAvailable; } };
+    gear,origin,setPinned, get storageAvailable() { return storageAvailable; } };
 })();
 

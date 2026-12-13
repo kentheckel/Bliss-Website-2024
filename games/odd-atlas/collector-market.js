@@ -21,6 +21,7 @@ function book(allowCached = false) {
       snapshot = data;
       const bell=document.querySelector('#auction-bell');
       if(bell){const count=(data.notices||[]).filter(n=>!n.seen).length;bell.querySelector('span').textContent=count?' '+count:'';bell.setAttribute('aria-label','Auction notifications'+(count?', '+count+' unread':''));}
+      window.AtlasClub?.alerts(data);
       freshUntil = Date.now() + 30000;
       return data;
     }).finally(() => { if (pending === request) pending = null; });
@@ -108,7 +109,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  for(const [id,label] of [['buy','Browse'],['auctions','Auctions'],['list','Sell'],['mine','My listings']]){
    const b=btn(label,()=>navigate(id));b.dataset.mode=id;tools.append(b);
  }
- const bounty=btn('Collector bounties',()=>navigate('bounties')),alerts=btn('Auction alerts',()=>navigate('alerts'));
+ const bounty=btn('Collector bounties',()=>navigate('bounties')),alerts=btn('Market alerts',()=>navigate('alerts'));
  const offersButton=btn('Standing offers',()=>navigate('offers'));
  offersButton.hidden=true;
  sheet.append(offersButton,bounty,alerts,btn('Bulk sell',()=>window.OddCounter.open('sale',()=>refresh())),
@@ -145,6 +146,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    else badge.append(node('span',sellerName(id).split(/\s+/).slice(0,2).map(w=>w[0]).join('')));
    section.querySelector('h2').prepend(badge);
    const stats=info.stats||{};
+   window.AtlasClub.profile(section,stats.exhibits);
    if(stats.packs!=null)section.append(facts([['Packs opened',stats.packs],['Cards owned',stats.total],['Decks completed',stats.completed||0]]));
    const counts={Pulled:stats.pulls||{},Bought:{},Sold:{}};
    for(const sale of data.sales||[]){
@@ -644,6 +646,8 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  function auctionRows(alerts){
    const lots=data.auctions||[],notices=data.notices||[];
    if(alerts){
+     const wanted=window.AtlasClub.alerts(data);
+     if(wanted.length)section.append(node("h3","On your wishlist"),shelf(wanted,listingTile,""));
      if(!notices.length)section.append(node('p','Outbids, wins, losses and sale receipts will appear here.'));
      if(notices.some(n=>!n.seen))section.append(btn('Mark all read',()=>confirmTrade('Mark alerts read','Clear the unread count.','seen',{until:notices[0].id})));
      for(const n of notices){const l=lots.find(x=>x.id===n.lot);section.append(l?btn(n.message+' · '+titleOf(l),()=>lotPage(l)):node('p',n.message));}

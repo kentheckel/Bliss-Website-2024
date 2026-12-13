@@ -254,7 +254,7 @@
       const step = viewedIndex + 1;
       count.hidden = !drawing;
       count.textContent = drawing ? pack.cards.length + ' cards' : '';
-      title.textContent = drawing ? 'Draw the stack' : pack.faceUp ? 'Card ' + step + ' of ' + pack.cards.length : 'Turn the deck';
+      title.textContent = pack.event ? pack.event : drawing ? 'Draw the stack' : pack.faceUp ? 'Card ' + step + ' of ' + pack.cards.length : 'Turn the deck';
       const pull=pack.cards[viewedIndex];
       const serial=pack.faceUp && pull.serial;
       prices.hidden = !pack.faceUp;

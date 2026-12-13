@@ -1,0 +1,209 @@
+// node --test tests/odd-atlas-archives.cjs   (requires Playwright Chromium)
+// Local game assets only. No account requests or trades leave the test browser.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const path = require('node:path');
+const { existsSync } = require('node:fs');
+const game = path.resolve(__dirname, '../games/odd-atlas');
+const url = 'http://localhost/games/odd-atlas/';
+const listings = [
+  'cube',
+  'aurora',
+  'opal',
+  'nautilus',
+  'greatwave',
+  'astrolabe',
+  'wombat',
+  'amber',
+  'pulsar',
+  'luna',
+  'theremin',
+  'origami',
+].map((subject, i) => ({
+  subject,
+  serial: String(40 + i).repeat(10),
+  grade: 123456 + i,
+  ask: 1000 + i * 100,
+  finish: i % 2 ? 'Holographic' : 'Standard',
+  dealer: 'Local Dealer',
+  seller: 'local',
+}));
+const market = {
+  listings,
+  profile: 'test',
+  profiles: { test: { name: 'Local Collector' } },
+  sales: [],
+  notices: [],
+  bounties: [],
+  auctions: [],
+};
+
+test('All eight Archive cases pay once and preserve collectible prints', async (t) => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  t.after(() => browser.close());
+  for (const [width, height] of [[375, 812]]) {
+    await t.test(width + 'px', async (t) => {
+      const page = await browser.newPage({
+        viewport: { width, height },
+        hasTouch: width < 800,
+        serviceWorkers: 'block',
+      });
+      t.after(() => page.close());
+      const errors = [];
+      page.on('pageerror', (error) => {
+        console.log(error.message);
+        errors.push(error.message);
+      });
+      page.setDefaultTimeout(10000);
+      await page.route('**/*', (route) => {
+        const request = route.request(),
+          u = new URL(request.url());
+        if (u.host === 'en.wikipedia.org') {
+          const title = u.searchParams.get('page');
+          const routeMap = { 'Luna moth': 'Animal', Animal: 'Evolution', Evolution: 'Charles Darwin' };
+          const links = routeMap[title] ? [{ '*': routeMap[title], ns: 0, exists: '' }] : [];
+          return route.fulfill({ json: { parse: { title, links } } });
+        }
+        if (u.host !== 'localhost') return route.abort();
+        if (u.pathname === '/api/odd-market') {
+          if (u.searchParams.get('op') === 'save') return route.fulfill({ status: 401, json: {} });
+          if (request.method() === 'POST') {
+            if (request.postDataJSON().action !== 'interest') errors.push('Unexpected trade');
+            return route.fulfill({ json: { count: 1 } });
+          }
+          return route.fulfill({ json: market });
+        }
+        const file = path.resolve(game, u.pathname.slice('/games/odd-atlas/'.length) || 'index.html');
+        if (!file.startsWith(game + path.sep) || !existsSync(file)) return route.abort();
+        return route.fulfill({ path: file });
+      });
+      const click = (selector) => page.locator(selector).first().click();
+      const byText = (text) => page.getByText(text, { exact: true }).first().click();
+      const checkWidth = async () =>
+        assert.equal(
+          await page.evaluate(() => {
+            const view = [...document.querySelectorAll('dialog[open]')].at(-1) || document.documentElement;
+            return view.scrollWidth - view.clientWidth;
+          }),
+          0,
+        );
+      await page.goto(url);
+      await page.waitForSelector('.shop-header', { timeout: 20000 });
+      const go = async (k) => {
+        await page.evaluate((key) => (location.hash = 'story' + (key ? '/' + key : '')), k);
+        await page.waitForSelector(k ? '.club .stage.case-' + k + ',.club .pick-list' : '.cases');
+        await page.waitForTimeout(80);
+      };
+      const win = () => page.waitForSelector('.cabinet>small:text("CASE CLOSED")');
+      await go('');
+      await go(1);
+      const tiles = [4, 2, 8, 6, 0, 1, 7, 3, 5];
+      for (let i = 0; i < 9; i++)
+        if (tiles[i] !== i) {
+          const j = tiles.indexOf(i);
+          await click('.mosaic button:nth-child(' + (i + 1) + ')');
+          await click('.mosaic button:nth-child(' + (j + 1) + ')');
+          [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+        }
+      await byText('Lift the frame');
+      await page.locator('[aria-label="Angle of light"]').fill('71');
+      await byText('Remove hidden seal');
+      await win();
+      await go(2);
+      for (const n of [17, 49, 83]) await page.locator('.case-2 input[type=range]').fill(String(n));
+      await page.locator('[aria-label="Three digits"]').fill('416');
+      await byText('Transmit');
+      await win();
+      await go(3);
+      for (const topic of ['Animal', 'Evolution', 'Charles Darwin']) {
+        await page
+          .locator('.jump-list button')
+          .filter({ hasText: new RegExp('^' + topic + '$') })
+          .first()
+          .click();
+      }
+      await win();
+      await go(4);
+      for (const id of ['cube', 'slinky', 'lavalamp']) await click('[data-id=' + id + ']');
+      await byText('Develop corrected print');
+      await win();
+      await go(5);
+      await byText('Trash');
+      await byText('Restore guestbook.zip');
+      await byText('My Files');
+      await page.locator('[aria-label="Archive key"]').fill('Bubble Club');
+      await byText('Unzip');
+      await win();
+      await go(6);
+      for (const [i, d] of [
+        [3, 1],
+        [4, -1],
+        [1, -1],
+        [5, -1],
+        [6, -1],
+        [3, 1],
+        [6, -1],
+        [2, 1],
+        [6, -1],
+        [5, 1],
+        [0, 1],
+        [0, 1],
+        [0, 1],
+      ]) {
+        await click('.vault button:nth-child(' + (i + 1) + ')');
+        await click('.case-6>button:nth-of-type(' + (d === 1 ? 2 : 1) + ')');
+      }
+      await win();
+      await go(7);
+      for (const i of [3, 4, 2, 5, 1, 6]) await click('.drawers button:nth-child(' + i + ')');
+      await byText('Seal the estate');
+      await win();
+      await go('gallery');
+      await page.locator('[aria-label="New exhibit name"]').fill('Beach');
+      await byText('Create exhibit');
+      await byText('+ Add');
+      await page.waitForSelector('.club-thumb');
+      await click('.club-thumb');
+      await click('.club-record summary');
+      await page.waitForSelector('.club-record strong');
+      await checkWidth();
+      assert.match(await page.locator('.club-record').textContent(), /The Archives/);
+      await click('.club-record button');
+      await page.keyboard.press('Escape');
+      const code = await page.evaluate(() => {
+        const ids = Object.keys(OddEngine.state.collection).sort(),
+          d = Math.floor(Date.now() / 86400000);
+        return (d * 1237 + ids[d % ids.length].length * 371).toString(36);
+      });
+      await go(8);
+      await page.locator('[aria-label="Corrected mint mark"]').fill(code);
+      await byText('Reconcile');
+      await win();
+      assert.equal(await page.evaluate(() => AtlasClub.progress().completed), 8);
+      await go(4);
+      for (const id of ['cube', 'slinky', 'lavalamp']) await click('[data-id=' + id + ']');
+      await byText('Develop corrected print');
+      await byText('Already collected');
+      await go('watch');
+      assert.equal(await page.locator('.pick-list button').first().textContent(), 'The Great Wave');
+      await go('mystery');
+      const answer = await page.locator('.case-mystery img').getAttribute('alt');
+      await page.locator('.case-mystery input').fill(answer);
+      await byText('Identify');
+      await byText('$6.00 earned');
+      assert.equal(await page.evaluate(() => OddEngine.state.wallet.cents), 4600);
+      await page.reload();
+      await page.waitForSelector('.club');
+      assert.equal(await page.evaluate(() => AtlasClub.progress().completed), 8);
+      await go('gallery');
+      assert.equal(await page.locator('.club-thumb').count(), 1);
+      await go('weekly');
+      assert.ok(await page.locator('.case-weekly button').first().isDisabled());
+      await go('race');
+      await page.waitForSelector('.jump-list');
+      await checkWidth();
+      assert.deepEqual(errors, []);
+    });
+  }
+});
