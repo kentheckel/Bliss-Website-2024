@@ -617,13 +617,22 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      });
    },'Your completed purchases and sales will appear here.'));
  }
+ function auctionSeller(l){
+   return l.dealer|| (l.seller?sellerName(l.seller):l.mine?'You':'Collector');
+ }
  function lotPage(l){
    const notes=detailLayout(l,returnToResults);
-   const bidCount=l.leader?true:false, minimum=l.leading?l.price:l.price+(bidCount?1:0);
-   const bidding=facts([['Auction price',ex().cash(l.price)],['Leader',l.leading?'You':l.leader||'No bids yet'],['Ends',new Date(l.ends).toLocaleString()]]);
+   const minimum=l.leading?l.price:l.price+(l.leader?1:0);
+   const ended=l.closed||Date.parse(l.ends)<=Date.now();
+   const priceLabel=l.closed?(l.leader?'Winning bid':'Opening price'):l.leader?'Current bid':'Opening bid';
+   const bidding=facts([['Seller',auctionSeller(l)+(l.mine?' (you)':l.dealer?' · Game dealer':'')],[priceLabel,ex().cash(l.price)],[l.closed?'Winner':'Leading bidder',l.leading?'You':l.leader||'No bids'],[ended?'Ended':'Ends',new Date(l.ends).toLocaleString()]]);
    notes.querySelector('.mx-edition').after(bidding);
-   if(l.collect){notes.append(btn('Collect print',()=>confirmTrade('Collect print','Add this exact print to your binder.','deliver',{lot:l.id},l)));return;}
-   if(l.closed||Date.parse(l.ends)<=Date.now()||l.mine){notes.append(node('p',l.closed?'Auction ended.':l.mine?'Your auction.':'Settling this auction…'));return;}
+   if(l.collect){
+     const action=l.mine?'Return to binder':'Collect won card';
+     const description=l.mine?'Your auction ended without a bid. Return your unsold print to your binder.':'You won this auction. Collect the print to add it to your binder.';
+     bidding.after(node('p',description),btn(action,()=>confirmTrade(action,description,'deliver',{lot:l.id},l,()=>lotPage(l))));return;
+   }
+   if(ended||l.mine){notes.append(node('p',l.closed?'Auction ended.':ended?'Bidding has ended. Refresh to see the result.':'You listed this card. Other collectors can bid until the auction ends.'));return;}
    if(!window.OddAccount?.signedIn){notes.append(signIn());return;}
    const form=node('form',null,'mx-offer'),label=node('label','Your maximum bid in game dollars'),input=node('input');
    input.type='number';input.min=(minimum/100).toFixed(2);input.step='0.01';input.required=true;input.placeholder=input.min;
@@ -640,8 +649,12 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      for(const n of notices){const l=lots.find(x=>x.id===n.lot);section.append(l?btn(n.message+' · '+titleOf(l),()=>lotPage(l)):node('p',n.message));}
      return;
    }
-   const shown=lots.filter(l=>!l.closed||l.collect).sort((a,b)=>Number(b.collect)-Number(a.collect)||Number(!!b.dealer)-Number(!!a.dealer));
-   section.append(btn('Refresh auctions',()=>refresh()),shelf(shown,l=>tile(l,[l.collect?'Ready to collect':l.dealer?'Featured · '+l.dealer:l.mine?'Your auction':'Auction',edition(l),ex().cash(l.price),l.leading?'You lead':l.leader||'No bids'].join(' · '),'View auction',()=>lotPage(l)),'No active auctions.'));
+   const active=lots.filter(l=>!l.closed&&Date.parse(l.ends)>Date.now());
+   const claimed=lots.filter(l=>l.collect);
+   section.append(btn('Refresh auctions',()=>refresh()),node('h3','Open for bidding'),
+     shelf(active,l=>tile(l,['Seller · '+auctionSeller(l),edition(l),(l.leader?'Current bid ':'Opening bid ')+ex().cash(l.price)].join(' · '),'View auction',()=>lotPage(l)),'No open auctions.'));
+   if(claimed.length)section.append(node('h3','Ready for your binder'),shelf(claimed,l=>tile(l,[l.mine?'Ended without bids':'You won',edition(l),'Seller · '+auctionSeller(l)].join(' · '),l.mine?'View unsold card':'View won card',()=>lotPage(l)),''));
+
  }
  function offerForm(){
    section.replaceChildren(btn('← Standing offers',paint),node('h2','Request a print'));
