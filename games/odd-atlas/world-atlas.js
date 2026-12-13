@@ -90,6 +90,11 @@
       url:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(title.replaceAll(' ','_'))};
   }
   async function findArt(card) {
+    if (card.id === 'q202833') return {
+      src:'assets/cards/social-media.webp', credit:'Gemdation', license:'CC0',
+      licenseUrl:'https://creativecommons.org/publicdomain/zero/1.0/',
+      url:'https://commons.wikimedia.org/wiki/File:Social_media_platter.svg'
+    };
     const titles={q171344:['The_Painter_and_His_Pug_by_William_Hogarth.jpg','William Hogarth, 1745 · Tate Britain'],q130777:['Casimir_Malevich_photo.jpg','Unknown photographer, c. 1925']};
     if(titles[card.id]){
       const [name,credit]=titles[card.id];
@@ -112,6 +117,56 @@
     }).catch(()=>null).finally(()=>requests.delete(card.id)));
     return requests.get(card.id);
   }
+  const artworkLayouts = new Map();
+  function inspectArtwork(image) {
+    // Sample the decoded pixels. Commons often serves SVGs as PNG thumbnails.
+    const scale = Math.min(1, 128 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    const w = canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    const h = canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const ctx = canvas.getContext('2d', {willReadFrequently:true});
+    ctx.drawImage(image, 0, 0, w, h);
+    const pixels = ctx.getImageData(0, 0, w, h).data;
+    let left=w, right=-1, top=h, bottom=-1, clear=0, edgeLight=0, edges=0;
+    for (let y=0; y<h; y++) for (let x=0; x<w; x++) {
+      const i = (y*w+x)*4;
+      if (pixels[i+3] < 24) { clear++; continue; }
+      left=Math.min(left,x); right=Math.max(right,x);
+      top=Math.min(top,y); bottom=Math.max(bottom,y);
+      if (pixels[i+3] > 100 && (x===0 || y===0 || x===w-1 || y===h-1 ||
+          pixels[i-1]<100 || pixels[i+7]<100 || pixels[i-w*4+3]<100 || pixels[i+w*4+3]<100)) {
+        edgeLight += .213*pixels[i]+.715*pixels[i+1]+.072*pixels[i+2];
+        edges++;
+      }
+    }
+    if (right<left || clear < w*h*.01) return null;
+    const inset = [[top,h],[w-1-right,w],[h-1-bottom,h],[left,w]]
+      .map(([gap,size]) => (100*Math.max(0,gap-1)/size).toFixed(2)+'%').join(' ');
+    return {tone:edgeLight / Math.max(1,edges)>165?'dark':'light', inset};
+  }
+
+  function fitArtwork(image) {
+    const src = image.currentSrc || image.src;
+    if (!src || !image.naturalWidth) return;
+    let layout = artworkLayouts.get(src);
+    if (layout === undefined) {
+      try { layout = inspectArtwork(image); }
+      catch { layout = /\.(?:png|svg|webp)(?:[?#]|$)/i.test(src) ? {tone:'light', inset:'0%'} : null; }
+      artworkLayouts.set(src,layout);
+    }
+    if (layout) {
+      image.dataset.cutout = image.dataset.atlasArtId==='q202833' ? 'light' : layout.tone;
+      image.style.setProperty('--art-crop','inset('+layout.inset+')');
+    } else {
+      delete image.dataset.cutout;
+      image.style.removeProperty('--art-crop');
+    }
+  }
+  if (typeof document !== 'undefined') document.addEventListener('load', event => {
+    const image = event.target;
+    if (image.matches?.('img.ob-illustration:not([data-atlas-art-id]), .summary-row img:not([data-atlas-art-id])')) fitArtwork(image);
+  }, true);
+
   function attachImage(image, card) {
     if(card.source!=='catalog')return;
     image.dataset.atlasArtId=card.id;
@@ -122,6 +177,7 @@
       const result = await art(card);
       if (!result || !image.isConnected) return;
       image.onload = () => {
+        fitArtwork(image);
         image.dataset.ready='true';
         image.alt=card.title;
         if(image.naturalHeight>image.naturalWidth)image.dataset.portrait='true';
@@ -129,11 +185,18 @@
         image.dispatchEvent(new CustomEvent('atlas:art-loaded',{bubbles:true,detail:result}));
       };
       image.onerror = () => {
+        if (image.crossOrigin === 'anonymous') {
+          image.removeAttribute('crossorigin');
+          image.src=result.src;
+          return;
+        }
         image.onload=null;image.onerror=null;delete image.dataset.ready;
+        delete image.dataset.cutout;
         image.alt='';image.removeAttribute('title');
         if (!print && original) image.src=original;
         else image.removeAttribute('src');
       };
+      image.crossOrigin='anonymous';
       image.referrerPolicy='no-referrer';
       image.src=result.src;
     };

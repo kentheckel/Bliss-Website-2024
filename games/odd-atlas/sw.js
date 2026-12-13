@@ -5,7 +5,7 @@
 const edition = "wikitcg-relist-unsold-2";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
-const cacheName = cachePrefix + edition;
+const cacheName = cachePrefix + edition + ':art-mats';
 
 const cardIds = [
   "luna", "aurora", "firefly", "pulsar", "chladni", "lighthouse",
@@ -162,6 +162,7 @@ const files = ["collector-gear.js","assets/packs/collector-edition.svg","menus.c
 files.push('data/cabinet-editions.js', ...["finger-tricks","blue-line-supply","night-shift","circuit-surplus","upload-studio","dial-up-folklore","the-feed","porcelain-borough","statehouse-colors","port-of-colors","form-function","afterglow-atelier"].map(slug => 'assets/packs/press/cabinet-' + slug + '.webp'));
 files.push('data/weird-desk.js', ...["swear-jar","spare-parts","incident-report","animals-on-payroll","questionable-buffet","beaded-curtain-video"].map(slug => 'assets/packs/press/weird-' + slug + '.svg'));
 files.push('data/deck-checklists.js');
+files.push('assets/cards/social-media.webp');
 const urls = files.map(path => new URL(path, scope).href);
 const optionalTags = new URL("data/article-search-tags.js", scope).href;
 const allowed = new Set([...urls, optionalTags]);

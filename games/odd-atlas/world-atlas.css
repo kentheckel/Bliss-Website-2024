@@ -53,3 +53,20 @@
 .market-line{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.7rem 0;border-bottom:1px solid #565650}.market-line small{display:block}
 .trade-form{display:grid;gap:.6rem;margin:1rem 0}.trade-form input,.trade-form select{font:inherit;color:inherit;background:#272827;border:1px solid #73736c;border-radius:.3rem;padding:.5rem;min-width:0;width:100%}
 .ob-float{font:500 2.65cqw var(--ob-mono);font-variant-numeric:tabular-nums}
+
+/* Size the visible object inside its frame. The edition supplies its own stock. */
+img[data-cutout] {
+  --art-mat:#f3eddf;
+  background-color:var(--art-mat);
+  box-sizing:border-box;
+  padding:min(8%, 14px);
+  object-view-box:var(--art-crop);
+}
+img[data-cutout=dark] { --art-mat:#29303a }
+img[data-cutout], .ob-card .ob-art img[data-cutout], .summary-row img[data-cutout], .deck-cover img[data-cutout] {
+  object-fit:contain !important; object-position:center !important;
+}
+.ob-art:has(img[data-cutout][data-ready=true]) .atlas-type-plate { visibility:hidden }
+.ob-card .ob-art img[data-cutout] { background:var(--art-mat) }
+.ob-card[data-press] .ob-art img[data-cutout] { background:transparent }
+img[data-cutout]:not(.ob-illustration), .ob-compact img[data-cutout] { padding:4px }
