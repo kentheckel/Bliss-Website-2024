@@ -313,10 +313,6 @@
     const shop=()=>openShop();
     main.querySelector('[data-shop]').onclick=shop;
     main.querySelector('[data-empty-shop]')?.addEventListener('click',shop);
-    main.querySelectorAll('[data-mount-slot]').forEach(b=>b.onclick=async()=>{
-      b.disabled=true;const i=Number(b.dataset.mountSlot),id=state.pocket.mounts[i].id;
-      if(await engine.gear.collect(i)){rememberWrapper(id);toast('Pack added to your pocket.');}home();
-    });
     main.querySelectorAll('[data-mount-shop]').forEach(b=>b.onclick=()=>openShop(undefined,Number(b.dataset.mountShop)));
     room.tick(main,current.id);
     main.querySelector('[data-daily]').onclick=()=>window.OddCounter.open('daily',home);
@@ -723,7 +719,18 @@
   document.addEventListener('atlas:account',accountPanel);
   $('#account').onclick=()=>{if(window.OddAccount.phase==='guest') location.assign('./player/'); else openGuide('save');};
   accountPanel();
-  setInterval(()=>{if(active==='packs')room.tick(main,selectedPack,home);},1000);
+  let refilling=false;
+  async function refreshMounts(){
+    if(refilling)return;
+    refilling=true;
+    try {
+      await engine.gear.refill();
+      if(active==='packs')room.tick(main,selectedPack,home);
+    } finally {refilling=false;}
+  }
+  setInterval(refreshMounts,1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMounts();});
+  refreshMounts();
   window.addEventListener('atlas:ledger',()=>{
     queueMicrotask(()=>{
       if(!openingRequest && !engine.opening && engine.peekReward()) showRewards();

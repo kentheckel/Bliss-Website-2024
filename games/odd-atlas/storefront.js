@@ -83,8 +83,8 @@
         ${opened>=next.requirement?`<button data-upgrade>Expand to ${next.capacity} slots</button>`:meter(next.requirement)}`}</article>`;
       const desc={
         reserve:'Save a daily deal through the next UTC day. Pay when you buy.',
-        second:'Replaces automatic refills with two manual mounts. Each holds one pack until you collect it.',
-        third:'A third manual mount for a rotating topic. This week · '+gear.theme()
+        second:'Both mounts automatically add sealed packs to your pocket.',
+        third:'A third automatic mount for a rotating topic. This week · '+gear.theme()
       };
       const rules=['reserve','second','third'].map(key=>{
         const r=gear.rules[key],owned=gear.installed(key,b),needs=[];
@@ -125,9 +125,9 @@
       }));
       const available=choices.filter(c=>!c.wrong&&!c.ready);
       const selected=available.find(c=>!c.m&&c.i===actions.mountSlot)||available.find(c=>!c.m)||available[0];
-      if(!selected)return 'Collect a ready pack on your shelf first.';
+      if(!selected)return 'Waiting for pocket space or a compatible mount.';
       const options=choices.map(({i,m,wrong,ready})=>{
-        const label=wrong?'Only '+gear.theme():m?gear.pack(m.id).title+(ready?' · Collect first':''):'Empty';
+        const label=wrong?'Only '+gear.theme():m?gear.pack(m.id).title+(ready?' · Refill pending':''):'Empty';
         return `<option value="${i}" ${selected.i===i?'selected':''} ${wrong||ready?'disabled':''}>Mount ${i+1} · ${esc(label)}</option>`;
       });
       return `${slots.length>1?`<select data-slot aria-label="Refill mount">${options.join('')}</select>`:''}
@@ -287,7 +287,7 @@
         <p class="market-samples">${pack.focusSet ? esc("Four cards from "+window.ODD_SETS.find(s=>s.id===pack.focusSet).title+" per booster.") : evidence(pack)||esc(row.samples.join(" · "))}</p>
         <button type="button" class="market-text" data-store-pool>View possible pulls</button>
         ${(v.stock[pack.id]||0)>0?'<button type="button" class="btn btn-line" data-held-pack>Go to sealed packs · '+v.stock[pack.id]+' owned</button>':''}
-        <div class="market-mount"><span><strong>Free refill</strong>${bag().mounts?'Collect after':'One pack every'} ${esc(time(pack))}</span><div class="mount-options">${mountPicker(pack,locked)}</div></div>
+        <div class="market-mount"><span><strong>Free refill</strong>One pack every ${esc(time(pack))}</span><div class="mount-options">${mountPicker(pack,locked)}</div></div>
 
         </div></div><div class="market-checkout"><h3>Buy sealed packs</h3>
         <div class="market-formats" role="group" aria-label="Choose booster quantity">

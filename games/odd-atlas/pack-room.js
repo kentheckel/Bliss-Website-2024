@@ -41,7 +41,7 @@
     }).join('');
     const header=`<section class="hero shop-hero" aria-label="Pack shelf">
       <div class="shop-header"><h2>Your packs</h2><button type="button" class="shop-ink" data-shop>${icon('pack',17)} <b>Booster shop · <span data-stock-total>${stock.total}</span>/${bag.capacity}</b></button></div>
-      ${bag.mounts?'<div class="mount-rack">'+bag.mounts.map((m,i)=>`<div class="mount-entry"><span><small>${i===2?'Specialty · '+esc(engine.gear.theme()):'Mount '+(i+1)}</small><b>${m?esc(get(m.id).title):'Empty mount'}</b></span>${m?`<button type="button" data-mount-slot="${i}"></button>`:'<button type="button" data-mount-shop="'+i+'">Choose pack</button>'}</div>`).join('')+'</div>':`<div class="mounted-wrapper"><span>Mounted · <strong data-mounted-name>${esc(get(bag.equipped).title)}</strong></span><b data-mounted-time role="timer"></b></div>`}
+      ${bag.mounts?'<div class="mount-rack">'+bag.mounts.map((m,i)=>`<div class="mount-entry"><span><small>${i===2?'Specialty · '+esc(engine.gear.theme()):'Mount '+(i+1)}</small><b>${m?esc(get(m.id).title):'Empty mount'}</b></span>${m?`<span role="timer" data-mount-slot="${i}"></span>`:'<button type="button" data-mount-shop="'+i+'">Choose pack</button>'}</div>`).join('')+'</div>':`<div class="mounted-wrapper"><span>Mounted · <strong data-mounted-name>${esc(get(bag.equipped).title)}</strong></span><b data-mounted-time role="timer"></b></div>`}
       <div class="shop-shelf" data-owned-shelf role="group" aria-label="Your sealed packs">${tiles}</div>`;
     if(!stock.total){
       const mounted=get(bag.equipped);
@@ -85,11 +85,11 @@
     for(const b of root.querySelectorAll('[data-mount-slot]')){
       const m=bag.mounts?.[Number(b.dataset.mountSlot)];if(!m){refresh?.();return;}
       const left=engine.gear.nowReady(m);
-      b.disabled=!!left||v.full;
-      b.textContent=left?Math.floor(left/3600)+'h '+Math.floor(left/60)%60+'m '+left%60+'s':v.full?'Ready · pocket full':'Collect pack';
+
+      b.textContent=left?Math.floor(left/3600)+'h '+Math.floor(left/60)%60+'m '+left%60+'s':v.full?'Pocket full':'Refilling…';
     }
     if(timer)timer.textContent=v.full?'Paused · shelf full':'Next pack in '+time;
-    const clock=root.querySelector('[data-refill-clock]');if(clock)clock.textContent=bag.mounts&&!v.seconds?"Ready to collect":time;
+    const clock=root.querySelector('[data-refill-clock]');if(clock)clock.textContent=bag.mounts&&!v.seconds?"Refilling…":time;
     const line=root.querySelector('[data-pocket-line]');
     if(line) line.textContent=n+' sealed on your shelf';
   }

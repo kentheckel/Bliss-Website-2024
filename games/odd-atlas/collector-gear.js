@@ -37,14 +37,29 @@ window.createCollectorGear=function({state,pocket,packs,pools,editions,decks,cha
       return true;
     });
   }
-  function collect(i){
+  function refill() {
+    const due=b=>b.mounts?.some(m=>m && !nowReady(m)) && !pocket.view(b).full;
+    if(!due(state.pocket))return false;
     return change(b=>{
-      const m=b.mounts?.[i];
-      if(!m||nowReady(m)||pocket.view(b).full)return false;
-      b.stock[m.id]=(b.stock[m.id]||0)+1;
-      m.since=Date.now();
-      if(i===0)b.since=m.since;
-      if(i===2&&packs.get(m.id).merchTopic!==theme())b.mounts[i]=null;
+      if(!due(b))return false;
+      const now=Date.now();
+      const timers=b.mounts.flatMap((m,i)=>m?[{m,i,interval:(packs.get(m.id).seconds||60)*1000}]:[]);
+      let remaining=b.capacity-pocket.view(b).total;
+      while(remaining>0){
+        timers.sort((a,z)=>(a.m.since+a.interval)-(z.m.since+z.interval));
+        const t=timers[0];
+        if(!t || t.m.since+t.interval>now)break;
+        b.stock[t.m.id]=(b.stock[t.m.id]||0)+1;
+        remaining--;
+        t.m.since+=t.interval;
+        if(t.i===2 && packs.get(t.m.id).merchTopic!==theme()){
+          b.mounts[2]=null;
+          timers.shift();
+        }
+      }
+      // A full rack may hold one finished wrapper per mount, without banking unlimited refills.
+      if(!remaining)for(const t of timers)t.m.since=Math.max(t.m.since,now-t.interval);
+      b.since=b.mounts[0].since;
       return true;
     });
   }
@@ -103,6 +118,6 @@ window.createCollectorGear=function({state,pocket,packs,pools,editions,decks,cha
       b.stock[id]=(b.stock[id]||0)+1;state.wallet.deckHonors[key].booster=true;return true;
     });
   }
-  return {rules,installed,unlock,theme,mount,collect,nowReady,pick,held,counter,qualifies,rewards,booster,claim,
+  return {rules,installed,unlock,theme,mount,refill,nowReady,pick,held,counter,qualifies,rewards,booster,claim,
     caseSize:n=>Math.min(12,3+3*Math.floor(n/3)),offerSlots:n=>[20,75,200].filter(x=>n>=x).length,pack:id=>packs.get(id)};
 };
