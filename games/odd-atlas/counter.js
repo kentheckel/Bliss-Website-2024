@@ -77,6 +77,7 @@
       quote.append(el('small','BUYBACK OFFER'),el('strong',ex.cash(0)),el('span','Choose extra prints below'));
       desk.append(stack,quote);
       const rules=el('details',undefined,'desk-rules');rules.append(el('summary','How offers work'));body.append(rules);
+      body.append(action('Bulk list at market prices',()=>window.WikiMarket.open(null,null,false,undefined,null,'bulkList')));
       body.append(window.WikiFavorites.control(()=>{selection.clear();sale();}));
       if(!document.querySelector('.collector-market-room[open]'))rules.append(action('Card marketplace',()=>window.WikiMarket.open()));
       if(!hasQuote){
