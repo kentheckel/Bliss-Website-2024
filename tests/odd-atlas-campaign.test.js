@@ -466,7 +466,7 @@ test('each collecting checklist needs at least twenty unique cards and three ret
   }
 });
 
-test('collector mounts preserve accrued stock, pay once, and stop after one ready pack',async()=>{
+test('collector mounts preserve accrued stock, pay once, and auto-fill available pocket space after reopening',async()=>{
   const storage=new Map(),game=open(storage),e=game.OddEngine,g=e.gear;
   e.state.packsOpened=25;e.state.wallet.cents=10000;
   e.state.pocket.since=Date.now()-125000;e.save();
@@ -479,9 +479,10 @@ test('collector mounts preserve accrued stock, pay once, and stop after one read
   assert.equal(await e.equip('transit',1),true);
   e.state.pocket.mounts[1].since=1;e.save();
   const restored=open(storage).OddEngine, sealed=restored.stock().total;
-  assert.equal(await restored.gear.collect(1),true);
-  assert.equal(await restored.gear.collect(1),false);
-  assert.equal(restored.stock().total,sealed+1);
+  assert.equal(await restored.gear.refill(),true);
+  assert.equal(await restored.gear.refill(),false);
+  assert.ok(restored.stock().total>sealed+1);
+  assert.equal(restored.stock().total,restored.state.pocket.capacity);
   assert.equal(restored.state.pocket.mounts[0].id,'midnight');
   assert.equal(await restored.gear.unlock('third'),false);
 });
@@ -532,6 +533,23 @@ test('collector snapshots round trip through the shared cloud store without chan
   assert.ok(e.parseSave(legacy.snapshot));
 });
 
+test('two mounted timers auto-credit in due order, persist, and keep partial intervals',async()=>{
+  const storage=new Map(),game=open(storage),e=game.OddEngine;
+  const now=Date.UTC(2026,11,13,12);
+  game.clock=()=>now;vm.runInContext('Date.now=clock',game);
+  const ids=['midnight','transit'], b=e.state.pocket;
+  const intervals=ids.map(id=>(game.ODD_PACKS.find(p=>p.id===id).seconds||60)*1000);
+  b.capacity=25;
+  b.mounts=ids.map((id,i)=>({id,since:now-intervals[i]*2-5000}));
+  const before={...b.stock};e.save();
+  assert.ok(await e.gear.refill());
+  for(const id of ids)assert.equal(b.stock[id],before[id]+2);
+  assert.ok(b.mounts.every(m=>m.since===now-5000));
+  assert.equal(await e.gear.refill(),false);
+  const restored=open(storage).OddEngine;
+  assert.deepEqual({...restored.state.pocket.stock},{...b.stock});
+});
+
 test('weekly specialty mount carries its final pack across a theme change and a full pocket',async()=>{
   const game=open(),e=game.OddEngine,g=e.gear;let now=Date.UTC(2026,11,12,12);
   game.clock=()=>now;vm.runInContext('Date.now=clock',game);
@@ -545,6 +563,6 @@ test('weekly specialty mount carries its final pack across a theme change and a 
   now+=7*86400000;
   assert.notEqual(g.theme(),p.merchTopic);
   const bag=e.state.pocket,extra=bag.capacity-e.stock().total;
-  bag.stock.midnight+=extra;e.save();assert.equal(await g.collect(2),false);
-  e.state.pocket.stock.midnight--;e.save();assert.ok(await g.collect(2));assert.equal(e.state.pocket.mounts[2],null);
+  bag.stock.midnight+=extra;bag.mounts[0].since=now;e.save();assert.equal(await g.refill(),false);
+  e.state.pocket.stock.midnight--;e.save();assert.ok(await g.refill());assert.equal(e.state.pocket.mounts[2],null);
 });

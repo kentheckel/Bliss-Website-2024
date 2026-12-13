@@ -62,11 +62,13 @@ test('WikiTCG menus work with a local account and market', async t=>{
       };
       await page.evaluate(()=>{
         const s=OddEngine.state;
-        s.pocket.mounts=[{id:s.pocket.equipped,since:1},null];
+        s.pocket.mounts=[{id:s.pocket.equipped,since:Date.now()-61000},null];
+        window.refillBaseline=OddEngine.stock().total;
         OddSelectPack(Object.keys(OddEngine.stock().stock).find(id=>OddEngine.stock().stock[id]));
       });
       const pine='rgb(23, 62, 51)';
-      await checkCollect('[data-mount-slot]','Collect pack',pine,'rgb(255, 245, 220)');
+      await page.waitForFunction(()=>OddEngine.stock().total>window.refillBaseline);
+      assert.equal(await page.locator('button[data-mount-slot]').count(),0);
       await click('.mast-shop');
       await checkWidth();
       assert.ok((await page.locator('.market-tile').first().boundingBox()).y < height/2);
