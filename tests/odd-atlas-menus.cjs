@@ -51,15 +51,55 @@ test('WikiTCG menus work with a local account and market', async t=>{
         OddEngine.state.wallet.cents=151225;
         OddEngine.state.collection.cube={Standard:2,prints:{Standard:[234567,345678]},serials:{Standard:['1'.repeat(20),'2'.repeat(20)]}};
       });
+      const checkCollect=async(selector,label,ink,paper)=>{
+        const button=page.locator(selector).first();
+        await button.waitFor();
+        assert.equal(await button.textContent(),label);
+        assert.deepEqual(await button.evaluate(el=>{
+          const css=getComputedStyle(el);
+          return [css.color,css.webkitTextFillColor,css.backgroundColor,css.opacity];
+        }),[ink,ink,paper,'1']);
+      };
+      await page.evaluate(()=>{
+        const s=OddEngine.state;
+        s.pocket.mounts=[{id:s.pocket.equipped,since:1},null];
+        OddSelectPack(Object.keys(OddEngine.stock().stock).find(id=>OddEngine.stock().stock[id]));
+      });
+      const pine='rgb(23, 62, 51)';
+      await checkCollect('[data-mount-slot]','Collect pack',pine,'rgb(255, 245, 220)');
       await click('.mast-shop');
       await checkWidth();
       assert.ok((await page.locator('.market-tile').first().boundingBox()).y < height/2);
+      await click('[data-show-gear]');
+      await checkWidth();
+      assert.equal(await page.locator('.upgrade-grid progress').count(),3);
+      await page.evaluate(()=>{
+        const s=OddEngine.state;
+        s.packsOpened=25;
+        const d=OddCatalogBrowser.collectingDecks().find(d=>OddEngine.gear.qualifies(d));
+        s.wallet.deckHonors[d.rewardKey]={cents:20};
+      });
+      await click('[data-show-gear]');
+      await click('.earned summary');
+      await checkCollect('[data-earned]','Collect','rgb(255, 255, 255)',pine);
+      await checkWidth();
+      await click('[data-gear="reserve"] >> xpath=../summary');
+      await click('[data-gear="reserve"] + [data-cancel]');
+      assert.equal(await page.evaluate(()=>OddEngine.state.wallet.cents),151225);
       await click('[data-aisle="20"]');
+      assert.equal(await page.locator('.daily-offer').isVisible(),false);
       await click('.market-tile');
       assert.equal(await page.getAttribute('[data-qty="20"]','aria-pressed'),'true');
+      await checkWidth();
+      assert.equal(await page.getAttribute('[data-equip]','data-equip'),'1');
       await click('[data-store-pool]');
       await click('[data-close]');
       await click('[data-back]');
+      await page.evaluate(()=>{
+        OddEngine.state.wallet.deckHonors={};
+        OddEngine.state.packsOpened=0;
+        delete OddEngine.state.pocket.mounts;
+      });
       await click('[data-store-market]');
       await page.waitForSelector('.mx-cover');
       await checkWidth();

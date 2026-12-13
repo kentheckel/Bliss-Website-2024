@@ -424,3 +424,43 @@ body>#mobile-nav {background:#121a18;border-color:var(--edge)}
   .mx-cabinet .mx-cabinet-rail {grid-auto-columns:62%}
   .mx-wallet strong {font-size:14px}
 }
+
+/* Collector counter and equipment */
+.market .gear-row,.upgrade-desk {font:14px/1.45 system-ui;color:var(--pine)}
+.market .daily-offer {margin-top:12px;background:#e0ebdf;border-radius:9px;padding:10px 12px;font-size:13px}
+.daily-offer img {transform:rotate(-6deg);filter:drop-shadow(1px 3px 2px #17292038)}
+.daily-offer strong,.upgrade-grid strong {font:600 20px/1.12 var(--serif)}
+.daily-offer small {margin-block:3px}
+.market .gear-row button,.upgrade-grid button,.mount-rack .mount-entry button {
+  min-height:44px;padding:8px 14px;font:600 14px system-ui;border:0;border-radius:7px;
+  background:var(--pine);color:white;-webkit-text-fill-color:currentColor
+}
+.mount-rack .mount-entry button {background:#fff5dc;color:var(--pine)}
+.mount-rack .mount-entry button:disabled,.market .gear-row button:disabled {
+  background:#e0ebdf;color:var(--pine);opacity:1;font-variant-numeric:tabular-nums;cursor:default
+}
+.market button[data-reserve],.upgrade-grid button[data-cancel] {background:transparent;color:var(--pine);padding-inline:6px}
+.upgrade-desk {padding-block:16px;display:grid;gap:14px}
+.upgrade-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;align-items:start}
+.upgrade-grid article {background:#fffdf6;border:1px solid var(--mx-line);border-radius:10px;padding:16px}
+.upgrade-grid header {display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:7px}
+.upgrade-grid b {white-space:nowrap;font-size:13px;color:#824618}
+.upgrade-desk small {display:block;font-size:13px;color:#545950;margin-top:4px}
+.upgrade-grid progress {display:block;width:100%;height:10px;accent-color:var(--pine);margin-top:12px}
+.upgrade-desk summary {cursor:pointer;padding:12px 0;font-weight:650}
+.upgrade-desk .earned,[data-gear-status]:not(:empty) {background:#f3e4c6;padding:0 14px;border-radius:8px}
+.market [data-gear-status]:not(:empty) {padding:12px;margin-top:10px}
+.upgrade-grid button {margin-top:10px}
+.market-mount,.market .mount-options {min-width:0}
+.market .mount-options {flex:1;max-width:330px;text-align:right;font-size:14px;color:var(--pine)}
+.market .mount-options select {width:100%;min-width:0;min-height:44px;padding:6px;background:#fffdf6;border:1px solid var(--mx-line);border-radius:6px;color:inherit;font-size:16px}
+.market .mount-options small {font:13px/1.35 system-ui;color:#844316;text-transform:none;letter-spacing:normal}
+.market .mount-options button {color:inherit;border-color:#899a8e}
+@media(max-width:460px){
+  .market .market-aisle button[data-aisle] span {display:none}
+  .daily-offer strong {font-size:17px}
+  .market .daily-offer {padding:8px;gap:8px}
+  .market .market-mount:has(select) {display:grid;grid-template-columns:minmax(0,1fr)}
+  .market-mount:has(select)>span {display:flex;justify-content:space-between}
+  .market .mount-options {max-width:none}
+}
