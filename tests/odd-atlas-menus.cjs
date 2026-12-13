@@ -16,13 +16,15 @@ const market = { listings, profile:'test', profiles:{test:{name:'Local Collector
 test('WikiTCG menus work with a local account and market', async t=>{
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
   t.after(()=>browser.close());
-  for (const [width,height] of [[320,670],[375,812],[768,1024],[1366,856]]) {
+  for (const [width,height] of [[320,670],[375,812],[768,1024],[1024,768],[1366,856]]) {
     await t.test(width+'px', async t=>{
-      const page=await browser.newPage({viewport:{width,height},hasTouch:width<800,serviceWorkers:'block'});
+      const page=await browser.newPage({viewport:{width,height},hasTouch:width<=1024,serviceWorkers:'block'});
       t.after(()=>page.close());
       const errors=[];
       page.on('pageerror',error=>errors.push(error.message));
       page.setDefaultTimeout(8000);
+      const book={...market,notices:[{id:1,lot:'test-lot',message:'You were outbid.',seen:false}],
+        auctions:[{...listings[0],id:'test-lot',price:1200,ends:new Date(Date.now()+3600000).toISOString()}]};
       await page.route('**/*',route=>{
         const request=route.request(),u=new URL(request.url());
         if(u.host!=='localhost')return route.abort();
@@ -32,7 +34,7 @@ test('WikiTCG menus work with a local account and market', async t=>{
             if(request.postDataJSON().action!=='interest')errors.push('Unexpected trade');
             return route.fulfill({json:{count:1}});
           }
-          return route.fulfill({json:market});
+          return route.fulfill({json:book});
         }
         const file=path.resolve(game,u.pathname.slice('/games/odd-atlas/'.length)||'index.html');
         if(!file.startsWith(game+path.sep)||!existsSync(file))return route.abort();
@@ -51,6 +53,39 @@ test('WikiTCG menus work with a local account and market', async t=>{
         OddEngine.state.wallet.cents=151225;
         OddEngine.state.collection.cube={Standard:2,prints:{Standard:[234567,345678]},serials:{Standard:['1'.repeat(20),'2'.repeat(20)]}};
       });
+      if(width<=1024){
+        await page.evaluate(async()=>{await WikiMarket.book();});
+        const bell=page.locator('#auction-bell');
+        const rect=await bell.boundingBox(),shop=await page.locator('.mast-shop').boundingBox();
+        if(width>=768){
+          assert.ok(rect.width>=48 && rect.height>=48);
+          assert.ok(rect.x-(shop.x+shop.width)>=8);
+          assert.ok((await page.locator('.mast-ledger button:last-child').boundingBox()).y-(rect.y+rect.height)>=8);
+        }
+        assert.equal(await bell.locator('span').innerText(),'1');
+        const inbox=page.getByRole('dialog',{name:'Notifications'});
+        for(const target of [await bell.locator('svg').boundingBox(),await bell.locator('span').boundingBox(),{x:rect.x,y:rect.y,width:4,height:rect.height}]){
+          await page.touchscreen.tap(target.x+target.width/2,target.y+target.height/2);
+          await inbox.getByText(/You were outbid/).waitFor();
+          assert.equal(await page.locator('#guide-dialog[open], .mx-rail:visible').count(),0);
+          await checkWidth();
+          await inbox.getByRole('button',{name:'Close'}).tap();
+        }
+        await page.evaluate(()=>{(OddEngine.state.story.club??={}).wishes=['cube'];});
+        await bell.tap();
+        await inbox.getByText('On your wishlist').waitFor();
+        await inbox.getByText(/Rubik.*Standard/).tap();
+        await inbox.getByText('Review purchase').waitFor();
+        await inbox.getByText('← Back').tap();
+        await inbox.getByText(/You were outbid/).tap();
+        await inbox.getByText('Review maximum bid').waitFor();
+        await inbox.getByText('← Back').tap();
+        await inbox.getByText('Mark all read').tap();
+        await inbox.getByText('Clear the unread count.').waitFor();
+        await inbox.getByRole('button',{name:'Close'}).tap();
+        await page.locator('.mast-shop').tap();
+        await page.locator('#guide-dialog .store-close').tap();
+      }
       const checkCollect=async(selector,label,ink,paper)=>{
         const button=page.locator(selector).first();
         await button.waitFor();
