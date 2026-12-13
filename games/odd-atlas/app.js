@@ -90,8 +90,9 @@
     inventory.textContent=n.toLocaleString()+' cards';balance.textContent=window.OddExchange.cash(state.wallet.cents)+' cash';
   }
   window.addEventListener('atlas:ledger',updateLedger);updateLedger();
-  function openShop(id) {
+  function openShop(id,mountSlot) {
     room.openStore(guideDialog,topBar,render,id,{
+      mountSlot,
       prepareAudio,
       purchased(packId,quantity) { rememberWrapper(packId); chime(quantity===20?'box':'checkout'); },
       openPack(packId) {
@@ -316,7 +317,7 @@
       b.disabled=true;const i=Number(b.dataset.mountSlot),id=state.pocket.mounts[i].id;
       if(await engine.gear.collect(i)){rememberWrapper(id);toast('Pack added to your pocket.');}home();
     });
-    main.querySelectorAll('[data-mount-shop]').forEach(b=>b.onclick=()=>openShop());
+    main.querySelectorAll('[data-mount-shop]').forEach(b=>b.onclick=()=>openShop(undefined,Number(b.dataset.mountShop)));
     room.tick(main,current.id);
     main.querySelector('[data-daily]').onclick=()=>window.OddCounter.open('daily',home);
     main.querySelector('[data-sell-cards]').onclick=()=>window.OddCounter.open('sale',()=>{if(location.hash && location.hash!=='#packs')return;home();main.querySelector('[data-sell-cards]')?.focus({preventScroll:true});});
