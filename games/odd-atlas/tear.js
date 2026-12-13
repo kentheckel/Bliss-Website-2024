@@ -39,7 +39,7 @@
     });
   }
 
-  function mount(container, { onTear, onBrowse, sound, seed, art = 'assets/pack-wikitcg.svg', title = 'Midnight Edition' } = {}) {
+  function mount(container, { onTear, onBrowse, wrappers=[], selectedId, sound, seed, art = 'assets/pack-wikitcg.svg', title = 'Midnight Edition' } = {}) {
     const root = document.createElement('div');
     root.className = 'ot-tear';
     root.innerHTML = `<div class="ot-stage">
@@ -71,6 +71,7 @@
     let finishing = false, retired = false, callbackSent = false, finishTime = 0;
     let renderId = 0, finishTimer = 0, assisted = null;
     let lastMark = 0;
+    let browsing=false;
 
     function listen(target, name, action) {
       target.addEventListener(name, action);
@@ -92,6 +93,8 @@
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
       canvas.width = Math.ceil(w * dpr);
       canvas.height = Math.ceil(h * dpr);
+      stage.style.setProperty('--wrapper-width',packW+'px');
+      stage.style.setProperty('--wrapper-height',packH+'px');
       original.style.width = packW + 'px';
       original.style.height = packH + 'px';
       for (const hit of hits) {
@@ -264,6 +267,8 @@
     }
 
     function select(selectedEdge, selectedDirection) {
+      stage.classList.remove('ot-browsable');
+      for(const button of root.querySelectorAll('.ot-browse-nav button'))button.disabled=true;
       edge = selectedEdge;
       direction = selectedDirection;
       for (const hit of hits) hit.classList.toggle('ot-inactive', hit.dataset.edge !== edge);
@@ -284,7 +289,7 @@
       }, motion.matches ? 12 : 225);
     }
     function down(e) {
-      if (retired || assisted || finishing || gesture || !geometry ||
+      if (retired || browsing || assisted || finishing || gesture || !geometry ||
           e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return;
       const hit = e.currentTarget, selectedEdge = hit.dataset.edge;
       if (edge && edge !== selectedEdge) return;
@@ -317,31 +322,96 @@
       guide.textContent = 'Keep pulling ' + way + ' along the ' + edge + ' seam.';
       live.textContent = edge + ' seam ' + Math.round(progress * 100) + '% open.';
     }
-    if (onBrowse) {
-      let swipe=null;
+    if (wrappers.length>1 && wrappers.some(w=>w.id===selectedId)) {
+      let index=wrappers.findIndex(w=>w.id===selectedId);
+      let swipe=null, offset=0, animation=0;
+      const wrapperAt=distance=>wrappers[((index+distance)%wrappers.length+wrappers.length)%wrappers.length];
+      const layers=[-2,-1,0,1,2].map(distance=>{
+        const image=document.createElement('img');
+        image.className='ot-hand-pack';
+        image.alt='';
+        image.draggable=false;
+        stage.insertBefore(image,canvas);
+        return {distance,image};
+      });
+      function populate(){
+        for(const {distance,image} of layers){
+          const src='./'+wrapperAt(distance).art;
+          if(image.getAttribute('src')!==src)image.src=src;
+        }
+      }
+      function pose(value){
+        offset=value;
+        for(const {distance,image} of layers){
+          const position=distance+value, depth=Math.abs(position);
+          const x=position*46;
+          image.style.transform='translate(-50%, -50%) translate('+x+'%,'+(depth*11)+'px) rotate('+(position*11)+'deg) scale('+(1-Math.min(depth,2)*.09)+')';
+          image.style.opacity=String(Math.min(1,Math.max(0,2-depth)));
+          image.style.zIndex=String(10-Math.round(depth*4));
+        }
+      }
+      function settle(step){
+        const from=offset, start=performance.now();
+        browsing=true;
+        function animate(now){
+          if(retired)return;
+          const t=motion.matches?1:Math.min(1,(now-start)/225);
+          pose(from+(-step-from)*(1-(1-t)**3));
+          if(t<1){animation=requestAnimationFrame(animate);return;}
+          if(step){
+            index=(index+step+wrappers.length)%wrappers.length;
+            const selected=wrapperAt(0);
+            original.src='./'+selected.art;
+            original.alt='Sealed '+selected.title+' foil pack';
+            // Keep the incoming image in place. Only the far, invisible slot needs new art.
+            for(const layer of layers){
+              layer.distance-=step;
+              if(layer.distance < -2)layer.distance+=5;
+              if(layer.distance > 2)layer.distance-=5;
+            }
+            populate();
+            onBrowse(selected);
+            live.textContent=selected.title;
+            frame();
+          }
+          pose(0);browsing=false;
+        }
+        animation=requestAnimationFrame(animate);
+      }
+      stage.classList.add('ot-browsable');
+      populate();pose(0);
+      disposers.push(()=>cancelAnimationFrame(animation));
       guide.prepend('Swipe the middle to change packs. ');
       const nav=document.createElement('div');
-      nav.className='ot-choices';
+      nav.className='ot-choices ot-browse-nav';
       for (const [step,label] of [[-1,'Previous pack'],[1,'Next pack']]) {
         const button=document.createElement('button');
-        button.type='button';
-        button.textContent=label;
-        listen(button,'click',()=>{if(!finishing && !assisted)onBrowse(step);});
+        button.type='button';button.textContent=label;
+        listen(button,'click',()=>{if(!browsing && !swipe && !edge && !gesture)settle(step);});
         nav.append(button);
       }
       guide.before(nav);
       listen(stage,'pointerdown',event=>{
-        if(event.target.closest('.ot-hit') || !event.isPrimary || event.button!==0 || finishing || assisted) return;
+        if(event.target.closest('.ot-hit') || !event.isPrimary || event.button!==0 || browsing || edge || gesture)return;
         swipe={id:event.pointerId,x:event.clientX,y:event.clientY};
         stage.setPointerCapture(event.pointerId);
       });
-      listen(stage,'pointerup',event=>{
-        if(swipe?.id!==event.pointerId) return;
-        const dx=event.clientX-swipe.x, dy=event.clientY-swipe.y;
-        swipe=null;
-        if(!finishing && !assisted && Math.abs(dx)>=40 && Math.abs(dx)>1.4*Math.abs(dy)) onBrowse(dx<0?1:-1);
+      listen(stage,'pointermove',event=>{
+        if(swipe?.id!==event.pointerId)return;
+        const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;
+        if(!browsing && (Math.abs(dx)<4 || Math.abs(dx)<=Math.abs(dy)))return;
+        browsing=true;
+        pose(Math.max(-1,Math.min(1,dx/(geometry.packW*.85))));
       });
-      listen(stage,'lostpointercapture',()=>{swipe=null;});
+      listen(stage,'pointerup',event=>{
+        if(swipe?.id!==event.pointerId)return;
+        const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;
+        swipe=null;
+        settle(Math.abs(dx)>=40 && Math.abs(dx)>Math.abs(dy)?(dx<0?1:-1):0);
+      });
+      listen(stage,'lostpointercapture',event=>{
+        if(swipe?.id===event.pointerId){swipe=null;settle(0);}
+      });
     }
     for (const hit of hits) {
       listen(hit, 'pointerdown', down);
@@ -350,7 +420,7 @@
     }
     for (const button of choices) {
       listen(button, 'click', () => {
-        if (retired || assisted || finishing || gesture || (edge && button.dataset.open !== edge)) return;
+        if (retired || browsing || assisted || finishing || gesture || (edge && button.dataset.open !== edge)) return;
         if (!edge) select(button.dataset.open, 'right');
         cue('crinkle');
         if (motion.matches) { complete(); return; }

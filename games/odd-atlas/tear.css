@@ -85,3 +85,13 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.ot-hand-pack { display:none; }
+.ot-browsable .ot-hand-pack {
+  display:block; position:absolute; left:50%; top:50%;
+  width:var(--wrapper-width); height:var(--wrapper-height);
+  object-fit:fill; pointer-events:none; transform-origin:50% 84%;
+  filter:drop-shadow(0 3px 5px #0006);
+}
+.ot-browsable .ot-canvas,.ot-browsable .ot-print { visibility:hidden; }
+.ot-browsable .ot-hit { z-index:12; }

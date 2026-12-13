@@ -591,11 +591,12 @@
       const stock=engine.stock().stock;
       const types=Object.keys(stock).filter(id=>stock[id]>0);
       cleanupOpening=window.OddTear.mount(surface,{
-        onBrowse:waitingWrapper && types.length>1 ? step=>{
-          if (openingRequest) return;
-          const at=types.indexOf(pack.packType);
-          startPack(types[(at+step+types.length)%types.length]);
-        } : null,
+        wrappers:waitingWrapper ? types.map(id=>room.get(id)) : [],
+        selectedId:pack.packType,
+        onBrowse(wrapper) {
+          waitingWrapper.packType=wrapper.id;
+          packBody.querySelector('.dialog-top .overline').textContent=wrapper.title;
+        },
         seed:pack.ticket, sound:chime, art:room.get(pack.packType).art, title:room.get(pack.packType).title,
         onTear(edge,direction) {
           if (!packDialog.open) return;
@@ -725,7 +726,7 @@
     refilling=true;
     try {
       await engine.gear.refill();
-      if(active==='packs')room.tick(main,selectedPack,home);
+      if(active==='packs' && !packDialog.open)room.tick(main,selectedPack,home);
     } finally {refilling=false;}
   }
   setInterval(refreshMounts,1000);
@@ -748,7 +749,10 @@
   });
   window.addEventListener('storage',e=>{
     if(e.key===window.OddAccount.storageKey||e.key===null){
-      if(packDialog.open && !summary)drawPack();
+      if(packDialog.open && waitingWrapper && !engine.stock().stock[waitingWrapper.packType]) {
+        const id=nextPackId();
+        if(id) startPack(id); else hidePack();
+      }
       if(!document.querySelector('dialog[open]'))render();
     }
   });
