@@ -456,7 +456,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const notes=copy?detailLayout(copy,back):section;
    if(!copy)section.replaceChildren(btn('← Back',back));
    const review=node('div',null,'mx-offer');
-   review.append(node('h3',({postOffer:'Review funded offer',fillOffer:'Sell this print',withdrawOffer:'Withdraw your offer',collectOffer:'Collect your print',bounty:'Review bounty sale',bid:'Review maximum bid',auction:'Review auction',deliver:'Collect print',seen:'Mark alerts read',list:'Review listing',buy:'Review purchase',cancel:'Withdraw listing',claim:'Collect proceeds'})[op]),node('p',description));
+   review.append(node('h3',({postOffer:'Review funded offer',fillOffer:'Sell this print',withdrawOffer:'Withdraw your offer',collectOffer:'Collect your print',bounty:'Review bounty sale',bid:'Review maximum bid',relist:'Review relisting',auction:'Review auction',deliver:'Collect print',seen:'Mark alerts read',list:'Review listing',buy:'Review purchase',cancel:'Withdraw listing',claim:'Collect proceeds'})[op]),node('p',description));
    const wallet=e().state.wallet.cents;
    if(op==='buy')review.append(facts([['Current balance',ex().cash(wallet)],['Balance after purchase',ex().cash(wallet-input.ask)]]));
    if(op==='list')review.append(facts([['You receive when sold',ex().cash(input.ask)]]));
@@ -467,9 +467,9 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        if((op==='auction'||op==='list'||op==='bounty'||op==='fillOffer')&&window.WikiFavorites.protected(input.copies[0].serial))throw Error('This favorite is protected.');
        await window.OddAccount.trade(op,input);
        if(!d.open)return;
-       if(op==='auction'||op==='bid'||op==='deliver')mode='auctions';
+       if(op==='relist'||op==='auction'||op==='bid'||op==='deliver')mode='auctions';
        if(op==='list'){mode='mine';mineSection='active';search='';}
-       const message={postOffer:'Standing offer funded.',fillOffer:'Print sold. Game cash added to your wallet.',withdrawOffer:'Offer withdrawn. Game cash returned.',collectOffer:'Print collected. Any unused funds returned.',bounty:'Sold to the collector. '+ex().cash(input.ask)+' added to your wallet.',auction:'Your 24-hour auction is open.',bid:'Bid recorded. Check the auction for the current leader.',deliver:'Print added to your binder.',seen:'Alerts marked read.',list:'Listed '+titleOf(copy||{})+' for '+ex().cash(input.ask)+'.',buy:'Purchased '+titleOf(copy||{})+' for '+ex().cash(input.ask)+'. Filed in your binder.',
+       const message={postOffer:'Standing offer funded.',fillOffer:'Print sold. Game cash added to your wallet.',withdrawOffer:'Offer withdrawn. Game cash returned.',collectOffer:'Print collected. Any unused funds returned.',bounty:'Sold to the collector. '+ex().cash(input.ask)+' added to your wallet.',relist:'Relisted for 24 hours.',auction:'Your 24-hour auction is open.',bid:'Bid recorded. Check the auction for the current leader.',deliver:'Print added to your binder.',seen:'Alerts marked read.',list:'Listed '+titleOf(copy||{})+' for '+ex().cash(input.ask)+'.',buy:'Purchased '+titleOf(copy||{})+' for '+ex().cash(input.ask)+'. Filed in your binder.',
          cancel:'Listing withdrawn. Your print is back in your binder.',claim:'Proceeds added to your game balance.'}[op];
        await refresh(message);
      }catch(err){if(d.open)await refresh(err.message);}
@@ -622,7 +622,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  function auctionSeller(l){
    return l.dealer|| (l.seller?sellerName(l.seller):l.mine?'You':'Collector');
  }
- function lotPage(l){
+ function lotPage(l,draft){
    const notes=detailLayout(l,returnToResults);
    const minimum=l.leading?l.price:l.price+(l.leader?1:0);
    const ended=l.closed||Date.parse(l.ends)<=Date.now();
@@ -631,8 +631,17 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    notes.querySelector('.mx-edition').after(bidding);
    if(l.collect){
      const action=l.mine?'Return to binder':'Collect won card';
-     const description=l.mine?'Your auction ended without a bid. Return your unsold print to your binder.':'You won this auction. Collect the print to add it to your binder.';
-     bidding.after(node('p',description),btn(action,()=>confirmTrade(action,description,'deliver',{lot:l.id},l,()=>lotPage(l))));return;
+     const description=l.mine?'Your auction ended without a bid. Choose a starting bid to relist, or return the print to your binder.':'You won this auction. Collect the print to add it to your binder.';
+     bidding.after(node('p',description),btn(action,()=>confirmTrade(action,description,'deliver',{lot:l.id},l,()=>lotPage(l))));
+     if(l.mine&&!l.leader){
+       const guide=suggestedPrice(l),form=node('form',null,'mx-offer'),label=node('label','New starting bid in game dollars'),input=node('input');
+       input.type='number';input.min='0.01';input.max='100000';input.step='0.01';input.required=true;input.value=draft??(guide.center/100).toFixed(2);
+       const review=btn('Review relisting',null);review.type='submit';label.append(input);
+       form.append(node('strong','Suggested market price · '+ex().cash(guide.center)),node('p',guide.basis),label,review);
+       form.onsubmit=ev=>{ev.preventDefault();if(!input.reportValidity())return;const ask=Math.round(Number(input.value)*100);confirmTrade('Relist at '+ex().cash(ask),'Start a new 24-hour auction for this exact print.','relist',{lot:l.id,ask},l,()=>lotPage(l,input.value));};
+       bidding.after(form);
+     }
+     return;
    }
    if(ended||l.mine){notes.append(node('p',l.closed?'Auction ended.':ended?'Bidding has ended. Refresh to see the result.':'You listed this card. Other collectors can bid until the auction ends.'));return;}
    if(!window.OddAccount?.signedIn){notes.append(signIn());return;}
