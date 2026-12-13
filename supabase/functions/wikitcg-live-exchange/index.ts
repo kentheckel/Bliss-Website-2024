@@ -72,11 +72,20 @@ function validate(save,action,input){
  const seen=new Set(),groups=new Map(),copies=[];
  for(const r of refs){
    const c=save.collection?.[r.subject],f=r.finish,rate=base.get(r.subject)*(factors[f]||0);
-   if(!rate||!c||!Object.hasOwn(factors,f)||typeof r.serial!=='string'||seen.has(r.serial))reject('One of these copies is unavailable.');
-   if(save.story?.excludePrintStars!==false&&save.story?.printStars?.[r.serial]===true)reject('This favorite is protected.');
+   if(!rate||!c||!Object.hasOwn(factors,f)||typeof r.serial!=='string'||seen.has(r.serial)){
+     if(action==='batchList')continue;
+     reject('One of these copies is unavailable.');
+   }
+   if(save.story?.excludePrintStars!==false&&save.story?.printStars?.[r.serial]===true){
+     if(action==='batchList')continue;
+     reject('This favorite is protected.');
+   }
    const ids=c.serials?.[f]||[],g=c.prints?.[f]||[],at=ids.indexOf(r.serial);
    const packPurchase=at>=ids.length-(c.purchased?.[f]||0);
-   if(at<0||(action==='bulk'&&packPurchase)||!Number.isInteger(g[at]))reject('This copy is unavailable for sale.');
+   if(at<0||(action==='bulk'&&packPurchase)||!Number.isInteger(g[at])){
+     if(action==='batchList')continue;
+     reject('This copy is unavailable for sale.');
+   }
    if(action==='batchList'&&(!Number.isInteger(r.ask)||r.ask<1||r.ask>10000000))reject('Review the listing prices.');
    seen.add(r.serial);const groupKey=r.subject+'/'+f;groups.set(groupKey,[c,f]);
    if(action==='bulk'&&(!Number.isInteger(r.quote)||r.quote<1))reject('Review the bulk-sale quote.');
@@ -86,6 +95,7 @@ function validate(save,action,input){
    const keep=input.policy==='best'?['Archive','Full Art','Illustrator','Holographic','Standard'].find(k=>c[k]>0)===f:true;
    if(keep){const best=c.prints[f].reduce((n,g)=>Math.min(n,g),Infinity);if(!c.serials[f].some((id,i)=>!seen.has(id)&&c.prints[f][i]<=best))reject('Keep the best copy in your binder.');}
  }
+ if(action==='batchList'&&!copies.length)reject('No eligible copies remain. Refresh your binder and review the selection.');
  return {copies,ask:input.ask,balance:cash};
 }
 function apply(save,effect){
@@ -183,6 +193,6 @@ Deno.serve(async req=>{
   };
   const work=settle();
   if(action==='batchList')EdgeRuntime.waitUntil(work.then(()=>{},()=>{}));
-  const effect=await work;return json({remote,error:effect.error||null,cash:effect.cash||0});
+  const effect=await work;return json({remote,error:effect.error||null,cash:effect.cash||0,...(action==='batchList'?{listed:effect.remove?.length||0}:{})});
  }catch(e){return json({error:e instanceof RangeError?e.message:'The exchange could not finish. Reopen it to recover your transaction.'},e instanceof RangeError?409:503);}
 });

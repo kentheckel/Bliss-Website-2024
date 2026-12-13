@@ -340,8 +340,9 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      section.replaceChildren(node('h2','Submitting listings'),node('p','You can close the shop. Check My listings when the exchange finishes.'));
      rail.inert=true;
      try{
-       await window.OddAccount.trade('batchList',{copies});
-       if(d.open){mode='mine';mineSection='active';search='';await refresh(rows.length+' cards listed.');}
+       const receipt=await window.OddAccount.trade('batchList',{copies});
+       const message=Number.isInteger(receipt.listed)?receipt.listed+' listed · '+(copies.length-receipt.listed)+' skipped.':'Batch processed. Check your listings.';
+       if(d.open){mode='mine';mineSection='active';search='';await refresh(message);}
      }catch(err){if(d.open)await refresh(err.message);}
      finally{rail.inert=false;}
    });
