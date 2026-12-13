@@ -230,6 +230,10 @@ const wikiSectionPrints = {
   }
 };
 window.WikiPrintTreatment = function printTreatment(subject, finish, grade, serial) {
+  const stamp=serial?.slice(20);
+  if(stamp==='zmisprint')return 'Misprint № '+serial.slice(8,14).toUpperCase();
+  if(stamp==='zdouble')return 'Double Exposure';
+  if(stamp?.startsWith('zcase'))return 'Archive plate '+stamp.slice(5);
   if (!Number.isInteger(grade) || !['Standard', 'Holographic', 'Full Art'].includes(finish)) return '';
   if(finish==='Holographic' && serial?.slice(20)==='zcollectorfoil')return 'Collector Foil';
   const stamped = finish === 'Full Art' && window.WikiSpecialPrints.edition(serial);
@@ -552,6 +556,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if(treatment==='Newspaper')print.append(el('div','news-mast','The Atlas Chronicle'));
     if (treatment) {
       face.dataset.treatment = treatment;
+      if(treatment==='Double Exposure')art.append(Object.assign(document.createElement('img'),{className:'club-double',src:'./assets/cards/nautilus.webp',alt:'Nautilus'}));
       if (fullArt) edition.textContent += ' · ' + treatment;
       else art.append(el('span','ob-treatment',treatment));
     }
@@ -1123,6 +1128,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if (dismissActive) dismissActive();
     const copies = holdings(api, id);
     const returnFocus = document.activeElement;
+    const scrollPosition=[window.scrollX,window.scrollY];
     const dialog = el('dialog', 'ob-inspector');
     window.OddEngine.inspected(id);
     dialog.setAttribute('aria-labelledby', 'ob-inspector-heading');
@@ -1170,7 +1176,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         sectionReading.append(el('h3','',section.edition),el('p','',section.text),link,' · ',license);sectionReading.hidden=false;
       }
       faceFrame.replaceChildren(cardFace(id,finish,{condition:grade,serial}));
-      pricing.replaceChildren(window.WikiMarketHistory.prices(card,finish,serial));
+      pricing.replaceChildren(window.WikiMarketHistory.prices(card,finish,serial),window.AtlasClub.record(card,finish,serial,grade));
       if(card.source==='catalog')credit.textContent=(finish==='Illustrator'||(finish==='Full Art'&&illustratorIds.has(id)))?'Original AI illustration · Studio series':'Atlas index print';
       else if (id === 'cube' && finish === 'Illustrator') credit.textContent='Original isometric illustration';
       else credit.textContent = finish === 'Full Art' ? (window.WikiEditions.authoredFull.includes(id) ? 'Full Art · Original AI-illustrated collector’s print' : 'Full Art · Original article illustration') : finish === 'Illustrator' ? 'AI-illustrated alternate art' : 'Original illustration';
@@ -1305,7 +1311,10 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       dialog.remove();
       document.body.style.overflow = previousOverflow;
       dismissActive = undefined;
-      if (returnFocus?.isConnected) returnFocus.focus?.({ preventScroll: true });
+      if (returnFocus?.isConnected) {
+        returnFocus.focus?.({ preventScroll: true });
+        window.scrollTo(...scrollPosition);
+      }
       options.onDismiss?.(cardRect);
     }
     // Another window can file a pack or replace its save while this reader is open.

@@ -33,14 +33,17 @@
       engine.stock();
       filed=new Set(window.ODD_CARDS.filter(c=>engine.owned(c.id)).map(c=>c.canonicalId||c.id));
       subjectCount=filed.size;
-      const mounted=new Set((bag().mounts||[{id:bag().equipped}]).filter(Boolean).flatMap(m=>engine.poolFor(m.id).map(c=>c.id)));
+      const mounted=new Set((engine.stock().mounts||[{id:bag().equipped}]).filter(Boolean).flatMap(m=>engine.poolFor(m.id).map(c=>c.id)));
+      const targets=new Set(window.OddCatalogBrowser.collectingDecks().filter(d=>engine.state.pinnedSets.includes(d.id)||engine.state.pinnedSets.includes(d.rewardKey)).flatMap(d=>d.cards.map(c=>c.canonicalId||c.id)));
       records=editions.map(pack=>{
         const pool=engine.poolFor(pack.id);
         const unfiled=pool.filter(card=>missing(card.id));
         const newGround=unfiled.filter(card=>!mounted.has(card.id)).length;
         const level=window.OddPocket.unlockAt[pack.id]||0;
         const available=bag().unlocked.includes(pack.id)||subjectCount>=level;
-        return {pack,pool,missing:unfiled.length,newGround,level,available,topic:merch.topic(pack),
+        const hits=unfiled.filter(c=>targets.has(c.id));
+        const chance=hits.reduce((n,c)=>n+engine.pullChance(pack.id,c.id),0);
+        return {pack,pool,chance,hits:hits.length,missing:unfiled.length,newGround,level,available,topic:merch.topic(pack),
           samples:(unfiled.length?unfiled:pool).slice(0,3).map(c=>c.article||c.title),
           fields:search.fields(pack,merch.members(pack),merch.topic(pack)), subjects:pool.map(search.subject)};
       });
@@ -48,7 +51,7 @@
     }
     function ranked(rows){
       return rows.slice().sort((a,b)=>Number(b.available)-Number(a.available)||
-        b.newGround/b.pool.length-a.newGround/a.pool.length||
+        b.chance-a.chance||b.newGround/b.pool.length-a.newGround/a.pool.length||
         b.missing/b.pool.length-a.missing/a.pool.length||
         (a.pack.seconds||60)-(b.pack.seconds||60)||
         exchange.buyPrice(a.pack)-exchange.buyPrice(b.pack)||a.pack.title.localeCompare(b.pack.title));
@@ -124,7 +127,7 @@
         i,m,wrong:i===2&&gear.theme()!==pack.merchTopic,ready:bag().mounts&&m&&!gear.nowReady(m)
       }));
       const available=choices.filter(c=>!c.wrong&&!c.ready);
-      const selected=available.find(c=>!c.m&&c.i===actions.mountSlot)||available.find(c=>!c.m)||available[0];
+      const selected=available.find(c=>c.i===actions.mountSlot)||available.find(c=>!c.m)||available[0];
       if(!selected)return 'Waiting for pocket space or a compatible mount.';
       const options=choices.map(({i,m,wrong,ready})=>{
         const label=wrong?'Only '+gear.theme():m?gear.pack(m.id).title+(ready?' · Refill pending':''):'Empty';
@@ -175,7 +178,7 @@
       return `<button class="market-tile" type="button" data-product="${pack.id}" style="${ink(pack)}">
         <span class="market-plate">${browseFormat===20?displayBox(pack):wrap(pack)}<span class="market-rate">${browseFormat===20?'Save 15%':esc(time(pack))+' refill'}</span></span>
         <span class="market-caption"><small>${esc(row.topic)}</small><strong>${esc(pack.title)}</strong>
-        ${evidence(pack)}<span>${row.available ? row.missing+' of '+row.pool.length+' uncollected' : 'Unlock at '+row.level+' subjects'}</span>
+        ${row.hits?'<b>'+row.hits+' missing from pins</b>':''}${evidence(pack)}<span>${row.available ? row.missing+' of '+row.pool.length+' uncollected' : 'Unlock at '+row.level+' subjects'}</span>
         <b>${cash(exchange.buyPrice(pack,browseFormat))}${browseFormat===20?' / box':''}</b></span></button>`;
     }
     function grid(){
@@ -191,7 +194,7 @@
           return Boolean(result);
         });
         rows.sort((a,b)=>search.compare(matchById.get(a.pack.id),matchById.get(b.pack.id),input));
-      } else if(!topic) rows=varied(rows);
+      } else if(!topic&&!rows.some(row=>row.chance)) rows=varied(rows);
       const feature=!topic&&!needle && rows[0]?.available && rows[0].newGround>0 ? rows[0] : null;
       const dest=body.querySelector('[data-listing]');
       dest.innerHTML='<div class="market-section"><h3>'+(needle?'Search results':esc(topic||(browseFormat===20?'Booster boxes':'All boosters')))+'</h3><span>'+rows.length+' editions</span></div>'+

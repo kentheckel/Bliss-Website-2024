@@ -103,7 +103,11 @@
       const matches=()=>rows.filter(r=>(r.card.title+' '+r.finish).toLowerCase().includes(bulkQuery.trim().toLowerCase()));
       const chooseAll=action('Select all',()=>{for(const r of matches())selection.set(r.id+'/'+r.finish,r.available);sale();});
       const chooseNone=action('Clear selection',()=>{selection.clear();sale();});
-      const bar=el('div',undefined,'bulk-buttons');bar.append(eligible,chooseAll);
+      const bar=el('div',undefined,'bulk-buttons');bar.append(eligible,chooseAll,action('Standard extras only',()=>{
+        selection.clear();
+        for(const r of matches())if(r.finish==='Standard')selection.set(r.id+'/'+r.finish,r.available);
+        sale();
+      }));
       const checkout=el('div',undefined,'bulk-checkout');
       const review=action('Review sale',()=>confirmSale(),'btn btn-light');
       const selected=()=>rows.map(r=>({...r,quantity:Math.min(r.available,selection.get(r.id+'/'+r.finish)||0)})).filter(r=>r.quantity>0);

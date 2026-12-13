@@ -566,3 +566,30 @@ test('weekly specialty mount carries its final pack across a theme change and a 
   bag.stock.midnight+=extra;bag.mounts[0].since=now;e.save();assert.equal(await g.refill(),false);
   e.state.pocket.stock.midnight--;e.save();assert.ok(await g.refill());assert.equal(e.state.pocket.mounts[2],null);
 });
+test('all seven pack surprises survive save reload and retain source and serial',async()=>{
+  const g=open(),e=g.OddEngine;
+  const code=read('engine.js').replace('const roll=Math.floor(Math.random()*1000);','const roll=window.forcedEvent;');
+  vm.runInContext(code,g);
+  const engine=g.OddEngine;
+  const names=['God Pack','Time Capsule','Misprint','Double Exposure','Golden Ticket','Factory Fresh','Lost Shipment'];
+  for(const [i,name] of names.entries()){
+    g.forcedEvent=i;
+    engine.state.packsOpened=i+1;
+    engine.state.pocket.stock={midnight:1};
+    engine.save();
+    const pack=await engine.deal('midnight');
+    assert.ok(pack.event.startsWith(name),name);
+    assert.equal(pack.cards.length,7);
+    const restored=engine.parseSave(JSON.stringify(engine.state));
+    for(const c of pack.cards){
+      assert.ok(restored.collection[c.id].serials[c.finish].includes(c.serial));
+      assert.equal(engine.origin(c.serial).pack,engine.gear.pack('midnight').title);
+      if(i===0)assert.equal(c.finish,'Holographic');
+      if(i===5)assert.ok(c.condition<1000);
+    }
+    if(i===2)assert.ok(pack.cards[0].serial.endsWith('zmisprint'));
+    if(i===3)assert.ok(pack.cards[0].serial.endsWith('zdouble'));
+    if(i===4)assert.equal(restored.story.goldTickets,1);
+    engine.dismissOpening();
+  }
+});

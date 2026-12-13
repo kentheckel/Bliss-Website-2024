@@ -1,3 +1,4 @@
+import {isPackAction,rotation,preparePack,applyPack} from './sealed.js';
 import {collectorActions,collectorCommand} from './collector.ts';
 import baseGroups from './prices.json' with {type:'json'};
 const base=new Map<string,number>();
@@ -9,8 +10,13 @@ const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'), db=Deno.env.get('SUPABASE_U
 const encoder=new TextEncoder(),toHex=(b)=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
 const signing=crypto.subtle.importKey('raw',encoder.encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);
 async function sign(s){return toHex(await crypto.subtle.sign('HMAC',await signing,encoder.encode(s)));}
+// Keep standing offers staged until the collector RPC is activated.
+const collectorEnabled=(action:string)=>Deno.env.get('WIKITCG_STANDING_OFFERS')==='true'&&collectorActions.has(action);
 async function sql(actor,operation,token,command){
- const r=await fetch(db+'/rest/v1/rpc/wikitcg_live_'+(collectorActions.has(operation)&&(operation!=='showcase'||command.caseSize!=null)?'collector':'exchange'),{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({actor,operation,token,command})});
+ const packs=isPackAction(operation);
+ const rpc=packs?'wikitcg_pack_exchange':['register','population'].includes(operation)?'wikitcg_live_registry':collectorEnabled(operation)&&(operation!=='showcase'||command.caseSize!=null)?'wikitcg_live_collector':'wikitcg_live_exchange';
+ const payload=packs?{realm:'live',actor,operation,token,command}:{actor,operation,token,command};
+ const r=await fetch(db+'/rest/v1/rpc/'+rpc,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(payload)});
  if(!r.ok)throw Error('Exchange ledger unavailable');return r.json();
 }
 function reject(msg){throw new RangeError(msg);}
@@ -35,6 +41,7 @@ function validate(save,action,input){
    if(action==='bid'&&(!Number.isInteger(input.maximum)||input.maximum<1||input.maximum>10000000))reject('Enter a valid maximum bid.');
    return {lot:input.lot,maximum:input.maximum,balance:cash};
  }
+ if(isPackAction(action))return preparePack(save,action,input);
  if(action==='claim')return {balance:cash};
  if(action==='buy'||action==='cancel'){
    if(!/^[a-z0-9]{12,36}$/.test(input.serial||''))reject('Choose a listing.');
@@ -78,6 +85,7 @@ function validate(save,action,input){
 }
 function apply(save,effect){
  if(!effect.error){
+  if(effect.pack)applyPack(save,effect.pack);
   for(const p of effect.remove||[]){
    const c=save.collection[p.subject],i=c.serials[p.finish].indexOf(p.serial);
    if(i<0||c.prints[p.finish][i]!==p.grade)throw Error('Escrow inventory mismatch');
@@ -97,6 +105,7 @@ Deno.serve(async req=>{
   const gatewayKey=req.headers.get('x-wiki-gateway')||'';
   if(toHex(await crypto.subtle.digest('SHA-256',encoder.encode(gatewayKey)))!=='998d6d6d89bd0ff2a062ccd7f63bc4fe7146888e344babfcdcdca2bb6e1c9599')return json({error:'Open WikiTCG to use this exchange.'},403);
   const packet=await req.json(),action=packet.action,session=req.headers.get('x-wiki-session')||'';
+  if(action==='packBrowse'&&!session)return json(await sql(null,action,null,{offers:rotation()}));
   if(action==='browse'&&!session)return json(await sql(null,'browse',null,{}));
   if(!/^[A-Za-z0-9_-]{43}$/.test(session))return json({error:'Sign in to trade.'},401);
   const headers={Authorization:'Bearer '+session,'Content-Type':'application/json',Origin:game};
@@ -116,11 +125,17 @@ Deno.serve(async req=>{
    return effect;
   }
   if(save?.wallet?.marketHold)await resolveHold();
+  if(action==='population'){
+    const {subject,finish,serial}=packet.input||{};
+    if(!save?.collection?.[subject]?.serials?.[finish]?.includes(serial))return json({error:'Choose an owned print.'},400);
+    return json(await sql(actor,'population',null,{subject,finish,serial}));
+  }
   if(action==='interest'){
     const i=packet.input||{},g=save?.collection?.[i.subject],at=g?.serials?.[i.finish]?.indexOf(i.serial);
     if(!Number.isInteger(at)||at<0||!Number.isInteger(i.ask)||i.ask<1||i.ask>10000000)return json({error:'Choose a print and price.'},400);
     return json(await sql(actor,'interest',null,{subject:i.subject,finish:i.finish,serial:i.serial,grade:g.prints[i.finish][at],ask:i.ask,auction:i.auction===true}));
   }
+  if(action==='packBrowse')return json(await sql(actor,action,null,{offers:rotation()}));
   if(action==='read')return json(remote);
   if(action==='write'){
    const proposed=packet.data;
@@ -131,10 +146,30 @@ Deno.serve(async req=>{
   }
   if(action==='browse'){
    const total=Object.values(save?.collection||{}).reduce((sum:number,c:any)=>sum+Object.values(c.prints||{}).reduce((n:number,g:any)=>n+(Array.isArray(g)?g.length:0),0),0);
-   return json(await sql(actor,'browse',null,{packs:save?.packsOpened||0,total,completed:Object.keys(save?.wallet?.deckHonors||{}).length,pulls:save?.pulledEditions||{}}));
+   const books=save?.story?.club?.books;
+   const exhibits=(Array.isArray(books)?books:[]).filter(b=>b?.public===true&&Array.isArray(b.items)).slice(0,20).map(b=>({
+     name:String(b.name).slice(0,42),cover:String(b.cover).slice(0,8),
+     items:b.items.slice(0,12).flatMap(i=>{
+       const c=save.collection?.[i?.id],ids=c?.serials?.[i?.finish];
+       const n=Array.isArray(ids)?ids.indexOf(i.serial):-1;
+       return n<0?[]:[{id:i.id,finish:i.finish,serial:i.serial,grade:c.prints[i.finish][n]}];
+     })
+   }));
+   const book=await sql(actor,'browse',null,{packs:save?.packsOpened||0,total,completed:Object.keys(save?.wallet?.deckHonors||{}).length,pulls:save?.pulledEditions||{},exhibits});
+   if(save?.collection){
+     // The registry is optional during rollout. Its failure must never block trading.
+     const copies=[];
+     for(const [id,holding] of Object.entries<any>(save.collection)){
+       for(const [finish,ids] of Object.entries<any>(holding.serials||{})){
+         if(Array.isArray(ids))ids.forEach((serial,i)=>copies.push([serial,id,finish,holding.prints?.[finish]?.[i]]));
+       }
+     }
+     try{book.registry=(await sql(actor,'register',null,{copies})).ok;}catch{book.registry=false;}
+   }
+   return json(book);
  }
   if(!save||packet.revision!==remote.revision)return json({error:'Sync your binder and review the trade again.'},409);
-  const command=collectorActions.has(action)?collectorCommand(save,action,packet.input||{},base,validate):validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
+  const command=collectorEnabled(action)?collectorCommand(save,action,packet.input||{},base,validate):validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
   if((action==='collectOffer'||action==='buy'||action==='cancel'||action==='deliver')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
   save.wallet.marketHold={body,mac:await sign(actor+body)};
   remote.revision=await put(remote.owner,remote.revision,save);

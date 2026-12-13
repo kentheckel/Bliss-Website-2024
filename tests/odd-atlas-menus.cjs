@@ -143,7 +143,14 @@ test('WikiTCG menus work with a local account and market', async t=>{
       await page.evaluate(()=>location.hash='decks');await page.fill('.deck-tools input','cube');
       assert.equal(await page.locator('.deck-banner').isVisible(),false);
       await checkWidth();
-      await page.evaluate(()=>location.hash='story');await click('.cw-act:nth-child(2) summary');
+      await page.evaluate(()=>location.hash='story');await page.waitForSelector('.cases');await checkWidth();
+      assert.equal(await page.locator('.cases a').count(),8);
+      for(const key of ['1','2','4','5','6','7','8','gallery','watch','weekly','mystery']){
+        await page.evaluate(key=>location.hash='story/'+key,key);
+        await page.waitForSelector('.club .cabinet');
+        await page.waitForTimeout(80);await checkWidth();
+      }
+      await page.evaluate(()=>location.hash='story/campaign');await click('.cw-act:nth-child(2) summary');
       assert.equal(await page.locator('.cw-act:nth-child(2) .cw-chapter').count(),12);
       await checkWidth();
       assert.deepEqual(errors,[]);

@@ -42,7 +42,7 @@
     check:'<path d="m4 12 5 5L20 6"/>'
   };
   const icon = (name, size=19) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${marks[name] || ''}</svg>`;
-  const pages = [['packs','pack','Pack room'],['binder','binder','Binder'],['decks','cards','Decks'],['story','story','Story']];
+  const pages = [['packs','pack','Pack room'],['binder','binder','Binder'],['decks','cards','Decks'],['story','story','Archives']];
   const menu = () => pages.map(([page,mark,label])=>`<a class="nav-link" href="#${page}" data-page="${page}">${icon(mark)}<span>${label}</span></a>`).join('');
   $('#desktop-nav').innerHTML = menu();
   $('#mobile-nav').innerHTML = menu();
@@ -261,7 +261,7 @@
     const progress = visible.map(tile).join('');
     const pinSummary = pins.length > visible.length ? `Showing the latest 9 of ${pins.length} active pins.` :
       pins.length ? `${pins.length} active ${pins.length===1?'pin':'pins'}` : 'Pin a set to track it here.';
-    const campaign = window.OACampaign.progress();
+    const campaign = window.AtlasClub.progress();
     const archived = finished.length ? `<details class="completed-set-list" ${expanded?'open':''}><summary data-set-completed>Completed sets (${finished.length})</summary><div class="set-tiles">${finished.map(tile).join('')}</div></details>` : '';
     main.innerHTML=`
       <div class="pagehead"><div><h1>Pack room</h1></div>
@@ -271,8 +271,8 @@
         ${room.shelf(current,icon)}
         <div class="rail">
           <section class="side-panel story-tile transit-story"><div class="letter-scene" aria-hidden="true"><img src="./assets/cards/curiositycabinet.webp" alt=""></div>
-            <div class="story-inner"><div class="kicker-line"><span class="overline">Story campaign</span><span class="series-num">${campaign.completed} / 36</span></div>
-            <h2>Night Inventory</h2><p>${campaign.completed===36?'Campaign complete.':'Three acts of museum mysteries.'}</p><a class="text-link" href="${campaign.href}">${icon('story',16)} ${campaign.label}</a></div>
+            <div class="story-inner"><div class="kicker-line"><span class="overline">The Archives</span><span class="series-num">${campaign.completed} / 8</span></div>
+            <h2>Open cases</h2><p>Daily games, eight mysteries and your exhibits.</p><a class="text-link" href="#story">${icon('story',16)} Explore the Archives</a></div>
           </section>
           <section class="side-panel fieldwork-card"><div><span class="overline">Fieldwork</span><h2>Field challenges</h2><p>Daily, weekly and monthly goals · ${boardStatus}</p></div><button type="button" class="btn btn-line" data-daily>All challenges</button><div class="field-postings"></div></section>
           <section class="side-panel sets-panel"><div class="sets-head"><h2>My Sets</h2><a href="#binder">View all sets</a></div><p class="pin-summary">${pinSummary}</p>${!pins.length && progress ? '<h3 class="suggested-sets-title">Suggested sets</h3>' : ''}${progress ? '<div class="set-tiles">'+progress+'</div>' : ''}${!pins.length ? '<a class="text-link" href="#decks">Browse decks</a>' : ''}${archived}</section>
@@ -382,6 +382,7 @@
     else {
       const original = location.hash.match(/^#story\/original\/([123])$/);
       if (original || location.hash==='#story/transit') story.render(main,api,original ? Number(original[1]) : 3);
+      else if(window.AtlasClub.handles(location.hash))window.AtlasClub.render(main,api);
       else window.OACampaign.render(main);
     }
     syncSound();
@@ -649,7 +650,7 @@
       <p>Readership snapshot · December 2025–November 2026. Each card links to its article and Wikipedia’s page information.</p></details>
     <details><summary>Finishes and editions</summary>
       <p>Your first pack includes a special finish. Eligible subjects can roll an Illustrator Edition (1 in 12) or a Full Art print (1 in 8 on the Full Art roll). Full Art can have original color, Black &amp; White, Gilded, Newspaper, or a special edition tied to its subject. Preview material, print, and animated editions in Decks → Full Art gallery. Illustrator editions feature alternate artwork inside the usual frame. Look in Collecting decks to see the editions available for a subject. Ordinary pulls that miss those treatments roll a 1 in 8 chance of a holographic finish.</p>
-      <p>Story puzzles award exclusive stamped cards. Completing any original set of six reveals another article. File all 36 original articles to finish the Midnight Index. Every article counts once, whichever finish you discover first.</p></details>
+      <p>The Archives award exclusive foils. Night Inventory remains available under Original campaign. Completing any original set of six reveals another article. File all 36 original articles to finish the Midnight Index. Every article counts once, whichever finish you discover first.</p></details>
     <details ${tab==='save'?'open':''}><summary>Save or transfer your collection</summary><div data-account-panel></div>
       <p><strong>${engine.storageAvailable?'Automatic saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
       <p>Opening a pack adds every card to your binder right away. Your account keeps your binder, sealed packs, decks, and story together. Open this address with the same account on another device.</p>
