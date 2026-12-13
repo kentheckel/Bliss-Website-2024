@@ -216,10 +216,6 @@
   function showRewards() {
     return window.OddCelebration.showRewards(api,{after:()=>{if(!packDialog.open) render();}});
   }
-  function selectPack(id) {
-    rememberWrapper(id);
-    home();
-  }
   window.OddSelectPack=id=>{
     rememberWrapper(id);
     if(location.hash==='#packs'||!location.hash)home();
@@ -306,10 +302,7 @@
       const offset=selectedTile.getBoundingClientRect().left-shelf.getBoundingClientRect().left;
       shelf.scrollLeft+=offset-(shelf.clientWidth-selectedTile.offsetWidth)/2;
     }
-    main.querySelectorAll('[data-fan-select]').forEach(button=>button.onclick=()=>{
-      selectPack(button.dataset.fanSelect);
-      main.querySelector(button.dataset.fanStep ? '[data-fan-step="'+button.dataset.fanStep+'"]' : '.fan-front')?.focus({preventScroll:true});
-    });
+    room.bindShelfFan(main,current,id=>{rememberWrapper(id);room.tick(main,id);});
     const shop=()=>openShop();
     main.querySelector('[data-shop]').onclick=shop;
     main.querySelector('[data-empty-shop]')?.addEventListener('click',shop);
@@ -317,7 +310,7 @@
     room.tick(main,current.id);
     main.querySelector('[data-daily]').onclick=()=>window.OddCounter.open('daily',home);
     main.querySelector('[data-sell-cards]').onclick=()=>window.OddCounter.open('sale',()=>{if(location.hash && location.hash!=='#packs')return;home();main.querySelector('[data-sell-cards]')?.focus({preventScroll:true});});
-    main.querySelector('[data-pool]')?.addEventListener('click',()=>room.openPool(current,guideDialog,topBar));
+    main.querySelector('[data-pool]')?.addEventListener('click',()=>room.openPool(room.get(selectedPack),guideDialog,topBar));
     main.querySelector('[data-hunt]')?.addEventListener('click',()=>window.OddHunts.open(api,{selectPack:window.OddSelectPack,onChange:home}));
     main.querySelectorAll('[data-open]').forEach(button=>button.onclick=()=>startPack(button.dataset.open));
     const renderedSets = new Map([...visible,...finished].map(row=>[row.set.id,row]));
@@ -345,7 +338,7 @@
     if(target.closest('input,textarea,select,[contenteditable=true]'))return;
     const step=event.key==='ArrowLeft' ? '-1' : '1';
     const button=main.querySelector('[data-fan-step="'+step+'"]');
-    if(button){event.preventDefault();selectPack(button.dataset.fanSelect);main.querySelector('.fan-front')?.focus({preventScroll:true});}
+    if(button){event.preventDefault();button.click();}
   });
   let lastStoryRoute;
   function render() {

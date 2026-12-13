@@ -39,6 +39,60 @@
     });
   }
 
+  function bindFanMotion(stage,{width,pose,commit,blocked=()=>false,busy=()=>{}}){
+    const events=new AbortController();
+    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+    let pointer=null, offset=0, animation=0, suppressClick=false;
+    function paint(value){offset=value;pose(value);}
+    function settle(step){
+      if(animation || pointer || blocked())return;
+      const from=offset,start=performance.now();
+      busy(true);
+      function frame(now){
+        if(!stage.isConnected)return;
+        const t=reduced.matches?1:Math.min(1,(now-start)/225);
+        paint(from+(-step-from)*(1-(1-t)**3));
+        if(t<1){animation=requestAnimationFrame(frame);return;}
+        if(step)commit(step);
+        paint(0);animation=0;busy(false);
+      }
+      animation=requestAnimationFrame(frame);
+    }
+    const on=(name,fn,capture=false)=>stage.addEventListener(name,fn,{signal:events.signal,capture});
+    on('pointerdown',e=>{
+      if(!e.isPrimary || e.button!==0)return;
+      suppressClick=false;
+      if(animation || blocked() || e.target.closest('.ot-hit,.fan-nav'))return;
+      pointer={id:e.pointerId,x:e.clientX,y:e.clientY,drag:false};
+    });
+    on('pointermove',e=>{
+      if(pointer?.id!==e.pointerId)return;
+      const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
+      if(!pointer.drag){
+        if(Math.abs(dx)<4 || Math.abs(dx)<=Math.abs(dy))return;
+        pointer.drag=true;suppressClick=true;busy(true);
+        stage.setPointerCapture(e.pointerId);
+      }
+      paint(Math.max(-1,Math.min(1,dx/(width()*.85))));
+    });
+    function finish(e){
+      if(e.type==="lostpointercapture" && stage.hasPointerCapture(e.pointerId))return;
+      if(pointer?.id!==e.pointerId)return;
+      const {drag,x,y}=pointer;
+      pointer=null;
+      if(!drag)return;
+      const dx=e.clientX-x,dy=e.clientY-y;
+      settle(e.type==='pointerup' && Math.abs(dx)>=40 && Math.abs(dx)>Math.abs(dy)?-Math.sign(dx):0);
+    }
+    for(const name of ['pointerup','pointercancel','lostpointercapture'])on(name,finish);
+    on('click',e=>{
+      if(e.detail && (suppressClick || animation) && !e.target.closest('.fan-nav')){
+        e.preventDefault();e.stopImmediatePropagation();
+      }
+    },true);
+    return {step:settle,dispose(){events.abort();cancelAnimationFrame(animation);}};
+  }
+
   function mount(container, { onTear, onBrowse, wrappers=[], selectedId, sound, seed, art = 'assets/pack-wikitcg.svg', title = 'Midnight Edition' } = {}) {
     const root = document.createElement('div');
     root.className = 'ot-tear';
@@ -324,7 +378,7 @@
     }
     if (wrappers.length>1 && wrappers.some(w=>w.id===selectedId)) {
       let index=wrappers.findIndex(w=>w.id===selectedId);
-      let swipe=null, offset=0, animation=0;
+
       const wrapperAt=distance=>wrappers[((index+distance)%wrappers.length+wrappers.length)%wrappers.length];
       const layers=[-2,-1,0,1,2].map(distance=>{
         const image=document.createElement('img');
@@ -341,7 +395,6 @@
         }
       }
       function pose(value){
-        offset=value;
         for(const {distance,image} of layers){
           const position=distance+value, depth=Math.abs(position);
           const x=position*46;
@@ -350,15 +403,10 @@
           image.style.zIndex=String(10-Math.round(depth*4));
         }
       }
-      function settle(step){
-        const from=offset, start=performance.now();
-        browsing=true;
-        function animate(now){
-          if(retired)return;
-          const t=motion.matches?1:Math.min(1,(now-start)/225);
-          pose(from+(-step-from)*(1-(1-t)**3));
-          if(t<1){animation=requestAnimationFrame(animate);return;}
-          if(step){
+      const motionControl=bindFanMotion(stage,{
+        width:()=>geometry.packW,blocked:()=>edge || gesture || assisted || finishing,
+        busy:value=>{browsing=value;},pose,
+        commit(step){
             index=(index+step+wrappers.length)%wrappers.length;
             const selected=wrapperAt(0);
             original.src='./'+selected.art;
@@ -373,45 +421,22 @@
             onBrowse(selected);
             live.textContent=selected.title;
             frame();
-          }
-          pose(0);browsing=false;
         }
-        animation=requestAnimationFrame(animate);
-      }
+      });
+      const settle=motionControl.step;
       stage.classList.add('ot-browsable');
       populate();pose(0);
-      disposers.push(()=>cancelAnimationFrame(animation));
+      disposers.push(motionControl.dispose);
       guide.prepend('Swipe the middle to change packs. ');
       const nav=document.createElement('div');
       nav.className='ot-choices ot-browse-nav';
       for (const [step,label] of [[-1,'Previous pack'],[1,'Next pack']]) {
         const button=document.createElement('button');
         button.type='button';button.textContent=label;
-        listen(button,'click',()=>{if(!browsing && !swipe && !edge && !gesture)settle(step);});
+        listen(button,'click',()=>{settle(step);});
         nav.append(button);
       }
       guide.before(nav);
-      listen(stage,'pointerdown',event=>{
-        if(event.target.closest('.ot-hit') || !event.isPrimary || event.button!==0 || browsing || edge || gesture)return;
-        swipe={id:event.pointerId,x:event.clientX,y:event.clientY};
-        stage.setPointerCapture(event.pointerId);
-      });
-      listen(stage,'pointermove',event=>{
-        if(swipe?.id!==event.pointerId)return;
-        const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;
-        if(!browsing && (Math.abs(dx)<4 || Math.abs(dx)<=Math.abs(dy)))return;
-        browsing=true;
-        pose(Math.max(-1,Math.min(1,dx/(geometry.packW*.85))));
-      });
-      listen(stage,'pointerup',event=>{
-        if(swipe?.id!==event.pointerId)return;
-        const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;
-        swipe=null;
-        settle(Math.abs(dx)>=40 && Math.abs(dx)>Math.abs(dy)?(dx<0?1:-1):0);
-      });
-      listen(stage,'lostpointercapture',event=>{
-        if(swipe?.id===event.pointerId){swipe=null;settle(0);}
-      });
     }
     for (const hit of hits) {
       listen(hit, 'pointerdown', down);
@@ -448,5 +473,5 @@
       root.remove();
     };
   }
-  window.OddTear = { mount, seam, bindOpeningKeys };
+  window.OddTear = { mount, seam, bindOpeningKeys, bindFanMotion };
 })();

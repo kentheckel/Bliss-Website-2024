@@ -13,26 +13,27 @@
     const ids=Object.keys(stock).filter(id=>stock[id]>0);
     const at=ids.indexOf(current.id);
     if(at<0)return '';
-    const before=ids[(at+ids.length-1)%ids.length], after=ids[(at+1)%ids.length];
     function wrapper(id, position) {
       const pack=get(id), name=esc(pack.title);
       const action='data-open="'+id+'" aria-label="Open '+name+'"';
       return `<button type="button" class="fan-wrap fan-${position}" ${action}><img src="./${pack.art}" alt="" draggable="false"><span class="fan-tag">${name}</span></button>`;
     }
     if(ids.length===1)return '<div class="pack-fan" role="group" aria-label="Your sealed packs">'+wrapper(current.id,'front')+'</div>';
-    const left=ids.length>2 || at>0 ? wrapper(before,'left') : '';
-    const right=ids.length>2 || at===0 ? wrapper(after,'right') : '';
-    return `<div class="pack-fan" role="group" aria-label="Choose a sealed pack">${left}${right}${wrapper(current.id,'front')}
-      <div class="fan-nav"><button type="button" data-fan-step="-1" data-fan-select="${before}" aria-label="Previous pack type">←</button>
-      <span>${at+1} / ${ids.length}</span>
-      <button type="button" data-fan-step="1" data-fan-select="${after}" aria-label="Next pack type">→</button></div></div>`;
+    const hand=[-2,-1,0,1,2].map(d=>wrapper(ids[(at+d+ids.length*2)%ids.length],d===0?'front':d<0?'left':'right')).join('');
+    return `<div class="pack-fan" role="group" aria-label="Choose a sealed pack">${hand}
+      <div class="fan-nav"><button type="button" data-fan-step="-1" aria-label="Previous pack type">←</button>
+      <span aria-live="polite">${at+1} / ${ids.length}</span>
+      <button type="button" data-fan-step="1" aria-label="Next pack type">→</button></div></div>`;
+  }
+  function description(current){
+    const pool = engine.poolFor(current.id);
+    const missing = current.focusSet ? pool.filter(c=>c.set===current.focusSet&&!engine.owned(c.id)).length : 0;
+    const chase = !current.focusSet?'':missing===0?'Every article in this set is filed.':missing===1?'One article left in this set.':missing+' articles left in this set.';
+    return `<h2>${esc(current.title)}</h2><p>${esc(current.focusSet?'Four pulls from '+nameOf(current.focusSet)+'. Three more from its expanded pool.':current.description)}</p>${chase?`<p class="shop-progress">${esc(chase)}</p>`:''}`;
   }
   function shelf(current, icon) {
     const group = base(current);
-    const pool = engine.poolFor(current.id);
     const activeHunt = cardById.get(engine.state.hunt);
-    const missing = current.focusSet ? pool.filter(c=>c.set===current.focusSet&&!engine.owned(c.id)).length : 0;
-    const chase = !current.focusSet?'':missing===0?'Every article in this set is filed.':missing===1?'One article left in this set.':missing+' articles left in this set.';
     const bag=engine.state.pocket, stock=engine.stock();
     const fan=packFan(current,stock.stock);
     const tiles=Object.entries(stock.stock).filter(([,quantity])=>quantity>0).map(([id,quantity])=>{
@@ -54,11 +55,56 @@
        ${fan}
        <span class="scene-badge">${icon('spark',12)} ${esc(families[group.id] || group.family)}</span><span class="scene-met">7 CARDS</span><i class="corner corner-l" aria-hidden="true"></i><i class="corner corner-r" aria-hidden="true"></i>
       </div>
-      <div class="hero-details shop-details"><div><h2>${esc(current.title)}</h2><p>${esc(current.focusSet?'Four pulls from '+nameOf(current.focusSet)+'. Three more from its expanded pool.':current.description)}</p>${chase?`<p class="shop-progress">${esc(chase)}</p>`:''}</div>
-      <button type="button" data-pool class="shop-pool">View pool <b>${pool.length}</b></button></div>
+      <div class="hero-details shop-details"><div data-pack-description>${description(current)}</div>
+      <button type="button" data-pool class="shop-pool">View pool <b>${engine.poolFor(current.id).length}</b></button></div>
       <div class="shop-order"><p data-pocket-line></p><div class="pocket-actions"><button type="button" class="btn btn-light" data-open="${current.id}">${icon('pack',17)} Open packs</button></div></div>
       <button type="button" class="shop-find" data-hunt>${icon('search',17)} <span>${activeHunt?esc((engine.owned(activeHunt.id)?'Found · ':'Hunting · ')+activeHunt.title):'Find a card to hunt'}</span></button>
     </section>`;
+  }
+  function bindShelfFan(main,current,onSelect){
+    const stage=main.querySelector('.pack-fan');
+    const ids=Array.from(main.querySelectorAll('[data-stock-pack]'),tile=>tile.dataset.stockPack);
+    if(!stage || ids.length<2)return;
+    let index=ids.indexOf(current.id);
+    const layers=Array.from(stage.querySelectorAll('.fan-wrap'),(node,i)=>({node,distance:i-2}));
+    function populate(){
+      for(const {node,distance} of layers){
+        const pack=get(ids[(index+distance+ids.length*2)%ids.length]);
+        if(node.dataset.open!==pack.id){
+          node.dataset.open=pack.id;node.querySelector('img').src='./'+pack.art;
+          node.querySelector('.fan-tag').textContent=pack.title;
+          node.setAttribute('aria-label','Open '+pack.title);
+        }
+        node.className='fan-wrap fan-'+(distance===0?'front':distance<0?'left':'right');
+        node.tabIndex=distance===0?0:-1;
+        node.inert=Math.abs(distance)>1;
+      }
+    }
+    function pose(offset){
+      for(const {node,distance} of layers){
+        const pos=distance+offset,depth=Math.abs(pos);
+        node.style.transform='translateX('+(-50+46*pos)+'%) translateY('+(11*depth)+'px) rotate('+(11*pos)+'deg) scale('+(1-.09*Math.min(depth,2))+')';
+        node.style.zIndex=String(10-Math.round(depth*4));
+        node.style.opacity=String(Math.max(0,Math.min(1,2-depth)));
+      }
+    }
+    const motion=window.OddTear.bindFanMotion(stage,{width:()=>layers[0].node.offsetWidth,pose,busy:active=>stage.toggleAttribute('data-dragging',active),commit(step){
+      index=(index+step+ids.length)%ids.length;
+      for(const layer of layers)layer.distance=((layer.distance-step+7)%5)-2;
+      populate();
+      const pack=get(ids[index]),group=base(pack);
+      const scene=stage.closest('.shop-scene');
+      scene.className='hero-scene shop-scene theme-'+group.id;
+      scene.querySelector('.scene-badge').lastChild.textContent=' '+(families[group.id]||group.family);
+      main.querySelector('[data-pack-description]').innerHTML=description(pack);
+      main.querySelector('[data-pool] b').textContent=engine.poolFor(pack.id).length;
+      main.querySelector('.shop-order [data-open]').dataset.open=pack.id;
+      for(const tile of main.querySelectorAll('[data-stock-pack]'))tile.setAttribute('aria-current',String(tile.dataset.stockPack===pack.id));
+      stage.querySelector('.fan-nav span').textContent=(index+1)+' / '+ids.length;
+      onSelect(pack.id);
+    }});
+    populate();pose(0);
+    for(const button of stage.querySelectorAll('[data-fan-step]'))button.onclick=()=>motion.step(Number(button.dataset.fanStep));
   }
   function openPool(p, dialog, topBar) {
     const pool = engine.poolFor(p.id), group = base(p);
@@ -72,6 +118,7 @@
     if(!dialog.open)dialog.showModal();dialog.querySelector('[data-close]').focus({preventScroll:true});
   }
   function tick(root,id,refresh) {
+    if(refresh && root.querySelector('.pack-fan[data-dragging]'))return;
     const bag=engine.state.pocket, v=engine.stock(), n=v.stock[id] || 0;
     const count=root.querySelector('[data-stock-total]'); if(!count)return;
     const tiles=[...root.querySelectorAll('[data-stock-pack]')];
@@ -99,5 +146,5 @@
     return seconds+' s';
   }
   function openStore(dialog,topBar,refresh,selected,actions){return window.OddStore.open(dialog,topBar,refresh,selected,actions);}
-  window.OddPackRoom={get,shelf,tick,openStore,openPool};
+  window.OddPackRoom={get,shelf,bindShelfFan,tick,openStore,openPool};
 })();

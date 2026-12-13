@@ -70,3 +70,6 @@
 @media(hover:hover){.fan-wrap:hover img {filter:brightness(1.1) drop-shadow(3px 9px 6px #0008)}.fan-nav button:hover{background:#393a32}}
 @media(max-width:550px){.fan-wrap{top:15%;height:60%}.fan-nav{bottom:0}.fan-nav button{background:transparent}}
 .shop-shelf[data-owned-shelf] b {white-space:nowrap;flex:none}
+
+.pack-fan {touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.pack-fan .fan-nav {z-index:12}
