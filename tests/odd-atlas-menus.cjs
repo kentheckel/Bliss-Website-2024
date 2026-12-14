@@ -167,6 +167,14 @@ test('WikiTCG menus work with a local account and market', async t=>{
       const rect=await page.locator('.binder-more .menu-sheet').boundingBox();
       assert.ok(rect.x>=0 && rect.x+rect.width<=width);
       await page.keyboard.press('Escape');await click('.binder-tools a[href="#binder/my-cards"]');
+      const cardSort=page.locator('.copy-controls [aria-label="Sort by"]');
+      assert.equal(await cardSort.inputValue(),'priceDown');
+      await cardSort.selectOption('rareDown');
+      await click('.nav-link[href="#binder"]:visible');
+      await page.waitForSelector('.binder-tools');
+      await click('.nav-link[href="#binder/my-cards"]:visible');
+      assert.equal(await cardSort.inputValue(),'rareDown');
+      assert.equal(await page.locator('.nav-link[aria-current=page]:visible').textContent(),'My cards');
       await page.fill('.copy-controls input','cube');
       assert.equal(await page.locator('.gallery-subject').count(),1);
       await click('.gallery-nav button');
@@ -187,6 +195,11 @@ test('WikiTCG menus work with a local account and market', async t=>{
       }
       await page.evaluate(()=>location.hash='story/campaign');await click('.cw-act:nth-child(2) summary');
       assert.equal(await page.locator('.cw-act:nth-child(2) .cw-chapter').count(),12);
+      await checkWidth();
+      await page.reload();
+      await click('.nav-link[href="#binder/my-cards"]:visible');
+      assert.equal(await cardSort.inputValue(),'rareDown');
+      assert.equal(await page.inputValue('.copy-controls input'),'');
       await checkWidth();
       assert.deepEqual(errors,[]);
     });

@@ -665,6 +665,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     return slot;
   }
 
+  const cardSortKey = (window.OddAccount?.storageKey || 'odd-atlas') + '.my-cards-sort';
+  let cardSort = 'priceDown';
   function myCards(container,api) {
     const page=el('section','copy-page'),top=el('header','copy-head');
     const back=el('a','btn btn-line','My sets');back.href='#binder';
@@ -766,7 +768,15 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       groups=[...bySubject.values()];list.replaceChildren();offset=0;next();
       status.textContent=matches.length?matches.length.toLocaleString()+' owned '+(matches.length===1?'copy':'copies'):q?'No cards match your search.':copies.length?'No cards in this edition yet.':'Open a pack to add your first cards.';
     }
-    more.onclick=next;search.oninput=finish.onchange=sort.onchange=update;
+    more.onclick=next;search.oninput=finish.onchange=update;
+    try { cardSort=localStorage.getItem(cardSortKey) || cardSort; } catch {}
+    sort.value=cardSort;
+    if(sort.selectedIndex<0)sort.value='priceDown';
+    sort.onchange=()=>{
+      cardSort=sort.value;
+      try { localStorage.setItem(cardSortKey,cardSort); } catch {}
+      update();
+    };
     const demo=el('details','copy-demo'),summary=el('summary','','Try condition on Luna Moth');
     const frame=el('div','copy-example'),range=el('input'),caption=el('output');
     range.type='range';range.min=0;range.max=999999;range.value=0;range.setAttribute('aria-label','Sample wear float');

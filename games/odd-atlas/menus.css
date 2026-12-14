@@ -503,3 +503,17 @@ body>#mobile-nav {background:#121a18;border-color:var(--edge)}
   .market-mount:has(select)>span {display:flex;justify-content:space-between}
   .market .mount-options {max-width:none}
 }
+
+/* Keep five destinations clear of the shop and notification controls. */
+.nav-link {white-space:nowrap}
+@media(max-width:750px){
+  .mobile-nav .nav-link {min-width:0;padding-inline:1px}
+}
+@media(min-width:751px) and (max-width:1200px){
+  .mast .desktop-nav {justify-self:center}
+  .mast .mast-in {grid-template-columns:auto 1fr auto;padding-inline:12px}
+  .desktop-nav .nav-link {gap:5px;padding-inline:7px}
+}
+@media(min-width:751px) and (max-width:940px){
+  .desktop-nav .nav-link {flex-direction:column;gap:3px;padding:4px 6px;font-size:12px}
+}
