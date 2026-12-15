@@ -162,7 +162,7 @@
     );
   }
 
-  function showRewards(api, { after } = {}) {
+  function showRewards(api, { after, overMarket=false } = {}) {
     const engine = window.OddEngine;
     if (!engine?.peekReward || !api || active) return Boolean(active);
     const reward = engine.peekReward();
@@ -171,7 +171,8 @@
     if (reward.id && (!card || !api.owned(card.id))) return false;
     const cashOnly = !card && Boolean(reward.deck);
     const prize = reward.cents ? '$'+(reward.cents/100) : '';
-    if (restoringHistory || otherModal(engine)) { deferred = { api, after }; return false; }
+    const marketOpen = overMarket && !engine.opening && document.querySelector('.collector-market-room[open]');
+    if (restoringHistory || (!marketOpen && otherModal(engine))) { deferred = { api, after, overMarket }; return false; }
     deferred = undefined;
     const mastery = Boolean(reward.deck) || card?.source === 'mastery';
     const grand = card?.completesSet === 'midnight-index';
@@ -289,9 +290,9 @@
       }
       const follow = () => {
         after?.();
-        const next = deferred || { api, after };
+        const next = deferred || { api, after, overMarket };
         deferred = undefined;
-        showRewards(next.api, { after: next.after });
+        showRewards(next.api, next);
       };
       if (engine.peekReward()) follow();
       else releaseHistory(follow);
@@ -385,7 +386,7 @@
   document.addEventListener('close', () => {
     if (deferred && !active && !restoringHistory) {
       const request = deferred;
-      queueMicrotask(() => showRewards(request.api, { after: request.after }));
+      queueMicrotask(() => showRewards(request.api, request));
     }
   }, true);
   window.addEventListener('pagehide', () => {

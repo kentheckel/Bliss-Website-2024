@@ -56,9 +56,9 @@
     }).catch(()=>{if(accepted===update) write(metaKey,JSON.stringify(update));});
   }
   function snapshot() {return read(key) || JSON.stringify(window.OddEngine.state);}
-  function install(raw,eventName='atlas:restored') {
+  function install(raw,eventName='atlas:restored',action) {
     if (!window.OddEngine.applySnapshot(raw)) throw Error('This save needs a newer game edition.');
-    if (initialized) window.dispatchEvent(new Event(eventName));
+    if (initialized) window.dispatchEvent(new CustomEvent(eventName,{detail:{action}}));
   }
   function compare(remote, fresh=false) {
     if (remote.owner!==owner) {display('Account changed. Reload to open its collection.','switched');enabled=false;return false;}
@@ -115,7 +115,7 @@
         headers:{'Content-Type':'application/json'},body:JSON.stringify({action,input,revision:accepted.revision}),signal:AbortSignal.timeout(24000)});
       const result=await response.json();
       if(result.remote?.owner===owner){
-        if(before===snapshot()){remember(result.remote.revision,result.remote.snapshot);install(result.remote.snapshot,'atlas:trade');}
+        if(before===snapshot()){remember(result.remote.revision,result.remote.snapshot);install(result.remote.snapshot,'atlas:trade',action);}
         else compare(result.remote);
       }
       if(!response.ok||result.error)throw Error(result.error||'Could not complete the trade.');

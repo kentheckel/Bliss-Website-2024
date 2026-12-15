@@ -593,3 +593,23 @@ test('all seven pack surprises survive save reload and retain source and serial'
     engine.dismissOpening();
   }
 });
+
+test('a purchased last binder card pays once and its ceremony survives reopening',()=>{
+  const storage=new Map(),game=open(storage),engine=game.OddEngine;
+  const deck=game.OddCatalogBrowser.collectingDecks().find(d=>d.binder&&d.cards.length>1);
+  for(const card of deck.cards.slice(0,-1))engine.grant(card.id);
+  const snapshot=JSON.parse(JSON.stringify(engine.state));
+  const holding=structuredClone(snapshot.collection[deck.cards[0].id]);
+  holding.serials.Standard[0]='1234567890abcdef1234567890abcdef';
+  snapshot.collection[deck.cards.at(-1).id]=holding;
+  snapshot.wallet.cents=100-3;
+  assert.ok(engine.applySnapshot(JSON.stringify(snapshot)));
+  const expected=snapshot.wallet.cents+engine.deckPrize(deck);
+  assert.equal(engine.state.wallet.cents,expected);
+  const restored=open(storage).OddEngine,reward=restored.peekReward();
+  assert.equal(reward.deck.rewardKey,deck.rewardKey);
+  assert.ok(restored.dismissReward(reward.key));
+  const reopened=open(storage).OddEngine;
+  assert.equal(reopened.state.wallet.cents,expected);
+  assert.equal(reopened.peekReward(),null);
+});
