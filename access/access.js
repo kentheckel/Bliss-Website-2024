@@ -1,6 +1,16 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const next = params.get('next') || '/';
+  if (next.startsWith('/admin/')&&document.querySelector('h1')) {
+    document.title='Sign in • ASFC Deck library';
+    document.querySelector('h1').textContent='Deck library.';
+    document.querySelector('.titlebar').textContent='ASFC_OS / Team access';
+    document.querySelector('.content > p:not(.eyebrow)').textContent='Enter the team access password to browse presentations.';
+    document.querySelector('summary').textContent='Team sign-in';
+    document.querySelector('button').textContent='Open library →';
+    document.querySelector('.admin-link').hidden=true;
+    document.querySelector('footer span').textContent='Private workspace';
+  }
   if (params.has('next')) document.getElementById('signin').open = true;
   document.getElementById('login').addEventListener('submit', async event => {
     event.preventDefault();

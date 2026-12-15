@@ -5,6 +5,7 @@
     {"source":"/thumbnailworkshop/api/collection","destination":"/api/thumbnailworkshop-collection"}
   ],
   "redirects": [
+    {"source":"/","has":[{"type":"host","value":"decks.antisocialfriendsclub.com"}],"destination":"https://www.antisocialfriendsclub.com/admin/","permanent":false},
     {"source":"/games/wikitcg","destination":"/games/odd-atlas/","permanent":false},
     {"source":"/games/wikitcg/","destination":"/games/odd-atlas/","permanent":false},
     {"source":"/games/odd-atlas","destination":"/games/odd-atlas/","permanent":false},

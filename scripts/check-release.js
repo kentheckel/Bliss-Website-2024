@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 const directories = ['Documents','Spurs','spurs2026','hornets','utah','allthesmokeOctober','texasAM','giro','Videos','YouTube','agency','analytics','aspensnowmass','audio','clubamerica','data','facebook','games','gmail','images','js','lewishamilton','logos','lukadoncic','lukaslovenia','parisvsslovenia','pitch','access','admin','services','photos','deck','crazy-idea','thumbnailworkshop'];
 rmSync('public',{ recursive:true,force:true }); mkdirSync('public');
 const filter = source => !source.split('/').some(p => p.startsWith('.')) && !/\.(?:psd|zip|py|md|cjs|sh|map)$/i.test(source);
@@ -9,3 +9,12 @@ for(const file of ['index.html','access/index.html','admin/index.html','agency/i
 mkdirSync('public/i-have-a-crazy-idea', {recursive:true});
 cpSync('public/crazy-idea/index.html', 'public/i-have-a-crazy-idea/index.html');
 console.log('Static release built; server code and secrets excluded.');
+
+// Additional presentation directories can opt in with a deck.json manifest.
+const discovered=[];
+for(const dir of readdirSync('public')){
+ if(!/^[A-Za-z0-9_-]+$/.test(dir)||!existsSync('public/'+dir+'/deck.json')||!existsSync('public/'+dir+'/index.html'))continue;
+ const {title,description}=JSON.parse(readFileSync('public/'+dir+'/deck.json','utf8'));
+ if(typeof title==='string')discovered.push({title,description:String(description||''),group:'Inbox',status:'Internal',href:'/'+dir+'/'});
+}
+writeFileSync('public/admin/discovered.js','export const discovered='+JSON.stringify(discovered)+';');
