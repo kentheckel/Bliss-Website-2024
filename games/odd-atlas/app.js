@@ -733,7 +733,13 @@
       if(!openingRequest && !engine.opening && engine.peekReward()) showRewards();
     });
   });
-  window.addEventListener('atlas:trade',()=>render());
+  window.addEventListener('atlas:trade',event=>{
+    render();
+    if(['buy','deliver','collectOffer'].includes(event.detail?.action) && engine.peekReward() &&
+       document.querySelector('.collector-market-room[open]')){
+      window.OddCelebration.showRewards(api,{overMarket:true,after:()=>render()});
+    }
+  });
   window.addEventListener('atlas:restored',()=>{hidePack();if(guideDialog.open)guideDialog.close();render();});
   $('#settings').onclick=()=>openGuide();
   window.addEventListener('pagehide',hidePack);
