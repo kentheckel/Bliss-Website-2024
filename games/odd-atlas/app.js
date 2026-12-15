@@ -27,6 +27,7 @@
     ink:'<path d="M12 2c-2.2 3.6-7 9.2-7 13a7 7 0 0 0 14 0c0-3.8-4.8-9.4-7-13Z"/><path d="M8.5 15c0 2 1.3 3.3 3.5 3.5"/>',
     search:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 5.5 5.5"/>',
     pack:'<path d="m5 3 2 1 2-1 2 1 2-1 2 1 2-1 2 1v16l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M6 7h12M6 17h12m-8-4 2-3 2 3-2 2z"/>',
+    collection:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="m12 6 4 6-4 6-4-6z"/>',
     binder:'<path d="M3 5.5c3.7-1.1 6.5-.7 9 1.2 2.5-1.9 5.3-2.3 9-1.2v14c-3.6-1-6.5-.5-9 1-2.5-1.5-5.4-2-9-1z"/><path d="M12 7v13"/>',
     story:'<rect x="2.5" y="4.3" width="19" height="15.3" rx="2"/><path d="m3.5 6 8.5 6.3L20.5 6"/>',
     sound:'<path d="m4 9 4 0 5-4v14l-5-4H4z"/><path d="M16 8.6a5.4 5.4 0 0 1 0 6.8m2.6-9.5a9 9 0 0 1 0 12.2"/>',
@@ -42,7 +43,7 @@
     check:'<path d="m4 12 5 5L20 6"/>'
   };
   const icon = (name, size=19) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${marks[name] || ''}</svg>`;
-  const pages = [['packs','pack','Pack room'],['binder','binder','Binder'],['decks','cards','Decks'],['story','story','Archives']];
+  const pages = [['packs','pack','Pack room'],['binder/my-cards','collection','My cards'],['binder','binder','Binder'],['decks','cards','Decks'],['story','story','Archives']];
   const menu = () => pages.map(([page,mark,label])=>`<a class="nav-link" href="#${page}" data-page="${page}">${icon(mark)}<span>${label}</span></a>`).join('');
   $('#desktop-nav').innerHTML = menu();
   $('#mobile-nav').innerHTML = menu();
@@ -343,7 +344,7 @@
   let lastStoryRoute;
   function render() {
     updateLedger();
-    const route=location.hash.slice(1).split('/')[0];
+    const route=location.hash==='#binder/my-cards'?'binder/my-cards':location.hash.slice(1).split('/')[0];
     const page=pages.some(p=>p[0]===route)?route:'packs';
     document.querySelectorAll('[data-page]').forEach(a=>{
       if(a.dataset.page===page) a.setAttribute('aria-current','page');
@@ -364,6 +365,7 @@
     }
     else if(location.hash==='#binder/campaign') { main.onclick=null; window.OACampaignCollection.render(main,api); }
     else if(page==='decks'){main.onclick=null;const deck=window.OddCatalogBrowser.collectingDecks().find(d=>location.hash==='#decks/'+encodeURIComponent(d.rewardKey));if(deck)binder.renderDeck(main,api,deck);else window.WikiDeckGallery.render(main,api);}
+    else if(page==='binder/my-cards') binder.render(main,api);
     else if(page==='binder') {
       const setRoute=location.hash.match(/^#binder\/([^/]+)$/);
       if(setRoute){

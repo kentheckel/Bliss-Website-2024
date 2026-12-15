@@ -63,7 +63,8 @@ function revealBounty(pull){
    if(b)host.append(btn(b.dealer+' offers '+ex().cash(b.amount)+' · View bounty',()=>open(null,null,false,undefined,c,'bounties')));
  }).catch(()=>{});return host;
 }
-function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenShop(id),initialPrint=null,startMode=null){
+function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenShop(id),initialPrint=null,startMode=null,onListed=null){
+ const sourcePrint=initialPrint;
  const d=node('dialog',null,'guide-dlg counter-dlg collector-market-room');d.setAttribute('closedby','any');
  const head=node('header',null,'mx-mast'),brand=node('div',null,'mx-brand'),wallet=node('div',null,'mx-wallet');
  const section=node('section',null,'guide-inner'),status=node('p',startMode==='alerts'?'Loading notifications…':'Loading listings…','mx-status');
@@ -90,20 +91,29 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  // Restore the original result (including the rare-print carousel) after inspection.
  let resultPosition;
  function rememberResult(button){
-   resultPosition={y:d.scrollTop,x:section.querySelector('.mx-cabinet-rail')?.scrollLeft||0,
+   resultPosition={y:d.scrollTop,top:button.getBoundingClientRect().top,x:section.querySelector('.mx-cabinet-rail')?.scrollLeft||0,
      index:[...section.querySelectorAll('.mx-cover,.mx-cabinet-print,.mx-featured-lot')].indexOf(button)};
  }
  function returnToResults(){
    paint();
+   restoreResults();
+ }
+ function restoreResults(){
    if(!resultPosition){focusPanel();return;}
    const carousel=section.querySelector('.mx-cabinet-rail');
    if(carousel)carousel.scrollLeft=resultPosition.x;
-   const {y,index}=resultPosition;
-   const target=section.querySelectorAll('.mx-cover,.mx-cabinet-print,.mx-featured-lot')[index];
-   d.scrollTop=y;
+   const {y,index,top}=resultPosition;
+   const items=section.querySelectorAll('.mx-cover,.mx-cabinet-print,.mx-featured-lot');
+   const target=items[Math.min(index,items.length-1)];
+   function align(){
+     // A new sale confirmation above the grid can change the row's absolute offset.
+     if(mode==='list' && target)d.scrollTop+=target.getBoundingClientRect().top-top;
+     else d.scrollTop=y;
+   }
+   align();
    target?.focus({preventScroll:true});
    // Cached price strips may add a line after the cards have been inserted.
-   if(target)requestAnimationFrame(()=>{if(target.isConnected)d.scrollTop=y;});
+   if(target)requestAnimationFrame(()=>{if(target.isConnected)align();});
  }
  const cards=new Map(window.ODD_CARDS.map(c=>[c.id,c]));
  const extra=node('details',null,'game-menu mx-more'),summary=node('summary','More'),sheet=node('div',null,'menu-sheet');
@@ -469,18 +479,33 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(op==='list')review.append(facts([['You receive when sold',ex().cash(input.ask)]]));
    const submit=btn(label,async()=>{
      if(working)return;
+     let resumeSelling=false;
      working=true;d.setAttribute('aria-busy','true');d.inert=true;
      try{
        if((op==='auction'||op==='list'||op==='bounty'||op==='fillOffer')&&window.WikiFavorites.protected(input.copies[0].serial))throw Error('This favorite is protected.');
        await window.OddAccount.trade(op,input);
        if(!d.open)return;
-       if(op==='relist'||op==='auction'||op==='bid'||op==='deliver')mode='auctions';
-       if(op==='list'){mode='mine';mineSection='active';search='';}
        const message={postOffer:'Standing offer funded.',fillOffer:'Print sold. Game cash added to your wallet.',withdrawOffer:'Offer withdrawn. Game cash returned.',collectOffer:'Print collected. Any unused funds returned.',bounty:'Sold to the collector. '+ex().cash(input.ask)+' added to your wallet.',relist:'Relisted for 24 hours.',auction:'Your 24-hour auction is open.',bid:'Bid recorded. Check the auction for the current leader.',deliver:'Print added to your binder.',seen:'Alerts marked read.',list:'Listed '+titleOf(copy||{})+' for '+ex().cash(input.ask)+'.',buy:'Purchased '+titleOf(copy||{})+' for '+ex().cash(input.ask)+'. Filed in your binder.',
          cancel:'Listing withdrawn. Your print is back in your binder.',claim:'Proceeds added to your game balance.'}[op];
+       if(op==='list'||op==='auction'){
+         if(onListed && copy===sourcePrint){
+           d.close();
+           onListed(message);
+           return;
+         }
+         resumeSelling=mode==='list' && !!resultPosition;
+         if(!resumeSelling){
+           if(op==='list'){mode='mine';mineSection='active';search='';}
+           else mode='auctions';
+         }
+       }else if(op==='relist'||op==='bid'||op==='deliver')mode='auctions';
        await refresh(message);
      }catch(err){if(d.open)await refresh(err.message);}
-     finally{working=false;d.inert=false;d.removeAttribute('aria-busy');if(d.open){status.tabIndex=-1;status.focus({preventScroll:true});status.scrollIntoView({block:'nearest'});}}
+     finally{
+       working=false;d.inert=false;d.removeAttribute('aria-busy');
+       if(d.open && resumeSelling && data)restoreResults();
+       else if(d.open){status.tabIndex=-1;status.focus({preventScroll:true});status.scrollIntoView({block:'nearest'});}
+     }
    });review.append(submit);
    if(copy)notes.querySelector('.mx-edition').after(review);else notes.append(review);
    review.tabIndex=-1;review.focus({preventScroll:true});d.scrollTop=0;
@@ -879,5 +904,5 @@ async function cardLink(parent,card){
 }
 const bell=document.querySelector('#auction-bell');
 if(bell){bell.onclick=()=>open(null,null,false,undefined,null,'alerts');const check=()=>{if(!document.hidden&&window.OddAccount?.signedIn)book(true).catch(()=>{});};setInterval(check,60000);window.addEventListener('focus',check);check();}
-window.WikiMarket={revealBounty,open,listPrint:copy=>open(null,null,false,undefined,copy),settings:()=>open(null,null,true),cardLink,book,unit,rankList,bulk};
+window.WikiMarket={revealBounty,open,listPrint:(copy,onListed)=>open(null,null,false,undefined,copy,null,onListed),settings:()=>open(null,null,true),cardLink,book,unit,rankList,bulk};
 })();

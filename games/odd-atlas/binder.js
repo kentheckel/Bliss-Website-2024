@@ -665,7 +665,13 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     return slot;
   }
 
+  const cardSortKey = (window.OddAccount?.storageKey || 'odd-atlas') + '.my-cards-sort';
+  let cardSort = 'priceDown';
+  const galleryRefresh = new WeakMap();
   function myCards(container,api) {
+    // Trade and sync events call render again while the marketplace is still open.
+    const refresh=galleryRefresh.get(container.firstElementChild);
+    if(refresh)return refresh();
     const page=el('section','copy-page'),top=el('header','copy-head');
     const back=el('a','btn btn-line','My sets');back.href='#binder';
     const sell=el('button','btn btn-line','Sell cards');sell.type='button';
@@ -683,27 +689,31 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     }
     const finish=picker('Edition',[['','All editions'],...Object.entries(finishNames),['section','Article sections']]);
     const sort=picker('Sort by',[['low','Lowest float'],['high','Highest float'],['priceDown','Highest sell price'],['priceUp','Lowest sell price'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
-    const status=el('p'),list=el('div','print-gallery'),more=el('button','btn btn-line','Show more cards');
+    const status=el('p'),list=el('div','print-gallery');
     status.setAttribute('role','status');
-    const copies=[];
-    for(const [id,holding] of Object.entries(api.state.collection)){
-      const card=cardById(id);if(!card)continue;
-      for(const kind of Object.keys(finishNames)){
-        const ex=window.OddExchange;
-        const catalog=ex.price(card,kind);
-        const price=catalog?(window.WikiMarket?.unit(card,kind)||ex.buyback(catalog)):0;
+    const batchSize=18;
+    let copies=[],groups=[];
+    function readCollection(){
+      copies=[];
+      const ex=window.OddExchange;
+      for(const [id,holding] of Object.entries(api.state.collection)){
+        const card=cardById(id);if(!card)continue;
         const tier=card.atlas?.tier||({Common:1,Uncommon:4,Rare:7,Mythic:10}[card.rarity]||0);
-        for(let i=0;i<(holding[kind]||0);i++)copies.push({card,kind,tier,price,grade:holding.prints?.[kind]?.[i],serial:holding.serials?.[kind]?.[i]});
+        for(const kind of Object.keys(finishNames)){
+          if(!holding[kind])continue;
+          const catalog=ex.price(card,kind);
+          const price=catalog?(window.WikiMarket?.unit(card,kind)||ex.buyback(catalog)):0;
+          for(let i=0;i<holding[kind];i++)copies.push({card,kind,tier,price,grade:holding.prints?.[kind]?.[i],serial:holding.serials?.[kind]?.[i]});
+        }
       }
     }
-    let matches=[],groups=[],offset=0;
     const gradeLabel=c=>Number.isInteger(c.grade)?(c.grade/1e6).toFixed(6):'Ungraded';
     function editionLabel(c){
       const finish=c.card.campaignFinish||c.kind;
       const style=(finish==='Full Art'&&c.card.featurePrint)||window.WikiPrintTreatment(c.card.id,finish,c.grade,c.serial);
       return [finishNames[finish]||finish,style].filter(Boolean).join(' · ');
     }
-    function tile(group){
+    function tile({prints:group,editionCopies}){
       const first=group[0],card=first.card;
       const tile=el('article','gallery-subject'),fan=el('button','gallery-fan');
       fan.type='button';
@@ -721,7 +731,14 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const detail=el('button','gallery-detail','View card ↗');detail.type='button';
       function show(copy){
         const label=editionLabel(copy);caption.textContent=(position+1)+'/'+group.length+' · '+label+' · '+gradeLabel(copy);
-        const prints=[...variants].filter(([v])=>v!==label).slice(0,3).map(([,c])=>c).reverse();
+        // Give other finishes a place behind the front print before repeating a finish.
+        const kinds=new Set([copy.kind]),backs=[],alternates=[];
+        for(const [variant,c] of variants){
+          if(variant===label)continue;
+          (kinds.has(c.kind)?alternates:backs).push(c);
+          kinds.add(c.kind);
+        }
+        const prints=backs.concat(alternates).slice(0,3).reverse();
         prints.push(copy);fan.replaceChildren();
         prints.forEach((c,i)=>{
           const n=prints.length,pos=n===1?0:i/(n-1)-.5;
@@ -731,53 +748,119 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
           face.inert=true;face.setAttribute('aria-hidden','true');leaf.append(face);fan.append(leaf);
         });
         fan.setAttribute('aria-label','View '+card.title+', '+label+', '+gradeLabel(copy));
-        fan.onclick=detail.onclick=()=>inspect(card.id,api,copy.kind,{serial:copy.serial,condition:copy.grade});
+        fan.onclick=detail.onclick=()=>{
+          const index=Array.prototype.indexOf.call(list.children,tile);
+          const top=tile.getBoundingClientRect().top;
+          inspect(card.id,api,copy.kind,{serial:copy.serial,condition:copy.grade,onListed(message){
+            if(!page.isConnected)return;
+            // The last matching print can disappear or move the subject down the sort.
+            const slot=list.children[Math.min(index,list.children.length-1)];
+            (slot?.querySelector('.gallery-fan')||search).focus({preventScroll:true});
+            if(slot)scroller.scrollBy({top:slot.getBoundingClientRect().top-top,behavior:'instant'});
+            api.toast(message);
+          }});
+        };
         line.replaceChildren(card.rarity,window.WikiMarketHistory.prices(card,copy.kind,copy.serial));
         starSlot.replaceChildren();if(copy.serial)starSlot.append(window.WikiFavorites.star(copy.serial,card.title+' '+gradeLabel(copy)));
       }
 
-      const count=el('span','gallery-count',variants.size+' '+(variants.size===1?'edition':'editions')+' · '+group.length+' '+(group.length===1?'copy':'copies'));
+      const editionCount=variants.size+' '+(variants.size===1?'edition':'editions');
+      const matchCount=editionCopies+' '+(finishNames[finish.value]||(editionCopies===1?'article section':'article sections'));
+      const count=el('span','gallery-count',(finish.value?matchCount:editionCount)+' · '+group.length+' '+(group.length===1?'copy':'copies')+(finish.value?' total':''));
       tools.append(detail,starSlot);meta.append(count,name,line);
       if(group.length>1)meta.append(pager);else meta.append(el('p','gallery-single',editionLabel(first)+' · '+gradeLabel(first)));
       meta.append(tools);tile.append(fan,meta);show(first);return tile;
     }
+    // The installed phone app scrolls #main. Browser tabs scroll the document.
+    const scroller=getComputedStyle(container).overflowY==='auto'?container:window;
+    const observer=window.IntersectionObserver && new IntersectionObserver(entries=>{
+      if(page.isConnected && entries.some(e=>e.isIntersecting&&e.target===list.lastElementChild))next();
+    },{root:scroller===window?null:scroller,rootMargin:'0px 0px 1000px 0px'});
     function next(){
-      for(const group of groups.slice(offset,offset+18))list.append(tile(group));
-      offset+=18;more.hidden=offset>=groups.length;
+      observer?.disconnect();
+      const start=list.childElementCount;
+      const batch=document.createDocumentFragment();
+      for(const group of groups.slice(start,start+batchSize))batch.append(tile(group));
+      list.append(batch);
+      if(observer && list.childElementCount<groups.length)observer.observe(list.lastElementChild);
     }
-    function update(){
+    function update(preserve=false){
       const q=search.value.trim().toLowerCase();
-      matches=copies.filter(c=>!q||c.card.title.toLowerCase().includes(q)||editionLabel(c).toLowerCase().includes(q))
-        .filter(c=>finish.value==='section' ? !!wikiSectionPrints[c.card.id] && window.WikiPrintTreatment(c.card.id,c.kind,c.grade,c.serial)===wikiSectionPrints[c.card.id].edition : !finish.value||c.kind===finish.value||c.card.campaignFinish===finish.value);
-      matches.sort((a,b)=>{
-        const title=a.card.title.localeCompare(b.card.title);
-        if(sort.value==='title'&&title)return title;
-        if(sort.value.startsWith('price')&&a.price!==b.price)return (sort.value==='priceDown'?-1:1)*(a.price-b.price);
-        if(sort.value.startsWith('rare')&&a.tier!==b.tier)return (sort.value==='rareDown'?-1:1)*(a.tier-b.tier);
-        if(sort.value==='kind'&&a.kind!==b.kind)return a.kind.localeCompare(b.kind);
+      const order=sort.value,edition=finish.value;
+      const compare=(a,b)=>{
+        if(order==='title'&&a.card.title!==b.card.title)return a.card.title.localeCompare(b.card.title);
+        if(order.startsWith('price')&&a.price!==b.price)return (order==='priceDown'?-1:1)*(a.price-b.price);
+        if(order.startsWith('rare')&&a.tier!==b.tier)return (order==='rareDown'?-1:1)*(a.tier-b.tier);
+        if(order==='kind'&&a.kind!==b.kind)return a.kind.localeCompare(b.kind);
         const graded=Number.isInteger(b.grade)-Number.isInteger(a.grade);
-        return graded||(sort.value==='high'?b.grade-a.grade:a.grade-b.grade)||title;
-      });
+        return graded||(order==='high'?b.grade-a.grade:a.grade-b.grade)||a.card.title.localeCompare(b.card.title);
+      };
+      // Only matches determine inclusion and order. All other owned copies follow them.
       const bySubject=new Map();
-      for(const copy of matches){
-        if(!bySubject.has(copy.card.id))bySubject.set(copy.card.id,[]);
-        bySubject.get(copy.card.id).push(copy);
+      let matches=0;
+      for(const c of copies){
+        const id=c.card.id;
+        if(!bySubject.has(id))bySubject.set(id,{id,prints:[],others:[],editionCopies:0});
+        const group=bySubject.get(id);
+        const eligible=edition==='section'
+          ? wikiSectionPrints[id] && window.WikiPrintTreatment(id,c.kind,c.grade,c.serial)===wikiSectionPrints[id].edition
+          : !edition || c.kind===edition || c.card.campaignFinish===edition;
+        if(eligible)group.editionCopies++;
+        if(eligible && (!q||c.card.title.toLowerCase().includes(q)||editionLabel(c).toLowerCase().includes(q))){
+          group.prints.push(c);matches++;
+        }else group.others.push(c);
       }
-      groups=[...bySubject.values()];list.replaceChildren();offset=0;next();
-      status.textContent=matches.length?matches.length.toLocaleString()+' owned '+(matches.length===1?'copy':'copies'):q?'No cards match your search.':copies.length?'No cards in this edition yet.':'Open a pack to add your first cards.';
+      const previous=groups;
+      groups=[...bySubject.values()].filter(group=>group.prints.length);
+      for(const group of groups){
+        group.prints=group.prints.sort(compare).concat(group.others.sort(compare));
+      }
+      groups.sort((a,b)=>compare(a.prints[0],b.prints[0]));
+      status.textContent=matches?matches.toLocaleString()+(q||edition?' matching ':' owned ')+(matches===1?'copy':'copies'):q?'No cards match your search.':copies.length?'No cards in this edition yet.':'Open a pack to add your first cards.';
+      if(!preserve){list.replaceChildren();next();return;}
+
+      // Keep loaded fans and their selected copies in place across a trade.
+      const limit=Math.min(groups.length,Math.max(batchSize,list.childElementCount));
+      const visible=new Map(groups.slice(0,limit).map(g=>[g.id,g]));
+      const kept=new Map();
+      Array.from(list.children).forEach((item,i)=>{
+        const old=previous[i],current=visible.get(old.id);
+        if(current && current.prints.length===old.prints.length && current.prints.every((c,j)=>{
+          const was=old.prints[j];
+          return c.serial===was.serial && c.kind===was.kind && c.grade===was.grade && c.price===was.price;
+        })){
+          kept.set(old.id,item);
+          item.querySelector('.copy-star')?.dispatchEvent(new Event('printstar'));
+        }
+        else item.remove();
+      });
+      for(let i=0;i<limit;i++){
+        const item=kept.get(groups[i].id)||tile(groups[i]);
+        if(item!==list.children[i])list.insertBefore(item,list.children[i]||null);
+      }
+      observer?.disconnect();
+      if(observer && limit<groups.length)observer.observe(list.lastElementChild);
     }
-    more.onclick=next;search.oninput=finish.onchange=sort.onchange=update;
-    const demo=el('details','copy-demo'),summary=el('summary','','Try condition on Luna Moth');
-    const frame=el('div','copy-example'),range=el('input'),caption=el('output');
-    range.type='range';range.min=0;range.max=999999;range.value=0;range.setAttribute('aria-label','Sample wear float');
-    function preview(){
-      const grade=Number(range.value),face=cardFace('luna','Standard',{interactive:false,condition:grade});
-      frame.replaceChildren(face);
-      caption.textContent=(grade/1e6).toFixed(6)+' · '+(face.dataset.wear||'Pristine');
+    search.oninput=finish.onchange=()=>update();
+    try { cardSort=localStorage.getItem(cardSortKey) || cardSort; } catch {}
+    sort.value=cardSort;
+    if(sort.selectedIndex<0)sort.value='priceDown';
+    sort.onchange=()=>{
+      cardSort=sort.value;
+      try { localStorage.setItem(cardSortKey,cardSort); } catch {}
+      update();
+    };
+    if(observer)window.addEventListener('hashchange',()=>observer.disconnect(),{once:true});
+    else {
+      const nearEnd=()=>{
+        const bottom=scroller===window?window.innerHeight:container.getBoundingClientRect().bottom;
+        if(list.childElementCount<groups.length && list.getBoundingClientRect().bottom<bottom+1000)next();
+      };
+      scroller.addEventListener('scroll',nearEnd,{passive:true});
+      window.addEventListener('hashchange',()=>scroller.removeEventListener('scroll',nearEnd),{once:true});
     }
-    range.oninput=preview;demo.ontoggle=()=>{if(demo.open)preview();};
-    demo.append(summary,frame,range,caption);
-    page.append(top,controls,status,list,more,demo);container.replaceChildren(page);update();
+    galleryRefresh.set(page,()=>{readCollection();update(true);});
+    page.append(top,controls,status,list);container.replaceChildren(page);readCollection();update();
   }
 
   function wearLabel(grade){
@@ -1266,7 +1349,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       if(shownSerial)ownership.append(window.WikiFavorites.star(shownSerial,'this copy'));
       if(!options.fromPack&&shownSerial&&window.OddExchange.price(card,finish)){
         const list=el('button','btn btn-line','List this print');list.type='button';
-        list.onclick=()=>{dismiss();window.WikiMarket.listPrint({subject:id,finish,grade:condition,serial:shownSerial});};
+        list.onclick=()=>{dismiss();window.WikiMarket.listPrint({subject:id,finish,grade:condition,serial:shownSerial},options.onListed);};
         ownership.append(list);
       }
       window.WikiMarket.rankList(ownership,prints,id,finish);
