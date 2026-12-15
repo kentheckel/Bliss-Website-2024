@@ -256,8 +256,8 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    notes.append(window.WikiMarketHistory.prices(cards.get(copy.subject),copy.finish,copy.serial));
    panel.append(face(copy),notes);section.replaceChildren(btn('← Back',back),panel);focusPanel();return notes;
  }
- function listingTile(l){
-   const item=tile(l,listingEdition(l),'View listing',()=>listing(l));
+ function listingTile(l,back=returnToResults){
+   const item=tile(l,listingEdition(l),'View listing',()=>listing(l,back));
    const caption=item.querySelector('.mx-caption');
    const ticket=node('div',null,'mx-ticket');
    ticket.append(caption.querySelector('h3'),node('strong',ex().cash(l.ask)));
@@ -272,8 +272,8 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const last=(data.sales||[]).find(x=>same(x));
    return {floor:asks.length?Math.min(...asks):null,last};
  }
- function listing(l){
-   const notes=detailLayout(l,returnToResults);
+ function listing(l,back=returnToResults){
+   const notes=detailLayout(l,back);
 
    const box=node('div',null,'mx-offer');
    box.append(node('small','Asking price'),node('strong',ex().cash(l.ask),'mx-price'));
@@ -582,8 +582,28 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      total.textContent=active?String(active):'';
      clear.hidden=!active;
      count.textContent=shown.length.toLocaleString()+' '+(shown.length===1?'listing':'listings');
+     let items=shown,draw=listingTile;
+     if(!mine){
+       const groups=new Map();
+       for(const copy of shown){
+         if(!groups.has(copy.subject))groups.set(copy.subject,[]);
+         groups.get(copy.subject).push(copy);
+       }
+       items=[...groups.values()];
+       count.textContent=items.length.toLocaleString()+' subjects · '+shown.length.toLocaleString()+' copies';
+       draw=copies=>{
+         if(copies.length===1)return listingTile(copies[0]);
+         const cheapest=copies.reduce((a,b)=>a.ask<=b.ask?a:b);
+         function compare(){
+           section.replaceChildren(btn('← Back to results',returnToResults),node('h2',titleOf(cheapest)),
+             shelf(copies,c=>listingTile(c,compare),'No copies available.'));
+           focusPanel();
+         }
+         return tile(copies[0],copies.length+' copies · from '+ex().cash(cheapest.ask),'Compare copies',compare);
+       };
+     }
      result.replaceChildren(
-       shelf(shown,listingTile,available.length?'No listings match these filters.':mine?'You have no active listings.':'No prints are listed yet.',marketPages,()=>marketPages++));
+       shelf(items,draw,available.length?'No listings match these filters.':mine?'You have no active listings.':'No prints are listed yet.',marketPages,()=>marketPages++));
      if(!mine&&!q&&!finish&&!onlyMissing&&!affordable&&sellerType!=='collector'&&order==='price'){
        const special=shown.filter(l=>l.dealer==='Collectors Cabinet'&&l.finish==='Full Art'&&window.WikiSpecialPrints.edition(l.serial));
        if(special.length)result.prepend(cabinetWindow(special));
