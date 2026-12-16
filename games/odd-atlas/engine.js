@@ -320,6 +320,24 @@
       }
       const wallet=parsed.version<6 ? exchange.fresh() : parsed.wallet;
       if (!exchange.valid(wallet)) return null;
+      // Optional stats live in the wallet so older collectors keep them on sync.
+      // Ignore invalid optional counters without locking anyone out of a save.
+      if (wallet.openedByType !== undefined) {
+        const rows = Object.entries(isObject(wallet.openedByType) ? wallet.openedByType : {});
+        wallet.openedByType = Object.fromEntries(rows.filter(([id,n]) =>
+          validId(id) && (packs.has(id) || /^oa-campaign-[123]$/.test(id)) && isCount(n) && n > 0));
+        if (Object.values(wallet.openedByType).reduce((a,b)=>a+b,0) > parsed.packsOpened) delete wallet.openedByType;
+      }
+      if (wallet.localOrigins !== undefined) {
+        const rows = Object.entries(isObject(wallet.localOrigins) ? wallet.localOrigins : {});
+        wallet.localOrigins = Object.fromEntries(rows.filter(([stamp,n])=>/^p[a-z0-9]{7}$/.test(stamp) && isCount(n)));
+      }
+      if (wallet.localBuybacks !== undefined) {
+        const rows = Object.entries(isObject(wallet.localBuybacks) ? wallet.localBuybacks : {});
+        wallet.localBuybacks = Object.fromEntries(rows.filter(([id,row]) =>
+          validId(id) && isObject(row) && isCount(row.copies) && row.copies > 0 &&
+          isCount(row.cents) && isCount(row.best) && row.best <= row.cents));
+      }
       if (wallet.deckHonors !== undefined && (!isObject(wallet.deckHonors) ||
           Object.values(wallet.deckHonors).some(mark=>!isObject(mark) || !isCount(mark.cents) || typeof mark.seen !== 'boolean'))) return null;
       const pinnedSets = Array.isArray(parsed.pinnedSets)
@@ -706,13 +724,16 @@
   const epoch=18262;
   const packCodes=new Map();
   function code(id){return (hash(id,2166136261)>>>0).toString(36).padStart(7,'0').slice(-4);}
-  function origin(serial){
-    if(!/^p[a-z0-9]{19}(z[a-z0-9]+)?$/.test(serial))return null;
+  function packFromStamp(stamp){
     if(!packCodes.size)for(const p of packs.values()){
       const key=code(p.id);
-      packCodes.set(key,packCodes.has(key)?null:p.title);
+      packCodes.set(key,packCodes.has(key)?null:p);
     }
-    return {date:new Date((epoch+parseInt(serial.slice(1,4),36))*86400000),pack:packCodes.get(serial.slice(4,8))};
+    return packCodes.get(stamp.slice(4,8));
+  }
+  function origin(serial){
+    if(!/^p[a-z0-9]{19}(z[a-z0-9]+)?$/.test(serial))return null;
+    return {date:new Date((epoch+parseInt(serial.slice(1,4),36))*86400000),pack:packFromStamp(serial)?.title};
   }
   function surprise(drawn){
     const roll=Math.floor(Math.random()*1000);
@@ -1029,14 +1050,26 @@
       const key=item.id+'/'+item.finish, row=offers.get(key);
       if(!row || row.count!==item.count || !Number.isSafeInteger(item.quantity) || item.quantity<1 || item.quantity>row.available)return 0;
       const counts=state.collection[item.id],best=exchange.finishes.find(f=>counts[f]>0);
-      offersForSale.set(key,new Set(exchange.eligibleCopies(counts,item.finish,policy!=='best'||item.finish===best).slice(0,item.quantity).map(c=>c.serial)));
+      const eligible=exchange.eligibleCopies(counts,item.finish,policy!=='best'||item.finish===best);
+      offersForSale.set(key,{unit:row.unit,serials:new Set(eligible.slice(0,item.quantity).map(c=>c.serial))});
       offers.delete(key);credit+=row.unit*item.quantity;
     }
     if(protectedSave||!Number.isSafeInteger(state.wallet.cents+credit))return 0;
     const before=clone(state);
     for(const item of order){
       const counts=state.collection[item.id];
-      const eligible=offersForSale.get(item.id+'/'+item.finish);
+      const {serials:eligible,unit}=offersForSale.get(item.id+'/'+item.finish);
+      // Guest sales lack exchange receipts. Keep compact per-subject totals
+      // inside the same rollback boundary as the prints and game cash.
+      const sales=state.wallet.localBuybacks??={};
+      const row=sales[item.id]??={copies:0,cents:0,best:0};
+      row.copies+=item.quantity;
+      row.cents+=unit*item.quantity;
+      row.best=Math.max(row.best,unit);
+      for(const serial of eligible)if(origin(serial)?.pack){
+        const origins=state.wallet.localOrigins??={}, stamp=serial.slice(0,8);
+        origins[stamp]=(origins[stamp]||0)+1;
+      }
       counts[item.finish]-=item.quantity;
       const graded=counts.prints?.[item.finish];
       if(graded && graded.length>counts[item.finish]){
@@ -1075,6 +1108,6 @@
   });
   window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
-    gear,origin,setPinned, get storageAvailable() { return storageAvailable; } };
+    gear,origin,packFromStamp,setPinned, get storageAvailable() { return storageAvailable; } };
 })();
 
