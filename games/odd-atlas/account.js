@@ -116,7 +116,9 @@
       const result=await response.json();
       if(result.remote?.owner===owner){
         if(before===snapshot()){remember(result.remote.revision,result.remote.snapshot);install(result.remote.snapshot,'atlas:trade',action);}
-        else compare(result.remote);
+        else if(!compare(result.remote)){
+          throw Error(result.error || 'Your trade was recorded. Open account settings and choose the cloud save to see the updated binder.');
+        }
       }
       if(!response.ok||result.error)throw Error(result.error||'Could not complete the trade.');
       return result;

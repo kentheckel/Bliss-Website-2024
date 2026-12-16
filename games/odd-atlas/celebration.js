@@ -171,7 +171,7 @@
     if (reward.id && (!card || !api.owned(card.id))) return false;
     const cashOnly = !card && Boolean(reward.deck);
     const prize = reward.cents ? '$'+(reward.cents/100) : '';
-    const marketOpen = overMarket && !engine.opening && document.querySelector('.collector-market-room[open]');
+    const marketOpen = overMarket && !engine.opening && document.querySelector('.collector-market-room[open], .atlas-browser[open]');
     if (restoringHistory || (!marketOpen && otherModal(engine))) { deferred = { api, after, overMarket }; return false; }
     deferred = undefined;
     const mastery = Boolean(reward.deck) || card?.source === 'mastery';

@@ -104,11 +104,21 @@
     routes.append(box);
     return routes;
   }
+  function refreshFinder(dialog,refresh){
+    const lifetime=new AbortController();
+    const update=()=>{if(dialog.open)refresh();};
+    for(const event of ['atlas:trade','atlas:restored'])window.addEventListener(event,update,{signal:lifetime.signal});
+    dialog.addEventListener('close',()=>lifetime.abort(),{once:true});
+  }
   function showCardRoutes(card,api,choosePack=window.WikiOpenShop) {
     const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','Find '+card.title);
     const head=make('div',undefined,'dialog-top');head.append(make('span','Card finder'),action('Close',()=>dialog.close()));
     const body=make('section',undefined,'guide-inner');
-    body.append(make('h2',card.title),routeList([card],api,id=>{dialog.close();choosePack(id);}));
+    function render(){
+      body.replaceChildren(make('h2',card.title),make('p',api.owned(card.id)?'Collected':'Missing'),
+        routeList([card],api,id=>{dialog.close();choosePack(id);}));
+    }
+    refreshFinder(dialog,render);render();
     dialog.append(head,body);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
     document.body.append(dialog);dialog.showModal();
   }
@@ -118,7 +128,7 @@
   }
   function findDeckPacks(api,choosePack,initialDeck=''){
     const all=collectingDecks().slice().sort((a,b)=>a.title.localeCompare(b.title));
-    const storyOwned=new Set(window.ODD_CARDS.filter(c=>c.campaignFinish&&api.owned(c.id)).map(c=>c.canonicalId));
+    let storyOwned;
     const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','Find packs for a deck');
     const head=make('div',undefined,'dialog-top');head.append(make('span','Booster shop'),action('Close',()=>dialog.close()));
     const body=make('section',undefined,'guide-inner'),controls=make('div',undefined,'atlas-controls');
@@ -145,10 +155,13 @@
       else results.append(make('strong','Deck complete'));
     }
     function select(){
+      const previous=cards.value;
+      storyOwned=new Set(window.ODD_CARDS.filter(c=>c.campaignFinish&&api.owned(c.id)).map(c=>c.canonicalId));
       current=decks.value===''?null:all[Number(decks.value)];
       const missing=current?.cards.filter(c=>!api.owned(c.id)&&(current.binder||!storyOwned.has(c.id)))||[];
       cards.replaceChildren(new Option('Any missing card',''),...missing.map(c=>new Option(c.article,c.id)));
-      if(missing.length===1)cards.value=missing[0].id;
+      if(missing.some(c=>c.id===previous))cards.value=previous;
+      else if(missing.length===1)cards.value=missing[0].id;
       cards.disabled=!missing.length;show();
     }
     function filter(preset){
@@ -159,7 +172,7 @@
       decks.value=exact?String(all.indexOf(exact)):'';select();
     }
     input.oninput=()=>filter();decks.onchange=select;cards.onchange=show;
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});filter(initialDeck);dialog.showModal();if(!initialDeck)input.focus();
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});refreshFinder(dialog,select);filter(initialDeck);dialog.showModal();if(!initialDeck)input.focus();
   }
   function open(api,selectPack,mode='decks',deckTitle='Beyond the Map') {
     const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','World atlas');
@@ -180,9 +193,11 @@
     let selected=collectingDecks().find(d=>d.rewardKey===deckTitle)||collectingDecks().find(d=>d.title===deckTitle)||collectingDecks()[0];
     let shelf=selected.shelf,articleShelf='',query='',missing=false,limit=40;
     const sorted=[...world.cards].sort((a,b)=>a.article.localeCompare(b.article));
-    function detail(card){
+    let detailCard=null;
+    function detail(card,focus=true){
       if(!card.atlas){showCardRoutes(card,api,id=>{dialog.close();selectPack(id);});return;}
-      window.OddEngine.inspected(card.id);
+      detailCard=card;
+      if(focus)window.OddEngine.inspected(card.id);
       const back=action(mode==='decks'?'Back to deck':'Back to index',render);
       const title=make('h2',card.article);
       const info=make('p',[...new Set([card.atlas.shelf,card.atlas.category])].filter(Boolean).join(' · ')+' · Tier '+card.atlas.tier+' · '+(ownsSubject(card)?'Collected':'Missing'));
@@ -197,9 +212,10 @@
       body.prepend(finderCover(card));body.lastElementChild?.classList.add('edition-notes');
       body.append(routeList([card],api,id=>{dialog.close();selectPack(id);}));
       if(ownedStoryPrint(card))body.append(action('View your filed story edition',()=>{dialog.close();location.hash='#binder/campaign';}));
-      dialog.scrollTop=0;back.focus({preventScroll:true});
+      if(focus){dialog.scrollTop=0;back.focus({preventScroll:true});}
     }
     function render(){
+      detailCard=null;
       const decks=mode==='decks',title=make('h2',decks?'Collecting decks':'Find a card');
       const switcher=action(decks?'Browse articles':'Browse decks',()=>{mode=decks?'index':'decks';query='';limit=40;render();});
       const controls=make('div',undefined,'atlas-controls'),summary=make('p'),rows=make('div',undefined,'atlas-results');
@@ -273,6 +289,7 @@
       if(decks)body.append(prize,action('Find packs for this deck',()=>{dialog.close();findDeckPacks(api,selectPack,selected.rewardKey);}));
       body.append(rows,more);update();
     }
+    refreshFinder(dialog,()=>detailCard?detail(detailCard,false):render());
     render();dialog.showModal();
   }
   function bindPicker(root,current,onSelect) {
