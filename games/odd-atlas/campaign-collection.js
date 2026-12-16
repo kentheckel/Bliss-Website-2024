@@ -345,8 +345,12 @@
     if(game().owned(id))game().inspected(id);
     dlg.showModal();return true;
   }
+  function companionPrint(card, owns=game().owned) {
+    if (owns(card.id)) return card;
+    return originalCards.find(c=>owns(c.id) && ordinary(c) && subjectKey(c)===subjectKey(card));
+  }
   function ownedCompanion(card, owns=game().owned) {
-    return owns(card.id) || originalCards.some(c=>owns(c.id) && ordinary(c) && subjectKey(c)===subjectKey(card));
+    return !!companionPrint(card, owns);
   }
   function deckSeats(i) {
     const [,clears,finds]=decks[i];
@@ -445,7 +449,7 @@
     host.replaceChildren(main);
   }
   window.addEventListener('hashchange',()=>{if(location.hash!==binderRoute)closePackView();});
-  window.OACampaignCollection={subjectKey,grant,getReward,getPack,advancePack,filePack,render,renderPack,inspect,cardFace,subjectCount,deckProgress,rewardDecks,
+  window.OACampaignCollection={subjectKey,companionPrint,grant,getReward,getPack,advancePack,filePack,render,renderPack,inspect,cardFace,subjectCount,deckProgress,rewardDecks,
     // These do not expose the title of any unrevealed print in the player-facing UI.
     hasPrint:id=>prints.has(id),closePackView};
 })();
