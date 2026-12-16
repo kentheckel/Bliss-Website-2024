@@ -60,6 +60,28 @@
     if (!window.OddEngine.applySnapshot(raw)) throw Error('This save needs a newer game edition.');
     if (initialized) window.dispatchEvent(new CustomEvent(eventName,{detail:{action}}));
   }
+  // A payout can finish during a pack reveal, after a local edit, or on another
+  // device. Only merge a confirmed cash/stamp change against the last synced save.
+  // Replacing the whole binder would dismiss the active pack and lose local edits.
+  function mergeDeposit(remote) {
+    if (!accepted.snapshot || !remote.snapshot || remote.revision<=accepted.revision) return false;
+    const base=JSON.parse(accepted.snapshot), next=JSON.parse(remote.snapshot).wallet;
+    const stamp=base.wallet?.marketStamp;
+    if (!next?.marketStamp || next.marketStamp===stamp || !base.wallet) return false;
+    const paid=next.cents-base.wallet.cents;
+    if (!Number.isSafeInteger(paid) || paid<0) return false;
+    base.wallet.cents=next.cents;
+    base.wallet.marketStamp=next.marketStamp;
+    if (JSON.stringify(base)!==remote.snapshot) return false;
+    const saved=window.OddEngine.campaignTransaction(({wallet})=>{
+      if (wallet.marketStamp!==stamp || !Number.isSafeInteger(wallet.cents+paid)) return false;
+      wallet.cents+=paid;
+      wallet.marketStamp=next.marketStamp;
+      return true;
+    });
+    if (saved) remember(remote.revision,remote.snapshot);
+    return saved;
+  }
   function compare(remote, fresh=false) {
     if (remote.owner!==owner) {display('Account changed. Reload to open its collection.','switched');enabled=false;return false;}
     const local=snapshot();
@@ -68,6 +90,7 @@
     }
     if (remote.snapshot===local) {remember(remote.revision,local);return true;}
     if (remote.revision===accepted.revision && (!remote.snapshot || accepted.snapshot===remote.snapshot)) return true;
+    if (!fresh && mergeDeposit(remote)) return true;
     if (fresh || local===accepted.snapshot) {
       if (remote.snapshot) install(remote.snapshot);
       remember(remote.revision,remote.snapshot); return true;
@@ -81,19 +104,21 @@
     display('Saving…','saving');
     clearTimeout(timer);timer=setTimeout(()=>cycle(false),180);
   }
-  async function cycle(checkRemote) {
+  async function cycle(checkRemote,requireSave=false) {
     if (!enabled || conflict) return;
     if (busy) {repeat=true;return;}
     busy=true;
+    let initialWrite=false;
     try {
       if (checkRemote || !onlineIdentity) {
         const remote=await request('GET');
         if (remote.guest) {display('Sign in to sync','guest');onlineIdentity=false; return;}
         onlineIdentity=true;
         if (!compare(remote)) return;
+        initialWrite=requireSave && !remote.snapshot;
       }
       const raw=snapshot();
-      if (raw!==accepted.snapshot) {
+      if (initialWrite || raw!==accepted.snapshot) {
         const result=await request('PUT',{owner,revision:accepted.revision,snapshot:raw});
         if(result.guest) {display('Sign in to sync','guest');onlineIdentity=false;return;}
         if(result.stale) {if(compare(await request('GET'))) repeat=true;return;}
@@ -101,21 +126,28 @@
       }
       if(snapshot()===accepted.snapshot) display(accepted.revision?'Saved to account':'Account connected',accepted.revision?'saved':'ready');else repeat=true;
     } catch {display('On this device · sync pending','offline');}
-    finally {busy=false;if(repeat){repeat=false;schedule();}}
+    finally {
+      busy=false;
+      if(repeat){repeat=false;schedule();}
+      // A market check may finish before the first successful sync after reconnecting.
+      if(!requireSave && (phase==='saved'||phase==='ready') && pendingDeposit)deposit();
+    }
   }
   async function trade(action,input){
     if(!owner||!onlineIdentity||conflict)throw Error('Sign in and sync your binder before trading.');
     for(let i=0;busy&&i<80;i++)await new Promise(ok=>setTimeout(ok,100));
     if(busy)throw Error('A save is in progress. Try again.');
-    await cycle(true);
-    if(conflict||busy||snapshot()!==accepted.snapshot)throw Error('Finish syncing your binder, then review the trade again.');
+    await cycle(true,true);
+    if(!enabled||!onlineIdentity||conflict||busy||phase==='offline'||snapshot()!==accepted.snapshot)throw Error('Finish syncing your binder, then review the trade again.');
     const before=snapshot();busy=true;clearTimeout(timer);
     try{
       const response=await fetch('/api/odd-market',{method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({action,input,revision:accepted.revision}),signal:AbortSignal.timeout(24000)});
       const result=await response.json();
       if(result.remote?.owner===owner){
-        if(before===snapshot()){remember(result.remote.revision,result.remote.snapshot);install(result.remote.snapshot,'atlas:trade',action);}
+        if(action==='claim'){
+          if(!compare(result.remote))throw Error('Sync your account to see the updated balance.');
+        }else if(before===snapshot()){remember(result.remote.revision,result.remote.snapshot);install(result.remote.snapshot,'atlas:trade',action);}
         else if(!compare(result.remote)){
           throw Error(result.error || 'Your trade was recorded. Open account settings and choose the cloud save to see the updated binder.');
         }
@@ -124,6 +156,29 @@
       return result;
     }finally{busy=false;schedule();}
   }
+  // Browse only signals that funds are waiting. Claim through the existing
+  // revision-checked exchange, which consumes credits and records a receipt.
+  let pendingDeposit=false, depositing=false;
+  async function deposit() {
+    if (!pendingDeposit || depositing || !initialized || !enabled || !onlineIdentity ||
+        conflict || document.hidden || navigator.onLine===false) return;
+    depositing=true;
+    pendingDeposit=false;
+    try {
+      const result=await trade('claim',{});
+      if(result.remote?.owner!==owner || !result.remote.snapshot)throw Error('Deposit not confirmed.');
+      window.dispatchEvent(new Event('atlas:deposited'));
+    } catch {
+      // A lost reply may already have settled. Check the server again on the
+      // next market refresh instead of replaying the displayed amount.
+      window.dispatchEvent(new Event('atlas:deposit-pending'));
+    } finally {depositing=false;}
+  }
+  window.addEventListener('atlas:market',({detail})=>{
+    if(depositing)return;
+    pendingDeposit=Boolean(owner && detail.profile && Number.isSafeInteger(detail.proceeds) && detail.proceeds>0);
+    deposit();
+  });
   function choice(useCloud) {
     if (!conflict) return;
     const other=conflict;
@@ -173,6 +228,7 @@
     } else display('Device save needs attention','error');
     await loadScripts(['app.js']);
     initialized=true;
+    deposit();
     window.addEventListener('online',()=>owner?cycle(true):location.reload());
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible') cycle(true);else if(enabled && !busy) cycle(false);});
     if (owner) setInterval(()=>{if(document.visibilityState==='visible') cycle(true);},20000);

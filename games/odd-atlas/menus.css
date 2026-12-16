@@ -97,6 +97,21 @@ body>#mobile-nav {background:#121a18;border-color:var(--edge)}
 .mx-wallet strong {font:550 17px/1.24 system-ui;color:#ffebb9}
 .mx-read-actions {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;font:14px system-ui}
 .mx-read-actions .btn {min-height:44px}
+.mx-read-actions:empty {margin:0}
+.mx-read-actions small {display:block;font-weight:500;color:var(--mx-muted);margin-top:3px}
+.mx-sales {margin:0 0 18px}
+.mx-sale-totals {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:16px 18px;border-radius:10px 10px 0 0;background:var(--pine);color:#fff8e9;
+}
+.mx-sale-totals>div {display:grid;gap:4px;font:500 14px/1.35 system-ui}
+.mx-sale-totals strong {font:500 26px/1.1 var(--serif);letter-spacing:-.03em}
+.mx-sale-totals b {color:var(--gilt)}
+.mx-sale-totals small {color:#d2e1d6;font-size:12px}
+.mx-deposit {display:block;color:var(--mx-muted);font:500 13px/1.35 system-ui;margin-top:10px}
+.mx-sale-totals .mx-deposit {max-width:19ch;margin:0;color:#f1d49a}
+.mx-sales>.btn {width:100%;margin-top:10px;min-height:44px}
+.mx-sales>.btn[hidden] {display:none}
 .mx-notices {list-style:none;padding:0;margin:0;border-top:1px solid var(--mx-line)}
 .mx-notices li {position:relative;border-bottom:1px solid var(--mx-line)}
 .mx-notices .unread:before {
@@ -108,6 +123,16 @@ body>#mobile-nav {background:#121a18;border-color:var(--edge)}
   margin:0;border:0;text-align:left;font:500 15px/1.4 system-ui;color:var(--mx-ink);overflow-wrap:anywhere;
 }
 .mx-notices .btn:after {content:'›';margin-left:auto;padding-left:12px;font-size:20px;color:var(--pine)}
+.collector-market-room .mx-receipts .btn {
+  gap:8px;white-space:normal;background:transparent;border-radius:0;letter-spacing:normal;
+}
+.mx-receipts .btn>span {flex:1;min-width:0;display:grid;gap:3px}
+.mx-receipts .btn strong {font:600 17px/1.2 var(--serif)}
+.mx-receipts .btn small {font:500 12px/1.35 system-ui;color:var(--mx-muted)}
+.mx-receipts .btn b {font:650 15px/1.2 system-ui;font-variant-numeric:tabular-nums;color:var(--pine);white-space:nowrap}
+.mx-receipts .btn:after {padding-left:0}
+.mx-receipts .unread {background:#e4ebdc}
+.collector-market-room .mx-receipts .btn:hover {background:#dae3d3}
 @media(min-width:561px) {
   dialog.collector-market-room.mx-inbox[open]:not(:has(.mx-detail)) {
     max-width:600px;max-height:75dvh;margin:12dvh auto auto;

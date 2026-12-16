@@ -854,14 +854,8 @@ window.AtlasClub = (() => {
       .catch(() => {});
   }
   function alerts(data) {
-    const hits = data.listings.filter((l) => !l.mine && wishes().includes(l.subject));
-    const b = document.querySelector('#auction-bell');
-    if (hits.length && b) {
-      const count = (data.notices || []).filter((n) => !n.seen).length + hits.length;
-      b.querySelector('span').textContent = ' ' + count;
-      b.setAttribute('aria-label', hits.length + ' wishlist listings, ' + count + ' total alerts');
-    }
-    return hits;
+    const wanted = new Set(wishes());
+    return data.listings.filter((l) => !l.mine && wanted.has(l.subject));
   }
 
   function record(card, finish, serial, grade) {
