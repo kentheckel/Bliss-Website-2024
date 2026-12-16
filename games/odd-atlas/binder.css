@@ -732,14 +732,18 @@
 .deck-toolbar{justify-content:space-between;margin:.5rem 0}.deck-toolbar>*{min-height:44px}
 .deck-filter{font:inherit;max-width:100%;border-radius:6px;padding:4px 8px}.deck-shortcuts [hidden]{display:none!important}
 
-.gallery-nav{display:flex;flex-wrap:wrap;gap:8px}.print-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr));gap:16px;align-items:start}
-.gallery-subject{min-width:0;border:1px solid #565044;border-radius:13px;overflow:hidden;background:#242526;color:#f6eedc}
+.gallery-nav{display:flex;flex-wrap:wrap;gap:8px}
+.print-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr));grid-auto-rows:1fr;gap:16px}
+.gallery-subject{display:grid;grid-template-rows:auto 1fr;min-width:0;border:1px solid #565044;border-radius:13px;overflow:hidden;background:#242526;color:#f6eedc}
 .gallery-fan{display:block;position:relative;width:100%;aspect-ratio:1.17;border:0;border-bottom:1px solid #655c47;cursor:pointer;isolation:isolate;background:radial-gradient(ellipse at 50% 95%,#76634480,transparent 70%),repeating-linear-gradient(125deg,#333733 0 1px,#303430 1px 6px)}
 /* The fan's aspect ratio keeps its height fixed while offscreen art skips layout. */
 .gallery-fan{content-visibility:auto}
 .gallery-leaf{position:absolute;width:47%;left:26.5%;bottom:8%;pointer-events:none;transform-origin:50% 90%;transform:translate(calc(var(--spread)*55%),calc(var(--lift)*5%)) rotate(calc(var(--spread)*30deg));filter:drop-shadow(0 3px 4px #10110fa8)}
 .gallery-leaf .ob-card{width:100%;aspect-ratio:5/7}
-.gallery-meta{padding:12px 14px}.gallery-count,.gallery-stats,.gallery-single{margin:4px 0;font:500 12px/1.4 system-ui;color:#d2c9b7}
+/* Let the edition row fill the space above the aligned card actions. */
+.gallery-meta{display:grid;grid-template-rows:auto auto auto 1fr auto;padding:12px 14px}
+.gallery-count,.gallery-stats,.gallery-single{margin:0;font:500 12px/1.4 system-ui;color:#d2c9b7}
+.gallery-single{display:grid;align-items:center;text-align:center;min-height:46px}
 .gallery-count{color:#e6c88c}.gallery-meta h2{margin:5px 0;font:600 1.35rem/1.08 Georgia,serif;overflow-wrap:anywhere}
 .gallery-tools{display:flex;align-items:center;justify-content:space-between;gap:4px}.gallery-detail{background:none;border:0;color:#f5dbab;font:600 14px system-ui;cursor:pointer;min-height:44px;padding:0}
 .gallery-copies{width:100%;min-width:0;min-height:44px;color:inherit;background:#30322f;border:1px solid #655f51;border-radius:5px;font:16px system-ui}
