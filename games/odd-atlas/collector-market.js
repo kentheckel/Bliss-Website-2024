@@ -7,40 +7,45 @@ function btn(text,fn){const b=node('button',text,'btn btn-line');b.type='button'
 const fmt=n=>(n/1000000).toFixed(6);
 let snapshot, pending, freshUntil = 0;
 window.addEventListener('atlas:trade', () => { snapshot = pending = null; freshUntil = 0; });
-// Roll pre-launch receipts into one alert. Every subsequent sale gets its own badge count.
-const saleAlertsStart = Date.parse('2026-12-16T04:27:00Z');
+function sellerReceipts(data){
+  if(!window.OddAccount?.signedIn || !data.profile)return [];
+  // A print can change hands more than once. Identify receipts by sale, not serial.
+  return (data.sales||[]).filter(s=>s.seller===data.profile).sort((a,b)=>b.id-a.id);
+}
 function inboxFor(data){
-  const profile=window.OddAccount?.signedIn && data.profile;
-  const read=e().state.story.club?.salesRead;
-  const through=read && read.profile===profile ? read.through : 0;
-  const sales=profile ? (data.sales||[]).filter(s=>s.seller===profile).sort((a,b)=>b.id-a.id) : [];
-  const fresh=sales.filter(s=>s.id>through && Date.parse(s.sold_at)>=saleAlertsStart);
-  const recap=!through && sales.length>fresh.length;
+  const saved=e().state.story.club?.salesRead;
+  const read=saved?.profile===data.profile ? saved : null;
+  const opened=new Set(read?.opened||[]);
+  const sales=sellerReceipts(data);
+  const fresh=sales.filter(s=>s.id>(read?.through||0) && !opened.has(s.id));
   // A settled auction has both a receipt and a generic sale notice. Show the richer one.
   const notices=(data.notices||[]).filter(n=>{
     if(n.message!=='Your card sold')return true;
     const lot=data.auctions?.find(a=>a.id===n.lot && a.mine && a.closed);
     return !lot || !sales.some(s=>s.serial===lot.serial && s.price===lot.price && Date.parse(s.sold_at)>=Date.parse(lot.ends));
   });
-  const unread=notices.filter(n=>!n.seen).length+fresh.length+Number(recap);
+  const unread=notices.filter(n=>!n.seen).length+fresh.length;
   const wanted=window.AtlasClub?.alerts(data)||[];
-  return {sales,fresh,recap,notices,unread,wanted};
+  return {sales,fresh,notices,unread,wanted};
 }
 function updateBell(data){
   const bell=document.querySelector('#auction-bell');
   if(!bell)return;
   const {unread,wanted}=inboxFor(data);
   const count=unread+wanted.length;
-  bell.querySelector('span').textContent=count ? (count>99?'99+':String(count)) : '';
+  bell.querySelector('span').textContent=count ? (count>20?'20+':String(count)) : '';
   bell.setAttribute('aria-label','Notifications'+(unread?', '+unread+' unread':'')+
     (wanted.length?', '+wanted.length+' wishlist listings':''));
 }
-function markSalesRead(profile,through){
-  if(!through)return;
+function markSalesRead(profile,id,single=false){
+  if(!profile||!id)return;
   const saved=e().campaignTransaction(state=>{
     const club=state.story.club??={};
-    const previous=club.salesRead?.profile===profile ? club.salesRead.through : 0;
-    club.salesRead={profile,through:Math.max(previous,through)};
+    const previous=club.salesRead?.profile===profile ? club.salesRead : {};
+    const through=Math.max(previous.through||0,single?0:id);
+    const opened=new Set((previous.opened||[]).filter(n=>n>through));
+    if(single && id>through)opened.add(id);
+    club.salesRead={profile,through,opened:[...opened]};
     return true;
   });
   if(!saved)throw Error('Could not save the read status. Please try again.');
@@ -140,7 +145,14 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    return inbox;
  }
  let search=initialCard?.title||'', binderQuery='', order='price', finish='', onlyMissing=false, affordable=false, sellerType='';
- let marketPages=1,binderPages=1,mineSection='active', updateShelf,filtersOpen=false, saleLimit=5;
+ let marketPages=1,binderPages=1,mineSection='active', updateShelf,filtersOpen=false;
+ let alertPane='sales',saleLimit=24,loadNext=null,salesBack='mine';
+ const report={group:'card',rank:'count',order:'new',days:'all',buyer:'all',q:'',limit:24,detail:null};
+ function openSales(from){
+   salesBack=from;
+   report.detail=null;
+   navigate('sales');
+ }
  // Restore the original result (including the rare-print carousel) after inspection.
  let resultPosition;
  function rememberResult(button){
@@ -218,6 +230,12 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(info.avatar){const img=node('img');img.src=info.avatar;img.alt='Seller profile picture';badge.append(img);}
    else badge.append(node('span',sellerName(id).split(/\s+/).slice(0,2).map(w=>w[0]).join('')));
    section.querySelector('h2').prepend(badge);
+   if(own&&!editing&&window.OddAccount?.signedIn){
+     const sold=sellerReceipts(data);
+     const summary=node('div',null,'mx-sale-summary');
+     summary.append(node('strong',sold.length.toLocaleString()+' sold · '+ex().cash(sold.reduce((sum,s)=>sum+s.price,0))),btn('My sales',()=>openSales('profile')));
+     section.append(summary);
+   }
    const stats=info.stats||{};
    window.AtlasClub.profile(section,stats.exhibits);
    if(stats.packs!=null)section.append(facts([['Packs opened',stats.packs],['Cards owned',stats.total],['Decks completed',stats.completed||0]]));
@@ -719,6 +737,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    for(const [id,text] of [['active','Active listings'],['history','Trade history']]){
      const tab=btn(text,()=>{mineSection=id;paint();});tab.setAttribute('aria-pressed',String(mineSection===id));tabs.append(tab);
    }
+   tabs.append(btn('My sales',()=>openSales('mine')));
    section.append(tabs);
    if(mineSection==='active'){listPage(true);return;}
    section.append(shelf(personal,s=>{
@@ -761,7 +780,72 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    form.onsubmit=ev=>{ev.preventDefault();const maximum=Math.round(Number(input.value)*100);confirmTrade('Bid up to '+ex().cash(maximum),'Your maximum is private. The auction raises your bid by one cent above competing bids, up to your maximum.','bid',{lot:l.id,maximum},l,()=>lotPage(l));};
    bidding.after(form);
  }
- function saleReceipts({sales,fresh,recap}){
+ // The dialog is the scroller on iPhone, tablet and desktop. Keep loaded rows
+ // when inspecting a print and append more before the user reaches the end.
+ function continuousList(list,items,draw,limit,saveLimit){
+   let shown=0;
+   function append(end){
+     const fragment=document.createDocumentFragment();
+     while(shown<items.length && shown<end){
+       fragment.append(draw(items[shown],shown));
+       shown++;
+     }
+     list.append(fragment);
+     saveLimit(shown);
+   }
+   append(Math.max(24,limit));
+   loadNext=()=>{
+     if(!list.isConnected || shown>=items.length){loadNext=null;return;}
+     if(list.getBoundingClientRect().bottom<=d.getBoundingClientRect().bottom+480)append(shown+32);
+   };
+   requestAnimationFrame(()=>loadNext?.());
+ }
+ d.addEventListener('scroll',()=>loadNext?.(),{passive:true});
+ function saleArt(sale){
+   const card=cards.get(sale.subject);
+   const art=node('span',titleOf(sale).slice(0,1),'mx-sale-art');
+   art.setAttribute('aria-hidden','true');
+   art.dataset.finish=sale.finish;
+   if(card){
+     const img=node('img');img.alt='';img.loading='lazy';img.decoding='async';
+     art.append(img);
+     if(card.source==='catalog')window.OddWorldAtlas.attachImage(img,card);
+     else if(card.image){img.src=card.image;img.onerror=()=>img.remove();}
+   }
+   return art;
+ }
+ const saleDates=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+ function buyerOf(sale){
+   const name=data.profiles?.[sale.buyer]?.name || data.listings.find(l=>l.dealer && l.seller===sale.buyer)?.dealer;
+   return sale.game_trade ? (name ? name+' · Dealer':'Game dealer') : (name||'Collector');
+ }
+ function saleRow(sale,unread=false){
+   const buyer=buyerOf(sale),time=Date.parse(sale.sold_at);
+   const row=node('li',null,unread?'unread':'');
+   const button=btn('',()=>{
+     const scroll=d.scrollTop;
+     if(unread){
+       try{markSalesRead(data.profile,sale.id,true);}
+       catch(err){status.textContent=err.message;}
+     }
+     const notes=detailLayout(sale,()=>{
+       paint();
+       d.scrollTop=scroll;
+       section.querySelector('[data-sale-id="'+sale.id+'"]')?.focus({preventScroll:true});
+     });
+     notes.querySelector('.mx-edition').after(facts([['Sold for',ex().cash(sale.price)],['Buyer',buyer],
+       ['Sold on',Number.isFinite(time)?new Date(time).toLocaleString():'Unavailable']]));
+   });
+   button.dataset.saleId=sale.id;
+   const info=node('span',null,'mx-sale-copy');
+   if(unread)info.append(node('span','Unread sale · ','sr-only'));
+   info.append(node('strong',titleOf(sale)),node('small',listingEdition(sale)),node('small','Sold to '+buyer));
+   const value=node('span',null,'mx-sale-value');
+   value.append(node('b',ex().cash(sale.price)),node('small',Number.isFinite(time)?saleDates.format(time):''));
+   button.append(saleArt(sale),info,value);
+   row.append(button);return row;
+ }
+ function saleReceipts({sales,fresh}){
    const panel=node('section',null,'mx-sales');
    panel.setAttribute('aria-label','Card sales');
    const totals=node('div',null,'mx-sale-totals'),copy=node('div');
@@ -769,45 +853,129 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    copy.append(node('strong',sales.length.toLocaleString()+(sales.length===1?' card sold':' cards sold')),
      node('span',amount(sales)+' in total sales'));
    if(fresh.length)copy.append(node('b',fresh.length+' new · '+amount(fresh)));
-   if(recap)copy.append(node('small','Earlier sales · 1 summary alert'));
-   totals.append(copy,depositLabel());
-   const list=node('ul',null,'mx-notices mx-receipts');
-   const dates=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-   const dealers=new Map(data.listings.filter(l=>l.dealer).map(l=>[l.seller,l.dealer]));
-   const unread=new Set(fresh);
-   const more=btn('Show more sales',()=>{
-     const first=list.children.length;
-     saleLimit+=25;
-     append();
-     list.children[first]?.querySelector('button').focus({preventScroll:true});
-   });
-   function append(){
-     for(const sale of sales.slice(list.children.length,saleLimit)){
-       const name=data.profiles?.[sale.buyer]?.name || dealers.get(sale.buyer);
-       const buyer=sale.game_trade ? (name ? name+' · Dealer':'Game dealer') : (name||'Collector');
-       const time=Date.parse(sale.sold_at);
-       const row=node('li',null,unread.has(sale)?'unread':'');
-       const button=btn('',()=>{
-         const scroll=d.scrollTop;
-         const notes=detailLayout(sale,()=>{
-           paint();
-           d.scrollTop=scroll;
-           section.querySelector('[data-sale-id="'+sale.id+'"]')?.focus({preventScroll:true});
-         });
-         notes.querySelector('.mx-edition').after(facts([['Sold for',ex().cash(sale.price)],['Buyer',buyer],
-           ['Sold on',Number.isFinite(time)?new Date(time).toLocaleString():'Unavailable']]));
-       });
-       button.dataset.saleId=sale.id;
-       const info=node('span');
-       if(unread.has(sale))info.append(node('span','Unread sale · ','sr-only'));
-       info.append(node('strong',titleOf(sale)),node('small',listingEdition(sale)),node('small','Sold to '+buyer),
-         node('small',Number.isFinite(time)?dates.format(time):''));
-       button.append(info,node('b',ex().cash(sale.price)));
-       row.append(button);list.append(row);
-     }
-     more.hidden=list.children.length>=sales.length;
+   const side=node('div',null,'mx-sale-side');
+   side.append(btn('My sales',()=>openSales('alerts')),depositLabel());
+   totals.append(copy,side);
+   const list=node('ul',null,'mx-notices mx-receipts'),unread=new Set(fresh);
+   panel.append(totals,list);section.append(panel);
+   continuousList(list,sales,sale=>saleRow(sale,unread.has(sale)),saleLimit,n=>saleLimit=n);
+ }
+ function salesReport(){
+   const sales=sellerReceipts(data);
+   const back=btn('← '+({profile:'Seller profile',alerts:'Notifications',mine:'My listings'}[salesBack]),()=>navigate(salesBack));
+   const title=node('div',null,'mx-report-title');
+   title.append(node('h2','My sales'),back);
+   section.replaceChildren(title);
+   if(!sales.length){section.append(node('p','Your completed card sales will appear here.'));return;}
+   const panel=node('section',null,'mx-report'),totals=node('div',null,'mx-report-totals');
+   const tabs=node('div',null,'mx-sale-tabs'),tools=node('div',null,'mx-sale-tools');
+   const results=node('div',null,'mx-report-results');
+   const query=node('input');
+   query.type='search';query.value=report.q;query.placeholder='Search cards, editions or buyers';
+   query.setAttribute('aria-label',query.placeholder);
+   const detail=report.detail,individual=detail||report.group==='sales';
+   const sortKey=individual?'order':'rank';
+   const names={card:'By card',finish:'By finish',sales:'All sales'};
+   function select(label,key,options){
+     return selectField(label,Object.entries(options),report[key],value=>{
+       report[key]=value;report.limit=24;draw();
+     });
    }
-   append();panel.append(totals,list,more);section.append(panel);
+   for(const [key,label] of Object.entries(names)){
+     const tab=btn(label,()=>{
+       report.group=key;report.limit=24;report.detail=null;
+       salesReport();d.scrollTop=0;
+     });
+     tab.setAttribute('aria-pressed',String(key===report.group));tabs.append(tab);
+   }
+   const groupSort={count:'Most copies sold',total:'Most earned',average:'Highest average',high:'Highest sale',last:'Most recent'};
+   const tradeSort={new:'Newest first',old:'Oldest first',high:'Highest price',low:'Lowest price',name:'Card name A–Z'};
+   const periods={all:'All time',day:'Last 24 hours',week:'Last 7 days',month:'Last 30 days'};
+   const buyers={all:'All buyers',game:'Game dealers',player:'Players'};
+   if(detail){
+     const up=btn('← '+names[report.group],()=>{
+       report.detail=null;report.limit=detail.limit;salesReport();d.scrollTop=detail.scroll;
+       resultsFocus(detail.index);
+     });
+     title.replaceChildren(node('h2',detail.name),up);
+     const filters=[periods[report.days],buyers[report.buyer]];
+     if(report.q.trim())filters.push('“'+report.q.trim()+'”');
+     panel.append(node('p',filters.join(' · '),'mx-detail-filters'));
+   }else{
+     panel.append(tabs);
+     const filters=node('div',null,'mx-sale-filters');
+     filters.append(select('Period','days',periods),select('Buyer','buyer',buyers));
+     panel.append(filters);
+   }
+   panel.append(totals);
+   if(!detail)tools.append(query);
+   tools.append(select('Sort sales',sortKey,individual?tradeSort:groupSort));
+   panel.append(tools,results);section.append(panel);
+   const dealers=new Map(data.listings.filter(l=>l.dealer).map(l=>[l.seller,l.dealer]));
+   const rows=sales.map(s=>({sale:s,time:Date.parse(s.sold_at)||0,name:titleOf(s),
+     search:[titleOf(s),listingEdition(s),data.profiles?.[s.buyer]?.name||dealers.get(s.buyer)||''].join(' ').toLowerCase()}));
+   function resultsFocus(index){
+     section.querySelector('[data-rank="'+index+'"]')?.focus({preventScroll:true});
+   }
+   function draw(){
+     loadNext=null;results.replaceChildren();
+     const span={day:1,week:7,month:30}[report.days];
+     const since=span?Date.now()-span*86400000:0,q=report.q.trim().toLowerCase();
+     const selected=rows.filter(({sale:s,time,search})=>time>=since && search.includes(q) &&
+       (report.buyer==='all'||Boolean(s.game_trade)===(report.buyer==='game')) &&
+       (!detail||s[detail.field]===detail.key));
+     const n=selected.length,sum=selected.reduce((a,r)=>a+r.sale.price,0);
+     const game=selected.filter(r=>r.sale.game_trade).length;
+     totals.replaceChildren(facts([['Copies sold',n.toLocaleString()],['Earned',ex().cash(sum)],['Avg. sale',ex().cash(n?Math.round(sum/n):0)]]),
+       node('small',game.toLocaleString()+' bought by dealers · '+(n-game).toLocaleString()+' by players'));
+     if(!n){results.append(node('p','No sales match these filters.','mx-empty'));return;}
+     if(individual){
+       const order=report.order;
+       const compare={new:(a,b)=>b.time-a.time,old:(a,b)=>a.time-b.time,high:(a,b)=>b.sale.price-a.sale.price,
+         low:(a,b)=>a.sale.price-b.sale.price,name:(a,b)=>a.name.localeCompare(b.name)}[order];
+       selected.sort((a,b)=>compare(a,b) || (order==='old'?a.sale.id-b.sale.id:b.sale.id-a.sale.id));
+       const list=node('ul',null,'mx-notices mx-receipts');
+       results.append(list);
+       continuousList(list,selected,r=>saleRow(r.sale),report.limit,n=>report.limit=n);
+       return;
+     }
+     const field=report.group==='card'?'subject':'finish',groups=new Map();
+     for(const {sale:s,name,time} of selected){
+       const key=s[field];
+       if(!groups.has(key))groups.set(key,{key,name:field==='subject'?name:key,example:s,count:0,total:0,high:0,last:0});
+       const g=groups.get(key);
+       g.count++;g.total+=s.price;g.high=Math.max(g.high,s.price);g.last=Math.max(g.last,time);
+     }
+     const rank=report.rank,ordered=[...groups.values()];
+     for(const g of ordered)g.average=g.total/g.count;
+     ordered.sort((a,b)=>b[rank]-a[rank] || b.total-a.total || b.count-a.count || a.name.localeCompare(b.name));
+     const list=node('ol',null,'mx-rankings');
+     results.append(list);
+     continuousList(list,ordered,(g,index)=>{
+       const row=node('li'),button=btn('',()=>{
+         report.detail={field,key:g.key,name:g.name,scroll:d.scrollTop,limit:report.limit,index};
+         report.limit=24;salesReport();d.scrollTop=0;
+       });
+       button.dataset.rank=index;
+       const copy=node('span',null,'mx-sale-copy'),value=node('span',null,'mx-sale-value');
+       const avg=ex().cash(Math.round(g.average)),total=ex().cash(g.total);
+       const units=g.count.toLocaleString()+' sold';
+       const metric={count:units,total,average:avg,high:ex().cash(g.high),last:g.last?saleDates.format(g.last):'—'}[rank];
+       copy.append(node('strong',g.name),node('small',rank==='count'?total+' earned · '+avg+' avg':units+' · '+(rank==='total'?avg+' avg':total+' earned')));
+       value.append(node('b',metric));
+       if(rank!=='count')value.append(node('small',{total:'earned',average:'average',high:'top sale',last:'last sold'}[rank]));
+       if(rank!=='last'){
+         const bar=node('span',null,'mx-sale-bar');
+         bar.setAttribute('aria-hidden','true');bar.style.width=(100*g[rank]/(ordered[0][rank]||1))+'%';copy.append(bar);
+       }
+       button.append(node('span',String(index+1),'mx-rank'));
+       if(field==='subject')button.append(saleArt(g.example));
+       button.append(copy,value);
+       row.append(button);return row;
+     },report.limit,n=>report.limit=n);
+   }
+   query.oninput=()=>{report.q=query.value;report.limit=24;draw();};
+   draw();
  }
  function auctionRows(alerts){
    const lots=data.auctions||[];
@@ -824,7 +992,20 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        actions.append(count,btn('Mark all read',()=>confirmTrade('Mark alerts read','Clear the unread count.','seen',input)));
      }
      section.append(actions);
-     if(sales.length)saleReceipts(feed);
+     // Keep bids and wishlist matches reachable even with thousands of receipts.
+     if(sales.length){
+       const tabs=node('div',null,'mx-sale-tabs');
+       const others=notices.filter(n=>!n.seen).length+wanted.length;
+       for(const [key,label,count] of [['sales','Sales',feed.fresh.length],['other','Other alerts',others]]){
+         const tab=btn(label+(count?' · '+count.toLocaleString():''),()=>{
+           alertPane=key;paint();d.scrollTop=0;
+         });
+         tab.setAttribute('aria-pressed',String(alertPane===key));tabs.append(tab);
+       }
+       section.append(tabs);
+       if(alertPane==='sales'){saleReceipts(feed);return;}
+       if(!notices.length&&!wanted.length)section.append(node('p','No auction or wishlist alerts yet.'));
+     }
      const recent=node('ul',null,'mx-notices'),earlier=node('ul',null,'mx-notices');
      for(const n of notices){
        const lot=lots.find(x=>x.id===n.lot),row=node('li',null,n.seen?'':'unread');
@@ -951,16 +1132,20 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    section.append(board,btn('Refresh offers',()=>refresh()));
  }
  function paint(){
+   loadNext=null;
+   // A sale may have arrived while a receipt or another panel was open.
+   if((mode==='sales'||mode==='alerts')&&data?.profile&&data.profile===snapshot?.profile)data=snapshot;
    const inbox=updateHeader();
    balance.textContent=ex().cash(e().state.wallet.cents);
    extra.open=false;
    summary.classList.toggle('current',['profile','settings','bounties','alerts'].includes(mode));
-   for(const tab of tools.children)tab.setAttribute('aria-pressed',String(tab.dataset.mode===mode));
+   for(const tab of tools.children)tab.setAttribute('aria-pressed',String(tab.dataset.mode===(mode==='sales'?'mine':mode)));
    if(mode==='profile'||mode==='settings'){openProfile(mode==='settings');return;}
    if(inbox)section.replaceChildren();
    else section.replaceChildren(node('h2',mode==='offers'?'Standing offers':mode==='bounties'?'Collector bounties':mode==='auctions'?'24-hour auctions':mode==='alerts'?'Notifications':mode==='list'?'List a card':mode==='mine'?'My listings':'Cards for sale',mode==='buy'?'sr-only':''));
    if(!window.OddAccount?.signedIn&&!['buy','auctions','bounties','offers'].includes(mode)){section.append(node('p',mode==='alerts'?'Sign in to see notifications.':'Sign in to manage your listings.'),signIn());return;}
    if(!data){section.append(btn(mode==='alerts'?'Reload notifications':'Reload listings',()=>refresh()));return;}
+   if(mode==='sales'){salesReport();return;}
    if(mode==='bulkList'){bulkList();return;}
    if(mode==='offers'){offerBoard();return;}
    if(mode==='bounties'){bountyBoard();return;}
@@ -984,7 +1169,12 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const latest=book=>book.sales?.find(s=>s.seller===book.profile)?.id;
    if(latest(data)===latest(next))return;
    const scroll=d.scrollTop;
+   const anchor=scroll>0 && [...section.querySelectorAll('[data-sale-id]')].find(b=>b.getBoundingClientRect().bottom>head.getBoundingClientRect().bottom);
+   const top=anchor && anchor.getBoundingClientRect().top;
+   if(anchor)saleLimit+=Math.max(0,sellerReceipts(next).length-sellerReceipts(data).length);
    data=next;paint();d.scrollTop=scroll;
+   const moved=anchor && section.querySelector('[data-sale-id="'+anchor.dataset.saleId+'"]');
+   if(moved)d.scrollTop+=moved.getBoundingClientRect().top-top;
  }
  window.addEventListener('atlas:market',onMarket);
  d.addEventListener('close',()=>{clearInterval(ticker);window.removeEventListener('atlas:market',onMarket);generation++;d.remove();onClose?.();},{once:true});refresh();
