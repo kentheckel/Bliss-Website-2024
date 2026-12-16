@@ -80,6 +80,18 @@ test('My cards retains whole fans, loads early and resumes after listing',async 
       const firstFinish=()=>tiles.first().locator(front).getAttribute('data-finish');
       assert.equal(await page.locator('.copy-demo,.copy-page button:text("Show more cards")').count(),0);
       assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#main')).overflowY==='auto'),standalone);
+      // Lowest float puts the single Luna Moth alongside cards with copy controls.
+      await sort.selectOption('low');
+      assert.equal(await tiles.first().locator('.gallery-single').count(),1);
+      assert.equal(await tiles.nth(1).locator('.print-pager').count(),1);
+      const sizes=await tiles.evaluateAll(cards=>cards.map(card=>{
+        const box=card.getBoundingClientRect();
+        return {height:box.height,actions:card.querySelector('.gallery-tools').getBoundingClientRect().top-box.top};
+      }));
+      for(const size of sizes){
+        assert.ok(Math.abs(size.height-sizes[0].height)<1,'Card boxes should have equal heights');
+        assert.ok(Math.abs(size.actions-sizes[0].actions)<1,'Card actions should line up');
+      }
       await sort.selectOption('high');
       assert.equal(await firstFinish(),'Holographic');
       await finish.selectOption('Standard');
