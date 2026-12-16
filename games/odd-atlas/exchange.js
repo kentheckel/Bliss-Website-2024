@@ -223,6 +223,10 @@
   }
   function onFile(wallet,packId,cards) {
     roll(wallet);
+    // This runs once per committed wrapper, including story packs, before the
+    // same save that files the cards. Reopening a reveal never calls it.
+    const opened = wallet.openedByType ??= {};
+    opened[packId] = Math.min(Number.MAX_SAFE_INTEGER, (opened[packId] || 0) + 1);
     recordMetric(wallet.weekly,'activeDays',String(wallet.daily.day));
     for(const cadence of cadences){
       const p=wallet[cadence];p.packs=Math.min(Number.MAX_SAFE_INTEGER,p.packs+1);

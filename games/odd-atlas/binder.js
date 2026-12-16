@@ -859,8 +859,10 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       scroller.addEventListener('scroll',nearEnd,{passive:true});
       window.addEventListener('hashchange',()=>scroller.removeEventListener('scroll',nearEnd),{once:true});
     }
-    galleryRefresh.set(page,()=>{readCollection();update(true);});
-    page.append(top,controls,status,list);container.replaceChildren(page);readCollection();update();
+    const stats=window.WikiStats.summary(api.state,cardById);
+    galleryRefresh.set(page,()=>{readCollection();update(true);stats.refresh();});
+    page.append(top,stats.button,controls,status,list);
+    container.replaceChildren(page);readCollection();update();stats.refresh();
   }
 
   function wearLabel(grade){
