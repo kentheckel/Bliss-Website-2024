@@ -108,10 +108,8 @@ body>#mobile-nav {background:#121a18;border-color:var(--edge)}
 .mx-sale-totals strong {font:500 26px/1.1 var(--serif);letter-spacing:-.03em}
 .mx-sale-totals b {color:var(--gilt)}
 .mx-sale-totals small {color:#d2e1d6;font-size:12px}
-.collector-market-room .mx-sale-totals .btn {
-  min-height:44px;color:#14291f;background:#f1d49a;border:0;
-}
-.collector-market-room .mx-sale-totals .btn:hover {background:#ffebbd}
+.mx-deposit {display:block;color:var(--mx-muted);font:500 13px/1.35 system-ui;margin-top:10px}
+.mx-sale-totals .mx-deposit {max-width:19ch;margin:0;color:#f1d49a}
 .mx-sales>.btn {width:100%;margin-top:10px;min-height:44px}
 .mx-sales>.btn[hidden] {display:none}
 .mx-notices {list-style:none;padding:0;margin:0;border-top:1px solid var(--mx-line)}

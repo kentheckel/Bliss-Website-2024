@@ -89,6 +89,7 @@
   function updateLedger(){
     const n=Object.values(state.collection).reduce((sum,h)=>sum+Object.values(h).reduce((v,x)=>v+(Number.isSafeInteger(x)?x:0),0),0);
     inventory.textContent=n.toLocaleString()+' cards';balance.textContent=window.OddExchange.cash(state.wallet.cents)+' cash';
+    for(const total of document.querySelectorAll('.mx-wallet strong'))total.textContent=window.OddExchange.cash(state.wallet.cents);
   }
   window.addEventListener('atlas:ledger',updateLedger);updateLedger();
   function openShop(id,mountSlot) {

@@ -10,28 +10,40 @@ const url='http://localhost/games/odd-atlas/';
 const sale=id=>({id,subject:'cube',serial:String(id).padStart(20,'0'),finish:'Standard',grade:123456,
   seller:'me',buyer:'bot',price:25,sold_at:'2026-12-17T12:00:00Z',game_trade:true});
 
-async function open(page,book,remote,trades){
-  await page.route('**/*',route=>{
+async function open(page,book,remote,trades,controls={}){
+  await page.route('**/*',async route=>{
     const req=route.request(),u=new URL(req.url());
     if(u.host!=='localhost')return route.abort();
     if(u.pathname==='/api/odd-market'){
       if(u.searchParams.get('op')==='save'){
         if(req.method()==='PUT'){
+          if(req.postDataJSON().revision!==remote.revision)return route.fulfill({status:409,json:{}});
           remote.snapshot=req.postDataJSON().snapshot;
           remote.revision++;
         }
         return route.fulfill({json:remote});
       }
       if(req.method()==='GET')return route.fulfill({json:book});
-      const {action,input}=req.postDataJSON();
+      const {action,input,revision}=req.postDataJSON();
+      if(action==='claim' && controls.race)await controls.race();
+      if(revision!==remote.revision)return route.fulfill({status:409,json:{error:'Stale revision'}});
       trades.push({action,input});
       if(action==='seen'){
         for(const n of book.notices)if(n.id<=input.until)n.seen=true;
       }else if(action==='claim'){
+        if(controls.fail)return route.fulfill({status:503,json:{error:'Offline'}});
+        if(!book.proceeds)return route.fulfill({status:409,json:{error:'No proceeds'}});
         const state=JSON.parse(remote.snapshot);
-        state.wallet.cents+=book.proceeds;
+        const cash=book.proceeds;
+        state.wallet.cents+=cash;
+        state.wallet.marketStamp='paid-'+remote.revision;
         book.proceeds=0;
         remote.snapshot=JSON.stringify(state);
+        remote.revision+=2;
+        controls.settled?.();
+        if(controls.hold)await controls.hold;
+        if(controls.drop)return route.abort();
+        return route.fulfill({json:{cash,remote}});
       }else return route.abort();
       remote.revision++;
       return route.fulfill({json:{remote}});
@@ -61,6 +73,9 @@ test('Card sale receipts, read status and collection',async t=>{
         notices:[],auctions:[]};
       book.sales.unshift({...sale(501),buyer:'me',seller:'other'}, {...sale(502),seller:'other'});
       await open(page,book,remote,trades);
+      await page.waitForFunction(()=>OddEngine.state.wallet.cents===75);
+      assert.deepEqual(trades,[{action:'claim',input:{}}]);
+      assert.equal(await page.locator('.mast-ledger button:last-child').innerText(),'$0.75 cash');
       const bell=page.locator('#auction-bell'),badge=bell.locator('span');
       const inbox=page.getByRole('dialog',{name:'Notifications'});
       const button=name=>inbox.getByRole('button',{name,exact:true});
@@ -83,7 +98,7 @@ test('Card sale receipts, read status and collection',async t=>{
       await page.evaluate(async()=>{await WikiMarket.book();});
       await button('Mark alerts read').tap();
       await inbox.getByText('Alerts marked read.').waitFor();
-      assert.deepEqual(trades,[]);
+      assert.deepEqual(trades.map(x=>x.action),['claim']);
       assert.equal(await badge.innerText(),'1');
       assert.equal(await rows.locator('.sr-only').count(),1);
       await button('Close').tap();
@@ -113,21 +128,108 @@ test('Card sale receipts, read status and collection',async t=>{
       await button('Mark all read').tap();
       await button('Mark alerts read').tap();
       await inbox.getByText('Alerts marked read.').waitFor();
-      assert.deepEqual(trades,[{action:'seen',input:{until:22}}]);
+      assert.deepEqual(trades,[{action:'claim',input:{}},{action:'seen',input:{until:22}}]);
       assert.equal(await badge.innerText(),'1');
       assert.equal(await button('Mark all read').count(),0);
+      book.proceeds=25;
       book.sales.unshift(sale(505));
       await page.evaluate(async()=>{await WikiMarket.book();});
       await inbox.getByText('1 new · $0.25').waitFor();
       assert.equal(await badge.innerText(),'2');
-      await button('Collect $0.75').tap();
-      assert.equal(trades.length,1);
-      await button('Collect $0.75').tap();
-      await inbox.getByText('Proceeds added to your game balance.').waitFor();
-      assert.equal(trades[1].action,'claim');
-      assert.equal(await button('Collect $0.75').count(),0);
+      await page.waitForFunction(()=>OddEngine.state.wallet.cents===100);
+      assert.deepEqual(trades.map(x=>x.action),['claim','seen','claim']);
+      assert.equal(await inbox.getByRole('button',{name:/Collect /}).count(),0);
+      await inbox.getByText('Sales and refunds deposit automatically').waitFor();
       assert.equal(await badge.innerText(),'2');
+      await button('Close').tap();
+      await page.evaluate(()=>WikiMarket.open(null,null,false,undefined,null,'mine'));
+      const mine=page.getByRole('dialog',{name:'Card marketplace'});
+      await mine.getByText('Sales and refunds deposit automatically').waitFor();
+      assert.equal(await mine.getByRole('button',{name:/Collect /}).count(),0);
+      assert.equal(await mine.locator('.mx-wallet strong').innerText(),'$1.00');
       assert.deepEqual(errors,[]);
     });
   }
+});
+
+test('A confirmed payout survives overlapping refreshes, changes during play and lost replies',{timeout:90000},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({serviceWorkers:'block'});
+  const remote={owner:'test',revision:0,snapshot:null},trades=[],controls={};
+  const book={profile:'me',listings:[],sales:[],proceeds:0};
+  const refresh=()=>page.evaluate(async()=>{await WikiMarket.book();});
+  const paid=amount=>page.waitForFunction(n=>OddEngine.state.wallet.cents===n,amount);
+  const synced=()=>page.waitForFunction(()=>OddAccount.phase==='saved');
+  await open(page,book,remote,trades,controls);
+  assert.equal(trades.length,0);
+  // Refunds can arrive without a sale. A failed attempt should retry on the next poll.
+  controls.fail=true;
+  book.proceeds=20;
+  const expectPending=()=>page.evaluate(()=>{
+    window.failed=new Promise(done=>window.addEventListener('atlas:deposit-pending',()=>done(true),{once:true}));
+  });
+  await expectPending();
+  await refresh();
+  await page.evaluate(()=>window.failed);
+  assert.equal(await page.evaluate(()=>OddEngine.state.wallet.cents),0);
+  controls.fail=false;
+  let release;
+  controls.hold=new Promise(ok=>release=ok);
+  const settled=new Promise(ok=>controls.settled=ok);
+  await refresh();
+  await settled;
+  assert.equal(book.proceeds,0);
+  await Promise.all([refresh(),refresh()]);
+  const ticket=await page.evaluate(async()=>{
+    const pack=await OddEngine.deal(Object.keys(OddEngine.stock().stock).find(id=>OddEngine.stock().stock[id]));
+    OddEngine.state.story.duringDeposit=true;OddEngine.save();
+    return pack.ticket;
+  });
+  release();
+  await paid(20);
+  await synced();
+  assert.equal(await page.evaluate(()=>OddEngine.opening?.ticket),ticket);
+  assert.ok(JSON.parse(remote.snapshot).story.duringDeposit);
+  assert.equal(trades.length,2);
+  // A second device can learn about a payment on its usual account sync.
+  const second=await browser.newPage({serviceWorkers:'block'});
+  await open(second,book,remote,trades,controls);
+  controls.drop=true;
+  book.proceeds=30;
+  await expectPending();
+  await refresh();
+  await page.evaluate(()=>window.failed);
+  await page.evaluate(()=>OddAccount.retry());
+  await paid(50);
+  await second.evaluate(()=>OddAccount.retry());
+  await second.waitForFunction(()=>OddEngine.state.wallet.cents===50);
+  await refresh();
+  assert.equal(trades.length,3);
+  assert.equal(JSON.parse(remote.snapshot).wallet.cents,50);
+  assert.equal(await page.evaluate(()=>OddAccount.conflict),null);
+  // Both devices see the same outstanding amount before either POST reaches the exchange.
+  controls.drop=false;
+  let first;
+  controls.race=()=>new Promise(resolve=>{
+    if(!first)first=resolve;
+    else {first();resolve();}
+  });
+  book.proceeds=80;
+  const race=async device=>{
+    const reply=device.waitForResponse(r=>r.request().method()==='POST' && r.request().postDataJSON().action==='claim');
+    await device.evaluate(async()=>{await WikiMarket.book();});
+    const outcome=await reply;
+    await device.waitForFunction(()=>OddAccount.phase==='saved');
+    return outcome.status();
+  };
+  assert.deepEqual((await Promise.all([race(page),race(second)])).sort(),[200,409]);
+  for(const device of [page,second]){
+    await device.evaluate(()=>OddAccount.retry());
+    await device.waitForFunction(()=>OddEngine.state.wallet.cents===130);
+    assert.equal(await device.evaluate(()=>OddAccount.conflict),null);
+  }
+  assert.equal(book.proceeds,0);
+  assert.equal(trades.length,4);
+  assert.equal(JSON.parse(remote.snapshot).wallet.cents,130);
 });

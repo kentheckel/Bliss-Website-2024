@@ -47,6 +47,19 @@ function markSalesRead(profile,through){
   if(snapshot)updateBell(snapshot);
 }
 window.addEventListener('atlas:restored',()=>{if(snapshot)updateBell(snapshot);});
+const automatic='Sales and refunds deposit automatically';
+let depositText=automatic;
+function depositLabel(){
+  const label=node('small',depositText,'mx-deposit');
+  label.setAttribute('role','status');
+  return label;
+}
+function showDeposit(text){
+  depositText=text;
+  for(const label of document.querySelectorAll('.mx-deposit'))label.textContent=text;
+}
+window.addEventListener('atlas:deposited',()=>showDeposit(automatic));
+window.addEventListener('atlas:deposit-pending',()=>showDeposit('Deposit pending · retries automatically'));
 function book(allowCached = false) {
   if (pending) return pending;
   if (allowCached && snapshot && Date.now() < freshUntil) return Promise.resolve(snapshot);
@@ -61,6 +74,7 @@ function book(allowCached = false) {
       snapshot = data;
       updateBell(data);
       freshUntil = Date.now() + 30000;
+      showDeposit(data.proceeds>0 ? 'Auto-deposit pending · '+ex().cash(data.proceeds) : automatic);
       window.dispatchEvent(new CustomEvent('atlas:market',{detail:data}));
       return data;
     }).finally(() => { if (pending === request) pending = null; });
@@ -512,7 +526,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const notes=copy?detailLayout(copy,back):section;
    if(!copy)section.replaceChildren(btn('← Back',back));
    const review=node('div',null,'mx-offer');
-   review.append(node('h3',({postOffer:'Review funded offer',fillOffer:'Sell this print',withdrawOffer:'Withdraw your offer',collectOffer:'Collect your print',bounty:'Review bounty sale',bid:'Review maximum bid',relist:'Review relisting',auction:'Review auction',deliver:'Collect print',seen:'Mark alerts read',list:'Review listing',buy:'Review purchase',cancel:'Withdraw listing',claim:'Collect proceeds'})[op]),node('p',description));
+   review.append(node('h3',({postOffer:'Review funded offer',fillOffer:'Sell this print',withdrawOffer:'Withdraw your offer',collectOffer:'Collect your print',bounty:'Review bounty sale',bid:'Review maximum bid',relist:'Review relisting',auction:'Review auction',deliver:'Collect print',seen:'Mark alerts read',list:'Review listing',buy:'Review purchase',cancel:'Withdraw listing'})[op]),node('p',description));
    const wallet=e().state.wallet.cents;
    if(op==='buy')review.append(facts([['Current balance',ex().cash(wallet)],['Balance after purchase',ex().cash(wallet-input.ask)]]));
    if(op==='list')review.append(facts([['You receive when sold',ex().cash(input.ask)]]));
@@ -529,7 +543,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        }else await window.OddAccount.trade(op,input);
        if(!d.open)return;
        const message={postOffer:'Standing offer funded.',fillOffer:'Print sold. Game cash added to your wallet.',withdrawOffer:'Offer withdrawn. Game cash returned.',collectOffer:'Print collected. Any unused funds returned.',bounty:'Sold to the collector. '+ex().cash(input.ask)+' added to your wallet.',relist:'Relisted for 24 hours.',auction:'Your 24-hour auction is open.',bid:'Bid recorded. Check the auction for the current leader.',deliver:'Print added to your binder.',seen:'Alerts marked read.',list:'Listed '+titleOf(copy||{})+' for '+ex().cash(input.ask)+'.',buy:'Purchased '+titleOf(copy||{})+' for '+ex().cash(input.ask)+'. Filed in your binder.',
-         cancel:'Listing withdrawn. Your print is back in your binder.',claim:'Proceeds added to your game balance.'}[op];
+         cancel:'Listing withdrawn. Your print is back in your binder.'}[op];
        if(op==='list'||op==='auction'){
          if(onListed && copy===sourcePrint){
            d.close();
@@ -699,8 +713,8 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  }
  function myListings(){
    const mine=data.listings.filter(l=>l.mine), personal=(data.sales||[]).filter(s=>data.profile&&(s.buyer===data.profile||s.seller===data.profile));
-   section.append(facts([['Active listings',mine.length],['Asking total',ex().cash(mine.reduce((n,l)=>n+l.ask,0))],['Ready to collect',ex().cash(data.proceeds||0)]]));
-   if(data.proceeds)section.append(btn('Collect '+ex().cash(data.proceeds),()=>confirmTrade('Collect '+ex().cash(data.proceeds),ex().cash(data.proceeds)+' will move to your game balance.','claim',{})));
+   section.append(facts([['Active listings',mine.length],['Asking total',ex().cash(mine.reduce((n,l)=>n+l.ask,0))],['Cards sold',personal.filter(s=>s.seller===data.profile).length]]));
+   section.append(depositLabel());
    const tabs=node('div',null,'mx-filters');
    for(const [id,text] of [['active','Active listings'],['history','Trade history']]){
      const tab=btn(text,()=>{mineSection=id;paint();});tab.setAttribute('aria-pressed',String(mineSection===id));tabs.append(tab);
@@ -743,7 +757,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const form=node('form',null,'mx-offer'),label=node('label','Your maximum bid in game dollars'),input=node('input');
    input.type='number';input.min=(minimum/100).toFixed(2);input.step='0.01';input.required=true;input.placeholder=input.min;
    label.append(input);const submit=btn('Review maximum bid',null);submit.type='submit';
-   form.append(label,node('p','Only the leading maximum is held. Outbid funds and unused game cash are available under My listings → Collect.'),submit);
+   form.append(label,node('p','Only the leading maximum is held. Outbid funds and unused game cash return to your balance automatically.'),submit);
    form.onsubmit=ev=>{ev.preventDefault();const maximum=Math.round(Number(input.value)*100);confirmTrade('Bid up to '+ex().cash(maximum),'Your maximum is private. The auction raises your bid by one cent above competing bids, up to your maximum.','bid',{lot:l.id,maximum},l,()=>lotPage(l));};
    bidding.after(form);
  }
@@ -756,12 +770,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      node('span',amount(sales)+' in total sales'));
    if(fresh.length)copy.append(node('b',fresh.length+' new · '+amount(fresh)));
    if(recap)copy.append(node('small','Earlier sales · 1 summary alert'));
-   totals.append(copy);
-   if(data.proceeds>0){
-     const cash=ex().cash(data.proceeds);
-     totals.append(btn('Collect '+cash,()=>confirmTrade('Collect '+cash,
-       'Move all available marketplace proceeds, including any bid refunds, to your game balance.','claim',{})));
-   }
+   totals.append(copy,depositLabel());
    const list=node('ul',null,'mx-notices mx-receipts');
    const dates=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
    const dealers=new Map(data.listings.filter(l=>l.dealer).map(l=>[l.seller,l.dealer]));
