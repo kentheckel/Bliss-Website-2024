@@ -81,17 +81,30 @@ test('Card sale receipts, read status and collection',async t=>{
       const button=name=>inbox.getByRole('button',{name,exact:true});
       const rows=inbox.locator('.mx-receipts li');
       const checkWidth=async()=>assert.ok(await inbox.evaluate(d=>d.scrollWidth<=d.clientWidth));
-      assert.equal(await badge.innerText(),'1');
+      assert.equal(await badge.innerText(),'20+');
+      assert.match(await bell.getAttribute('aria-label'),/500 unread/);
       await bell.tap();
       await inbox.getByText('500 cards sold').waitFor();
-      assert.equal(await rows.count(),5);
+      assert.equal(await rows.count(),24);
       await inbox.getByText('$125.00 in total sales').waitFor();
-      await button('Show more sales').tap();
-      assert.equal(await rows.count(),30);
-      await rows.last().locator('button').tap();
+      assert.equal(await button('Show more sales').count(),0);
+      await inbox.evaluate(d=>{d.scrollTop=d.scrollHeight;});
+      await rows.nth(25).waitFor({state:'attached'});
+      await rows.nth(30).locator('button').tap();
       await inbox.getByText('Sold for').waitFor();
       await button('← Back').tap();
-      assert.equal(await rows.count(),30);
+      assert.equal(await rows.nth(30).locator('.sr-only').count(),0);
+      assert.match(await bell.getAttribute('aria-label'),/499 unread/);
+      assert.ok(await inbox.evaluate(d=>d.scrollTop>500));
+      // No click or 20-item cutoff, even in a large history.
+      while(await rows.count()<500){
+        const n=await rows.count();
+        await inbox.evaluate(d=>{d.scrollTop=d.scrollHeight;});
+        await rows.nth(n).waitFor({state:'attached'});
+      }
+      assert.equal(await rows.count(),500);
+      assert.equal(await rows.last().locator('button').getAttribute('data-sale-id'),'1');
+      await inbox.evaluate(d=>{d.scrollTop=0;});
       await button('Mark all read').tap();
       // A sale during confirmation must remain unread, even with a different notice ID range.
       book.sales.unshift(sale(503));
@@ -123,8 +136,12 @@ test('Card sale receipts, read status and collection',async t=>{
       assert.equal(await inbox.getByText('Your card sold',{exact:true}).count(),0);
       assert.match(await rows.first().innerText(),/Holographic.*\nSold to Alex/);
       assert.match(await rows.nth(1).innerText(),/Coastal Cards · Dealer/);
-      assert.equal(await inbox.getByText('On your wishlist').count(),1);
       if(process.env.SALE_SCREEN_DIR)await page.screenshot({path:path.join(process.env.SALE_SCREEN_DIR,width+'.png')});
+      await button('Other alerts · 2').tap();
+      await inbox.getByText('On your wishlist').waitFor();
+      await inbox.getByText('You were outbid').waitFor();
+      assert.equal(await inbox.getByText('Your card sold',{exact:true}).count(),0);
+      await button('Sales · 2').tap();
       await button('Mark all read').tap();
       await button('Mark alerts read').tap();
       await inbox.getByText('Alerts marked read.').waitFor();
@@ -232,4 +249,99 @@ test('A confirmed payout survives overlapping refreshes, changes during play and
   assert.equal(book.proceeds,0);
   assert.equal(trades.length,4);
   assert.equal(JSON.parse(remote.snapshot).wallet.cents,130);
+});
+
+test('Seller rankings use completed sales only and link to their receipts',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  for(const [width,height] of [[375,812],[768,1024],[1366,856]]){
+    await t.test(width+'px',async t=>{
+      const page=await browser.newPage({viewport:{width,height},hasTouch:true,serviceWorkers:'block'});
+      t.after(()=>page.close());
+      const errors=[],trades=[],remote={owner:'test',revision:0,snapshot:null};
+      page.on('pageerror',err=>errors.push(err.message));
+      page.setDefaultTimeout(8500);
+      const book={profile:'me',profiles:{me:{name:'My Shop'},bot:{name:'Coastal Cards'},other:{name:'Alex'}},
+        listings:[],sales:[],notices:[],auctions:[],proceeds:0};
+      const when=hours=>new Date(Date.now()-hours*3600e3).toISOString();
+      book.sales=[
+        {...sale(9),seller:'other',buyer:'me',price:30000},
+        {...sale(8),seller:'other',price:32000},
+        {...sale(7),subject:'luna',price:120,sold_at:when(1)},
+        {...sale(6),price:50,sold_at:when(2)},
+        {...sale(5),price:20,sold_at:when(4)},
+        {...sale(4),subject:'opal',price:2450,finish:'Full Art',buyer:'other',game_trade:false,sold_at:when(54)},
+        {...sale(3),price:10,sold_at:when(60)},
+        {...sale(2),subject:'luna',price:70,finish:'Holographic',sold_at:when(80)},
+      ];
+      await open(page,book,remote,trades);
+      const dialog=page.locator('dialog.collector-market-room');
+      const click=name=>dialog.getByRole('button',{name,exact:true}).tap();
+      const rank=dialog.locator('.mx-rankings li');
+      const receipts=dialog.locator('.mx-receipts li');
+      const sort=key=>dialog.getByLabel('Sort sales').selectOption(key);
+      const check=async()=>assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth));
+      await page.evaluate(()=>WikiMarket.open(null,null,false,undefined,null,'profile'));
+      await click('My sales');
+      await rank.first().waitFor();
+      await check();
+      assert.match(await rank.first().innerText(),/Rubik.*Cube/);
+      assert.match(await rank.first().innerText(),/3 sold/);
+      assert.match(await dialog.locator('.mx-report-totals').innerText(),/\$27\.20/);
+      await dialog.getByText('5 bought by dealers · 1 by players').waitFor();
+      if(process.env.SALE_SCREEN_DIR)await page.screenshot({path:path.join(process.env.SALE_SCREEN_DIR,'report-'+width+'.png')});
+      for(const key of ['total','high','average']){
+        await sort(key);
+        assert.match(await rank.first().innerText(),/Opal/);
+      }
+      await sort('last');
+      assert.match(await rank.first().innerText(),/Luna [Mm]oth/);
+      await sort('count');
+      await rank.first().getByRole('button').tap();
+      assert.equal(await receipts.count(),3);
+      await sort('low');
+      assert.match(await receipts.first().innerText(),/\$0\.10/);
+      await receipts.first().getByRole('button').tap();
+      await dialog.getByText('Sold for').waitFor();
+      await click('← Back');
+      assert.equal(await receipts.count(),3);
+      assert.equal(await dialog.getByLabel('Sort sales').inputValue(),'low');
+      await click('← By card');
+      await click('By finish');
+      assert.match(await rank.first().innerText(),/Standard/);
+      assert.match(await rank.first().innerText(),/4 sold/);
+      await click('All sales');
+      assert.equal(await receipts.count(),6);
+      await sort('high');
+      assert.match(await receipts.first().innerText(),/Opal/);
+      await sort('old');
+      assert.match(await receipts.first().innerText(),/Holographic/);
+      await sort('new');
+      assert.match(await receipts.first().innerText(),/Luna [Mm]oth/);
+      await dialog.getByRole('combobox',{name:'Period',exact:true}).selectOption('day');
+      assert.equal(await receipts.count(),3);
+      await dialog.getByRole('combobox',{name:'Period',exact:true}).selectOption('all');
+      await dialog.getByRole('combobox',{name:'Buyer',exact:true}).selectOption('player');
+      assert.equal(await receipts.count(),1);
+      await dialog.getByRole('combobox',{name:'Buyer',exact:true}).selectOption('all');
+      await dialog.getByRole('searchbox').fill('Alex');
+      assert.equal(await receipts.count(),1);
+      await dialog.getByRole('searchbox').fill('not a real card');
+      await dialog.getByText('No sales match these filters.').waitFor();
+      await dialog.getByRole('searchbox').fill('');
+      await check();
+      await click('← Seller profile');
+      await click('My listings');
+      await click('My sales');
+      await dialog.getByText('5 bought by dealers · 1 by players').waitFor();
+      await click('Close');
+      await page.locator('#auction-bell').tap();
+      await click('My sales');
+      await dialog.getByText('5 bought by dealers · 1 by players').waitFor();
+      await click('← Notifications');
+      await dialog.getByText('6 cards sold').waitFor();
+      assert.equal(trades.length,0);
+      assert.deepEqual(errors,[]);
+    });
+  }
 });
