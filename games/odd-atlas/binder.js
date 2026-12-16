@@ -597,7 +597,32 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
 
   function deckCards(deck,api,prints=ownedSubjectPrints(api)) {
     if(deck.binder)return deck.cards;
+    if(deck.campaign)return deck.cards.map(c=>c.campaignFinish ? c : window.OACampaignCollection.companionPrint(c,api.owned)||c);
     return deck.cards.map(c=>api.owned(c.id)?c:prints.get(c.id)||c);
+  }
+
+  // A reward receipt outlives pins, sales and later additions to a checklist.
+  function hasBook(deck,api) {
+    return api.state.wallet.deckHonors?.[deck.rewardKey] || (deck.binder && api.state.rewards['mastery:'+deck.id]);
+  }
+
+  function completedBooks(api) {
+    const prints = ownedSubjectPrints(api);
+    const decks = [...window.OddCatalogBrowser.collectingDecks(), ...window.OACampaignCollection.rewardDecks];
+    return decks.filter(deck=>deck.cards.length && (hasBook(deck,api) ||
+      (deck.campaign ? deck.isComplete(api.owned) :
+        deck.cards.every(c=>api.owned(c.id) || (!deck.binder && prints.has(c.id))))));
+  }
+
+  function openBook(deck,api) {
+    window.WikiNotebooks.open(deck,deckCards(deck,api),api);
+  }
+
+  function readButton(deck,api) {
+    const button = el('button','btn btn-light','Open notebook');
+    button.type = 'button';
+    button.onclick = ()=>openBook(deck,api);
+    return button;
   }
 
   function setProgress(api) {
@@ -945,6 +970,11 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
 
   function render(container, api) {
     if(location.hash==='#binder/my-cards')return myCards(container,api);
+    const books = completedBooks(api);
+    if(location.hash==='#binder/completed') {
+      window.WikiNotebooks.shelf(container,books,deck=>openBook(deck,api));
+      return;
+    }
     const rows = setProgress(api);
     if (!rows.length) { container.replaceChildren(el('p', 'ob-no-cards', 'No sets available yet.')); return; }
     const complete = rows.filter(item => item.complete);
@@ -988,7 +1018,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     tabs.setAttribute('aria-label', 'Choose a set');
     const finishedTabs = el('div', 'ob-set-tabs');
     const finished = el('details', 'completed-set-list');
-    const summary = el('summary', '', 'Completed sets (' + complete.length + ')');
+    const summary = el('summary', '', 'Currently filled sets (' + complete.length + ')');
     summary.dataset.setCompleted = '';
     finished.open = completedOpen;
     finished.append(summary, finishedTabs);
@@ -1176,6 +1206,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     heroCopy.append(el('span','binder-eyebrow','Selected set'),el('h2','',set.title),el('p','',acquired+' of '+group.length+' collected'),progress);
     const rewardDeck=selected.deck || binderDecks.get(set.id);
     if(rewardDeck)heroCopy.append(el('p','deck-prize',window.OddEngine.deckRewardLabel(rewardDeck)));
+    if(books.includes(rewardDeck))heroCopy.append(readButton(rewardDeck,api));
     if(group.length-acquired===1){
       const last=group.find(c=>!owned(api,c.id)),finder=window.OddCatalogBrowser,options=finder.routeOptions([last],api);
       heroCopy.append(el('strong','binder-last','Last card · '+last.title));
@@ -1190,7 +1221,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     }
     hero.append(heroCopy);
     const stats=el('details','binder-stats');stats.append(el('summary','','Album & edition totals'),album,editions);
-    book.append(top,setNavigator,hero,page,stats);
+    book.append(top,window.WikiNotebooks.entry(books),setNavigator,hero,page,stats);
     container.replaceChildren(book);
     tabs.scrollLeft = previousTabScroll;
     if (revealSelection && tabs.querySelector('.is-current') && tabs.scrollWidth > tabs.clientWidth) {
@@ -1456,6 +1487,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     savedState();
     const progress=el('progress','deck-progress');progress.max=group.length||1;progress.value=count;progress.setAttribute('aria-label','Deck completion');
     const shortcuts=el('div','deck-shortcuts');shortcuts.append(view);
+    if(hasBook(deck,api) || (count && count===group.length))shortcuts.prepend(readButton(deck,api));
     if(deck.groups){const notes=el('button','deck-link','Explore checklist');notes.onclick=()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'decks',deck.rewardKey);shortcuts.append(notes);}
     titles.append(el('h1','',deck.title),el('p','',count+' of '+group.length+' collected'),progress,el('p','deck-prize',window.OddEngine.deckRewardLabel(deck)));
     const grid=el('div','ob-grid'),more=el('button','btn btn-line','Show more pockets');

@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "wikitcg-sales-inbox-1";
+const edition = "wikitcg-notebooks-1";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition + ':art-mats';
@@ -151,7 +151,7 @@ const files = ["collector-gear.js","assets/packs/collector-edition.svg","menus.c
   "chapter-two.js", "celebration.js", "celebration.css",
   ...["nightglass", "workshop", "detour"].map(id => "assets/packs/" + id + ".webp"),
   "notes-natural.js", "notes-inventions.js", "notes-field.js",
-  "binder.js", "binder.css", "living-art.js", "living-art.css", "story.js", "story.css", "assets/pack-wikitcg.svg",
+  "binder.js", "binder.css", "notebooks.js", "notebooks.css", "living-art.js", "living-art.css", "story.js", "story.css", "assets/pack-wikitcg.svg",
   "tear.js", "tear.css", "pack-stack.js", "pack-stack.css",
   "assets/letter.webp", "assets/chart.svg", "assets/icon-192.png",
   "assets/icon-512.png", "assets/apple-touch-icon.png",
