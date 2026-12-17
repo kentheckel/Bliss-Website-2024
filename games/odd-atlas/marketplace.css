@@ -200,3 +200,29 @@ dialog.bulk-counter[open] {width:min(940px,calc(100% - 20px));max-height:94dvh}
   .ob-pocket .mh-prices {flex-wrap:wrap}
   .ob-pocket .mh-prices strong {font-size:11px}
 }
+
+/* Keep the binder policy visible beside the price and on the final review. */
+.binder-policy {display:grid;gap:5px;min-width:0;max-width:100%;font:650 13px/1.4 system-ui}
+.binder-policy select {max-width:100%;min-width:0;min-height:44px;font-size:16px}
+.binder-policy small:empty {display:none}
+.collector-market-room .guide-inner>.binder-policy {margin-top:12px}
+.mx-toolbar .binder-policy {flex:1 1 174px}
+.mx-toolbar:has(.binder-policy) {align-items:flex-end}
+.binder-impact {
+  display:grid;gap:7px;min-width:0;border:1px solid #acbfaa;border-left:4px solid #397458;
+  border-radius:7px;background:#edf4e9;color:#1c432f;padding:12px 14px;
+  font:500 14px/1.4 system-ui;overflow-wrap:anywhere;
+}
+.binder-impact.at-risk {border-color:#ddb47f;border-left-color:#b4571e;background:#fff1da;color:#70330c}
+.binder-impact strong {font:750 15px/1.3 system-ui}
+.binder-impact ul {margin:0;padding:0;max-height:min(32dvh,240px);overflow:auto;list-style:none}
+.binder-impact li {padding-block:3px}
+.binder-impact summary {cursor:pointer}
+.binder-impact details[open] ul {margin-top:7px}
+.collector-market-room .binder-impact .binder-consent {
+  display:flex;align-items:center;gap:9px;min-height:44px;cursor:pointer;
+  font:700 15px/1.3 system-ui;border-top:1px solid #e3c9a6;padding-top:5px;
+}
+.binder-consent input[type=checkbox] {width:21px;height:21px;accent-color:#8d390d;margin:0}
+.collector-market-room .guide-inner>.binder-impact {margin-block:14px}
+.collector-market-room .mx-offer .btn:disabled {background:#e8e7df;color:#4b564c;border-color:#c7ccbf;opacity:1}

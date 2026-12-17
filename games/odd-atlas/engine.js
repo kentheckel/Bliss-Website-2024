@@ -1023,6 +1023,11 @@
   function sell(policy,order) {
     sync();
     if(!['each','best'].includes(policy) || !Array.isArray(order)||!order.length)return 0;
+    // Buyback always keeps one print. Recheck the stricter exclusion after sync.
+    if(state.story.binderSalePolicy==='all'){
+      const covered=window.WikiBinderSales.coverage(state);
+      if(order.some(item=>covered.has(item.id)))return 0;
+    }
     const offers=new Map(exchange.offers(cards,state.collection,policy).map(row=>[row.id+'/'+row.finish,row]));
     let credit=0;const offersForSale=new Map();
     for(const item of order){

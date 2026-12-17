@@ -133,13 +133,15 @@
       if(!requireSave && (phase==='saved'||phase==='ready') && pendingDeposit)deposit();
     }
   }
-  async function trade(action,input){
+  async function trade(action,input,reviewed){
     if(!owner||!onlineIdentity||conflict)throw Error('Sign in and sync your binder before trading.');
     for(let i=0;busy&&i<80;i++)await new Promise(ok=>setTimeout(ok,100));
     if(busy)throw Error('A save is in progress. Try again.');
     await cycle(true,true);
     if(!enabled||!onlineIdentity||conflict||busy||phase==='offline'||snapshot()!==accepted.snapshot)throw Error('Finish syncing your binder, then review the trade again.');
-    const before=snapshot();busy=true;clearTimeout(timer);
+    const before=snapshot();
+    window.WikiBinderSales.verify(action,input,reviewed,before);
+    busy=true;clearTimeout(timer);
     try{
       const response=await fetch('/api/odd-market',{method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({action,input,revision:accepted.revision}),signal:AbortSignal.timeout(24000)});
