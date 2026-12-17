@@ -1525,6 +1525,6 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     }
     page.append(grid,more);book.append(back,page);container.replaceChildren(book);show('All');
   }
-  window.OddBinder = { applyWear, renderDeck, render, inspect, cardFace, selectSet, setProgress };
+  window.OddBinder = { applyWear, renderDeck, render, inspect, cardFace, selectSet, setProgress, completedBooks };
 })();
 

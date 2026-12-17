@@ -345,9 +345,18 @@
     if(game().owned(id))game().inspected(id);
     dlg.showModal();return true;
   }
+  // Notebook display and sale protection must accept the same substitutes.
+  const ordinaryBySubject=new Map();
+  for(const card of originalCards)if(ordinary(card)){
+    const key=subjectKey(card);
+    if(!ordinaryBySubject.has(key))ordinaryBySubject.set(key,[]);
+    ordinaryBySubject.get(key).push(card);
+  }
+  function companionOptions(card) {
+    return [card,...(ordinaryBySubject.get(subjectKey(card))||[]).filter(c=>c.id!==card.id)];
+  }
   function companionPrint(card, owns=game().owned) {
-    if (owns(card.id)) return card;
-    return originalCards.find(c=>owns(c.id) && ordinary(c) && subjectKey(c)===subjectKey(card));
+    return companionOptions(card).find(c=>owns(c.id));
   }
   function ownedCompanion(card, owns=game().owned) {
     return !!companionPrint(card, owns);
@@ -449,7 +458,7 @@
     host.replaceChildren(main);
   }
   window.addEventListener('hashchange',()=>{if(location.hash!==binderRoute)closePackView();});
-  window.OACampaignCollection={subjectKey,companionPrint,grant,getReward,getPack,advancePack,filePack,render,renderPack,inspect,cardFace,subjectCount,deckProgress,rewardDecks,
+  window.OACampaignCollection={subjectKey,companionPrint,companionOptions,grant,getReward,getPack,advancePack,filePack,render,renderPack,inspect,cardFace,subjectCount,deckProgress,rewardDecks,
     // These do not expose the title of any unrevealed print in the player-facing UI.
     hasPrint:id=>prints.has(id),closePackView};
 })();

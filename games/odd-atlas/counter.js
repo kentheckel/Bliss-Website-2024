@@ -79,6 +79,7 @@
       const rules=el('details',undefined,'desk-rules');rules.append(el('summary','How offers work'));body.append(rules);
       body.append(action('Bulk list at market prices',()=>window.WikiMarket.open(null,null,false,undefined,null,'bulkList')));
       body.append(window.WikiFavorites.control(()=>{selection.clear();sale();}));
+      body.append(window.WikiBinderSales.control(()=>{selection.clear();notice='';sale();}));
       if(!document.querySelector('.collector-market-room[open]'))rules.append(action('Card marketplace',()=>window.WikiMarket.open()));
       if(!hasQuote){
         if(!loadingQuote&&!quoteError){loadingQuote=true;window.WikiMarket.book().then(()=>{hasQuote=true;},()=>{
@@ -97,7 +98,10 @@
       choice.onchange=()=>{policy=choice.value;selection.clear();notice='';sale();};label.append(choice);body.append(label);
       rules.append(el('p',policy==='each'?'Your last copy of each finish stays in the binder. Standard Commons can be worth as little as a penny.':'Your best print of each article and all Archive rewards stay. Lower finishes can be sold down to zero.'));
       rules.append(el('p','Choose quantities below, then review the sale to collect game cash. Cards from free refills and earned packs can be sold. Cards from purchased packs can be listed in the player marketplace.'));
-      const rows=ex.offers(window.ODD_CARDS,e.state.collection,policy);
+      const offers=ex.offers(window.ODD_CARDS,e.state.collection,policy);
+      const covered=window.WikiBinderSales.policy()==='all' && window.WikiBinderSales.coverage();
+      const rows=covered ? offers.filter(r=>!covered.has(r.id)) : offers;
+      if(rows.length<offers.length)body.append(el('p','Extras from completed binders are excluded.'));
       if(!rows.length){body.append(el('p','No eligible extras yet. File a free refill pack to find duplicates, or change which prints you keep.','empty-sale'));return;}
       const eligible=el('span',undefined,'bulk-count');
       const matches=()=>rows.filter(r=>(r.card.title+' '+r.finish).toLowerCase().includes(bulkQuery.trim().toLowerCase()));
