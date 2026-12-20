@@ -654,3 +654,31 @@ test('Pack progress uses real pockets, ignores duplicates and does not spoil lat
   assert.equal(progress.changes([{id:'luna',isNew:false}],e).rows.length,0);
   assert.equal(progress.changes([pulls[0],pulls[0]],e).rows.find(x=>x.deck===deck).gain,1);
 });
+
+test('Rabbit Holes retain clues and earned spreads without consuming cards or paying cash',()=>{
+  const storage=new Map(),g=open(storage),e=g.OddEngine;
+  vm.runInContext(read('rabbit-holes.js'),g);
+  const r=g.WikiTrails;
+  assert.equal(r.trails.length,5);
+  for(const t of r.trails) {
+    const answer=t.order?.join('|')||t.code||t.answer;
+    assert.equal(t.ids.length,t.clues.length);
+    assert.equal(r.mark(t,'not-a-card'),false);
+    assert.ok(!r.solve(t,answer));
+    for(const id of t.ids){
+      assert.ok(g.OddMerch.editions.some(p=>e.pullChance(p.id,id)>0),id);
+      if(!e.owned(id))assert.ok(e.grant(id));
+      assert.equal(r.mark(t,id),true);
+      assert.equal(r.mark(t,id),true);
+    }
+    const prints=JSON.stringify(e.state.collection),cash=e.state.wallet.cents;
+    assert.equal(r.solve(t,'wrong'),false);
+    assert.equal(r.solve(t,answer),true);
+    assert.equal(r.solve(t,answer),true);
+    assert.equal(JSON.stringify(e.state.collection),prints);
+    assert.equal(e.state.wallet.cents,cash);
+  }
+  const pages=open(storage).OddEngine.state.story.trails;
+  assert.equal(Object.keys(pages).length,5);
+  assert.ok(Object.values(pages).every(p=>p.solved));
+});

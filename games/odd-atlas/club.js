@@ -68,6 +68,7 @@ window.AtlasClub = (() => {
         race: 'Daily Wikipedia Race',
         mystery: 'Mystery card',
         weekly: 'Weekly exhibit',
+        trails: 'Rabbit Holes',
         gallery: 'My exhibits',
         watch: 'Wishlist',
       }[key] ||
@@ -119,6 +120,7 @@ window.AtlasClub = (() => {
       const tabs = node('nav');
       board.append(tabs);
       for (const [k, label] of [
+        ['trails', 'Rabbit Holes'],
         ['race', 'Wikipedia Race'],
         ['mystery', 'Mystery card'],
         ['weekly', 'Weekly exhibit'],
@@ -156,6 +158,7 @@ window.AtlasClub = (() => {
       board.append(grid, link('Original campaign · Night Inventory', 'campaign'));
       return;
     }
+    if (key === 'trails') return window.WikiTrails.library(board,api);
     if (key === 'gallery') return gallery(board, note, api);
     if (key === 'watch') return watch(board, api);
     if (done(token)) board.append(node('small', 'Already earned · replay for fun'));
@@ -970,6 +973,6 @@ window.AtlasClub = (() => {
     alerts,
     render,
     progress: () => ({ completed: cases.filter((_, i) => done('case' + (i + 1))).length }),
-    handles: (h) => /^#story(?:\/(?:[1-8]|race|mystery|weekly|watch|gallery(?:\/\d+)?))?$/.test(h),
+    handles: (h) => /^#story(?:\/(?:[1-8]|trails|race|mystery|weekly|watch|gallery(?:\/\d+)?))?$/.test(h),
   };
 })();

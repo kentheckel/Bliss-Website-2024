@@ -1323,7 +1323,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     head.append(setLabel, title);
     if (note?.kind) head.append(el('p', 'ob-kind', note.kind));
     const lead=el('p','ob-detail-desc',card.desc||card.atlas?.category||'');
-    details.prepend(pricing);
+    window.WikiTrails.attach(details,id,api);
+    details.append(pricing);
     details.append(sectionReading,lead);
     if(card.source==='catalog'){
       const facts=el('section','ob-quick-facts');details.append(facts);
