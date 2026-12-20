@@ -918,6 +918,21 @@
   }
 
   const challengePacks=new Map();
+  async function claimPress(issue,day,id) {
+    return withPocketLock(()=>campaignTransaction(s=>{
+      exchange.roll(s.wallet);
+      const age=Math.floor(Date.now()/86400000)-Date.parse(issue+'T00:00:00Z')/86400000;
+      if(!Number.isInteger(age)||age<1||age>3||day!==s.wallet.daily.day||s.wallet.daily.packs<3||
+         s.story.lastPressIssue>=issue||s.story.pressDay===day||!shopEditions.some(p=>p.id===id&&!p.collectorBase)||
+         pocket.view(s.pocket).full)return false;
+      pocket.settle(s.pocket);
+      if(!s.pocket.unlocked.includes(id))s.pocket.unlocked.push(id);
+      s.pocket.stock[id]=(s.pocket.stock[id]||0)+1;
+      s.story.lastPressIssue=issue;s.story.pressDay=day;
+      return true;
+    }));
+  }
+
   function challengePack(goal){
     if(!goal.deck)return null;
     if(!challengePacks.has(goal.deck)){
@@ -1089,6 +1104,6 @@
   });
   window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
-    gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
+    claimPress,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
 })();
 

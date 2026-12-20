@@ -755,7 +755,7 @@
     });
   });
   window.addEventListener('atlas:trade',event=>{
-    if(['buy','deliver','collectOffer'].includes(event.detail?.action) && engine.peekReward()){
+    if(['buy','deliver','collectOffer','swap'].includes(event.detail?.action) && engine.peekReward()){
       window.OddCelebration.showRewards(api,{overMarket:true,after:()=>render()});
     }
     render();

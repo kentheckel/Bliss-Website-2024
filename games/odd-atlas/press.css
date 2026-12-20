@@ -1,0 +1,13 @@
+.wp-news {background:#f4eedc;color:#232d26;box-shadow:0 6px 20px #142c2424;padding:clamp(14px,4vw,35px);border:1px solid #b7af98;text-align:left;max-width:850px;margin:auto}
+.club .wp-news h2 {font:900 clamp(30px,6vw,63px)/1 Georgia,serif;letter-spacing:-.06em;text-align:center;border-block:4px double currentColor;padding:15px 0;margin:6px 0}
+.club .wp-news h3 {font:700 clamp(21px,4vw,32px)/1.08 Georgia,serif;margin:12px 0;overflow-wrap:anywhere}
+.club .wp-news p {font:16px/1.45 Georgia,serif;color:inherit}
+.wp-lead {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:5%;padding:16px 0;border-top:2px solid}
+.wp-lead .ob-card {width:100%;height:auto;aspect-ratio:5/7;transform:rotate(-3deg)}
+.wp-issue {border:1px solid #796e56;padding:15px;background:#ffe7a77d}
+.wp-news-row {border-top:1px solid #958e77;display:grid;grid-template-columns:1fr auto;align-items:center;padding:10px 0;gap:4px 10px;font-size:.83rem}
+.club .wp-news a {color:#185246;text-decoration:underline;font-weight:700;overflow-wrap:anywhere;background:transparent;padding:0}
+.wp-news-row a {font:700 18px Georgia,serif}
+.wp-news-row .btn {grid-column:2;grid-row:1/3}
+.club .wp-news>.wp-news-row~a {display:inline-block;margin:20px 10px 0 0;font-size:.78rem}
+@media(max-width:460px){.wp-lead {grid-template-columns:1fr;gap:4px}.wp-lead .ob-card{width:145px;margin:auto}}
