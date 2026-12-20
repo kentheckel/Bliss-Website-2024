@@ -137,3 +137,36 @@ test('A full 5,000-print batch only warns about copies in this submission',()=>{
   state.collection.luna.Standard=5000;
   assert.ok(sales.plan(copies.slice(0,5000),{state,limit:5000}).risk);
 });
+
+test('Mastery uses individual prints, excludes traded origins and keeps claimed covers',async()=>{
+  e.applySnapshot(fresh);
+  vm.runInContext(readFileSync(new URL('../games/odd-atlas/mastery.js',import.meta.url),'utf8'),g);
+  const M=g.WikiMastery, deck=named('After Dark · II');
+  assert.equal(M.score(deck).length,5);
+  g.navigator.locks={request:async (name,fn)=>fn()};
+  const pulled=await e.deal(Object.keys(e.stock().stock).find(id=>e.stock().stock[id]>0));
+  assert.ok(pulled.cards.every(c=>e.state.story.myPackPrints.includes(c.serial)));
+  e.dismissOpening();
+  const s=JSON.parse(fresh);
+  for(const card of deck.cards) {
+    s.collection[card.id]={Standard:1,Holographic:0,prints:{Standard:[49999]},serials:{Standard:['p'+String(card.number).padStart(19,'0')]}};
+  }
+  assert.equal(M.score(deck,s).find(r=>r.key==='first').missing.length,deck.cards.length);
+  assert.equal(M.score(deck,s).find(r=>r.key==='pristine').missing.length,0);
+  s.collection.luna.prints.Standard[0]=50000;
+  assert.equal(M.score(deck,s).find(r=>r.key==='pristine').missing.length,1);
+  s.collection.luna.prints.Standard[0]=1;
+  assert.ok(e.applySnapshot(JSON.stringify(s)));
+  const cash=e.state.wallet.cents;
+  assert.equal(M.claim(deck,'first'),false);
+  assert.equal(M.claim(deck,'pristine'),true);
+  assert.equal(M.claim(deck,'pristine'),false);
+  assert.equal(e.state.wallet.cents,cash);
+  delete e.state.collection.luna;
+  assert.ok(e.applySnapshot(JSON.stringify(e.state)));
+  assert.ok(M.ownedAwards(deck).includes('pristine'));
+  const scores=M.score(deck);
+  assert.ok(scores.find(x=>x.key==='art').total<deck.cards.length);
+  assert.ok(scores.find(x=>x.key==='master').missing.some(m=>m.label==='Amber'));
+  assert.equal(scores.find(x=>x.key==='mono').missing.length>0,true);
+});

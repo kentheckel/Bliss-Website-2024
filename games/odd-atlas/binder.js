@@ -229,6 +229,7 @@ const wikiSectionPrints = {
     "text": "Michael Faraday was born on 22 September 1791 in Newington Butts, Surrey, which is now part of the London Borough of Southwark. His family was not well off. His father, James, was a member of the Glasite sect of Christianity. James Faraday moved his wife, Margaret (née Hastwell), and two children to London during the winter of 1790 from Outhgill in Westmorland, where he had been an apprentice to the village blacksmith. Michael was born in the autumn of the following year, the third of four children. The young Michael Faraday, having only the most basic school education, had to educate himself."
   }
 };
+window.WikiSectionEdition = id => wikiSectionPrints[id]?.edition;
 window.WikiPrintTreatment = function printTreatment(subject, finish, grade, serial) {
   const stamp=serial?.slice(20);
   if(stamp==='zmisprint')return 'Misprint № '+serial.slice(8,14).toUpperCase();

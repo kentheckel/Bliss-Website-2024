@@ -37,7 +37,7 @@
   }
   function binding(deck) {
     const saved = read(deck,'binding');
-    if (Object.hasOwn(bindings,saved)) return saved;
+    if (Object.hasOwn(bindings,saved) || window.WikiMastery.ownedAwards(deck).includes(saved)) return saved;
     if (deck.second) return ({'after-dark-ii':'moon','natural-history-ii':'fern','human-ingenuity-ii':'plan','desk-drawer-ii':'linen','field-trip-ii':'voyage','side-quests-ii':'deco'})[deck.id] || 'fern';
     if (classics[deck.id]) return classics[deck.id][0];
     const subject = deck.title+' '+(deck.shelf || '');
@@ -183,7 +183,16 @@
     const customize = button('nb-change','Cover',choose);
     const close = button('nb-close','×',()=>dialog.close());
     close.setAttribute('aria-label','Close notebook');
-    header.append(customize,title,close);
+    function applyCover(style) {
+      keep(deck,'binding',style);
+      dialog.dataset.binding=style;
+      for(const old of document.querySelectorAll('.nb-pick, .nb-inside')) {
+        if(old.dataset.notebook===deck.rewardKey || old.closest('.nb-reader')===dialog) old.replaceChildren(cover(deck,style));
+      }
+      api.signal?.('paper');
+    }
+    const goals=button('nb-change wm-goals','Mastery',()=>window.WikiMastery.menu(deck,api,applyCover,cover));
+    header.append(customize,title,goals,close);
     const stage = node('div','nb-stage');
     const book = node('div','nb-book');
     const pages = node('div','nb-pages');
@@ -374,14 +383,11 @@
       cancel.setAttribute('aria-label','Close cover choices');
       top.append(node('h2',null,'Choose a cover'),cancel);
       const options = node('div','nb-options');
-      for (const [style,name] of Object.entries(bindings)) {
+      const choices={...bindings};
+      for(const style of window.WikiMastery.ownedAwards(deck))if(window.WikiMastery.styles[style])choices[style]=window.WikiMastery.styles[style][1];
+      for (const [style,name] of Object.entries(choices)) {
         const pick = button('nb-choice',name,()=>{
-          keep(deck,'binding',style);
-          dialog.dataset.binding=style;
-          for (const old of document.querySelectorAll('.nb-pick, .nb-inside')) {
-            if (old.dataset.notebook===deck.rewardKey || old.closest('.nb-reader')===dialog) old.replaceChildren(cover(deck,style));
-          }
-          api.signal('paper');
+          applyCover(style);
           menu.close();
         });
         pick.setAttribute('aria-pressed',dialog.dataset.binding===style);

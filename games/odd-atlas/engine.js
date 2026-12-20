@@ -851,6 +851,15 @@
   }
 
   function creditPack(pack) {
+    // Only a local tear proves first ownership. An exchanged serial also has a
+    // pack prefix. Never infer ownership from that prefix on existing saves.
+    const kept=new Set(state.story.myPackPrints||[]);
+    if(kept.size>1000 && state.packsOpened%25===0){
+      const held=new Set(Object.values(state.collection).flatMap(c=>Object.values(c.serials||{}).flat()));
+      for(const serial of kept)if(!held.has(serial))kept.delete(serial);
+    }
+    for(const card of pack.cards)kept.add(card.serial);
+    state.story.myPackPrints=[...kept];
     exchange.onFile(state.wallet,pack.packType,pack.cards.map(pull=>byId.get(pull.id)));
     for (const card of pack.cards) {
       credit(card.id, card.finish, card.condition, pack.purchased,card.serial);
@@ -1080,6 +1089,6 @@
   });
   window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
-    gear,origin,setPinned, get storageAvailable() { return storageAvailable; } };
+    gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
 })();
 
