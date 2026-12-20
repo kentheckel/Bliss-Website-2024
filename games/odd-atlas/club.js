@@ -69,6 +69,7 @@ window.AtlasClub = (() => {
         mystery: 'Mystery card',
         weekly: 'Weekly exhibit',
         press: 'Daily newspaper',
+        museum: 'Personal museum',
         trails: 'Rabbit Holes',
         gallery: 'My exhibits',
         watch: 'Wishlist',
@@ -122,6 +123,7 @@ window.AtlasClub = (() => {
       board.append(tabs);
       for (const [k, label] of [
         ['press', 'Daily newspaper'],
+        ['museum', 'Personal museum'],
         ['trails', 'Rabbit Holes'],
         ['race', 'Wikipedia Race'],
         ['mystery', 'Mystery card'],
@@ -161,6 +163,7 @@ window.AtlasClub = (() => {
       return;
     }
     if (key === 'press') return window.WikiPress.draw(board,api);
+    if (key === 'museum') return window.WikiMuseum.draw(board,api);
     if (key === 'trails') return window.WikiTrails.library(board,api);
     if (key === 'gallery') return gallery(board, note, api);
     if (key === 'watch') return watch(board, api);
@@ -976,6 +979,6 @@ window.AtlasClub = (() => {
     alerts,
     render,
     progress: () => ({ completed: cases.filter((_, i) => done('case' + (i + 1))).length }),
-    handles: (h) => /^#story(?:\/(?:[1-8]|press|trails|race|mystery|weekly|watch|gallery(?:\/\d+)?))?$/.test(h),
+    handles: (h) => /^#story(?:\/(?:[1-8]|press|museum(?:\/[a-f0-9]{32})?|trails|race|mystery|weekly|watch|gallery(?:\/\d+)?))?$/.test(h),
   };
 })();

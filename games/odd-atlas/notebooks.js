@@ -132,14 +132,16 @@
     host.focus({preventScroll:true});
   }
 
-  function sleeve(card,api) {
+  function sleeve(card,api,deck) {
     const pocket = node('div','nb-sleeve');
     const held = api.owned(card.id);
-    const finish = held ? api.finish(card.id) : 'Standard';
     const copies = api.state.collection[card.id];
+    const selected=deck&&api.state.story?.sleeves?.[deck.rewardKey]?.[card.id];
+    const preferred=selected&&Object.entries(copies?.serials||{}).find(([,ids])=>ids.includes(selected));
+    const finish = preferred?.[0] || (held ? api.finish(card.id) : 'Standard');
     const grades = copies?.prints?.[finish] || [];
-    const condition = grades.reduce((best,g)=>best==null || g<best ? g : best, null);
-    const serial = copies?.serials?.[finish]?.[grades.indexOf(condition)];
+    const condition = preferred ? grades[preferred[1].indexOf(selected)] : grades.reduce((best,g)=>best==null || g<best ? g : best, null);
+    const serial = preferred ? selected : copies?.serials?.[finish]?.[grades.indexOf(condition)];
     const face = window.OddBinder.cardFace(card.id,finish,{compact:true,interactive:false,condition,serial});
     face.inert = true;
     pocket.append(face);
@@ -147,6 +149,20 @@
       const inspect = button('nb-inspect','',()=>window.OddBinder.inspect(card.id,api,finish,{serial}));
       inspect.setAttribute('aria-label','Inspect '+card.title+' · '+(card.campaignFinish || finish));
       pocket.append(inspect);
+      if(deck&&Object.values(copies?.serials||{}).flat().length>1){
+        const swap=button('nb-swap','Choose copy',()=>window.WikiMuseum.compare(card.id,serial,pick=>{
+          const ok=OddEngine.campaignTransaction(s=>{
+            const pages=s.story.sleeves??={};
+            (pages[deck.rewardKey]??={})[card.id]=pick.serial;
+            return true;
+          });
+          if(ok)pocket.replaceWith(sleeve(card,api,deck));
+          return ok;
+        }));
+        swap.setAttribute('aria-label','Choose display copy of '+card.title);
+        swap.onpointerdown=event=>event.stopPropagation();
+        pocket.append(swap);
+      }
     } else {
       pocket.classList.add('nb-reference');
       const tag = node('span','nb-tag','Reference');
@@ -231,7 +247,7 @@
       page.append(heading);
       if (n<count) {
         const grid = node('div','nb-grid');
-        for (const card of group.slice(n*4,n*4+4)) grid.append(sleeve(card,api));
+        for (const card of group.slice(n*4,n*4+4)) grid.append(sleeve(card,api,deck));
         page.append(grid);
       } else if (n===last+step-1) {
         page.append(endpaper(deck,group,api));
@@ -428,5 +444,5 @@
       animation.onfinish=()=>jacket.remove();
     }
   }
-  window.WikiNotebooks = {entry,shelf,open};
+  window.WikiNotebooks = {entry,shelf,open,cover,binding};
 })();

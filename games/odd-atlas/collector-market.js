@@ -238,6 +238,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      section.append(summary);
    }
    const stats=info.stats||{};
+   if(stats.museum)window.WikiMuseum.visitLink(section,id);
    window.AtlasClub.profile(section,stats.exhibits);
    if(stats.packs!=null)section.append(facts([['Packs opened',stats.packs],['Cards owned',stats.total],['Decks completed',stats.completed||0]]));
    const counts={Pulled:stats.pulls||{},Bought:{},Sold:{}};
