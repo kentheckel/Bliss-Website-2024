@@ -1,0 +1,11 @@
+.wt-desk {max-width:810px;margin:auto;overflow-wrap:anywhere}
+.wt-desk .btn {margin:4px 5px 4px 0;height:auto;white-space:normal}
+.wt-desk input {width:100%;padding:12px;border:1px solid #a69b80;border-radius:8px;margin:14px 0 6px;background:#fffdf6;color:#20322c}
+.wt-picker {display:grid;max-height:34vh;overflow:auto;overscroll-behavior:contain}
+.wt-picker .btn {text-align:left;justify-content:start}
+.wt-offer {padding:14px;border:1px solid var(--mx-line);background:#fff7df59;border-radius:12px;margin:14px 0}
+.wt-row {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(116px,100%),1fr));gap:10px;margin:8px 0 14px}
+.wt-copy {max-width:175px;display:grid;gap:3px;font-size:.9rem}
+.wt-copy .mx-stage {border-radius:6px;padding:8px}
+.wt-copy small {font-size:11px}
+.wt-error {color:#933521}
