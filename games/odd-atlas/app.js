@@ -5,7 +5,6 @@
   const binder = window.OddBinder;
   const story = window.OddStory;
   const cards = window.ODD_CARDS;
-  const sets = window.ODD_SETS;
   const room = window.OddPackRoom;
   const shelfKey = window.OddAccount.storageKey + '.selected-wrapper';
   let lastWrapper;
@@ -120,6 +119,7 @@
   let quietTimer;
   let cleanupOpening = null;
   let summary = null;
+  const filedRun = [];
   let audio = null;
   let focusAfterPack = null;
   function toast(words) {
@@ -247,10 +247,10 @@
     });
     const claimable=board.filter(goal=>goal.ready&&!goal.claimed).length;
     const boardStatus=claimable?claimable+' ready to claim':board.filter(goal=>goal.claimed).length+' of '+board.length+' rewards claimed';
-    const tracked = binder.setProgress(api).filter(row => row.pinned || setArts.has(row.set.id));
+    const tracked = binder.setProgress(api).filter(row => row.pinned || row.set.second || setArts.has(row.set.id));
     const finished = tracked.filter(row => row.complete);
     const pins = tracked.filter(row => row.pinned && !row.complete);
-    const visible = pins.length ? pins.slice(0,9) : tracked.filter(row => !row.complete).slice(0,3);
+    const visible = pins.length ? pins.slice(0,9) : tracked.filter(row => !row.complete).sort((a,b)=>Number(!!b.set.second)-Number(!!a.set.second)).slice(0,3);
     function tile({set,group,amount,pinned}) {
       const title = escapeHTML(set.title);
       const id = escapeHTML(set.id);
@@ -447,6 +447,7 @@
   }
   function endOpening() {
     waitingWrapper=null;
+    filedRun.length=0;
     openingRequest?.abort();
     engine.dismissOpening();
     releaseOpening();
@@ -514,17 +515,16 @@
   function revealSummary(pack) {
     releaseOpening();
     if (active==='packs') home();
-    const novel = pack.cards.filter(pull => pull.isNew).length;
-    const finishes = pack.cards.filter(pull => !pull.isNew && pull.isNewFinish).length;
+    const pulls=filedRun.flatMap(p=>p.cards);
+    const novel = pulls.filter(pull => pull.isNew).length;
+    const finishes = pulls.filter(pull => !pull.isNew && pull.isNewFinish).length;
     const updates = [];
     if (novel) updates.push(novel + (novel === 1 ? ' new article' : ' new articles'));
     if (finishes) updates.push(finishes + (finishes === 1 ? ' new finish' : ' new finishes'));
     const nextId=nextPackId(pack.packType);
     const nextLabel=nextId ? 'Open next pack' : 'Back to packs';
-    const changes = updates.length ? updates.join(' · ') : pack.cards.length + ' additional copies';
-    const newSets = new Set(pack.cards.filter(pull => pull.isNew).map(pull => byId.get(pull.id).set));
-    const completed = sets.filter(set => newSets.has(set.id) && cards.filter(card => card.set === set.id).every(card => engine.owned(card.id)));
-    const completion = completed.length ? `<p class="completed-sets">${icon('check',14)} ${completed.map(set => escapeHTML(set.title)).join(' · ')} complete</p>` : '';
+    const changes = (filedRun.length>1 ? filedRun.length+' packs · ' : '') +
+      (updates.length ? updates.join(' · ') : pulls.length + ' additional copies');
     const upgrade = window.OddPocket.nextUpgrade(state.pocket);
     const threshold = upgrade && state.packsOpened === upgrade.requirement ?
       `<button type="button" class="oc-upgrade" data-pocket-upgrade>${icon('pack',16)} <span>${upgrade.capacity}-slot pocket upgrade available</span></button>` : '';
@@ -534,7 +534,7 @@
       const tag = pull.isNew ? 'New' : pull.isNewFinish ? 'New finish' : '';
       return `<button type="button" class="summary-row" style="--oc-order:${index}" data-inspect="${pull.id}" data-treatment="${escapeHTML(treatment)}" data-finish="${escapeHTML(pull.finish)}" data-print-serial="${escapeHTML(pull.serial||'')}"><img src="${art(pull)}" alt=""><span class="oc-row-copy"><strong>${escapeHTML(card.title)}</strong><small>${escapeHTML(card.rarity)} · ${escapeHTML([edition(pull.finish),treatment].filter(Boolean).join(' · '))}${Number.isInteger(pull.condition)?' · '+(pull.condition/1e6).toFixed(6):''}</small></span>${tag ? `<span class="sum-new">${tag}</span>` : ''}</button>`;
     }).join('');
-    packBody.innerHTML = topBar(room.get(pack.packType).title) + `<div class="reveal-wrap oc-receipt"><div class="oc-receipt-head"><div class="oc-file-seal" aria-hidden="true">${icon('binder',25)}</div><div><h2 id="reveal-title" class="reveal-title">Filed in your binder</h2><p class="reveal-tip">${changes}</p></div></div>${completion}${threshold}
+    packBody.innerHTML = topBar(room.get(pack.packType).title) + `<div class="reveal-wrap oc-receipt"><div class="oc-receipt-head"><div class="oc-file-seal" aria-hidden="true">${icon('binder',25)}</div><div><h2 id="reveal-title" class="reveal-title">Filed in your binder</h2><p class="reveal-tip">${changes}</p></div></div>${threshold}
       <div class="summary-list">${rows}</div>
       <div class="reveal-actions"><button class="btn btn-line" data-viewbinder>View binder</button><button class="btn btn-light" data-another>${nextLabel}</button></div></div>`;
     const rowsByOrder=packBody.querySelectorAll('.summary-row');
@@ -545,7 +545,16 @@
       thumb.classList.add('press-receipt-thumb');thumb.inert=true;thumb.setAttribute('aria-hidden','true');
       rowsByOrder[index].querySelector('img').replaceWith(thumb);
     });
-    offerNextHunt(pack);
+    const gains=window.WikiPackProgress.receipt(filedRun,api,hidePack);
+    const list=packBody.querySelector('.summary-list');
+    if (gains) list.before(gains);
+    if (filedRun.length>1) {
+      const label=document.createElement('h3');
+      label.className='wp-group-label';
+      label.textContent='Last pack · '+room.get(pack.packType).title;
+      list.before(label);
+    }
+    if (!gains) offerNextHunt(pack);
     bindPackClose();
     packBody.querySelector('[data-viewbinder]').onclick=()=>{binder.selectSet(byId.get(pack.cards[0].id).set);hidePack();navigate('binder');};
     packBody.querySelector('[data-another]').onclick=()=>{
@@ -585,6 +594,14 @@
     bindPackClose();
     packDialog.scrollTop=0;
     if(!pack.torn) {
+      if (filedRun.length) {
+        const review=document.createElement('button');
+        review.type='button';
+        review.className='wp-run';
+        review.textContent='View progress · '+filedRun.length+(filedRun.length===1?' pack':' packs');
+        review.onclick=()=>{summary=filedRun.at(-1); drawPack();};
+        surface.after(review);
+      }
       const stock=engine.stock().stock;
       const types=Object.keys(stock).filter(id=>stock[id]>0);
       cleanupOpening=window.OddTear.mount(surface,{
@@ -613,7 +630,9 @@
       if(!current) drawPack();
       return current;
     };
+    const {hints}=window.WikiPackProgress.changes(pack.cards,api);
     cleanupOpening=window.OddStack.mount(surface,{
+      progressHint:i=>window.WikiPackProgress.hint(hints[i]),
       pack, animateEntry, sound:chime, cardFace:binder.cardFace, art:room.get(pack.packType).art,
       onReveal:(pull,current,anchor)=>window.OddCelebration.newPull({pull,pack:current,api,anchor}),
       onExtract:()=>advance(engine.extract),
@@ -623,6 +642,7 @@
       onFile() {
         summary=engine.file(pack.ticket);
         if(!summary) {drawPack();return;}
+        filedRun.push(summary);
         chime('file');
         const nextId=nextPackId(pack.packType);
         try {

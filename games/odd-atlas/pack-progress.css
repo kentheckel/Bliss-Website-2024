@@ -1,0 +1,28 @@
+.ob-second{border-block:1px solid #b6a4754d; margin:.55rem 0; color:#efdfb4;}
+.ob-second summary,.wp-rest summary{padding:.8rem 0;cursor:pointer;line-height:1.35;}
+.ob-second summary small{display:inline-block;color:#c5c3b9;padding-left:.65rem;font-size:.78rem;}
+.ob-second p{margin:0 0 .65rem;font-size:.85rem;color:#d1d1cb;}
+.nb-cover.nb-second .nb-frame{outline:1px solid #d5bf81;outline-offset:3px;}
+.nb-cover.nb-second .nb-ribbon{background:#82bbaa;}
+.os-hint.wp-hit{color:#c3ecda;font-weight:600;overflow-wrap:anywhere;}
+.wp-gains{margin:14px 0;text-align:left;border:1px solid #4d5a51;background:#182723;border-radius:14px;padding:4px 14px;color:#f7f3de;}
+.wp-gains h3{margin:10px 0 6px;font:500 1.24rem/1.24 Georgia,serif;}
+.wp-gain{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;cursor:pointer;
+  color:inherit;font:inherit;background:transparent;padding:12px 0;border:0;border-top:1px solid #ffffff20;}
+.wp-gain strong,.wp-gain small{display:block;overflow-wrap:anywhere;}
+.wp-gain strong{font-size:.94rem;}
+.wp-gain small{font-size:.79rem;margin-top:3px;color:#bbd6c8;}
+.wp-gain b{font:600 .86rem var(--mono,monospace);color:#c3ecda;}
+.wp-gain progress{grid-column:1/-1;display:block;appearance:none;width:100%;height:4px;border:0;border-radius:4px;overflow:hidden;background:#3e534d;accent-color:#9ed7b6;}
+.wp-gain progress::-webkit-progress-bar{background:#3e534d;}
+.wp-gain progress::-webkit-progress-value{background:#9ed7b6;}
+.wp-gain progress::-moz-progress-bar{background:#9ed7b6;}
+.wp-gain.wp-last small,.wp-gain.wp-last b,.wp-rest summary{color:#f4d08a;}
+.wp-rest summary{font-size:.84rem;}
+.wp-gain:hover strong,.wp-gain:focus-visible strong,.wp-last small{text-decoration:underline;text-underline-offset:3px;}
+.wp-gain:focus-visible,.wp-run:focus-visible{outline:2px solid #f4d08a;outline-offset:3px;}
+.wp-run{display:block;margin:6px auto 0;padding:10px 16px;min-height:44px;color:#c3ecda;border:1px solid #709180;background:#192923;border-radius:99px;font:600 .85rem/1.2 system-ui;cursor:pointer;}
+.wp-group-label{margin:16px 0 4px;text-align:left;font-size:.83rem;color:#e3d6ab;}
+.finder-routes .wp-offer{max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px;}
+.hunt-options button[data-shelf-pack]{background:#233b34;color:#f7f3de;border-color:#80b7a4;grid-template-columns:1fr;white-space:normal;}
+.hunt-options button[data-shelf-pack] small{color:#c3ecda;grid-column:1;}

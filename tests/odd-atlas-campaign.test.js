@@ -613,3 +613,44 @@ test('a purchased last binder card pays once and its ceremony survives reopening
   assert.equal(reopened.state.wallet.cents,expected);
   assert.equal(reopened.peekReward(),null);
 });
+
+test('Second printings keep the original checklists, pins, receipts and rewards independent',()=>{
+  const g=open(),e=g.OddEngine,books=g.OddCatalogBrowser.collectingDecks();
+  const first=books.find(d=>d.id==='after-dark'),second=books.find(d=>d.id==='after-dark-ii');
+  const natural=books.find(d=>d.id==='natural-history-ii');
+  const mammals=books.find(d=>d.id==='mammal-diversity-ii');
+  assert.equal(books.filter(d=>d.second).length,7);
+  assert.equal(first.cards.length,20);
+  assert.equal(second.cards.filter(c=>natural.cards.includes(c)).length,4);
+  assert.ok(!mammals.cards.some(c=>c.id==='luna'));
+  for(const deck of books.filter(d=>d.second))for(const c of deck.cards)
+    assert.ok(g.OddMerch.editions.some(p=>e.pullChance(p.id,c.id)>0),c.title);
+  e.setPinned(first.id,true);e.setPinned(second.id,true);
+  for(const c of first.cards)e.grant(c.id);
+  assert.equal(e.state.wallet.deckHonors[first.rewardKey].cents,2500);
+  assert.equal(e.state.wallet.deckHonors[second.rewardKey],undefined);
+  const saved=e.parseSave(JSON.stringify(e.state));
+  assert.deepEqual([...saved.pinnedSets],[first.id,second.id]);
+  for(const c of second.cards)if(!e.owned(c.id))e.grant(c.id);
+  assert.equal(e.state.wallet.deckHonors[second.rewardKey].cents,5000);
+  const cash=e.state.wallet.cents;
+  assert.ok(e.applySnapshot(JSON.stringify(e.state)));
+  assert.equal(e.state.wallet.cents,cash);
+});
+
+test('Pack progress uses real pockets, ignores duplicates and does not spoil later cards',()=>{
+  const g=open(),e=g.OddEngine,progress=g.WikiPackProgress;
+  const deck=g.OddCatalogBrowser.collectingDecks().find(d=>d.id==='after-dark');
+  const pulls=deck.cards.map(c=>({id:c.id,isNew:true}));
+  for(const c of deck.cards)e.grant(c.id);
+  e.setPinned(deck.id,true);
+  const {rows,hints}=progress.changes([...pulls,{id:'luna',isNew:false}],e);
+  assert.equal(hints[5].find(x=>x.deck===deck).count,6);
+  assert.equal(hints[5].find(x=>x.deck===deck).total,20);
+  assert.equal(hints.at(-1).length,0);
+  assert.equal(rows.find(x=>x.deck===deck).gain,20);
+  assert.equal(rows.find(x=>x.deck===deck).missing.length,0);
+  assert.equal(hints[0][0].deck,deck);
+  assert.equal(progress.changes([{id:'luna',isNew:false}],e).rows.length,0);
+  assert.equal(progress.changes([pulls[0],pulls[0]],e).rows.find(x=>x.deck===deck).gain,1);
+});

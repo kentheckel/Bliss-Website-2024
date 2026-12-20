@@ -982,7 +982,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const revealSelection = requestedSet;
     if (revealSelection && current?.complete) completedOpen = true;
     requestedSet = false;
-    const selected = current && (!current.complete || completedOpen) ? current : rows[0];
+    const recommended = rows.find(row=>row.pinned && !row.complete) ||
+      rows.find(row=>row.set.second && !row.complete) || rows[0];
+    const selected = current && (!current.complete || completedOpen) ? current : recommended;
     const {set, group, amount:acquired} = selected;
     activeSet = set.id;
     const totalOwned = window.OACampaignCollection.subjectCount(cards(),api.owned);
@@ -1024,6 +1026,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     finished.append(summary, finishedTabs);
     const binderDecks = new Map(window.OddCatalogBrowser.collectingDecks().filter(deck => deck.binder).map(deck => [deck.id,deck]));
     const otherSets = [];
+    const seconds=el('div','ob-set-tabs ob-second-shelf');
     for (const item of rows) {
       const tab = setTab(item, item.set.id === set.id, () => {
         activeSet = item.set.id;
@@ -1031,6 +1034,10 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         render(container, api);
         container.querySelector('[data-ob-set="' + CSS.escape(item.set.id) + '"]')?.focus({ preventScroll: true });
       });
+      if (item.set.second && !item.complete && !item.pinned) {
+        seconds.append(tab);
+        continue;
+      }
       if (item.complete || item.pinned) {
         (item.complete ? finishedTabs : pins).append(tab);
         continue;
@@ -1165,6 +1172,14 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     setNavigator.append(setCaption,pinHead);
     if(pins.childElementCount)setNavigator.append(pins);
     else setNavigator.append(el('p','sets-empty','Pin a deck to follow it here and in the Pack Room.'));
+    if (seconds.childElementCount) {
+      const shelf=el('details','ob-second');
+      const label=el('summary','','Second printings');
+      label.append(el('small','',seconds.childElementCount+' new checklists'));
+      shelf.open=!!set.second || !!container.querySelector('.ob-second[open]');
+      shelf.append(label,el('p','','Fresh themes and separate rewards. Your original books stay on the shelf.'),seconds);
+      setNavigator.append(shelf);
+    }
     if (otherSets.length) {
       const heading = el('div','ob-other-head');
       const label = el('label','ob-sort-label','Sort by');

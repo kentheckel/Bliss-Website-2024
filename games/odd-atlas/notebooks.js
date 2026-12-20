@@ -38,6 +38,7 @@
   function binding(deck) {
     const saved = read(deck,'binding');
     if (Object.hasOwn(bindings,saved)) return saved;
+    if (deck.second) return ({'after-dark-ii':'moon','natural-history-ii':'fern','human-ingenuity-ii':'plan','desk-drawer-ii':'linen','field-trip-ii':'voyage','side-quests-ii':'deco'})[deck.id] || 'fern';
     if (classics[deck.id]) return classics[deck.id][0];
     const subject = deck.title+' '+(deck.shelf || '');
     if (/night|sky|space|astro|cosmos|moon/i.test(subject)) return 'moon';
@@ -53,6 +54,7 @@
   function cover(deck,style=binding(deck)) {
     const book = node('span','nb-cover');
     book.dataset.binding = style;
+    if (deck.second) book.classList.add('nb-second');
     book.setAttribute('aria-hidden','true');
     const subject = deck.cards.find(c=>c.id===classics[deck.id]?.[1]) ||
       deck.cards.find(c=>c.image && !c.source) ||
@@ -64,7 +66,7 @@
     if (deck.title.length>17) title.classList.add('nb-long');
     if (deck.title.length>34) title.classList.add('nb-longer');
     book.append(node('span','nb-spine'),node('span','nb-imprint','✦  WikiTCG  ✦'),frame,title,
-      node('span','nb-edition',deck.cards.length+' cards'),node('span','nb-ribbon'));
+      node('span','nb-edition',(deck.second?'Vol. II · ':'')+deck.cards.length+' cards'),node('span','nb-ribbon'));
     return book;
   }
 

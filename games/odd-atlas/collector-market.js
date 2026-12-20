@@ -1064,7 +1064,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(claimed.length)section.append(node('h3','Ready for your binder'),shelf(claimed,l=>tile(l,[l.mine?'Ended without bids':'You won',edition(l),'Seller · '+auctionSeller(l)].join(' · '),l.mine?'View unsold card':'View won card',()=>lotPage(l)),''));
 
  }
- function offerForm(){
+ function offerForm(prefill){
    section.replaceChildren(btn('← Standing offers',paint),node('h2','Request a print'));
    const form=node('form',null,'mx-offer'),query=node('input'),subject=node('select'),printing=node('select'),price=node('input');
    const field=(label,control)=>{const f=node('label',label);f.append(control);return f;};
@@ -1089,7 +1089,12 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      }
      choose();
    };
-   subject.onchange=choose;choose();
+   subject.onchange=choose;
+   if(prefill?.id){
+     query.value=prefill.title;
+     subject.add(new Option(prefill.title,prefill.id));
+   }
+   choose();
    form.append(field('Search articles',query),field('Subject',subject),field('Edition',printing),field('Offer in game dollars',price),
      node('p','The exchange holds your offer in game cash. If a dealer sells below your price, you collect the difference with the print.'),submit);
    form.onsubmit=ev=>{
@@ -1098,7 +1103,8 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      confirmTrade('Fund '+ex().cash(ask),'Reserve '+ex().cash(ask)+' for '+subject.selectedOptions[0].text+' · '+printing.selectedOptions[0].text+'.',
        'postOffer',{subject:subject.value,finish,stamp,ask},null,offerForm);
    };
-   section.append(form);query.focus();
+   section.append(form);
+   if(prefill?.id)price.focus();else query.focus();
  }
  function offerBoard(){
    const signed=window.OddAccount?.signedIn,slots=e().gear.offerSlots(e().state.packsOpened);
@@ -1175,7 +1181,13 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(!data){section.append(btn(mode==='alerts'?'Reload notifications':'Reload listings',()=>refresh()));return;}
    if(mode==='sales'){salesReport();return;}
    if(mode==='bulkList'){bulkList();return;}
-   if(mode==='offers'){offerBoard();return;}
+   if(mode==='offers'){
+     if (initialCard && startMode==='offers' && Array.isArray(data.offers) &&
+         data.offers.filter(o=>o.mine&&!o.ready).length<e().gear.offerSlots(e().state.packsOpened) && window.OddAccount?.signedIn) {
+       const target=initialCard; initialCard=null; offerForm(target);
+     } else offerBoard();
+     return;
+   }
    if(mode==='bounties'){bountyBoard();return;}
    if(mode==='alerts'||mode==='auctions'){auctionRows(mode==='alerts');return;}
    if(mode==='list'){
@@ -1221,6 +1233,13 @@ async function cardLink(parent,card){
  row.append(mark,copy,link);parent.append(row,window.WikiMarketHistory.prices(card,card.campaignFinish?'Archive':'Standard'));
  try{
    const data=await book(true);
+   if (window.OddAccount?.signedIn && Array.isArray(data.offers) &&
+       !card.campaignFinish && !card.campaignCompanion && !['story','mastery'].includes(card.source) &&
+       data.offers.filter(o=>o.mine&&!o.ready).length<e().gear.offerSlots(e().state.packsOpened)) {
+     const post=btn('Make an offer for '+card.title,()=>open(null,card,false,undefined,null,'offers'));
+     post.classList.add('wp-offer');
+     row.after(post);
+   }
    const listed=data.listings.filter(listing=>listing.subject===card.id);
    const offers=listed.filter(listing=>!listing.mine);
    if(offers.length){

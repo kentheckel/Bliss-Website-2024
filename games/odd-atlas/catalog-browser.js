@@ -49,7 +49,7 @@
   let deckList;
   function collectingDecks() {
     if(deckList)return deckList;
-    const binderSets=new Map(window.ODD_SETS.map(s=>[s.id,{id:s.id,title:s.title,shelf:'Binder sets',cards:[],binder:true}]));
+    const binderSets=new Map(window.ODD_SETS.map(s=>[s.id,{id:s.id,title:s.title,shelf:s.second?'Second printings':'Binder sets',cards:s.checklist?.slice()||[],binder:true,second:!!s.second}]));
     for(const c of window.ODD_CARDS)binderSets.get(c.set)?.cards.push(c);
     deckList=[...binderSets.values()].filter(d=>d.cards.length).concat(world.decks);
     const byId=new Map(window.ODD_CARDS.map(card=>[card.id,card]));
@@ -84,6 +84,20 @@
   }
   function routeList(cards,api,choosePack) {
     const box=make('div',undefined,'atlas-results hunt-options'), options=routeOptions(cards,api);
+    const stock=window.OddEngine.stock().stock;
+    const held=options.flatMap(row=>[row.pack.id,'ce-'+row.pack.id]
+      .filter(id=>stock[id]>0 && row.score>0).map(id=>({id,score:row.score}))).sort((a,b)=>b.score-a.score)[0];
+    if (held && cards.length===1) {
+      const pack=window.OddEngine.gear.pack(held.id);
+      const take=action('On your shelf · '+pack.title,()=>{
+        const dialog=take.closest('dialog');
+        dialog?.close();
+        window.OddSelectPack(held.id);
+      });
+      take.dataset.shelfPack=held.id;
+      take.append(make('small',(held.score*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'% per pack · '+stock[held.id]+' sealed'));
+      box.append(take);
+    }
     for(const row of options){
       const {pack,count,ready,need}=row;
       const b=action(pack.title,()=>choosePack(pack.id));b.dataset.routePack=pack.id;
