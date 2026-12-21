@@ -10,7 +10,7 @@
   const parse=s=>{try{return JSON.parse(s);}catch{return null;}};
   let owner='', key='', metaKey='', accepted={revision:0,snapshot:null}, conflict=null;
   let message='Opening collection…', phase='loading', enabled=false, onlineIdentity=false, busy=false, repeat=false, timer;
-  let initialized=false, hasPassword=null;
+  let initialized=false, hasPassword=null, cloudRevision=null;
   function display(text,tag) {
     message=text; phase=tag;
     document.querySelectorAll('[data-cloud-state]').forEach(el=>{el.textContent=text;});
@@ -24,7 +24,7 @@
       const response=await fetch('/api/odd-market?op=save',{method,cache:'no-store',credentials:'same-origin',signal:controller.signal,
         ...(payload?{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})});
       if (response.status===401) return {guest:true};
-      if (response.status===409) return {stale:true};
+      if (response.status===409 && method==='PUT') return {stale:true};
       if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw Error('Cloud unavailable');
       return await response.json();
     } finally {clearTimeout(timeout);}
@@ -49,7 +49,7 @@
     accepted={revision:saved.revision,snapshot:undefined};
   }
   function remember(revision,snapshot) {
-    const update={revision,snapshot};accepted=update;
+    const update={revision,snapshot};accepted=update;cloudRevision=revision;
     if(snapshot===null){write(metaKey,JSON.stringify({revision,digest:null}));return;}
     digest(snapshot).then(hash=>{
       if(accepted===update) write(metaKey,JSON.stringify({revision,digest:hash}));
@@ -83,7 +83,9 @@
     return saved;
   }
   function compare(remote, fresh=false) {
+    if (remote.guest || !remote.owner) {display('Could not verify your account. Sign in or try syncing again.','offline');onlineIdentity=false;return false;}
     if (remote.owner!==owner) {display('Account changed. Reload to open its collection.','switched');enabled=false;return false;}
+    cloudRevision=remote.revision;
     const local=snapshot();
     if (remote.snapshot && !window.OddEngine.parseSave(remote.snapshot)) {
       enabled=false;display('A newer game edition is needed for this cloud save.','error');return false;
@@ -142,9 +144,11 @@
     const before=snapshot();
     window.WikiBinderSales.verify(action,input,reviewed,before);
     busy=true;clearTimeout(timer);
+    let recheck=false;
     try{
       const response=await fetch('/api/odd-market',{method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({action,input,revision:accepted.revision}),signal:AbortSignal.timeout(24000)});
+      recheck=response.status===409 || response.status>=500;
       const result=await response.json();
       if(result.remote?.owner===owner){
         if(action==='claim'){
@@ -156,7 +160,11 @@
       }
       if(!response.ok||result.error)throw Error(result.error||'Could not complete the trade.');
       return result;
-    }finally{busy=false;schedule();}
+    }catch(error){
+      // A lost response can still mean the server recorded the trade. Refresh the
+      // binder, but never submit the purchase again automatically.
+      recheck=true;throw error;
+    }finally{busy=false;if(recheck && !conflict)await cycle(true,true);else schedule();}
   }
   // Browse only signals that funds are waiting. Claim through the existing
   // revision-checked exchange, which consumes credits and records a receipt.
@@ -202,6 +210,7 @@
     owner=remote?.owner || (remote?.guest?'':read(lastOwner)||'');
     onlineIdentity=Boolean(remote?.owner);
     hasPassword=remote?.hasPassword ?? null;
+    if(remote?.owner && Number.isInteger(remote.revision))cloudRevision=remote.revision;
     if (remote?.guest) {
       remove(lastOwner);
       if(read(prefix+'guest.claimed')) {remove(prefix+'guest');remove(prefix+'guest.claimed');}
@@ -235,8 +244,16 @@
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible') cycle(true);else if(enabled && !busy) cycle(false);});
     if (owner) setInterval(()=>{if(document.visibilityState==='visible') cycle(true);},20000);
   }
-  window.OddAccount={trade,get storageKey(){return key;},get phase(){return phase;}, get message(){return message;},
+  async function cloudBackup(){
+    // This is a read-only export, independent of local storage and sync state.
+    const remote=await request('GET');
+    if(!owner || remote.owner!==owner || typeof remote.snapshot!=='string' || !remote.snapshot)throw Error('Could not read this account save. Your existing collection was not changed.');
+    cloudRevision=remote.revision;
+    return {snapshot:remote.snapshot,revision:remote.revision};
+  }
+  window.OddAccount={trade,cloudBackup,get cloudRevision(){return cloudRevision;},get deviceSnapshot(){return read(key);},get storageKey(){return key;},get phase(){return phase;}, get message(){return message;},
     get conflict(){return conflict;}, get recovery(){return read(key+'.recovery');}, changed:schedule,choice, retry:()=>cycle(true), signingOut(){enabled=false;clearTimeout(timer);remove(lastOwner);}, get hasPassword(){return hasPassword;}, get signedIn(){return Boolean(owner);}};
   start().catch(()=>{const target=document.querySelector('#main');target.replaceChildren();const p=document.createElement('p');
     p.textContent='The game could not finish opening.'; const b=document.createElement('button'); b.type='button'; b.className='btn btn-light'; b.textContent='Try again'; b.onclick=()=>location.reload();target.append(p,b);});
 })();
+
