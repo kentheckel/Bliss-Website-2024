@@ -1,0 +1,542 @@
+{
+  "source": "https://en.wikipedia.org/w/api.php?action=query&prop=pageprops&ppprop=wikibase_item",
+  "cards": [
+    {
+      "game_card_id": "luna",
+      "language": "en",
+      "page_id": 345366,
+      "title": "Luna moth",
+      "qid": "Q135289"
+    },
+    {
+      "game_card_id": "aurora",
+      "language": "en",
+      "page_id": 49658,
+      "title": "Aurora",
+      "qid": "Q40609"
+    },
+    {
+      "game_card_id": "firefly",
+      "language": "en",
+      "page_id": 60996,
+      "title": "Firefly",
+      "qid": "Q25420"
+    },
+    {
+      "game_card_id": "pulsar",
+      "language": "en",
+      "page_id": 1227284,
+      "title": "Pulsar",
+      "qid": "Q4360"
+    },
+    {
+      "game_card_id": "chladni",
+      "language": "en",
+      "page_id": 233211,
+      "title": "Ernst Chladni",
+      "qid": "Q213579"
+    },
+    {
+      "game_card_id": "lighthouse",
+      "language": "en",
+      "page_id": 63978,
+      "title": "Fresnel lens",
+      "qid": "Q14672"
+    },
+    {
+      "game_card_id": "ammonite",
+      "language": "en",
+      "page_id": 68659,
+      "title": "Ammonoidea",
+      "qid": "Q228002"
+    },
+    {
+      "game_card_id": "axolotl",
+      "language": "en",
+      "page_id": 235589,
+      "title": "Axolotl",
+      "qid": "Q22718"
+    },
+    {
+      "game_card_id": "coelacanth",
+      "language": "en",
+      "page_id": 45503,
+      "title": "Coelacanth",
+      "qid": "Q59166"
+    },
+    {
+      "game_card_id": "nautilus",
+      "language": "en",
+      "page_id": 97340,
+      "title": "Nautilus",
+      "qid": "Q223939"
+    },
+    {
+      "game_card_id": "opal",
+      "language": "en",
+      "page_id": 54513,
+      "title": "Opal",
+      "qid": "Q171058"
+    },
+    {
+      "game_card_id": "amber",
+      "language": "en",
+      "page_id": 1372,
+      "title": "Amber",
+      "qid": "Q25381"
+    },
+    {
+      "game_card_id": "astrolabe",
+      "language": "en",
+      "page_id": 73664,
+      "title": "Astrolabe",
+      "qid": "Q164992"
+    },
+    {
+      "game_card_id": "orrery",
+      "language": "en",
+      "page_id": 60549,
+      "title": "Orrery",
+      "qid": "Q1759299"
+    },
+    {
+      "game_card_id": "cyanotype",
+      "language": "en",
+      "page_id": 262723,
+      "title": "Cyanotype",
+      "qid": "Q372532"
+    },
+    {
+      "game_card_id": "camera",
+      "language": "en",
+      "page_id": 48193,
+      "title": "Camera obscura",
+      "qid": "Q183998"
+    },
+    {
+      "game_card_id": "labyrinth",
+      "language": "en",
+      "page_id": 18245,
+      "title": "Labyrinth",
+      "qid": "Q48963"
+    },
+    {
+      "game_card_id": "voyager",
+      "language": "en",
+      "page_id": 144386,
+      "title": "Voyager Golden Record",
+      "qid": "Q156315"
+    },
+    {
+      "game_card_id": "slinky",
+      "language": "en",
+      "page_id": 215108,
+      "title": "Slinky",
+      "qid": "Q1118802"
+    },
+    {
+      "game_card_id": "bubblewrap",
+      "language": "en",
+      "page_id": 24222801,
+      "title": "Bubble wrap",
+      "qid": "Q19806"
+    },
+    {
+      "game_card_id": "cube",
+      "language": "en",
+      "page_id": 25971,
+      "title": "Rubik's Cube",
+      "qid": "Q47043"
+    },
+    {
+      "game_card_id": "fortunecookie",
+      "language": "en",
+      "page_id": 49592,
+      "title": "Fortune cookie",
+      "qid": "Q782794"
+    },
+    {
+      "game_card_id": "lavalamp",
+      "language": "en",
+      "page_id": 19593996,
+      "title": "Lava lamp",
+      "qid": "Q839679"
+    },
+    {
+      "game_card_id": "paperclip",
+      "language": "en",
+      "page_id": 51873,
+      "title": "Paper clip",
+      "qid": "Q8353"
+    },
+    {
+      "game_card_id": "wombat",
+      "language": "en",
+      "page_id": 33864,
+      "title": "Wombat",
+      "qid": "Q23175"
+    },
+    {
+      "game_card_id": "sailingstones",
+      "language": "en",
+      "page_id": 6974982,
+      "title": "Sailing stones",
+      "qid": "Q1546315"
+    },
+    {
+      "game_card_id": "hotair",
+      "language": "en",
+      "page_id": 38173,
+      "title": "Hot air balloon",
+      "qid": "Q1551574"
+    },
+    {
+      "game_card_id": "discoball",
+      "language": "en",
+      "page_id": 772076,
+      "title": "Disco ball",
+      "qid": "Q1192656"
+    },
+    {
+      "game_card_id": "greatwave",
+      "language": "en",
+      "page_id": 9471660,
+      "title": "The Great Wave off Kanagawa",
+      "qid": "Q252485"
+    },
+    {
+      "game_card_id": "funicular",
+      "language": "en",
+      "page_id": 50680,
+      "title": "Funicular",
+      "qid": "Q142031"
+    },
+    {
+      "game_card_id": "curling",
+      "language": "en",
+      "page_id": 6644,
+      "title": "Curling",
+      "qid": "Q136851"
+    },
+    {
+      "game_card_id": "theremin",
+      "language": "en",
+      "page_id": 30722,
+      "title": "Theremin",
+      "qid": "Q207691"
+    },
+    {
+      "game_card_id": "moai",
+      "language": "en",
+      "page_id": 455038,
+      "title": "Moai",
+      "qid": "Q20350"
+    },
+    {
+      "game_card_id": "dodo",
+      "language": "en",
+      "page_id": 8420,
+      "title": "Dodo",
+      "qid": "Q43502"
+    },
+    {
+      "game_card_id": "origami",
+      "language": "en",
+      "page_id": 52293,
+      "title": "Origami",
+      "qid": "Q83357"
+    },
+    {
+      "game_card_id": "jackalope",
+      "language": "en",
+      "page_id": 233478,
+      "title": "Jackalope",
+      "qid": "Q908923"
+    },
+    {
+      "game_card_id": "deadletter",
+      "language": "en",
+      "page_id": 420431,
+      "title": "Dead letter mail",
+      "qid": "Q4114630"
+    },
+    {
+      "game_card_id": "tideclock",
+      "language": "en",
+      "page_id": 2759662,
+      "title": "Tide clock",
+      "qid": "Q3140621"
+    },
+    {
+      "game_card_id": "pneumatictube",
+      "language": "en",
+      "page_id": 24936,
+      "title": "Pneumatic tube",
+      "qid": "Q1136075"
+    },
+    {
+      "game_card_id": "magiclantern",
+      "language": "en",
+      "page_id": 20783,
+      "title": "Magic lantern",
+      "qid": "Q654393"
+    },
+    {
+      "game_card_id": "planisphere",
+      "language": "en",
+      "page_id": 360726,
+      "title": "Planisphere",
+      "qid": "Q1344642"
+    },
+    {
+      "game_card_id": "curiositycabinet",
+      "language": "en",
+      "page_id": 1198160,
+      "title": "Cabinet of curiosities",
+      "qid": "Q1146002"
+    },
+    {
+      "game_card_id": "pantograph",
+      "language": "en",
+      "page_id": 24651,
+      "title": "Pantograph",
+      "qid": "Q722757"
+    },
+    {
+      "game_card_id": "spirograph",
+      "language": "en",
+      "page_id": 974778,
+      "title": "Spirograph",
+      "qid": "Q1485203"
+    },
+    {
+      "game_card_id": "cameralucida",
+      "language": "en",
+      "page_id": 339562,
+      "title": "Camera lucida",
+      "qid": "Q740662"
+    },
+    {
+      "game_card_id": "zoetrope",
+      "language": "en",
+      "page_id": 34526,
+      "title": "Zoetrope",
+      "qid": "Q218273"
+    },
+    {
+      "game_card_id": "noctilucentcloud",
+      "language": "en",
+      "page_id": 759071,
+      "title": "Noctilucent cloud",
+      "qid": "Q192794"
+    },
+    {
+      "game_card_id": "harmonograph",
+      "language": "en",
+      "page_id": 442024,
+      "title": "Harmonograph",
+      "qid": "Q240559"
+    },
+    {
+      "game_card_id": "aerialtramway",
+      "language": "en",
+      "page_id": 105709,
+      "title": "Aerial tramway",
+      "qid": "Q498002"
+    },
+    {
+      "game_card_id": "cardcatalog",
+      "language": "en",
+      "page_id": 190871,
+      "title": "Library catalog",
+      "qid": "Q856638"
+    },
+    {
+      "game_card_id": "letterlocking",
+      "language": "en",
+      "page_id": 60284169,
+      "title": "Letterlocking",
+      "qid": "Q23835504"
+    },
+    {
+      "game_card_id": "pennyblack",
+      "language": "en",
+      "page_id": 193260,
+      "title": "Penny Black",
+      "qid": "Q107701"
+    },
+    {
+      "game_card_id": "balloonmail",
+      "language": "en",
+      "page_id": 1954485,
+      "title": "Balloon mail",
+      "qid": "Q805335"
+    },
+    {
+      "game_card_id": "pigeonpost",
+      "language": "en",
+      "page_id": 3159140,
+      "title": "Pigeon post",
+      "qid": "Q2142909"
+    },
+    {
+      "game_card_id": "stereoscope",
+      "language": "en",
+      "page_id": 370753,
+      "title": "Stereoscope",
+      "qid": "Q11723296"
+    },
+    {
+      "game_card_id": "thaumatrope",
+      "language": "en",
+      "page_id": 1064372,
+      "title": "Thaumatrope",
+      "qid": "Q279956"
+    },
+    {
+      "game_card_id": "jacquard",
+      "language": "en",
+      "page_id": 16225,
+      "title": "Jacquard machine",
+      "qid": "Q1369967"
+    },
+    {
+      "game_card_id": "messagebottle",
+      "language": "en",
+      "page_id": 2511505,
+      "title": "Message in a bottle",
+      "qid": "Q23529"
+    },
+    {
+      "game_card_id": "palimpsest",
+      "language": "en",
+      "page_id": 23333,
+      "title": "Palimpsest",
+      "qid": "Q274076"
+    }
+  ],
+  "decks": [
+    {
+      "deck_id": "after-dark",
+      "version": 1,
+      "title": "After Dark",
+      "cards": [
+        "luna",
+        "aurora",
+        "firefly",
+        "pulsar",
+        "chladni",
+        "lighthouse"
+      ]
+    },
+    {
+      "deck_id": "natural-history",
+      "version": 1,
+      "title": "Natural History",
+      "cards": [
+        "ammonite",
+        "axolotl",
+        "coelacanth",
+        "nautilus",
+        "opal",
+        "amber"
+      ]
+    },
+    {
+      "deck_id": "human-ingenuity",
+      "version": 1,
+      "title": "Human Ingenuity",
+      "cards": [
+        "astrolabe",
+        "orrery",
+        "cyanotype",
+        "camera",
+        "labyrinth",
+        "voyager"
+      ]
+    },
+    {
+      "deck_id": "desk-drawer",
+      "version": 1,
+      "title": "Desk Drawer",
+      "cards": [
+        "slinky",
+        "bubblewrap",
+        "cube",
+        "fortunecookie",
+        "lavalamp",
+        "paperclip"
+      ]
+    },
+    {
+      "deck_id": "field-trip",
+      "version": 1,
+      "title": "Field Trip",
+      "cards": [
+        "wombat",
+        "sailingstones",
+        "hotair",
+        "discoball",
+        "greatwave",
+        "funicular"
+      ]
+    },
+    {
+      "deck_id": "side-quests",
+      "version": 1,
+      "title": "Side Quests",
+      "cards": [
+        "curling",
+        "theremin",
+        "moai",
+        "dodo",
+        "origami",
+        "jackalope"
+      ]
+    },
+    {
+      "deck_id": "special-collections",
+      "version": 1,
+      "title": "Special Collections",
+      "cards": [
+        "deadletter",
+        "tideclock",
+        "pneumatictube",
+        "magiclantern",
+        "planisphere",
+        "curiositycabinet",
+        "pantograph",
+        "spirograph",
+        "cameralucida",
+        "zoetrope",
+        "cardcatalog"
+      ]
+    },
+    {
+      "deck_id": "press-inserts",
+      "version": 1,
+      "title": "Press Inserts",
+      "cards": [
+        "noctilucentcloud",
+        "harmonograph",
+        "aerialtramway"
+      ]
+    },
+    {
+      "deck_id": "lost-in-transit",
+      "version": 1,
+      "title": "Lost in Transit",
+      "cards": [
+        "letterlocking",
+        "pennyblack",
+        "balloonmail",
+        "pigeonpost",
+        "stereoscope",
+        "thaumatrope",
+        "jacquard",
+        "messagebottle",
+        "palimpsest"
+      ]
+    }
+  ]
+}
