@@ -10,7 +10,8 @@
   const parse=s=>{try{return JSON.parse(s);}catch{return null;}};
   let owner='', key='', metaKey='', accepted={revision:0,snapshot:null}, conflict=null;
   let message='Opening collection…', phase='loading', enabled=false, onlineIdentity=false, busy=false, repeat=false, timer;
-  let initialized=false, hasPassword=null, cloudRevision=null;
+  let initialized=false, hasPassword=null, cloudRevision=null, checkedAt=null, cloudMounts=null;
+  let retryTimer, retryDelay=2000;
   function display(text,tag) {
     message=text; phase=tag;
     document.querySelectorAll('[data-cloud-state]').forEach(el=>{el.textContent=text;});
@@ -19,7 +20,8 @@
   }
   const request=async(method,payload)=>{
     const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),8000);
+    // Mobile uploads can wait behind the exchange's 23-second upstream deadline.
+    const timeout=setTimeout(()=>controller.abort(),28000);
     try {
       const response=await fetch('/api/odd-market?op=save',{method,cache:'no-store',credentials:'same-origin',signal:controller.signal,
         ...(payload?{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})});
@@ -48,8 +50,13 @@
     }
     accepted={revision:saved.revision,snapshot:undefined};
   }
+  function noteCloud(revision,snapshot){
+    cloudRevision=revision;checkedAt=Date.now();
+    const p=parse(snapshot)?.pocket;
+    cloudMounts=p?(p.mounts||[{id:p.equipped}]).map(m=>m?.id||null):null;
+  }
   function remember(revision,snapshot) {
-    const update={revision,snapshot};accepted=update;cloudRevision=revision;
+    const update={revision,snapshot};accepted=update;noteCloud(revision,snapshot);
     if(snapshot===null){write(metaKey,JSON.stringify({revision,digest:null}));return;}
     digest(snapshot).then(hash=>{
       if(accepted===update) write(metaKey,JSON.stringify({revision,digest:hash}));
@@ -85,7 +92,7 @@
   function compare(remote, fresh=false) {
     if (remote.guest || !remote.owner) {display('Could not verify your account. Sign in or try syncing again.','offline');onlineIdentity=false;return false;}
     if (remote.owner!==owner) {display('Account changed. Reload to open its collection.','switched');enabled=false;return false;}
-    cloudRevision=remote.revision;
+    noteCloud(remote.revision,remote.snapshot);
     const local=snapshot();
     if (remote.snapshot && !window.OddEngine.parseSave(remote.snapshot)) {
       enabled=false;display('A newer game edition is needed for this cloud save.','error');return false;
@@ -101,6 +108,12 @@
     display('Two devices have different progress. Choose a save.','conflict');
     return false;
   }
+  function clearRetry(){clearTimeout(retryTimer);retryTimer=undefined;retryDelay=2000;}
+  function retryLater(){
+    if(!enabled || conflict || document.hidden || !owner || retryTimer || navigator.onLine===false)return;
+    retryTimer=setTimeout(()=>{retryTimer=undefined;cycle(true);},retryDelay);
+    retryDelay=Math.min(30000,retryDelay*2);
+  }
   function schedule() {
     if (!enabled || conflict) return;
     display('Saving…','saving');
@@ -109,25 +122,37 @@
   async function cycle(checkRemote,requireSave=false) {
     if (!enabled || conflict) return;
     if (busy) {repeat=true;return;}
+    clearTimeout(timer);timer=undefined;
     busy=true;
     let initialWrite=false;
     try {
       if (checkRemote || !onlineIdentity) {
         const remote=await request('GET');
-        if (remote.guest) {display('Sign in to sync','guest');onlineIdentity=false; return;}
+        if (remote.guest) {display('Sign in to sync · device copy retained','guest');onlineIdentity=false;clearRetry();return;}
         onlineIdentity=true;
         if (!compare(remote)) return;
         initialWrite=requireSave && !remote.snapshot;
       }
+      // Never send a memory-only or unrecognized device save to the cloud.
+      if(!window.OddEngine.storageAvailable){enabled=false;display('Device save needs attention. Download your backup.','error');return;}
       const raw=snapshot();
       if (initialWrite || raw!==accepted.snapshot) {
+        if(!window.OddEngine.parseSave(raw)){enabled=false;display('This device save could not be verified. Download your backup.','error');return;}
         const result=await request('PUT',{owner,revision:accepted.revision,snapshot:raw});
-        if(result.guest) {display('Sign in to sync','guest');onlineIdentity=false;return;}
-        if(result.stale) {if(compare(await request('GET'))) repeat=true;return;}
+        if(result.guest) {display('Sign in to sync · device copy retained','guest');onlineIdentity=false;clearRetry();return;}
+        if(result.stale) {
+          const revision=accepted.revision;
+          if(compare(await request('GET'))){
+            if(accepted.revision!==revision || snapshot()===accepted.snapshot) repeat=true;
+            else {display('Cloud rejected this save · device copy retained','offline');retryLater();}
+          }
+          return;
+        }
+        if(!Number.isSafeInteger(result.revision)||result.revision<=accepted.revision)throw Error('Save acknowledgement missing');
         remember(result.revision,raw);
       }
-      if(snapshot()===accepted.snapshot) display(accepted.revision?'Saved to account':'Account connected',accepted.revision?'saved':'ready');else repeat=true;
-    } catch {display('On this device · sync pending','offline');}
+      if(snapshot()===accepted.snapshot){clearRetry();display(accepted.revision?'Saved to account':'Account connected',accepted.revision?'saved':'ready');}else repeat=true;
+    } catch {onlineIdentity=false;display('On this device · sync pending','offline');retryLater();}
     finally {
       busy=false;
       if(repeat){repeat=false;schedule();}
@@ -135,8 +160,15 @@
       if(!requireSave && (phase==='saved'||phase==='ready') && pendingDeposit)deposit();
     }
   }
+  async function syncNow(){
+    clearTimeout(timer);timer=undefined;
+    for(let i=0;busy&&i<300;i++)await new Promise(ok=>setTimeout(ok,100));
+    if(!owner||!enabled||conflict||busy)return false;
+    await cycle(true,true);
+    return Boolean(phase==='saved' && !conflict && snapshot()===accepted.snapshot);
+  }
   async function trade(action,input,reviewed){
-    if(!owner||!onlineIdentity||conflict)throw Error('Sign in and sync your binder before trading.');
+    if(!owner||conflict)throw Error('Sign in and sync your binder before trading.');
     for(let i=0;busy&&i<80;i++)await new Promise(ok=>setTimeout(ok,100));
     if(busy)throw Error('A save is in progress. Try again.');
     await cycle(true,true);
@@ -191,8 +223,16 @@
   });
   function choice(useCloud) {
     if (!conflict) return;
-    const other=conflict;
-    const kept=write(key+'.recovery',useCloud?snapshot():other.snapshot);
+    const other=conflict,local=snapshot();
+    if(!useCloud){
+      const device=parse(local),cloud=parse(other.snapshot);
+      // Trades are authoritative on the server. A stale device cannot erase
+      // an already settled sale or purchase, even after an explicit choice.
+      if(!device || !window.OddEngine.parseSave(local) || device.wallet?.marketHold || (device.wallet?.marketStamp||null)!==(cloud?.wallet?.marketStamp||null)){
+        display('Cloud has newer marketplace activity or the device save cannot be verified. Download both copies before choosing.','conflict');return;
+      }
+    }
+    const kept=write(key+'.recovery',useCloud?local:other.snapshot);
     if (!kept) {display('Device storage is full. Copy your save before choosing.','conflict');return;}
     if(useCloud) install(other.snapshot);
     remember(other.revision,other.snapshot);conflict=null;
@@ -210,7 +250,6 @@
     owner=remote?.owner || (remote?.guest?'':read(lastOwner)||'');
     onlineIdentity=Boolean(remote?.owner);
     hasPassword=remote?.hasPassword ?? null;
-    if(remote?.owner && Number.isInteger(remote.revision))cloudRevision=remote.revision;
     if (remote?.guest) {
       remove(lastOwner);
       if(read(prefix+'guest.claimed')) {remove(prefix+'guest');remove(prefix+'guest.claimed');}
@@ -227,33 +266,43 @@
       before=read(prefix+'guest');write(key,before);write(prefix+'guest.claimed',key);
     }
     await loadAccepted(remote);
+    if(remote?.owner && Number.isInteger(remote.revision))noteCloud(remote.revision,remote.snapshot);
     await loadScripts([...document.querySelectorAll('script[data-game]')].map(s=>s.dataset.game));
     if (window.OddEngine.storageAvailable) {
       enabled=Boolean(owner);
-      if (remote?.owner && compare(remote,!before)) {
+      // Engine initialization may normalize an already-synced local snapshot.
+      // That is not a new player edit and must not manufacture a conflict.
+      if (remote?.owner && compare(remote,!before || before===accepted.snapshot)) {
         if(!before && !remote.snapshot) remember(0,snapshot());
         await cycle(false);
       }
-      else if(!remote) display('On this device · sync pending','offline');
+      else if(!remote) {display('On this device · sync pending','offline');retryLater();}
       else if(remote.guest) display('Sign in to save','guest');
     } else display('Device save needs attention','error');
     await loadScripts(['app.js']);
     initialized=true;
     deposit();
-    window.addEventListener('online',()=>owner?cycle(true):location.reload());
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible') cycle(true);else if(enabled && !busy) cycle(false);});
-    if (owner) setInterval(()=>{if(document.visibilityState==='visible') cycle(true);},20000);
+    // iOS can suspend a tab before a debounced PUT finishes. The device
+    // snapshot is already durable; reconcile it immediately on return.
+    const resume=()=>{if(!document.hidden && owner)cycle(true);};
+    window.addEventListener('online',()=>owner?resume():location.reload());
+    window.addEventListener('pageshow',resume);
+    window.addEventListener('focus',resume);
+    window.addEventListener('pagehide',()=>{if(enabled && !busy && snapshot()!==accepted.snapshot)cycle(false);});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')resume();else if(enabled && !busy && snapshot()!==accepted.snapshot)cycle(false);});
+    if (owner) setInterval(resume,20000);
   }
   async function cloudBackup(){
     // This is a read-only export, independent of local storage and sync state.
     const remote=await request('GET');
     if(!owner || remote.owner!==owner || typeof remote.snapshot!=='string' || !remote.snapshot)throw Error('Could not read this account save. Your existing collection was not changed.');
-    cloudRevision=remote.revision;
+    noteCloud(remote.revision,remote.snapshot);
     return {snapshot:remote.snapshot,revision:remote.revision};
   }
-  window.OddAccount={trade,cloudBackup,get cloudRevision(){return cloudRevision;},get deviceSnapshot(){return read(key);},get storageKey(){return key;},get phase(){return phase;}, get message(){return message;},
-    get conflict(){return conflict;}, get recovery(){return read(key+'.recovery');}, changed:schedule,choice, retry:()=>cycle(true), signingOut(){enabled=false;clearTimeout(timer);remove(lastOwner);}, get hasPassword(){return hasPassword;}, get signedIn(){return Boolean(owner);}};
+  window.OddAccount={trade,cloudBackup,syncNow,get checkedAt(){return checkedAt;},get cloudMounts(){return cloudMounts?.slice()||null;},get cloudRevision(){return cloudRevision;},get deviceSnapshot(){return read(key);},get storageKey(){return key;},get phase(){return phase;}, get message(){return message;},
+    get conflict(){return conflict;}, get recovery(){return read(key+'.recovery');}, changed:schedule,choice, retry:syncNow, signingOut(){enabled=false;clearTimeout(timer);clearRetry();remove(lastOwner);}, get hasPassword(){return hasPassword;}, get signedIn(){return Boolean(owner);}};
   start().catch(()=>{const target=document.querySelector('#main');target.replaceChildren();const p=document.createElement('p');
     p.textContent='The game could not finish opening.'; const b=document.createElement('button'); b.type='button'; b.className='btn btn-light'; b.textContent='Try again'; b.onclick=()=>location.reload();target.append(p,b);});
 })();
+
 
