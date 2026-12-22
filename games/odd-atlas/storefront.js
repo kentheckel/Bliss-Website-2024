@@ -158,8 +158,16 @@
         try {ok=await engine.equip(pack.id,Number(button.dataset.equip));}
         catch {ok=false;}
         finally {processing=false;}
+        const syncing=ok?window.OddAccount.syncNow():null;
         refresh();inventory();
-        if(dialog.open&&body.contains(button))product(pack.id,ok?pack.title+' mounted. Your refill timer is on the shelf.':'Check your shelf for ready packs before replacing a mount.',true);
+        if(dialog.open&&body.contains(button)){
+          product(pack.id,ok?pack.title+' mounted on this device. Syncing to account…':'Check your shelf for ready packs before replacing a mount.',true);
+          if(ok){
+            const receipt=body.querySelector('.market-receipt');
+            const synced=await syncing;
+            if(receipt?.isConnected)receipt.textContent=synced?pack.title+' mounted and saved to your account.':pack.title+' mounted on this device only. Check your save before switching devices.';
+          }
+        }
       };
     }
     function mast(browsing=false){
@@ -333,3 +341,4 @@
   }
   window.OddStore={open};
 })();
+
