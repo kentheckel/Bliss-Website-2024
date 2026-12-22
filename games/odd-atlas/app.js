@@ -728,7 +728,14 @@
     const line=document.createElement('p');line.textContent=a.message;target.replaceChildren(line);
     const button=(label,act)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-line';b.textContent=label;b.onclick=act;target.append(b);return b;};
     if(a.signedIn){
-      if(Number.isInteger(a.cloudRevision)){const p=document.createElement('p');p.textContent='Last verified cloud revision: '+a.cloudRevision.toLocaleString();target.append(p);}
+      if(Number.isInteger(a.cloudRevision)){const p=document.createElement('p');p.textContent='Last checked cloud revision: '+a.cloudRevision.toLocaleString()+(a.checkedAt?' · '+new Date(a.checkedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'');target.append(p);}
+      if(!['conflict','switched','error','guest'].includes(a.phase))button('Sync now',()=>a.syncNow());
+      if(a.cloudMounts && a.phase!=='conflict'){
+        const names=ids=>ids.map(id=>id?(engine.gear.pack(id)?.title||id):'Empty').join(' · ');
+        const local=(state.pocket.mounts||[{id:state.pocket.equipped}]).map(m=>m?.id||null);
+        const info=document.createElement('p');info.textContent='Cloud mounts: '+names(a.cloudMounts);target.append(info);
+        if(JSON.stringify(local)!==JSON.stringify(a.cloudMounts)){const p=document.createElement('p');p.textContent='This device: '+names(local);target.append(p);}
+      }
       const b=button('Download cloud backup',async()=>{
         b.disabled=true;
         try{const remote=await a.cloudBackup();downloadSave(saveCode(remote.snapshot),'cloud-r'+remote.revision);$('#save-msg').textContent='Cloud backup created. No save was replaced.';}
@@ -738,12 +745,20 @@
     }
     if(a.phase==='conflict'){
       const other=JSON.parse(a.conflict.snapshot);
-      button('Use account · '+other.packsOpened+' packs filed',()=>a.choice(true));
-      button('Use this device · '+state.packsOpened+' packs filed',()=>a.choice(false));
+      const summary=(label,save)=>{
+        const count=Object.values(save.collection||{}).reduce((n,c)=>n+['Standard','Holographic','Illustrator','Archive','Full Art'].reduce((m,k)=>m+(Number(c[k])||0),0),0);
+        const ids=(save.pocket?.mounts||[{id:save.pocket?.equipped}]).filter(Boolean).map(m=>engine.gear.pack(m.id)?.title||m.id||'Empty');
+        const p=document.createElement('p');p.textContent=label+': '+count.toLocaleString()+' cards · '+save.packsOpened+' packs filed · '+(ids.join(', ')||'No mounts');target.append(p);
+      };
+      summary('Account copy',other);summary('This device',state);
+      button('Use account copy',()=>{if(confirm('Replace the device collection with the account copy? The other copy will be kept as a recovery backup.'))a.choice(true);});
+      const sameLedger=(state.wallet?.marketStamp||null)===(other.wallet?.marketStamp||null);
+      if(sameLedger)button('Use this device copy',()=>{if(confirm('Replace the account collection with this device copy? The account copy will be kept as a recovery backup.'))a.choice(false);});
+      else {const p=document.createElement('p');p.textContent='The account and device have different marketplace activity. Download both backups before attempting recovery.';target.append(p);}
     } else if(a.phase==='guest'){
       const login=document.createElement('a');login.className='btn btn-light';login.href='./player/';login.textContent='Sign in';target.append(login);
       const register=document.createElement('a');register.className='btn btn-line';register.href='./player/?mode=register';register.textContent='Create a player account';target.append(register);
-    } else if(a.phase==='offline') button('Try sync again',()=>a.retry());
+    } else if(a.phase==='offline') {const p=document.createElement('p');p.textContent='Your device keeps any unsynced progress. Stay on this page until it says Saved to account.';target.append(p);}
     else if(a.phase==='switched') button('Reload account',()=>location.reload());
     else if(a.phase==='error') button('Reload game after backing up',()=>location.reload());
     else if(a.signedIn && ['ready','saved'].includes(a.phase)){
@@ -813,4 +828,5 @@
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
   }
 })();
+
 
