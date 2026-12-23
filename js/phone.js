@@ -229,6 +229,7 @@ const APP_BODY = {
     games() {
         if (!ASFCArcade.isUnlocked()) return ASFCArcade.gateHTML();
         const games = [
+            ["Stoplight Town", "games/stoplight-town/index.html", "Run the lights in a tiny 3D town"],
             ["Viral Surfer", "games/viral-surfer/index.html", "Jump, duck, collect likes"],
             ["Minesweeper", "games/minesweeper/index.html", "Flag a field and beat your time"],
             ["Shadowban", "games/hangman/index.html", "Crack the daily creator term"],
