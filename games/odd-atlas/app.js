@@ -670,9 +670,9 @@
     <details ${tab==='save'?'open':''}><summary>Save or transfer your collection</summary><div data-account-panel></div>
       <p><strong>${engine.storageAvailable?'Automatic saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
       <p>Opening a pack adds every card to your binder right away. Your account keeps your binder, sealed packs, decks, and story together. Open this address with the same account on another device.</p>
-      <p>You can also keep a private backup code or restore an earlier collection.</p>
+      <p>Cloud saves are automatic. The box below starts empty; create a backup code or download a private save file before restoring anything.</p>
       <label for="save-code">Save code</label><textarea id="save-code" class="save-area" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Create a code or paste a saved one"></textarea>
-      <div class="small-btns"><button class="btn btn-line" id="export-code">Copy current save</button><button class="btn btn-line" id="restore-code">Restore a save</button></div>
+      <div class="small-btns"><button class="btn btn-line" id="export-code">Copy device save</button><button class="btn btn-line" id="download-code">Download device save</button><button class="btn btn-line" id="restore-code">Restore a save</button></div>
       <p class="save-msg" role="status" id="save-msg"></p></details>
     <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Founding cards feature original illustrations and alternate prints. World atlas entries link to Wikipedia and Wikidata. Available Commons images carry a file credit and license in the card reader. Article extracts from Wikipedia are available under CC BY-SA. Additional subject groupings follow the WikiVitals hierarchy. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open an owned card in your binder to read the original article.</p></details>
     <div class="guide-foot"><p>WikiTCG 1.0 · Collector’s field guide</p></div></div>`;
@@ -680,8 +680,17 @@
     const code=$('#save-code'), message=$('#save-msg'),restore=$('#restore-code');
     accountPanel();
     let confirmCode='';
+    const backup=()=>{
+      const raw=window.OddAccount.deviceSnapshot;
+      // Export the stored bytes even when the game cannot parse the save.
+      return raw?saveCode(raw):engine.exportSave();
+    };
+    $('#download-code').onclick=()=>{
+      try{downloadSave(backup(),'device');message.textContent='Device backup created. Keep it somewhere private.';}
+      catch{message.textContent='Could not export this backup. Your collection was not changed.';}
+    };
     $('#export-code').onclick=async()=>{
-      code.value=engine.exportSave();
+      try{code.value=backup();}catch{message.textContent='Could not export this backup. Your collection was not changed.';return;}
       try{await navigator.clipboard.writeText(code.value);message.textContent='Save code copied. Keep it somewhere private.';}
       catch{code.focus();code.select();message.textContent='Your code is selected. Use Copy to keep it.';}
       confirmCode='';restore.textContent='Restore a save';
@@ -699,6 +708,17 @@
   }
   guideDialog.addEventListener('click',e=>{if(e.target===guideDialog)guideDialog.close();});
   guideDialog.addEventListener('close',()=>{if(engine.peekReward()) queueMicrotask(showRewards);});
+  function saveCode(raw){
+    let version=8;try{const v=JSON.parse(raw).version;if(Number.isInteger(v)&&v>0)version=v;}catch{}
+    const bytes=new TextEncoder().encode(raw);let binary='';
+    for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    return 'ODDATLAS'+version+'.'+btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  }
+  function downloadSave(code,kind){
+    const url=URL.createObjectURL(new Blob([code],{type:'text/plain'}));
+    const a=document.createElement('a');a.href=url;a.download='WikiTCG-'+kind+'-'+new Date().toISOString().slice(0,10)+'.txt';
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
   function accountPanel() {
     const a=window.OddAccount, target=document.querySelector('[data-account-panel]');
     const pill=$('#account'); pill.dataset.cloudPhase=a.phase;
@@ -706,16 +726,41 @@
     pill.setAttribute('aria-label',a.phase==='guest'?'Sign in':'Account and saves · '+pill.querySelector('span').textContent);
     if(!target) return;
     const line=document.createElement('p');line.textContent=a.message;target.replaceChildren(line);
-    const button=(label,act)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-line';b.textContent=label;b.onclick=act;target.append(b);};
+    const button=(label,act)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-line';b.textContent=label;b.onclick=act;target.append(b);return b;};
+    if(a.signedIn){
+      if(Number.isInteger(a.cloudRevision)){const p=document.createElement('p');p.textContent='Last checked cloud revision: '+a.cloudRevision.toLocaleString()+(a.checkedAt?' · '+new Date(a.checkedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'');target.append(p);}
+      if(!['conflict','switched','error','guest'].includes(a.phase))button('Sync now',()=>a.syncNow());
+      if(a.cloudMounts && a.phase!=='conflict'){
+        const names=ids=>ids.map(id=>id?(engine.gear.pack(id)?.title||id):'Empty').join(' · ');
+        const local=(state.pocket.mounts||[{id:state.pocket.equipped}]).map(m=>m?.id||null);
+        const info=document.createElement('p');info.textContent='Cloud mounts: '+names(a.cloudMounts);target.append(info);
+        if(JSON.stringify(local)!==JSON.stringify(a.cloudMounts)){const p=document.createElement('p');p.textContent='This device: '+names(local);target.append(p);}
+      }
+      const b=button('Download cloud backup',async()=>{
+        b.disabled=true;
+        try{const remote=await a.cloudBackup();downloadSave(saveCode(remote.snapshot),'cloud-r'+remote.revision);$('#save-msg').textContent='Cloud backup created. No save was replaced.';}
+        catch(error){$('#save-msg').textContent=error.message||'Cloud backup unavailable. Try again later.';}
+        finally{b.disabled=false;}
+      });
+    }
     if(a.phase==='conflict'){
       const other=JSON.parse(a.conflict.snapshot);
-      button('Use account · '+other.packsOpened+' packs filed',()=>a.choice(true));
-      button('Use this device · '+state.packsOpened+' packs filed',()=>a.choice(false));
+      const summary=(label,save)=>{
+        const count=Object.values(save.collection||{}).reduce((n,c)=>n+['Standard','Holographic','Illustrator','Archive','Full Art'].reduce((m,k)=>m+(Number(c[k])||0),0),0);
+        const ids=(save.pocket?.mounts||[{id:save.pocket?.equipped}]).filter(Boolean).map(m=>engine.gear.pack(m.id)?.title||m.id||'Empty');
+        const p=document.createElement('p');p.textContent=label+': '+count.toLocaleString()+' cards · '+save.packsOpened+' packs filed · '+(ids.join(', ')||'No mounts');target.append(p);
+      };
+      summary('Account copy',other);summary('This device',state);
+      button('Use account copy',()=>{if(confirm('Replace the device collection with the account copy? The other copy will be kept as a recovery backup.'))a.choice(true);});
+      const sameLedger=(state.wallet?.marketStamp||null)===(other.wallet?.marketStamp||null);
+      if(sameLedger)button('Use this device copy',()=>{if(confirm('Replace the account collection with this device copy? The account copy will be kept as a recovery backup.'))a.choice(false);});
+      else {const p=document.createElement('p');p.textContent='The account and device have different marketplace activity. Download both backups before attempting recovery.';target.append(p);}
     } else if(a.phase==='guest'){
       const login=document.createElement('a');login.className='btn btn-light';login.href='./player/';login.textContent='Sign in';target.append(login);
       const register=document.createElement('a');register.className='btn btn-line';register.href='./player/?mode=register';register.textContent='Create a player account';target.append(register);
-    } else if(a.phase==='offline') button('Try sync again',()=>a.retry());
+    } else if(a.phase==='offline') {const p=document.createElement('p');p.textContent='Your device keeps any unsynced progress. Stay on this page until it says Saved to account.';target.append(p);}
     else if(a.phase==='switched') button('Reload account',()=>location.reload());
+    else if(a.phase==='error') button('Reload game after backing up',()=>location.reload());
     else if(a.signedIn && ['ready','saved'].includes(a.phase)){
       button('Profile settings',()=>window.WikiMarket.settings());
       if(a.hasPassword===false){
@@ -783,3 +828,5 @@
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
   }
 })();
+
+
