@@ -240,7 +240,12 @@
         const archive = counts.Archive ?? 0;
         if (!isCount(archive) || (archive > 0 && byId.has(id) && !archiveIds.has(id))) return null;
         const fullArt = counts['Full Art'] ?? 0;
-        if (!isCount(fullArt) || (fullArt > 0 && byId.has(id) && !fullArtIds.has(id))) return null;
+        // Pack eligibility only controls new rolls. A marketplace print can
+        // exist outside that pool. Require its full serial and grade records.
+        const issuedArt=fullArt>0 && counts.prints?.['Full Art']?.length===fullArt &&
+          counts.serials?.['Full Art']?.length===fullArt && Array.isArray(counts.serials['Full Art']) &&
+          Array.isArray(counts.prints['Full Art']);
+        if (!isCount(fullArt) || (fullArt > 0 && byId.has(id) && !fullArtIds.has(id) && !issuedArt)) return null;
         collection[id] = { Standard: counts.Standard, Holographic: counts.Holographic, Illustrator: illustrator, Archive: archive, 'Full Art': fullArt };
         if (counts.prints!==undefined) {
           if(!isObject(counts.prints))return null;
@@ -264,7 +269,7 @@
         if (counts.purchased!==undefined) {
           if (!isObject(counts.purchased))return null;
           for(const [finish,qty] of Object.entries(counts.purchased)){
-            if(!isCount(qty) || !isFinish(id,finish) || (finish==='Archive' && id!=='cube') ||
+            if(!isCount(qty) || (!isFinish(id,finish) && !(finish==='Full Art' && (issuedArt || qty===0))) || (finish==='Archive' && id!=='cube') ||
               qty>(collection[id].prints?.[finish]?.length||0))return null;
           }
           collection[id].purchased=counts.purchased;
@@ -1106,4 +1111,5 @@
     earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     claimPress,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
 })();
+
 

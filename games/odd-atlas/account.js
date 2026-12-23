@@ -95,10 +95,19 @@
     noteCloud(remote.revision,remote.snapshot);
     const local=snapshot();
     if (remote.snapshot && !window.OddEngine.parseSave(remote.snapshot)) {
-      enabled=false;display('A newer game edition is needed for this cloud save.','error');return false;
+      enabled=false;
+      const v=parse(remote.snapshot)?.version;
+      display(v>8?'Update WikiTCG to read this save.':'Account save could not be verified. Both copies have been kept.','error');return false;
     }
     if (remote.snapshot===local) {remember(remote.revision,local);return true;}
-    if (remote.revision===accepted.revision && (!remote.snapshot || accepted.snapshot===remote.snapshot)) return true;
+    if (remote.revision===accepted.revision && (!remote.snapshot || accepted.snapshot===remote.snapshot)) {
+      // A previous client could record the trade revision before the device
+      // accepted the print. Never upload a pre-trade wallet over that receipt.
+      if(remote.snapshot && (parse(local)?.wallet?.marketStamp||null)!==(parse(remote.snapshot)?.wallet?.marketStamp||null)){
+        conflict=remote;display('Your account has a different trade history. Compare the two collections.','conflict');return false;
+      }
+      return true;
+    }
     if (!fresh && mergeDeposit(remote)) return true;
     if (fresh || local===accepted.snapshot) {
       if (remote.snapshot) install(remote.snapshot);
@@ -117,12 +126,17 @@
   function schedule() {
     if (!enabled || conflict) return;
     display('Saving…','saving');
-    clearTimeout(timer);timer=setTimeout(()=>cycle(false),180);
+    // Start on the current turn. Changes while a write is in flight share
+    // the next snapshot and are flushed as soon as the server acknowledges it.
+    if(busy){repeat=true;return;}
+    if(timer)return;
+    const job=timer={};
+    Promise.resolve().then(()=>{if(timer===job)cycle(false);});
   }
   async function cycle(checkRemote,requireSave=false) {
     if (!enabled || conflict) return;
     if (busy) {repeat=true;return;}
-    clearTimeout(timer);timer=undefined;
+    timer=undefined;
     busy=true;
     let initialWrite=false;
     try {
@@ -155,13 +169,13 @@
     } catch {onlineIdentity=false;display('On this device · sync pending','offline');retryLater();}
     finally {
       busy=false;
-      if(repeat){repeat=false;schedule();}
+      if(repeat){repeat=false;if(phase!=='offline' && phase!=='guest')schedule();}
       // A market check may finish before the first successful sync after reconnecting.
       if(!requireSave && (phase==='saved'||phase==='ready') && pendingDeposit)deposit();
     }
   }
   async function syncNow(){
-    clearTimeout(timer);timer=undefined;
+    timer=undefined;
     for(let i=0;busy&&i<300;i++)await new Promise(ok=>setTimeout(ok,100));
     if(!owner||!enabled||conflict||busy)return false;
     await cycle(true,true);
@@ -175,7 +189,7 @@
     if(!enabled||!onlineIdentity||conflict||busy||phase==='offline'||snapshot()!==accepted.snapshot)throw Error('Finish syncing your binder, then review the trade again.');
     const before=snapshot();
     window.WikiBinderSales.verify(action,input,reviewed,before);
-    busy=true;clearTimeout(timer);
+    busy=true;timer=undefined;
     let recheck=false;
     try{
       const response=await fetch('/api/odd-market',{method:'POST',credentials:'same-origin',cache:'no-store',
@@ -185,7 +199,7 @@
       if(result.remote?.owner===owner){
         if(action==='claim'){
           if(!compare(result.remote))throw Error('Sync your account to see the updated balance.');
-        }else if(before===snapshot()){remember(result.remote.revision,result.remote.snapshot);install(result.remote.snapshot,'atlas:trade',action);}
+        }else if(before===snapshot()){install(result.remote.snapshot,'atlas:trade',action);remember(result.remote.revision,result.remote.snapshot);}
         else if(!compare(result.remote)){
           throw Error(result.error || 'Your trade was recorded. Open account settings and choose the cloud save to see the updated binder.');
         }
@@ -233,8 +247,8 @@
       }
     }
     const kept=write(key+'.recovery',useCloud?local:other.snapshot);
-    if (!kept) {display('Device storage is full. Copy your save before choosing.','conflict');return;}
-    if(useCloud) install(other.snapshot);
+    if (!kept) {display('Device storage is full. Both copies are unchanged. Free space and try again.','conflict');return;}
+    if(useCloud){try{install(other.snapshot);}catch{display('Could not store the account copy. Your backup is retained.','conflict');return;}}
     remember(other.revision,other.snapshot);conflict=null;
     display('Saving…','saving');cycle(true);
   }
@@ -273,8 +287,7 @@
       // Engine initialization may normalize an already-synced local snapshot.
       // That is not a new player edit and must not manufacture a conflict.
       if (remote?.owner && compare(remote,!before || before===accepted.snapshot)) {
-        if(!before && !remote.snapshot) remember(0,snapshot());
-        await cycle(false);
+        await cycle(false,!remote.snapshot);
       }
       else if(!remote) {display('On this device · sync pending','offline');retryLater();}
       else if(remote.guest) display('Sign in to save','guest');
@@ -300,9 +313,10 @@
     return {snapshot:remote.snapshot,revision:remote.revision};
   }
   window.OddAccount={trade,cloudBackup,syncNow,get checkedAt(){return checkedAt;},get cloudMounts(){return cloudMounts?.slice()||null;},get cloudRevision(){return cloudRevision;},get deviceSnapshot(){return read(key);},get storageKey(){return key;},get phase(){return phase;}, get message(){return message;},
-    get conflict(){return conflict;}, get recovery(){return read(key+'.recovery');}, changed:schedule,choice, retry:syncNow, signingOut(){enabled=false;clearTimeout(timer);clearRetry();remove(lastOwner);}, get hasPassword(){return hasPassword;}, get signedIn(){return Boolean(owner);}};
+    get conflict(){return conflict;}, get recovery(){return read(key+'.recovery');}, changed:schedule,choice, retry:syncNow, signingOut(){enabled=false;timer=undefined;clearRetry();remove(lastOwner);}, get hasPassword(){return hasPassword;}, get signedIn(){return Boolean(owner);}};
   start().catch(()=>{const target=document.querySelector('#main');target.replaceChildren();const p=document.createElement('p');
     p.textContent='The game could not finish opening.'; const b=document.createElement('button'); b.type='button'; b.className='btn btn-light'; b.textContent='Try again'; b.onclick=()=>location.reload();target.append(p,b);});
 })();
+
 
 

@@ -668,12 +668,13 @@
       <p>Your first pack includes a special finish. Eligible subjects can roll an Illustrator Edition (1 in 12) or a Full Art print (1 in 8 on the Full Art roll). Full Art can have original color, Black &amp; White, Gilded, Newspaper, or a special edition tied to its subject. Preview material, print, and animated editions in Decks → Full Art gallery. Illustrator editions feature alternate artwork inside the usual frame. Look in Collecting decks to see the editions available for a subject. Ordinary pulls that miss those treatments roll a 1 in 8 chance of a holographic finish.</p>
       <p>The Archives award exclusive foils. Night Inventory remains available under Original campaign. Completing any original set of six reveals another article. File all 36 original articles to finish the Midnight Index. Every article counts once, whichever finish you discover first.</p></details>
     <details ${tab==='save'?'open':''}><summary>Save or transfer your collection</summary><div data-account-panel></div>
-      <p><strong>${engine.storageAvailable?'Automatic saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
+      <p><strong>${engine.storageAvailable?'Device saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
       <p>Opening a pack adds every card to your binder right away. Your account keeps your binder, sealed packs, decks, and story together. Open this address with the same account on another device.</p>
-      <p>Cloud saves are automatic. The box below starts empty; create a backup code or download a private save file before restoring anything.</p>
+      <p>Signed-in progress syncs automatically.</p>
+      <details><summary>Optional backups and restore</summary><div data-backup-actions></div><label for="save-file">Choose a WikiTCG backup (.txt)</label><input type="file" id="save-file" accept=".txt,text/plain">
       <label for="save-code">Save code</label><textarea id="save-code" class="save-area" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Create a code or paste a saved one"></textarea>
       <div class="small-btns"><button class="btn btn-line" id="export-code">Copy device save</button><button class="btn btn-line" id="download-code">Download device save</button><button class="btn btn-line" id="restore-code">Restore a save</button></div>
-      <p class="save-msg" role="status" id="save-msg"></p></details>
+      <p class="save-msg" role="status" id="save-msg"></p></details></details>
     <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Founding cards feature original illustrations and alternate prints. World atlas entries link to Wikipedia and Wikidata. Available Commons images carry a file credit and license in the card reader. Article extracts from Wikipedia are available under CC BY-SA. Additional subject groupings follow the WikiVitals hierarchy. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open an owned card in your binder to read the original article.</p></details>
     <div class="guide-foot"><p>WikiTCG 1.0 · Collector’s field guide</p></div></div>`;
     body.querySelector('[data-close]').onclick=()=>guideDialog.close();
@@ -696,9 +697,21 @@
       confirmCode='';restore.textContent='Restore a save';
     };
     code.oninput=()=>{confirmCode='';restore.textContent='Restore a save';message.textContent='';};
+    const file=$('#save-file');
+    file.onchange=async()=>{
+      const selected=file.files?.[0];if(!selected)return;
+      code.value='';code.oninput();restore.disabled=true;
+      try{
+        if(selected.size>4100000)throw Error();
+        const value=(await selected.text()).trim();
+        if(!/^ODDATLAS[1-8]\.[A-Za-z0-9_-]+$/.test(value))throw Error();
+        code.value=value;message.textContent='Backup loaded for review. Nothing has been replaced.';
+      }catch{message.textContent='Choose a WikiTCG backup TXT file. Your collection is unchanged.';}
+      finally{restore.disabled=false;file.value='';}
+    };
     restore.onclick=()=>{
       const value=code.value.trim();
-      if(!value){message.textContent='Paste your saved code first.';code.focus();return;}
+      if(!value){message.textContent='Choose a backup file or paste a code first.';code.focus();return;}
       if(confirmCode!==value){confirmCode=value;restore.textContent='Replace current save';message.textContent='Restoring replaces progress on this device. Tap again to confirm.';return;}
       if(!engine.importSave(value)){message.textContent='That code could not be read. Copy the full code and try again.';confirmCode='';restore.textContent='Restore a save';return;}
       guideDialog.close(); render(); toast('Collection restored');
@@ -726,9 +739,10 @@
     pill.setAttribute('aria-label',a.phase==='guest'?'Sign in':'Account and saves · '+pill.querySelector('span').textContent);
     if(!target) return;
     const line=document.createElement('p');line.textContent=a.message;target.replaceChildren(line);
-    const button=(label,act)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-line';b.textContent=label;b.onclick=act;target.append(b);return b;};
+    const extras=document.querySelector('[data-backup-actions]');extras?.replaceChildren();
+    const button=(label,act)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-line';b.textContent=label;b.onclick=act;(extras && (label==='Download cloud backup'||label==='Copy alternate save code')?extras:target).append(b);return b;};
     if(a.signedIn){
-      if(Number.isInteger(a.cloudRevision)){const p=document.createElement('p');p.textContent='Last checked cloud revision: '+a.cloudRevision.toLocaleString()+(a.checkedAt?' · '+new Date(a.checkedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'');target.append(p);}
+      if(Number.isInteger(a.cloudRevision)){const p=document.createElement('p');p.textContent='Server save #'+a.cloudRevision.toLocaleString()+(a.checkedAt?' · '+new Date(a.checkedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'');target.append(p);}
       if(!['conflict','switched','error','guest'].includes(a.phase))button('Sync now',()=>a.syncNow());
       if(a.cloudMounts && a.phase!=='conflict'){
         const names=ids=>ids.map(id=>id?(engine.gear.pack(id)?.title||id):'Empty').join(' · ');
@@ -754,13 +768,13 @@
       button('Use account copy',()=>{if(confirm('Replace the device collection with the account copy? The other copy will be kept as a recovery backup.'))a.choice(true);});
       const sameLedger=(state.wallet?.marketStamp||null)===(other.wallet?.marketStamp||null);
       if(sameLedger)button('Use this device copy',()=>{if(confirm('Replace the account collection with this device copy? The account copy will be kept as a recovery backup.'))a.choice(false);});
-      else {const p=document.createElement('p');p.textContent='The account and device have different marketplace activity. Download both backups before attempting recovery.';target.append(p);}
+      else {const p=document.createElement('p');p.textContent='Use the account copy to keep completed trades. The device copy will be backed up automatically.';target.append(p);}
     } else if(a.phase==='guest'){
       const login=document.createElement('a');login.className='btn btn-light';login.href='./player/';login.textContent='Sign in';target.append(login);
       const register=document.createElement('a');register.className='btn btn-line';register.href='./player/?mode=register';register.textContent='Create a player account';target.append(register);
     } else if(a.phase==='offline') {const p=document.createElement('p');p.textContent='Your device keeps any unsynced progress. Stay on this page until it says Saved to account.';target.append(p);}
     else if(a.phase==='switched') button('Reload account',()=>location.reload());
-    else if(a.phase==='error') button('Reload game after backing up',()=>location.reload());
+    else if(a.phase==='error') button('Check for game updates',()=>location.reload());
     else if(a.signedIn && ['ready','saved'].includes(a.phase)){
       button('Profile settings',()=>window.WikiMarket.settings());
       if(a.hasPassword===false){
@@ -828,5 +842,6 @@
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
   }
 })();
+
 
 
