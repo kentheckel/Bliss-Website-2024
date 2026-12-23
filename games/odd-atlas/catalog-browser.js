@@ -216,7 +216,7 @@
       const title=make('h2',card.article);
       const info=make('p',[...new Set([card.atlas.shelf,card.atlas.category])].filter(Boolean).join(' · ')+' · Tier '+card.atlas.tier+' · '+(ownsSubject(card)?'Collected':'Missing'));
       const article=make('a','Read on Wikipedia','btn btn-line');article.href=card.url;article.target='_blank';article.rel='noopener noreferrer';
-      const credit=make('a','Wikidata','btn btn-line');credit.href='https://www.wikidata.org/wiki/'+card.atlas.qid;credit.target='_blank';credit.rel='noopener noreferrer';
+      const credit=make('a','Wikidata','btn btn-line');credit.hidden=!card.atlas.qid; if(card.atlas.qid)credit.href='https://www.wikidata.org/wiki/'+card.atlas.qid;credit.target='_blank';credit.rel='noopener noreferrer';
       body.replaceChildren(back,title,info,make('p',card.desc||''),article,credit,make('h3','Collecting decks'),make('p',(world.decksById.get(card.id)||[]).join(' · ')));
       const editions=window.WikiEditions, styles=(editions.styles[card.id]||[]).map(i=>editions.names[i]);
       if(editions.full.includes(card.id)||editions.authoredFull.includes(card.id))styles.unshift('Full Art (original color, Black & White, Gilded)');

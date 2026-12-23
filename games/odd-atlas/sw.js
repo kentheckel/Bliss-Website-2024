@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "wikitcg-issued-prints-3";
+const edition = "wikitcg-portrait-1";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition + ':art-mats';
@@ -122,6 +122,14 @@ const files = ["collector-gear.js","assets/packs/collector-edition.svg","menus.c
   "assets/packs/press/merch-the-living-world.webp",
   "assets/packs/press/merch-thinkers-historians.webp",
   "assets/packs/press/merch-war-defense.webp",
+  "assets/packs/press/her-0.webp",
+  "assets/packs/press/her-1.webp",
+  "assets/packs/press/her-2.webp",
+  "assets/packs/press/her-3.webp",
+  "assets/packs/press/her-4.webp",
+  "assets/packs/press/her-5.webp",
+  "assets/packs/press/her-6.webp",
+  "assets/packs/press/her-7.webp",
   "assets/packs/press/merch-women-of-science.webp",
   "assets/packs/press/merch-world-histories.webp",
   "assets/packs/press/merch-writers-reporters.webp",

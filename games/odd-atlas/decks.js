@@ -62,13 +62,15 @@
     frame.style.setProperty('--deck-hue',String([...title].reduce((a,c)=>(Math.imul(31,a)+c.charCodeAt(0))>>>0,3)%360));
     frame.append(node('span',title.split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase(),'deck-initial'));
     const img=node('img');img.alt='';img.loading='lazy';img.decoding='async';
-    if(studio.has(card?.id))img.src='assets/illustrator/'+card.id+'.webp';
+    const portrait=shelf && window.WikiPortraitCovers.get(name);
+    if(portrait)img.src=portrait;
+    else if(studio.has(card?.id))img.src='assets/illustrator/'+card.id+'.webp';
     else if(card?.id==='q171344'||card?.id==='q130777')img.src='assets/portraits/'+card.id+'.webp';
     else if(card && card.source!=='catalog')img.src=card.image;
     else if(shelf)img.src='assets/cards/'+(images[shelf]||'cardcatalog')+'.webp';
     img.addEventListener('load',()=>{frame.classList.add('has-image');});
     frame.append(img);
-    if(card?.source==='catalog'&&!studio.has(card.id)&&!['q171344','q130777'].includes(card.id)&&(card.atlas.filename||!shelf))window.OddWorldAtlas.attachImage(img,card);
+    if(!portrait&&card?.source==='catalog'&&!studio.has(card.id)&&!['q171344','q130777'].includes(card.id)&&(card.atlas.filename||!shelf))window.OddWorldAtlas.attachImage(img,card);
     return frame;
   }
   function fullArtGallery() {

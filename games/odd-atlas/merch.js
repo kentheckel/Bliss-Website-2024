@@ -234,6 +234,360 @@
   }
   registerSeries(window.WikiCabinet, 'Cabinet Editions', 'cabinet-accessions', 'The Complete Cabinet Archive', 'cabinet', '.webp');
   registerSeries(window.WikiWeirdDesk, 'The Weird Desk', 'weird-desk-accessions', 'The Entire Incident File', 'weird', '.svg');
+  // Preserve the pre-curation roster only to validate unfinished reveals.
+  const shelfName='Women in History', archive='portrait-archive';
+  const portraits=[], byName=new Map(editions.map(p=>[p.title,p]));
+  const portraitRows=[
+  [
+    "Women of Science",
+    "From the shape of DNA to the motion of galaxies.",
+    [
+      "Marie Curie",
+      "Rosalind Franklin",
+      "Ada Lovelace",
+      "Lise Meitner",
+      "Barbara McClintock",
+      "Emmy Noether",
+      "Dorothy Hodgkin",
+      "Vera Rubin",
+      "Rachel Carson",
+      "Caroline Herschel",
+      "Hypatia",
+      "Margaret Mead",
+      "Grace Hopper",
+      "Marie Tharp",
+      "Ada Yonath",
+      "Chien-Shiung Wu",
+      "Jocelyn Bell Burnell",
+      "Tu Youyou",
+      "Mary Anning",
+      "Katherine Johnson",
+      "Jane Goodall",
+      "Henrietta Swan Leavitt"
+    ],
+    [
+      "Dorothy Vaughan",
+      "Inge Lehmann",
+      "Inventors & Scientists",
+      "Lives in Science"
+    ]
+  ],
+  [
+    "Women Who Changed the World",
+    "Campaigners, thinkers and leaders who changed public life.",
+    [
+      "Rosa Parks",
+      "Harriet Tubman",
+      "Sojourner Truth",
+      "Eleanor Roosevelt",
+      "Malala Yousafzai",
+      "Wangari Maathai",
+      "Florence Nightingale",
+      "Emmeline Pankhurst",
+      "Susan B. Anthony",
+      "Mary Wollstonecraft",
+      "Simone de Beauvoir",
+      "Frida Kahlo",
+      "Anne Frank",
+      "Maya Angelou",
+      "Helen Keller",
+      "Mother Teresa",
+      "Clara Barton",
+      "Ida B. Wells",
+      "Harriet Beecher Stowe",
+      "Jane Addams",
+      "Rigoberta Menchú",
+      "Audre Lorde",
+      "Greta Thunberg",
+      "Toni Morrison"
+    ],
+    [
+      "Marie Curie",
+      "Billie Jean King",
+      "Women of Science",
+      "Female Sporting Legends"
+    ]
+  ],
+  [
+    "Queens & Empresses",
+    "Royal courts and sovereign power across centuries.",
+    [
+      "Cleopatra",
+      "Hatshepsut",
+      "Elizabeth I",
+      "Queen Victoria",
+      "Catherine the Great",
+      "Wu Zetian",
+      "Isabella I of Castile",
+      "Maria Theresa",
+      "Mary, Queen of Scots",
+      "Elizabeth II",
+      "Anne, Queen of Great Britain",
+      "Mary I of England",
+      "Eleanor of Aquitaine",
+      "Empress Dowager Cixi",
+      "Nefertiti",
+      "Boudica",
+      "Zenobia",
+      "Liliʻuokalani",
+      "Nzinga of Ndongo and Matamba",
+      "Tamar of Georgia",
+      "Empress Matilda"
+    ],
+    [
+      "Christina, Queen of Sweden",
+      "Artemisia I of Caria",
+      "Rulers & Statespeople",
+      "Commanders & Revolutionaries"
+    ]
+  ],
+  [
+    "Women of Rock",
+    "Amplifiers, anthems and the artists behind them.",
+    [
+      "Sister Rosetta Tharpe",
+      "Joan Jett",
+      "Stevie Nicks",
+      "Janis Joplin",
+      "Tina Turner",
+      "Patti Smith",
+      "Debbie Harry",
+      "Chrissie Hynde",
+      "Ann Wilson",
+      "Nancy Wilson (rock musician)",
+      "Pat Benatar",
+      "Suzi Quatro",
+      "Kim Gordon",
+      "PJ Harvey",
+      "Shirley Manson",
+      "Dolores O'Riordan",
+      "Alanis Morissette",
+      "Hayley Williams",
+      "Courtney Love",
+      "Kathleen Hanna",
+      "Karen O",
+      "St. Vincent (musician)",
+      "Bonnie Raitt"
+    ],
+    [
+      "Aretha Franklin",
+      "Juliette Lewis",
+      "Women Who Went First",
+      "Stage & Screen Stars"
+    ]
+  ],
+  [
+    "Female Sporting Legends",
+    "Champions from the track, court, slopes and pool.",
+    [
+      "Serena Williams",
+      "Venus Williams",
+      "Simone Biles",
+      "Billie Jean King",
+      "Martina Navratilova",
+      "Steffi Graf",
+      "Mia Hamm",
+      "Marta (footballer)",
+      "Wilma Rudolph",
+      "Allyson Felix",
+      "Florence Griffith Joyner",
+      "Jackie Joyner-Kersee",
+      "Katie Ledecky",
+      "Nadia Comăneci",
+      "Lindsey Vonn",
+      "Mikaela Shiffrin",
+      "Naomi Osaka",
+      "Lisa Leslie",
+      "Diana Taurasi",
+      "Sue Bird",
+      "Babe Didrikson Zaharias",
+      "Chris Evert",
+      "Cathy Freeman",
+      "Yuna Kim",
+      "Megan Rapinoe"
+    ],
+    [
+      "Gertrude Ederle",
+      "Althea Gibson",
+      "Women Who Went First",
+      "Sporting Greats"
+    ]
+  ],
+  [
+    "Women Behind the Camera",
+    "Directors, cinematographers and editors who shaped the screen.",
+    [
+      "Alice Guy-Blaché",
+      "Lois Weber",
+      "Agnès Varda",
+      "Kathryn Bigelow",
+      "Jane Campion",
+      "Sofia Coppola",
+      "Greta Gerwig",
+      "Ava DuVernay",
+      "Chloé Zhao",
+      "Mira Nair",
+      "Patty Jenkins",
+      "Lina Wertmüller",
+      "Julie Dash",
+      "Lulu Wang (filmmaker)",
+      "Céline Sciamma",
+      "Sarah Polley",
+      "Lynne Ramsay",
+      "Claire Denis",
+      "Thelma Schoonmaker",
+      "Rachel Morrison",
+      "Autumn Durald Arkapaw",
+      "Ida Lupino"
+    ],
+    [
+      "Barbra Streisand",
+      "Penny Marshall",
+      "Stage & Screen Stars",
+      "Film Directors"
+    ]
+  ],
+  [
+    "Unsung Inventors",
+    "The makers behind everyday tools, new materials and computing breakthroughs.",
+    [
+      "Mary Anderson (inventor)",
+      "Josephine Cochrane",
+      "Margaret E. Knight",
+      "Stephanie Kwolek",
+      "Hedy Lamarr",
+      "Patricia Bath",
+      "Marie Van Brittan Brown",
+      "Mary Kenner",
+      "Melitta Bentz",
+      "Marion Donovan",
+      "Bette Nesmith Graham",
+      "Ruth Handler",
+      "Caresse Crosby",
+      "Sarah E. Goode",
+      "Maria Beasley",
+      "Gladys West",
+      "Radia Perlman",
+      "Lynn Conway",
+      "Erna Schneider Hoover",
+      "Valerie Thomas",
+      "Beulah Louise Henry"
+    ],
+    [
+      "Grace Hopper",
+      "Marian Croak",
+      "Women of Science",
+      "Inventors at Work"
+    ]
+  ],
+  [
+    "Women Who Went First",
+    "Milestones in flight, exploration, government and the arts.",
+    [
+      "Amelia Earhart",
+      "Valentina Tereshkova",
+      "Sally Ride",
+      "Mae Jemison",
+      "Junko Tabei",
+      "Jeannette Rankin",
+      "Sandra Day O'Connor",
+      "Shirley Chisholm",
+      "Kamala Harris",
+      "Vigdís Finnbogadóttir",
+      "Sirimavo Bandaranaike",
+      "Indira Gandhi",
+      "Margaret Thatcher",
+      "Ellen Johnson Sirleaf",
+      "Elizabeth Blackwell",
+      "Bessie Coleman",
+      "Jacqueline Cochran",
+      "Gertrude Ederle",
+      "Hattie McDaniel",
+      "Edith Wharton",
+      "Selma Lagerlöf",
+      "Gwendolyn Brooks",
+      "Aretha Franklin",
+      "Eileen Collins"
+    ],
+    [
+      "Marie Curie",
+      "Kathryn Bigelow",
+      "Women of Science",
+      "Women Behind the Camera"
+    ]
+  ]
+];
+  const lookup=new Map(atlas.cards.map(c=>[c.article,c]));
+  window.ODD_SETS.push({id:archive,title:'Portrait Archive'});
+  window.WikiPortraitCovers=new Map();
+  for(const p of editions)if(p.atlas){
+    p.previousArticles=p.articles;
+    p.articles=p.articles.slice();
+  }
+  function subject(article,category){
+    if(lookup.has(article))return lookup.get(article);
+    const id='her'+slug(article).replaceAll('-','');
+    if(atlas.byId.has(id))throw Error('Duplicate portrait '+article);
+    const card={id,article,title:article,number:nextNumber++,set:archive,source:'catalog',
+      desc:article+' · '+category,image:'assets/chart.svg',rarity:'Tier 4',
+      url:'https://en.wikipedia.org/wiki/'+encodeURIComponent(article.replaceAll(' ','_')),
+      atlas:{tier:4,saleValue:4,origin:'Portrait Archive',category,shelf:'Portrait Archive'}};
+    window.ODD_CARDS.push(card);atlas.cards.push(card);atlas.byId.set(id,card);
+    lookup.set(article,card);atlas.sources.set(id,[]);atlas.decksById.set(id,[]);
+    return card;
+  }
+  function include(pack,card){
+    if(!pack.articles.includes(card))pack.articles.push(card);
+    if(!atlas.sources.has(card.id))atlas.sources.set(card.id,[]);
+    if(!atlas.sources.get(card.id).includes(pack))atlas.sources.get(card.id).push(pack);
+  }
+  for(const [i,[title,description,names]] of portraitRows.entries()){
+    let pack=byName.get(title);
+    if(!pack){
+      pack={id:'portrait-'+i,sets:[],family:shelfName,atlas:true,price:557,cost:557,seconds:600};
+      physical.push(pack);allPacks.set(pack.id,pack);keep(pack,shelfName,title);byName.set(title,pack);
+    }
+    Object.assign(pack,{fixedPool:true,art:'assets/packs/press/her-'+i+'.webp',description,articles:[]});
+    for(const name of names)include(pack,subject(name,title));
+    portraits.push(pack);window.WikiPortraitCovers.set(title,pack.art);
+  }
+  atlas.shelves.set(shelfName,portraits);
+  for(const [i,[title,description,names,[a,b,first,second]]] of portraitRows.entries()){
+    const cards=portraits[i].articles.slice(), wrappers=[portraits[i],byName.get(first),byName.get(second)];
+    for(const [j,name] of [a,b].entries()){
+      const card=subject(name,title);
+      include(wrappers[j+1],card);cards.push(card);
+    }
+    atlas.decks.push({title,shelf:shelfName,description,cards,wrappers});
+  }
+  for(const [title,roster] of [
+    ['Inventors & Scientists','Chien-Shiung Wu|Jocelyn Bell Burnell|Tu Youyou|Mary Anning|Katherine Johnson|Jane Goodall|Henrietta Swan Leavitt|Sophie Germain|Mary Somerville'],
+    ['Lives in Science','Chien-Shiung Wu|Jocelyn Bell Burnell|Tu Youyou|Katherine Johnson|Henrietta Swan Leavitt|Sofia Kovalevskaya|Maryam Mirzakhani|Cecilia Payne-Gaposchkin|Alice Ball'],
+    ['Rulers & Statespeople','Elizabeth I|Wu Zetian|Isabella I of Castile|Maria Theresa|Liliʻuokalani|Nzinga of Ndongo and Matamba|Tamar of Georgia'],
+    ['Musicians & Artists','Sister Rosetta Tharpe|Joan Jett|Stevie Nicks|Patti Smith|Debbie Harry|Chrissie Hynde|Suzi Quatro|Kim Gordon|PJ Harvey|Shirley Manson|Hayley Williams|Kathleen Hanna'],
+    ['Sporting Greats','Serena Williams|Venus Williams|Simone Biles|Mia Hamm|Marta (footballer)|Wilma Rudolph|Allyson Felix|Katie Ledecky|Lindsey Vonn|Naomi Osaka|Lisa Leslie|Diana Taurasi|Sue Bird|Yuna Kim'],
+    ['Sporting Lives','Simone Biles|Billie Jean King|Martina Navratilova|Mia Hamm|Allyson Felix|Florence Griffith Joyner|Jackie Joyner-Kersee|Nadia Comăneci|Mikaela Shiffrin|Chris Evert|Cathy Freeman|Althea Gibson|Alice Coachman|Fanny Blankers-Koen'],
+    ['Court Champions','Venus Williams|Martina Navratilova|Naomi Osaka|Lisa Leslie|Diana Taurasi|Sue Bird|Chris Evert'],
+    ['Legends of the Pitch','Mia Hamm|Marta (footballer)|Megan Rapinoe'],
+    ['Behind the Camera','Alice Guy-Blaché|Lois Weber|Agnès Varda|Kathryn Bigelow|Jane Campion|Sofia Coppola|Greta Gerwig|Ava DuVernay|Chloé Zhao|Mira Nair|Thelma Schoonmaker|Rachel Morrison|Autumn Durald Arkapaw'],
+    ['The Filmmakers','Alice Guy-Blaché|Lois Weber|Agnès Varda|Sofia Coppola|Greta Gerwig|Ava DuVernay|Chloé Zhao|Patty Jenkins|Lina Wertmüller|Julie Dash|Maya Deren'],
+    ['Film Directors','Alice Guy-Blaché|Agnès Varda|Kathryn Bigelow|Jane Campion|Greta Gerwig|Ava DuVernay|Mira Nair|Lina Wertmüller'],
+    ['Inventors at Work','Mary Anderson (inventor)|Josephine Cochrane|Margaret E. Knight|Stephanie Kwolek|Hedy Lamarr|Patricia Bath|Marie Van Brittan Brown|Mary Kenner|Melitta Bentz|Marion Donovan|Bette Nesmith Graham'],
+    ['Explorers & Travelers','Amelia Earhart|Valentina Tereshkova|Sally Ride|Mae Jemison|Junko Tabei|Bessie Coleman|Jacqueline Cochran'],
+    ['Writers & Reporters','Mary Wollstonecraft|Simone de Beauvoir|Anne Frank|Maya Angelou|Ida B. Wells|Harriet Beecher Stowe|Audre Lorde|Toni Morrison'],
+    ['Jazz Players','Mary Lou Williams|Melba Liston|Shirley Horn|Nina Simone|John Coltrane|Dizzy Gillespie|Thelonious Monk|Sarah Vaughan'],
+    ['The Jazz Room','Alice Coltrane|Esperanza Spalding|Herbie Hancock|Count Basie'],
+    ['Jazz & the Jazz Age','Bessie Smith|Ma Rainey|Jelly Roll Morton'],
+    ['The Writers’ Desk','Octavia E. Butler|Ursula K. Le Guin|Zora Neale Hurston|Chimamanda Ngozi Adichie'],
+    ['Expeditions','Isabella Bird|Nellie Bly|Alexandra David-Néel'],
+    ['Artists at Work',"Georgia O'Keeffe|Artemisia Gentileschi|Yayoi Kusama"],
+    ['Business Leaders','Madam C. J. Walker|Anita Roddick|Sara Blakely']
+  ])for(const name of roster.split('|'))include(byName.get(title),subject(name,title));
+  const science=byName.get('Lives in Science');
+  science.articles=science.articles.filter(c=>c.title!=='Chladni Figures');
+  for(const p of editions)if(p.previousArticles && p.previousArticles.length!==p.articles.length && !p.fixedPool)
+    p.description=p.articles.length+' possible subjects. Seven different cards per pack.';
+
   function resolve(pack) {
     const stored = typeof pack === 'string' ? allPacks.get(pack) : allPacks.get(pack?.id);
     return editionFor.get(stored) || null;

@@ -20,91 +20,86 @@
     const inserts = cards.filter(card => card.packOnly === (pack.parent || pack.id) && !isExclusive(card));
     return [pack.id, paired.concat(inserts)];
   }));
-  // The shop shares its draw pools with the binder and pack finder. Use snapshots
-  // of the original pools so expansion never spills from one wrapper into another.
-  const themes = {
-    'Midnight Edition':['Midnight Archive','Mechanical Wonders','Animal Kingdom','Stars & Galaxies','The Art Museum','Sports & Games'],
-    'Nightglass':['The Midnight Ocean','Stars & Galaxies','Animal Kingdom','Botanical Cabinet'],
-    'Workshop':['Mechanical Wonders','Engineering & Invention','Machines & Industry','Image & Sound Archives'],
-    'Detour':['Off the Map','Wild Places','Sports & Games','Architecture & Landmarks'],
-    'Return to Sender':['Messages Across Time','Signals & Screens','Getting There','Image & Sound Archives'],
-    'Night Signals':['Stars & Galaxies','The Midnight Ocean','Planet Earth'],
-    'Fossil Cabinet':['Animal Kingdom','Before Written History','The Living World'],
-    'Instruments':['How We Measure','Mechanical Wonders','Engineering & Invention'],
-    'Desk Treasures':['Mechanical Wonders','Life at Home','Machines & Industry'],
-    'Field Notes':['Wild Places','Animal Kingdom','Mountains, Rivers & Maps'],
-    'Arts & Play':['Sports & Games','The Art Museum','Music Around the World'],
-    'Coastal Waters':['Reef & Open Ocean','The Midnight Ocean','Animal Kingdom','Ecosystems'],
-    'Raptor Watch':["Birdwatcher's Field Guide",'Animal Kingdom','Ecosystems'],
-    'Mammal Cabinet':['From Pooch to Panther','Animal Kingdom','Ecosystems'],
-    "Birdwatcher's Field Guide":['Raptor Watch','Animal Kingdom','Ecosystems'],
-    'From Pooch to Panther':['Mammal Cabinet','Animal Kingdom','Ecosystems'],
-    'Reef & Open Ocean':['Coastal Waters','The Midnight Ocean','Animal Kingdom','Ecosystems'],
-    'The Midnight Ocean':['Reef & Open Ocean','Coastal Waters','Animal Kingdom','Ecosystems'],
-    'Botanical Cabinet':['Farms & Harvests','Ecosystems','The Living World'],
-    'Jazz Players':['Jazz & the Jazz Age','The Jazz Room','Music Around the World','Musicians & Artists'],
-    'Jazz & the Jazz Age':['The Jazz Room','Jazz Players','Music Around the World','Musicians & Artists'],
-    'The Jazz Room':['Jazz Players','Jazz & the Jazz Age','Music Around the World','Musicians & Artists'],
-    'Film Directors':['The Filmmakers','Behind the Camera','How Movies Move','Photography & Moving Images','Stage & Screen Stars'],
-    'The Filmmakers':['Film Directors','Behind the Camera','How Movies Move','Stage & Screen Stars'],
-    'Behind the Camera':['Film Directors','How Movies Move','Photography & Moving Images','Stage & Screen Stars'],
-    'The Animation Studio':['How Movies Move','Behind the Camera','Fictional Characters','Photography & Moving Images','The Art Museum'],
-    'Fictional Characters':['The Animation Studio','Books That Shaped the World'],
-    'How Movies Move':['Behind the Camera','Photography & Moving Images','The Animation Studio','Stage & Screen Stars'],
-    'Screen Actors':['Stage & Screen Stars','Behind the Camera'],
-    'The Architect’s Studio':['Architecture & Landmarks','Building a City','The Art Museum'],
-    'Legends of the Pitch':['Sporting Greats','Sporting Lives','Sports & Games'],
-    'Court Champions':['Sporting Greats','Sporting Lives','Sports & Games'],
-    'On Thin Ice':['Sporting Greats','Sports & Games'],
-    'Game Night':['Sports & Games','Patterns & Proofs'],
-    'Business Leaders':['Business Empires','Money & Power'],
-    'Business Empires':['Business Leaders','Money & Power'],
-    'Expeditions':['Explorers & Travelers','Off the Map','Mountains, Rivers & Maps'],
-    'Explorers & Travelers':['Expeditions','Off the Map','Mountains, Rivers & Maps'],
-    'Women of Science':['Inventors & Scientists','Lives in Science'],
-    'Inventors at Work':['Inventors & Scientists','Engineering & Invention'],
-    'Rulers of the Ancient World':['The Ancient World','Rulers & Statespeople'],
-    'Japan in Maps':['Cities of the World','Nations & Regions','Mountains, Rivers & Maps'],
-    'Synths, Strings & Keys':['Music Around the World','Musicians & Artists'],
-    'Founding the Web':['Computers & Circuits','Signals & Screens','Inventors at Work'],
-    'Mechanical Wonders':['Engineering & Invention','Machines & Industry'],
-    'Off the Map':['Getting There','Explorers & Travelers','Mountains, Rivers & Maps'],
-    'Messages Across Time':['Signals & Screens','Press & Broadcasting','Getting There'],
-    'Midnight Archive':['Mechanical Wonders','Stars & Galaxies','Animal Kingdom'],
-    'Image & Sound Archives':['Photography & Moving Images','How Movies Move','Signals & Screens','Music Around the World'],
-    'Spaceflight':['Stars & Galaxies','Getting There'],
-    'Wild Places':['Mountains, Rivers & Maps','Ecosystems']
-  };
   const shopEditions = window.OddMerch.editions;
-  const originals = new Map(shopEditions.map(pack => [pack.title, packPools.get(pack.id)]));
-  const signaturePools = new Map();
-  function shuffleKey(text) {
-    let hash = 2166136261;
-    for (const char of text) hash = Math.imul(hash ^ char.charCodeAt(0),16777619);
-    hash ^= hash >>> 16;
-    return Math.imul(hash,2246822507) >>> 0;
-  }
-  for (const pack of shopEditions) {
-    const core = originals.get(pack.title);
-    if (pack.pocketSeries || pack.fixedPool || core.length >= 240 || pack.title === 'Top 25 • Issue One') continue;
-    const titles = themes[pack.title] || shopEditions.filter(p => p.merchTopic === pack.merchTopic).map(p => p.title);
-    const added = new Set(), coreIds = new Set(core);
-    const target = Math.max(175,Math.min(320,core.length*2));
-    const neighbors = titles.filter(title=>title!==pack.title).map(title=>{
-      const pool=originals.get(title);
-      if (!pool) throw Error('Unknown companion pool: '+title);
-      return pool.filter(c=>c.source==='catalog' && (c.atlas.poolTier ?? c.atlas.tier)<=7 && !coreIds.has(c))
-        .map(c=>[shuffleKey(pack.id+'/'+c.id),c]).sort((a,b)=>a[0]-b[0]).map(pair=>pair[1]);
-    });
-    for (let i=0; core.length+added.size<target && neighbors.some(pool=>i<pool.length); i++) {
-      for (const pool of neighbors) if (pool[i] && core.length+added.size<target) added.add(pool[i]);
+  // Reconstruct expanded pools only for unfinished reveals from earlier releases.
+  function legacyPool(pack) {
+    const themes = {
+      'Midnight Edition':['Midnight Archive','Mechanical Wonders','Animal Kingdom','Stars & Galaxies','The Art Museum','Sports & Games'],
+      'Nightglass':['The Midnight Ocean','Stars & Galaxies','Animal Kingdom','Botanical Cabinet'],
+      'Workshop':['Mechanical Wonders','Engineering & Invention','Machines & Industry','Image & Sound Archives'],
+      'Detour':['Off the Map','Wild Places','Sports & Games','Architecture & Landmarks'],
+      'Return to Sender':['Messages Across Time','Signals & Screens','Getting There','Image & Sound Archives'],
+      'Night Signals':['Stars & Galaxies','The Midnight Ocean','Planet Earth'],
+      'Fossil Cabinet':['Animal Kingdom','Before Written History','The Living World'],
+      'Instruments':['How We Measure','Mechanical Wonders','Engineering & Invention'],
+      'Desk Treasures':['Mechanical Wonders','Life at Home','Machines & Industry'],
+      'Field Notes':['Wild Places','Animal Kingdom','Mountains, Rivers & Maps'],
+      'Arts & Play':['Sports & Games','The Art Museum','Music Around the World'],
+      'Coastal Waters':['Reef & Open Ocean','The Midnight Ocean','Animal Kingdom','Ecosystems'],
+      'Raptor Watch':["Birdwatcher's Field Guide",'Animal Kingdom','Ecosystems'],
+      'Mammal Cabinet':['From Pooch to Panther','Animal Kingdom','Ecosystems'],
+      "Birdwatcher's Field Guide":['Raptor Watch','Animal Kingdom','Ecosystems'],
+      'From Pooch to Panther':['Mammal Cabinet','Animal Kingdom','Ecosystems'],
+      'Reef & Open Ocean':['Coastal Waters','The Midnight Ocean','Animal Kingdom','Ecosystems'],
+      'The Midnight Ocean':['Reef & Open Ocean','Coastal Waters','Animal Kingdom','Ecosystems'],
+      'Botanical Cabinet':['Farms & Harvests','Ecosystems','The Living World'],
+      'Jazz Players':['Jazz & the Jazz Age','The Jazz Room','Music Around the World','Musicians & Artists'],
+      'Jazz & the Jazz Age':['The Jazz Room','Jazz Players','Music Around the World','Musicians & Artists'],
+      'The Jazz Room':['Jazz Players','Jazz & the Jazz Age','Music Around the World','Musicians & Artists'],
+      'Film Directors':['The Filmmakers','Behind the Camera','How Movies Move','Photography & Moving Images','Stage & Screen Stars'],
+      'The Filmmakers':['Film Directors','Behind the Camera','How Movies Move','Stage & Screen Stars'],
+      'Behind the Camera':['Film Directors','How Movies Move','Photography & Moving Images','Stage & Screen Stars'],
+      'The Animation Studio':['How Movies Move','Behind the Camera','Fictional Characters','Photography & Moving Images','The Art Museum'],
+      'Fictional Characters':['The Animation Studio','Books That Shaped the World'],
+      'How Movies Move':['Behind the Camera','Photography & Moving Images','The Animation Studio','Stage & Screen Stars'],
+      'Screen Actors':['Stage & Screen Stars','Behind the Camera'],
+      'The Architect’s Studio':['Architecture & Landmarks','Building a City','The Art Museum'],
+      'Legends of the Pitch':['Sporting Greats','Sporting Lives','Sports & Games'],
+      'Court Champions':['Sporting Greats','Sporting Lives','Sports & Games'],
+      'On Thin Ice':['Sporting Greats','Sports & Games'],
+      'Game Night':['Sports & Games','Patterns & Proofs'],
+      'Business Leaders':['Business Empires','Money & Power'],
+      'Business Empires':['Business Leaders','Money & Power'],
+      'Expeditions':['Explorers & Travelers','Off the Map','Mountains, Rivers & Maps'],
+      'Explorers & Travelers':['Expeditions','Off the Map','Mountains, Rivers & Maps'],
+      'Women of Science':['Inventors & Scientists','Lives in Science'],
+      'Inventors at Work':['Inventors & Scientists','Engineering & Invention'],
+      'Rulers of the Ancient World':['The Ancient World','Rulers & Statespeople'],
+      'Japan in Maps':['Cities of the World','Nations & Regions','Mountains, Rivers & Maps'],
+      'Synths, Strings & Keys':['Music Around the World','Musicians & Artists'],
+      'Founding the Web':['Computers & Circuits','Signals & Screens','Inventors at Work'],
+      'Mechanical Wonders':['Engineering & Invention','Machines & Industry'],
+      'Off the Map':['Getting There','Explorers & Travelers','Mountains, Rivers & Maps'],
+      'Messages Across Time':['Signals & Screens','Press & Broadcasting','Getting There'],
+      'Midnight Archive':['Mechanical Wonders','Stars & Galaxies','Animal Kingdom'],
+      'Image & Sound Archives':['Photography & Moving Images','How Movies Move','Signals & Screens','Music Around the World'],
+      'Spaceflight':['Stars & Galaxies','Getting There'],
+      'Wild Places':['Mountains, Rivers & Maps','Ecosystems']
+    };
+    function shuffleKey(text) {
+      let hash = 2166136261;
+      for (const char of text) hash = Math.imul(hash ^ char.charCodeAt(0),16777619);
+      hash ^= hash >>> 16;
+      return Math.imul(hash,2246822507) >>> 0;
     }
-    if (added.size<7) continue;
-    signaturePools.set(pack.id,core);
-    const expanded=core.concat([...added]);
-    packPools.set(pack.id,expanded);
-    pack.signatureSlots = pack.focusSet ? 4 : core.length<24 ? 1 : 2;
-    pack.description = expanded.length+' possible subjects, including '+core.length+' featured in this edition.';
+    const previous=shopEditions.filter(p=>!p.atlas||p.previousArticles);
+    if(!previous.includes(pack))return [];
+    const originals=new Map(previous.map(p=>[p.title,p.previousArticles||packPools.get(p.id)]));
+      const core = originals.get(pack.title);
+      if (pack.pocketSeries || (pack.fixedPool && pack.id!=='merch-women-of-science') || core.length >= 240 || pack.title === 'Top 25 • Issue One') return core;
+      const titles = themes[pack.title] || previous.filter(p => p.merchTopic === pack.merchTopic).map(p => p.title);
+      const added = new Set(), coreIds = new Set(core);
+      const target = Math.max(175,Math.min(320,core.length*2));
+      const neighbors = titles.filter(title=>title!==pack.title).map(title=>{
+        const pool=originals.get(title);
+        if (!pool) throw Error('Unknown companion pool: '+title);
+        return pool.filter(c=>c.source==='catalog' && (c.atlas.poolTier ?? c.atlas.tier)<=7 && !coreIds.has(c))
+          .map(c=>[shuffleKey(pack.id+'/'+c.id),c]).sort((a,b)=>a[0]-b[0]).map(pair=>pair[1]);
+      });
+      for (let i=0; core.length+added.size<target && neighbors.some(pool=>i<pool.length); i++) {
+        for (const pool of neighbors) if (pool[i] && core.length+added.size<target) added.add(pool[i]);
+      }
+      return added.size>=7 ? core.concat([...added]) : core;
   }
   const drawableIds = new Set([...packPools.values()].flat().map(card => card.id));
   const catalogDecks=window.OddCatalogBrowser.collectingDecks();
@@ -307,8 +302,10 @@
         if (!stages) return null;
         const ids = new Set();
         const pulls = [];
+        let legacy;
+        const base=packs.get(packs.get(packType).collectorBase || packType);
         for (const pull of p.cards) {
-          if (!isObject(pull) || !pool.includes(byId.get(pull.id)) || ids.has(pull.id)) return null;
+          if (!isObject(pull) || (!pool.includes(byId.get(pull.id)) && !(legacy ??= legacyPool(base)).includes(byId.get(pull.id))) || ids.has(pull.id)) return null;
           if ((pull.finish === 'Archive' && pull.id !== 'cube') || !isFinish(pull.id, pull.finish) || typeof pull.isNew !== 'boolean' || typeof pull.isNewFinish !== 'boolean') return null;
           ids.add(pull.id);
           if(pull.condition!==undefined && !validFloat(pull.condition))return null;
@@ -606,11 +603,11 @@
   const tierCaps = [1, 1, 1, 1, 1, .65, .32, .14, .05, 1/75];
 
   const chaseSubjects=new Set(window.WikiDeckChases);
-  function groupPlan(pool, slots, featured, boost) {
+  function groupPlan(pool, slots) {
     const entries = pool.map(card => {
       const tier = card.popularityTier || card.atlas?.tier || 1;
       const cap=chaseSubjects.has(card.id)?Math.min(.009,tierCaps[tier-1]):tierCaps[tier-1];
-      return {card, cap, weight:tierWeights[tier-1] * (featured?.has(card) ? boost : 1), p:0};
+      return {card, cap, weight:tierWeights[tier-1], p:0};
     });
     // Small, tightly themed pools sometimes require relaxing caps to deal distinct cards.
     // Give that extra capacity to the least-read eligible subjects first.
@@ -636,12 +633,9 @@
   function subjectPlan(pack) {
     if (!subjectPlans.has(pack.id)) {
       const pool = packPools.get(pack.id);
-      const core = signaturePools.get(pack.id);
-      const featured = core && new Set(core);
-      const boost = featured?.size ? 1 + Math.min(8,(pack.signatureSlots||0)*pool.length/(packSize*featured.size)) : 1;
       const groups = pack.focusSet && !pack.atlas
         ? [groupPlan(pool.filter(c => c.set===pack.focusSet),4),groupPlan(pool.filter(c => c.set!==pack.focusSet),packSize-4)]
-        : [groupPlan(pool,packSize,featured,boost)];
+        : [groupPlan(pool,packSize)];
       subjectPlans.set(pack.id,{groups,odds:new Map(groups.flat().map(e => [e.card.id,e.p]))});
     }
     return subjectPlans.get(pack.id);
@@ -722,31 +716,21 @@
   function surprise(drawn){
     const roll=Math.floor(Math.random()*1000);
     if(roll>6)return '';
-    const names=['God Pack','Time Capsule · 2000s','Misprint','Double Exposure','Golden Ticket','Factory Fresh','Lost Shipment'];
+    const names=['God Pack','Time Capsule · preserved pair','Misprint','Double Exposure','Golden Ticket','Factory Fresh','Lost Shipment · twin foils'];
     if(roll===0)drawn.forEach((c,i)=>drawn[i]=pull(byId.get(c.id),'Holographic'));
-    if(roll===1){
-      const era=['Wikipedia','Myspace','Facebook','YouTube','Reddit','Spotify','Tumblr','Android (operating system)','Avatar (2009 film)'];
-      const group=era.map(t=>cards.find(c=>c.article===t&&drawableIds.has(c.id))).filter(Boolean);
-      if(group.length<7)return '';
-      shuffleDraw(group).slice(0,7).forEach((c,i)=>drawn[i]=drawPrint(c,false));
-    }
+    // A surprise changes the print or condition, never the subject.
+    if(roll===1)for(const c of drawn.slice(0,2))c.condition=0;
+    if(roll===6)for(let i=0;i<2;i++)drawn[i]=pull(byId.get(drawn[i].id),'Holographic');
     if(roll===2){
       drawn[0]=pull(byId.get(drawn[0].id),'Holographic');
       drawn[0].serial+='zmisprint';
     }
     if(roll===3){
-      drawn[0]=pull(byId.get('ammonite'),'Holographic');
+      drawn[0]=pull(byId.get(drawn[0].id),'Holographic');
       drawn[0].serial+='zdouble';
     }
     if(roll===4)state.story.goldTickets=(state.story.goldTickets||0)+1;
     if(roll===5)for(const c of drawn)c.condition%=1000;
-    if(roll===6){
-      const retired=Array.from(packs.values()).filter(p=>!p.collectorBase&&!shopEditions.some(q=>q.id===p.id)&&packPools.get(p.id)?.length>=7);
-      if(!retired.length)return '';
-      const p=retired[Math.floor(Math.random()*retired.length)];
-      drawn.splice(0,7,...choosePack(packPools.get(p.id),p));
-      return names[roll]+' · '+p.title;
-    }
     return names[roll];
   }
   function setHunt(id) {
@@ -944,7 +928,7 @@
       const members=new Set(window.OddWorldAtlas.decks.find(d=>d.title===goal.deck)?.cards.map(c=>c.id));
       let best=null,score=0;
       for(const p of shopEditions){
-        const core=signaturePools.get(p.id)||packPools.get(p.id);
+        const core=packPools.get(p.id);
         const matches=core.reduce((n,c)=>n+Number(members.has(c.id)),0);
         const fit=matches/Math.sqrt(core.length);
         if(fit>score){score=fit;best=p;}
@@ -1108,7 +1092,7 @@
     if (event.key === storageKey || event.key === null) sync();
   });
   window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
-    earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>signaturePools.get(id)||packPools.get(id)||[], setHunt, applySnapshot, parseSave,
+    earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     claimPress,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
 })();
 

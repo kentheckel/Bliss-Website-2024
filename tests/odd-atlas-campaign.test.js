@@ -682,3 +682,242 @@ test('Rabbit Holes retain clues and earned spreads without consuming cards or pa
   assert.equal(Object.keys(pages).length,5);
   assert.ok(Object.values(pages).every(p=>p.solved));
 });
+
+test('portrait boosters, collector foils and all surprise events stay on their approved lists',async()=>{
+  const g=open();
+  const code=read('engine.js').replace('const roll=Math.floor(Math.random()*1000);','const roll=window.forcedEvent;');
+  vm.runInContext(code,g);
+  const engine=g.OddEngine, shelves=g.OddCatalogBrowser.collectingDecks();
+  const art=new Set();
+  for(const [title,...names] of [
+  [
+    "Women of Science",
+    "Marie Curie",
+    "Rosalind Franklin",
+    "Ada Lovelace",
+    "Lise Meitner",
+    "Barbara McClintock",
+    "Emmy Noether",
+    "Dorothy Hodgkin",
+    "Vera Rubin",
+    "Rachel Carson",
+    "Caroline Herschel",
+    "Hypatia",
+    "Margaret Mead",
+    "Grace Hopper",
+    "Marie Tharp",
+    "Ada Yonath",
+    "Chien-Shiung Wu",
+    "Jocelyn Bell Burnell",
+    "Tu Youyou",
+    "Mary Anning",
+    "Katherine Johnson",
+    "Jane Goodall",
+    "Henrietta Swan Leavitt"
+  ],
+  [
+    "Women Who Changed the World",
+    "Rosa Parks",
+    "Harriet Tubman",
+    "Sojourner Truth",
+    "Eleanor Roosevelt",
+    "Malala Yousafzai",
+    "Wangari Maathai",
+    "Florence Nightingale",
+    "Emmeline Pankhurst",
+    "Susan B. Anthony",
+    "Mary Wollstonecraft",
+    "Simone de Beauvoir",
+    "Frida Kahlo",
+    "Anne Frank",
+    "Maya Angelou",
+    "Helen Keller",
+    "Mother Teresa",
+    "Clara Barton",
+    "Ida B. Wells",
+    "Harriet Beecher Stowe",
+    "Jane Addams",
+    "Rigoberta Menchú",
+    "Audre Lorde",
+    "Greta Thunberg",
+    "Toni Morrison"
+  ],
+  [
+    "Queens & Empresses",
+    "Cleopatra",
+    "Hatshepsut",
+    "Elizabeth I",
+    "Queen Victoria",
+    "Catherine the Great",
+    "Wu Zetian",
+    "Isabella I of Castile",
+    "Maria Theresa",
+    "Mary, Queen of Scots",
+    "Elizabeth II",
+    "Anne, Queen of Great Britain",
+    "Mary I of England",
+    "Eleanor of Aquitaine",
+    "Empress Dowager Cixi",
+    "Nefertiti",
+    "Boudica",
+    "Zenobia",
+    "Liliʻuokalani",
+    "Nzinga of Ndongo and Matamba",
+    "Tamar of Georgia",
+    "Empress Matilda"
+  ],
+  [
+    "Women of Rock",
+    "Sister Rosetta Tharpe",
+    "Joan Jett",
+    "Stevie Nicks",
+    "Janis Joplin",
+    "Tina Turner",
+    "Patti Smith",
+    "Debbie Harry",
+    "Chrissie Hynde",
+    "Ann Wilson",
+    "Nancy Wilson (rock musician)",
+    "Pat Benatar",
+    "Suzi Quatro",
+    "Kim Gordon",
+    "PJ Harvey",
+    "Shirley Manson",
+    "Dolores O'Riordan",
+    "Alanis Morissette",
+    "Hayley Williams",
+    "Courtney Love",
+    "Kathleen Hanna",
+    "Karen O",
+    "St. Vincent (musician)",
+    "Bonnie Raitt"
+  ],
+  [
+    "Female Sporting Legends",
+    "Serena Williams",
+    "Venus Williams",
+    "Simone Biles",
+    "Billie Jean King",
+    "Martina Navratilova",
+    "Steffi Graf",
+    "Mia Hamm",
+    "Marta (footballer)",
+    "Wilma Rudolph",
+    "Allyson Felix",
+    "Florence Griffith Joyner",
+    "Jackie Joyner-Kersee",
+    "Katie Ledecky",
+    "Nadia Comăneci",
+    "Lindsey Vonn",
+    "Mikaela Shiffrin",
+    "Naomi Osaka",
+    "Lisa Leslie",
+    "Diana Taurasi",
+    "Sue Bird",
+    "Babe Didrikson Zaharias",
+    "Chris Evert",
+    "Cathy Freeman",
+    "Yuna Kim",
+    "Megan Rapinoe"
+  ],
+  [
+    "Women Behind the Camera",
+    "Alice Guy-Blaché",
+    "Lois Weber",
+    "Agnès Varda",
+    "Kathryn Bigelow",
+    "Jane Campion",
+    "Sofia Coppola",
+    "Greta Gerwig",
+    "Ava DuVernay",
+    "Chloé Zhao",
+    "Mira Nair",
+    "Patty Jenkins",
+    "Lina Wertmüller",
+    "Julie Dash",
+    "Lulu Wang (filmmaker)",
+    "Céline Sciamma",
+    "Sarah Polley",
+    "Lynne Ramsay",
+    "Claire Denis",
+    "Thelma Schoonmaker",
+    "Rachel Morrison",
+    "Autumn Durald Arkapaw",
+    "Ida Lupino"
+  ],
+  [
+    "Unsung Inventors",
+    "Mary Anderson (inventor)",
+    "Josephine Cochrane",
+    "Margaret E. Knight",
+    "Stephanie Kwolek",
+    "Hedy Lamarr",
+    "Patricia Bath",
+    "Marie Van Brittan Brown",
+    "Mary Kenner",
+    "Melitta Bentz",
+    "Marion Donovan",
+    "Bette Nesmith Graham",
+    "Ruth Handler",
+    "Caresse Crosby",
+    "Sarah E. Goode",
+    "Maria Beasley",
+    "Gladys West",
+    "Radia Perlman",
+    "Lynn Conway",
+    "Erna Schneider Hoover",
+    "Valerie Thomas",
+    "Beulah Louise Henry"
+  ],
+  [
+    "Women Who Went First",
+    "Amelia Earhart",
+    "Valentina Tereshkova",
+    "Sally Ride",
+    "Mae Jemison",
+    "Junko Tabei",
+    "Jeannette Rankin",
+    "Sandra Day O'Connor",
+    "Shirley Chisholm",
+    "Kamala Harris",
+    "Vigdís Finnbogadóttir",
+    "Sirimavo Bandaranaike",
+    "Indira Gandhi",
+    "Margaret Thatcher",
+    "Ellen Johnson Sirleaf",
+    "Elizabeth Blackwell",
+    "Bessie Coleman",
+    "Jacqueline Cochran",
+    "Gertrude Ederle",
+    "Hattie McDaniel",
+    "Edith Wharton",
+    "Selma Lagerlöf",
+    "Gwendolyn Brooks",
+    "Aretha Franklin",
+    "Eileen Collins"
+  ]
+]){
+    const pack=g.OddMerch.editions.find(p=>p.title===title);
+    const deck=shelves.find(d=>d.title===title);
+    assert.equal(deck.cards.length,names.length+2);
+    assert.deepEqual(Array.from(engine.poolFor(pack.id),c=>c.article),names);
+    assert.equal(g.WikiPortraitCovers.get(title),pack.art);
+    assert.ok(read('sw.js').includes(pack.art));
+    art.add(pack.art);
+    for(let i=0;i<8;i++){
+      const id=i===7?'ce-'+pack.id:pack.id;
+      g.forcedEvent=i;
+      engine.state.packsOpened++;
+      const bag=engine.state.pocket;
+      if(!bag.unlocked.includes(id))bag.unlocked.push(id);
+      bag.stock={[id]:1};
+      engine.save();
+      const opened=await engine.deal(id);
+      assert.equal(new Set(opened.cards.map(c=>c.id)).size,7);
+      for(const c of opened.cards)assert.ok(names.includes(g.OddWorldAtlas.byId.get(c.id).article));
+      assert.ok(engine.parseSave(JSON.stringify(engine.state)));
+      engine.dismissOpening();
+    }
+  }
+  assert.equal(art.size,8);
+});
