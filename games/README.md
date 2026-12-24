@@ -14,8 +14,10 @@ and add its path to `access.js` as well as the desktop/phone game lists.
 
 Stoplight Town (`stoplight-town/`) is a self-contained page: `index.html`, one CSS
 file and one JS file, with Three.js r128 from cdnjs. Progress saves in the browser.
-Real addresses use OpenStreetMap: Nominatim for search and overpass.private.coffee
-for streets. Its daily leaderboard is built but off; allow the game key
+Real addresses are looked up with Nominatim (Photon as backup). Streets, buildings
+and house numbers come from OpenFreeMap vector tiles, with Overpass servers as backup.
+None of these need a key. Keep the map credit line visible while a real street is open.
+Its daily leaderboard is built but off; allow the game key
 `stoplight-town` in `asfc_game_scores`, then set `STOPLIGHT_BOARD` to `true` in its
 `index.html`.
 

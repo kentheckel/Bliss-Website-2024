@@ -50,12 +50,13 @@ function load(map,seed){
   if(![...n.grp.values()].includes(1)&&n.arms.length>2){const o=n.arms.slice().sort((a,b)=>Math.abs(Math.sin(ang(b)-ax))-Math.abs(Math.sin(ang(a)-ax)))[0];n.grp.set(o,1)}
   const other=n.arms.find(e=>n.grp.get(e)&&e.name!==nm[0]);n.names=[nm[0]||'',other?other.name:'the side road'];n.ax=Math.abs(Math.cos(ax))>=Math.abs(Math.sin(ax))?[1,0]:[0,1];n.dirs=n.ax[0]?['east','west']:['south','north'];
  }
- grow(M.N[M.start]);
+ M.he=M.home?M.E.find(e=>e.home)||null:null;if(M.he)M.hs=clamp(along(M.he.pts,M.home.x,M.home.y)[0],4,M.he.L-4);
+ if(!M.preview)grow(M.N[M.start]);
 }
 function grow(n){dirty=true;n.on=true;n.born=S.t;n.queue=[];n.lvl=M.real&&n.sig&&n.id!==M.start&&S.cfg?.freeSig?1:0;n.eff=effective(n);const gs=Object.values(M.N).filter(isGate);for(const g of gs)if(!g.gc){const used=gs.map(o=>o!==g&&o.gc&&o.col);g.col=PAL.find(c=>!used.includes(c))||g.col;g.gc=1}}
 const isGate=n=>!n.on&&n.arms.some(e=>other(e,n).on);
 const other=(e,n)=>M.N[e.a===n.id?e.b:e.a];
-const live=e=>M.N[e.a].on||M.N[e.b].on;
+const live=e=>M.preview||M.N[e.a].on||M.N[e.b].on;
 function effective(n){const p=n.p,o={stop:p.stop||!n.lvl,g:[...p.g],y:p.y,arrow:p.arrow&&n.lvl>1,early:false,evgo:false,wave:0};n.fire=p.rules.map(r=>!!(r.w&&r.t&&n.lvl>=need(r.w)&&n.lvl>=need(r.t)&&WHEN[r.w][1](n)));p.rules.forEach((r,i)=>n.fire[i]&&THEN[r.t][1](o));return o}
 /* ---------- geometry ---------- */
 function at(e,dir,s,off=OFF){if(dir)s=e.L-s;let k=1;while(k<e.cum.length-1&&e.cum[k]<s)k++;const a=e.pts[k-1],b=e.pts[k],l=e.cum[k]-e.cum[k-1]||1,f=(s-e.cum[k-1])/l;let x=(b[0]-a[0])/l,y=(b[1]-a[1])/l;const X=a[0]+x*l*f,Y=a[1]+y*l*f;if(dir){x=-x;y=-y}return[X-y*off,Y+x*off,x,y]}
@@ -137,11 +138,12 @@ function step(dt){
  for(const n of grown){signal(n,dt);if(S.over)return}
  for(const e of M.E)if(live(e))for(const d of[0,1]){const l=e.lane[d],n=M.N[d?e.a:e.b],end=e.L-(n.on?e.R:0);
   for(let i=0;i<l.length;i++){const c=l[i],ld=l[i-1];let room;c.block=false;
-   if(ld)room=ld.s-c.s-CAR-GAP;else if(!c.path[c.i+1])room=1e3;else{const ok=mayGo(n,e,c,end-c.s);c.block=!ok;room=ok?1e3:end-c.s}
+   if(ld)room=ld.s-c.s-CAR-GAP;else if(!c.path[c.i+1])room=c.me==='in'?Math.max(0,meEnd(c)-c.s):1e3;else{const ok=mayGo(n,e,c,end-c.s);c.block=!ok;room=ok?1e3:end-c.s}
    let top=vm;const k=S.crash;if(k&&k.e===e&&k.d===d&&c.s>k.s-45&&c.s<k.s+6)top=6;
    if(c.amb)top*=1.2;const want=clamp(room*1.5,0,top);c.v+=clamp(want-c.v,-120*dt,ac*dt);c.v=Math.max(0,c.v);c.s+=Math.min(c.v*dt,Math.max(0,room));if(c.v<4){c.w+=dt;c.tw=(c.tw||0)+dt;if(c.w>26&&!c.mad){c.mad=1;fx.honk(c)}}}
+  if(S.me&&S.me.c.me==='in'&&e===M.he){const j=l.indexOf(S.me.c);if(j>=0&&!l[j].path[l[j].i+1]&&l[j].s>=meEnd(l[j])-1.4){const[q]=l.splice(j,1);q.gone=true;meDone(q)}}
   const c=l[0];if(c&&c.s>=end-.6){
-   if(!c.path[c.i+1]){l.shift();c.gone=true;if(c.amb)ambHome(c);else{const ok=(c.tw||0)<1.5;S.home++;S.cash+=ok?2:1;if(ok)S.flow++;S.wait+=c.tw||0;const b=S.blocks[Math.floor(S.clk/4)]??=[0,0];b[0]++;b[1]+=c.tw||0;fx.home(c,ok)}}
+   if(!c.path[c.i+1]){l.shift();c.gone=true;if(c.amb)ambHome(c);else if(c.me)meDone(c);else{const ok=(c.tw||0)<1.5;S.home++;S.cash+=ok?2:1;if(ok)S.flow++;S.wait+=c.tw||0;const b=S.blocks[Math.floor(S.clk/4)]??=[0,0];b[0]++;b[1]+=c.tw||0;fx.home(c,ok)}}
    else if(n.on&&mayGo(n,e,c,0)){l.shift();const nx=c.path[c.i+1],nd=nx.a===n.id?0:1,a=at(e,d,end),b=at(nx,nd,nx.R),t=turn(n,c);
     let cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2;const q=a[2]*b[3]-a[3]*b[2];if(Math.abs(q)>.25){const u=((b[0]-a[0])*b[3]-(b[1]-a[1])*b[2])/q;if(u>0&&u<60){cx=a[0]+a[2]*u;cy=a[1]+a[3]*u}}
     n.cars++;if(!t&&!n.grp.get(e))n.fl[a[2]*n.ax[0]+a[3]*n.ax[1]>0?0:1]++;if(n.eff.stop)n.busy=S.t+3;c.stopped=0;
@@ -149,6 +151,7 @@ function step(dt){
  S.cross=S.cross.filter(x=>{const c=x.c;c.v=Math.min(c.v+ac*dt,vm*(x.t?.62:1)*(c.amb?1.2:1));x.u+=c.v*dt/x.len;if(x.u<1)return true;c.i++;c.s=x.nx.R;c.d=x.nd;c.w=0;c.mad=0;if(c.amb)x.n.pre=null;x.nx.lane[x.nd].push(c);return false});
  if((S.wvT-=dt)<0){S.wvT=.5;waves()}if(cf.rain&&mode==='play')S.rain=5;if(S.rain>0)S.rain-=dt;if(S.crash&&(S.crash.t-=dt)<=0){S.crash=null;toast('Crash cleared')}if(S.surge&&(S.surge.t-=dt)<=0)S.surge=null;
  if(mode!=='play')return;
+ if(cf.town)commute(h);
  if(cf.sched)for(const q of cf.sched)if(h>=q.h&&h<q.h+.5&&S.sd!==dayN()*100+q.h){S.sd=dayN()*100+q.h;const g=Object.values(M.N).filter(n=>isGate(n)&&n.beach),o=Object.values(M.N).filter(n=>isGate(n)&&!n.beach);if(g.length&&o.length){S.surge=q.out?{g:g[Math.floor(rr()*g.length)],t:34}:{to:g[Math.floor(rr()*g.length)],g:o[Math.floor(rr()*o.length)],t:34};toast(q.say)}}
  if(S.t>S.nextEvent)event(cf)
  pace(dt);
@@ -204,71 +207,186 @@ const TWISTS=[{id:'rush',name:'Rush all day',t:'It never quiets down.',flat:.86}
 const dayKey=(d=new Date())=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
 function daily(k=dayKey()){const r=rnd(k*31+7);r();r();const th=['river','bridge','frost','palm'][r()*4|0],tw=TWISTS[r()*TWISTS.length|0],kind=th==='palm'?{sea:1}:th==='bridge'?(r()<.5?{river:0,vert:1,wide:70}:{river:0,wide:60}):th==='frost'?{lake:1}:(r()<.5?{river:1,vert:1,wide:46}:{river:1,wide:46});
  return{key:k,twist:tw,map:()=>gen({seed:k%99991,theme:th,cols:3,rows:3,cut:2,...kind,name:'Daily town'})}}
-/* ---------- real places, from OpenStreetMap ---------- */
+/* ---------- map tiles: a tiny reader for OpenStreetMap vector tiles ---------- */
+const utf=typeof TextDecoder!=='undefined'?new TextDecoder():null;
+function readTile(buf){const b=new Uint8Array(buf),dv=new DataView(b.buffer,b.byteOffset,b.byteLength);let i=0;
+ const vi=()=>{let r=0,s=1,c;do{c=b[i++];r+=(c&127)*s;s*=128}while(c>127);return r},zz=n=>n%2?-(n+1)/2:n/2,skip=w=>{if(w===0)vi();else if(w===1)i+=8;else if(w===2)i+=vi();else if(w===5)i+=4;else throw Error('tile')};
+ const msg=(end,f)=>{while(i<end){const t=vi(),n=Math.floor(t/8),w=t%8;if(!f(n,w))skip(w)}},sub=()=>vi()+i,str=()=>{const e=sub(),s=utf.decode(b.subarray(i,e));i=e;return s};const L={};
+ msg(b.length,(n)=>{if(n!==3)return false;const e=sub(),l={ext:4096,k:[],v:[],f:[]};
+  msg(e,(n)=>{if(n===1)l.name=str();else if(n===3)l.k.push(str());else if(n===5)l.ext=vi();else if(n===4){const e2=sub();let v=null;msg(e2,(m,w)=>{if(m===1)v=str();else if(m===2){v=dv.getFloat32(i,true);i+=4}else if(m===3){v=dv.getFloat64(i,true);i+=8}else if(m===4||m===5)v=vi();else if(m===6)v=zz(vi());else if(m===7)v=!!vi();else return false;return true});l.v.push(v)}
+   else if(n===2){const e2=sub(),o={t:0,p:{},g:[]},tg=[];let gs=0,ge=0;msg(e2,(m)=>{if(m===2){const q=sub();while(i<q)tg.push(vi())}else if(m===3)o.t=vi();else if(m===4){ge=sub();gs=i;i=ge}else return false;return true});o.tg=tg;const keep=i;i=gs;let x=0,y=0,r=null;while(i<ge){const c=vi(),k=c%8,n=c>>3;if(k===7){if(r)r.closed=true;continue}for(let q=0;q<n;q++){x+=zz(vi());y+=zz(vi());if(k===1){r=[];o.g.push(r)}r.push([x,y])}}i=keep;l.f.push(o)}
+   else return false;return true});
+  for(const o of l.f){for(let q=0;q<o.tg.length;q+=2)o.p[l.k[o.tg[q]]]=l.v[o.tg[q+1]];delete o.tg}L[l.name]=l;return true});return L}
+const Z14=16384,lonX=l=>(l+180)/360*Z14,latY=l=>{const s=Math.sin(l*Math.PI/180);return(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*Z14};
+// everything within R metres of a point, in metres from it: x east, y south
+function gather(tiles,lat,lon,R){const cx=lonX(lon),cy=latY(lat),mpt=40075016.686*Math.cos(lat*Math.PI/180)/Z14,out={roads:[],names:[],blds:[],nums:[],water:[],river:[],parks:[]},seen=new Set();
+ for(const{x,y,L}of tiles){const at=(l)=>{const k=mpt/l.ext,ox=(x-cx)*mpt,oy=(y-cy)*mpt;return p=>[ox+p[0]*k,oy+p[1]*k]},near=(r,q=R)=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of r){a=Math.min(a,p[0]);c=Math.max(c,p[0]);b=Math.min(b,p[1]);d=Math.max(d,p[1])}return a<q&&c>-q&&b<q&&d>-q};
+  const each=(n,f)=>{const l=L[n];if(l){const m=at(l);for(const o of l.f)f(o,o.g.map(r=>r.map(m)),l)}};
+  each('transportation',(o,g)=>{if(o.t!==2)return;for(const r of g)if(r.length>1&&near(r))out.roads.push({c:o.p.class,s:o.p.subclass,v:o.p.service,br:o.p.brunnel||'',ramp:o.p.ramp,p:r})});
+  each('transportation_name',(o,g)=>{const n=o.p['name:latin']||o.p.name||o.p.ref;if(o.t===2&&n)for(const r of g)if(near(r))out.names.push({n,c:o.p.class,p:r})});
+  // buildings on a tile edge appear in both tiles, cut: keep each footprint once, from the tile that holds its middle
+  each('building',(o,g,l)=>{if(o.t!==3||o.p.hide_3d)return;o.g.forEach((r,i)=>{if(r.length<3)return;let a=0,mx=0,my=0;for(let q=0;q<r.length;q++){const A=r[q],B=r[(q+1)%r.length];a+=A[0]*B[1]-B[0]*A[1];mx+=A[0];my+=A[1]}if(a<=0)return;mx/=r.length;my/=r.length;if(mx<0||my<0||mx>=l.ext||my>=l.ext)return;const p=g[i];if(near(p))out.blds.push({p,h:+o.p.render_height||5,a:a/2*(mpt/l.ext)**2})})});
+  each('housenumber',(o,g)=>{for(const r of g)for(const p of r){const k=o.p.housenumber+'|'+p.map(Math.round);if(near([p])&&!seen.has(k)){seen.add(k);out.nums.push({n:String(o.p.housenumber),p})}}});
+  each('water',(o,g)=>{if(o.t===3)o.g.forEach((r,i)=>{let a=0;for(let q=0;q<r.length;q++){const A=r[q],B=r[(q+1)%r.length];a+=A[0]*B[1]-B[0]*A[1]}if(a>0&&near(g[i]))out.water.push(g[i])})});
+  each('waterway',(o,g)=>{if(o.p.class==='river'&&o.p.brunnel!=='tunnel')for(const r of g)if(near(r))out.river.push(r)});
+  for(const n of['park','landcover'])each(n,(o,g)=>{if(o.t===3&&(n==='park'||/wood|grass/.test(o.p.class)))o.g.forEach((r,i)=>{let a=0;for(let q=0;q<r.length;q++){const A=r[q],B=r[(q+1)%r.length];a+=A[0]*B[1]-B[0]*A[1]}if(a>0&&near(g[i])&&a/2*(mpt/4096)**2>900)out.parks.push(g[i])})})}
+ return out}
+/* ---------- real places: your house and the streets around it ---------- */
 const deg=E=>{const d={};for(const e of E){d[e.a]=(d[e.a]||0)+1;d[e.b]=(d[e.b]||0)+1}return d};
 const plen=p=>{let l=0;for(let i=1;i<p.length;i++)l+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return l};
 // drop points that sit on a straight line, so roads stay smooth
-function thin(p,tol=5){if(p.length<3)return p;const a=p[0],b=p.at(-1),L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let m=0,k=0;for(let i=1;i<p.length-1;i++){const d=Math.abs((b[0]-a[0])*(a[1]-p[i][1])-(a[0]-p[i][0])*(b[1]-a[1]))/L;if(d>m){m=d;k=i}}return m<tol?[a,b]:[...thin(p.slice(0,k+1),tol).slice(0,-1),...thin(p.slice(k),tol)]}
+function thin(p,tol=5){if(p.length<3)return p;const a=p[0],b=p.at(-1),L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let m=0,k=0;for(let i=1;i<p.length-1;i++){const d=L>1?Math.abs((b[0]-a[0])*(a[1]-p[i][1])-(a[0]-p[i][0])*(b[1]-a[1]))/L:Math.hypot(p[i][0]-a[0],p[i][1]-a[1]);if(d>m){m=d;k=i}}return m<tol?[a,b]:[...thin(p.slice(0,k+1),tol).slice(0,-1),...thin(p.slice(k),tol)]}
 const SHORT={Northeast:'NE',Northwest:'NW',Southeast:'SE',Southwest:'SW',North:'N',South:'S',East:'E',West:'W',Street:'St',Avenue:'Ave',Road:'Rd',Boulevard:'Blvd',Drive:'Dr',Lane:'Ln',Court:'Ct',Parkway:'Pkwy',Place:'Pl',Highway:'Hwy',Circle:'Cir',Terrace:'Ter'};
 // street signs, not legal documents: shorten the type at the end and a compass word at either end
 const signName=t=>{const w=t.split(' ');if(w.length<2)return t;const dir=/^(North|South)?(east|west)$|^(North|South|East|West)$/;let e=w.length-1;if(w.length>2&&dir.test(w[e])&&SHORT[w[e]]){w[e]=SHORT[w[e]];e--}if(e>0&&SHORT[w[e]]&&!dir.test(w[e]))w[e]=SHORT[w[e]];if(w.length>2&&SHORT[w[0]]&&dir.test(w[0]))w[0]=SHORT[w[0]];return w.join(' ')};
-const MAPS=['https://overpass.private.coffee/api/interpreter','https://ovp.dresel.systems/api/interpreter'];
-const getJSON=async(u,o,ms=30000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{...o,signal:c.signal});if(!r.ok)throw Error('busy');return await r.json()}finally{clearTimeout(t)}};
-async function findPlace(q){
- const hit=(await getJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q)))[0];
- if(!hit)throw Error('notfound');return{lat:+hit.lat,lon:+hit.lon,name:String(hit.display_name).split(',').slice(0,2).join(',')}}
-async function realMap({lat,lon,name}){ // the street server only hears the rough block, never the exact address
-
- const at=`(around:1060,${lat.toFixed(3)},${lon.toFixed(3)})`,ql=`[out:json][timeout:25];(way[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential)$"]${at};way[waterway=river]${at};way[natural=water]${at};);out geom;node[highway=traffic_signals]${at};out;`;
- let d,err;for(const u of MAPS)try{d=await getJSON(u,{method:'POST',body:new URLSearchParams({data:ql})});break}catch(e){err=e}
- if(!d)throw err;const k=111320*Math.cos(lat*Math.PI/180);
- return buildReal(d.elements,p=>[(p.lon-lon)*k,-(p.lat-lat)*110540],name)}
-function buildReal(els,xy,name,R=960){
- const W={trunk:3,primary:3,secondary:2.3,tertiary:1.6,unclassified:.8,residential:.5},sig=els.filter(e=>e.type==='node').map(xy),ways=els.filter(e=>e.type==='way'&&e.tags.highway&&e.geometry);
- const attempt=min=>{
-  const N=new Map(),adj=new Map();let E=[],uid=0;
-  for(const w of ways){const wt=W[w.tags.highway];if(wt<min||w.tags.junction==='roundabout'&&0)continue;let prev=null;
-   w.geometry.forEach((g,i)=>{const id=String(w.nodes?w.nodes[i]:g.lat+','+g.lon),p=xy(g);if(Math.hypot(p[0],p[1])>R){prev=null;return}
-    N.set(id,p);if(!adj.has(id))adj.set(id,new Map());if(prev!=null&&prev!==id){const v={w:wt,name:w.tags.name?signName(w.tags.name):w.tags.ref||'Side road'};adj.get(id).set(prev,v);adj.get(prev).set(id,v)}prev=id})}
-  // chains between points where roads meet or stop
-  const hub=k=>adj.get(k).size!==2,G=new Map(),done=new Set();
-  for(const k of adj.keys())if(hub(k))for(const[n1,v]of adj.get(k)){let a=k,b=n1,g=0;const pts=[N.get(a),N.get(b)];while(!hub(b)&&b!==k&&g++<3000){const nx=[...adj.get(b).keys()].find(z=>z!==a);a=b;b=nx;pts.push(N.get(b))}
-   const key=k<b||k===b&&n1<a?k+'|'+n1+'|'+b+'|'+a:b+'|'+a+'|'+k+'|'+n1;if(done.has(key)||k===b)continue;done.add(key);G.set(k,1);G.set(b,1);E.push({a:k,b,p:pts,w:v.w,name:v.name})}
-  const P=new Map([...G.keys()].map(k=>[k,{x:N.get(k)[0],y:N.get(k)[1],n:1}]));
-  const flip=e=>({...e,a:e.b,b:e.a,p:e.p.slice().reverse()}),L=e=>plen(e.p);
-  const fold=(from,to)=>{const a=P.get(from),b=P.get(to);b.x=(b.x*b.n+a.x*a.n)/(a.n+b.n);b.y=(b.y*b.n+a.y*a.n)/(a.n+b.n);b.n+=a.n;P.delete(from);E=E.map(e=>({...e,a:e.a===from?to:e.a,b:e.b===from?to:e.b})).filter(e=>e.a!==e.b||L(e)>400&&0)};
-  for(let pass=0;pass<60;pass++){let ch=false;
+const getAny=async(u,o,ms,as)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{...o,signal:c.signal});if(r.status===404&&as==='arrayBuffer')return new ArrayBuffer(0);if(!r.ok)throw Error('busy');return await r[as]()}finally{clearTimeout(t)}};
+/* --- where is it --- */
+async function findPlace(q){const num=(q.match(/^\s*(\d+(?:-\d+)?[a-z]?)\b/i)||[])[1]||'',clean=q.replace(/[,\s]+(?:(?:apt|apartment|unit|suite|ste)\b\.?\s*#?\s*|#\s*)(?:[a-z]?-?\d[\w-]*|[a-z])\b/i,'');
+ const nom=async s=>{const h=(await getAny('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&q='+encodeURIComponent(s),{},12000,'json'))[0];if(!h)return null;const a=h.address||{};return{lat:+h.lat,lon:+h.lon,exact:!!a.house_number,road:a.road||'',name:[a.road,a.city||a.town||a.village||a.suburb||a.county].filter(Boolean).join(', ')||String(h.display_name).split(',').slice(0,2).join(',')}};
+ const pho=async s=>{const h=(await getAny('https://photon.komoot.io/api/?limit=1&q='+encodeURIComponent(s),{},12000,'json')).features?.[0];if(!h)return null;const p=h.properties;return{lat:h.geometry.coordinates[1],lon:h.geometry.coordinates[0],exact:!!p.housenumber,road:p.street||p.name||'',name:[p.street||p.name,p.city||p.town||p.county].filter(Boolean).join(', ')}};
+ let hit=null,ok=false;for(const f of[()=>nom(clean),()=>pho(clean),clean!==q&&(()=>nom(q)),num&&(()=>nom(clean.replace(/^\s*\S+\s+/,'')))]){if(!f)continue;try{hit=await f();ok=true}catch{}if(hit)break}
+ if(!hit)throw Error(ok?'notfound':'offline');return{...hit,num}}
+/* --- what is there: map tiles first, then the street database if tiles are down --- */
+async function loadArea({lat,lon},R){let t;try{t=await getAny('https://tiles.openfreemap.org/planet',{},12000,'json')}catch{t=await getAny('https://tiles.openfreemap.org/planet',{},12000,'json')}
+ const url=t.tiles[0],m=R/(40075016.686*Math.cos(lat*Math.PI/180)/Z14),cx=lonX(lon),cy=latY(lat),jobs=[];for(let x=Math.floor(cx-m);x<=Math.floor(cx+m);x++)for(let y=Math.floor(cy-m);y<=Math.floor(cy+m);y++)jobs.push((async()=>{const u=url.replace('{z}',14).replace('{x}',x).replace('{y}',y);let b;try{b=await getAny(u,{},20000,'arrayBuffer')}catch{b=await getAny(u,{},20000,'arrayBuffer')}return{x,y,L:readTile(b)}})());
+ return gather(await Promise.all(jobs),lat,lon,R)}
+const REGION=(la,lo)=>lo<-25?(la>24.5||la>18&&lo<-140?'api-na':la>7?'api-ca':'api-sa'):la<0&&lo>95?'api-oc':lo>-20&&lo<52&&la<34.5?'api-af':lo>45?'api-as':'api';
+async function askStreets(lat,lon,ql,ms){let err;for(const u of['https://overpass.private.coffee/api/interpreter','https://ovp.dresel.systems/'+REGION(lat,lon)+'/interpreter'])try{const d=await getAny(u,{method:'POST',body:new URLSearchParams({data:ql})},ms,'json');if(d.remark&&!d.elements?.length)throw Error('busy');return d.elements}catch(e){err=e}throw err}
+async function loadBackup({lat,lon},R){const a=`(around:${R},${lat.toFixed(3)},${lon.toFixed(3)})`,b=`(around:330,${lat.toFixed(3)},${lon.toFixed(3)})`,k=111320*Math.cos(lat*Math.PI/180),xy=p=>[(p.lon-lon)*k,-(p.lat-lat)*110540],o={roads:[],names:[],blds:[],nums:[],water:[],river:[],parks:[]};
+ for(const e of await askStreets(lat,lon,`[out:json][timeout:25];(way[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street)$"]${a};way[waterway=river]${a};way[natural=water]${a};way[building]${b};);out geom;`,30000)){if(!e.geometry)continue;const p=e.geometry.map(xy),t=e.tags;if(t.highway){o.roads.push({c:/unc|res|liv/.test(t.highway)?'minor':t.highway,br:t.bridge?'bridge':t.tunnel?'tunnel':'',p,n:t.name||t.ref})}else if(t.building){let s=0;for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length];s+=A[0]*B[1]-B[0]*A[1]}o.blds.push({p:(s<0?p.reverse():p).slice(0,-1),h:+t.height||(+t['building:levels']||1.6)*3.2,a:Math.abs(s/2)})}else if(t.waterway)o.river.push(p);else o.water.push(p)}
+ return o}
+// real traffic lights are a bonus: if nobody answers quickly, guess from the size of the roads
+const loadSignals=({lat,lon},R)=>Promise.race([askStreets(lat,lon,`[out:json][timeout:8];node[highway=traffic_signals](around:${R},${lat.toFixed(3)},${lon.toFixed(3)});out;`,7000).then(l=>l.map(p=>[(p.lon-lon)*111320*Math.cos(lat*Math.PI/180),-(p.lat-lat)*110540])),new Promise(r=>setTimeout(r,7500,null))]).catch(()=>null);
+async function loadPlace(p){const sig=loadSignals(p,1100);let d=null,err;for(const f of[()=>loadArea(p,1150),()=>loadBackup(p,1150)])try{d=await f();break}catch(e){err=e}if(!d)throw Error('offline');
+ d.sig=await sig;d.place=p;d.at=pinpoint(d,p);return d}
+// out in the country the nearest corner can be miles away, so look further before giving up
+async function townFor(d,home){let m=null;try{m=buildTown(d,home)}catch{}const J=m?Object.values(deg(m.E)).filter(v=>v>2).length:0;if(J>=3)return m;try{const w=d.wide??=await loadArea(d.place,3400);w.place=d.place;w.sig=d.sig;const q=buildTown(w,home);if(Object.values(deg(q.E)).filter(v=>v>2).length>J)return q}catch{}if(!m)throw Error('noroads');return m}
+const inPoly=(x,y,p)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++)if(p[i][1]>y!==p[j][1]>y&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0])c=!c;return c};
+const mid=p=>{let a=0,x=0,y=0;const o=p[0];for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],c=(A[0]-o[0])*(B[1]-o[1])-(B[0]-o[0])*(A[1]-o[1]);a+=c;x+=(A[0]+B[0]+o[0])*c;y+=(A[1]+B[1]+o[1])*c}return Math.abs(a)<1e-6?o:[x/a/3,y/a/3]};
+function houseAt(d,x,y,r=34){let b=null,m=r;for(const q of d.blds){if(q.a<18)continue;q.m??=mid(q.p);const s=inPoly(x,y,q.p)?-1:Math.max(0,Math.hypot(q.m[0]-x,q.m[1]-y)-Math.sqrt(q.a)*.4);if(s<m){m=s;b=q}}return b}
+// the search often stops at the street: use the house number on the map to get to the door
+function pinpoint(d,p){let at=[0,0],near=p.exact&&houseAt(d,0,0,7),sure=!!near;if(!sure&&p.num){const want=signName(p.road||'').toLowerCase();let b=null,m=1e9;for(const n of d.nums){if(n.n.toLowerCase()!==p.num.toLowerCase())continue;let q=1e9,nm='';for(const r of d.names){const s=dpoly(n.p[0],n.p[1],r.p);if(s<q){q=s;nm=r.n}}const s=Math.hypot(...n.p)+(want&&signName(nm).toLowerCase()!==want?2500:0);if(s<m){m=s;b=n.p}}if(b&&m<2400){at=b;sure=true}}
+ const h=houseAt(d,at[0],at[1],sure?34:60);return{x:at[0],y:at[1],sure:sure&&!!h,house:h}}
+/* --- streets to a playable map --- */
+const CLS={trunk:3,primary:3,secondary:2.3,tertiary:1.6,minor:.55,lane:.4};
+// lines to corners: tiles do not say where roads meet, so find every touch and crossing
+function planar(ways){const S=[],cell=60,H=new Map(),key=(x,y)=>x*73856093^y*19349663;ways.forEach((w,k)=>{for(let i=1;i<w.p.length;i++){const a=w.p[i-1],b=w.p[i];if(Math.hypot(a[0]-b[0],a[1]-b[1])<.05)continue;const s={k,a,b,c:[],id:S.length,e0:i===1,e1:i===w.p.length-1};S.push(s);for(let x=Math.floor((Math.min(a[0],b[0])-2)/cell);x<=Math.floor((Math.max(a[0],b[0])+2)/cell);x++)for(let y=Math.floor((Math.min(a[1],b[1])-2)/cell);y<=Math.floor((Math.max(a[1],b[1])+2)/cell);y++){const q=key(x,y);(H.get(q)||H.set(q,[]).get(q)).push(s)}}});
+ const seen=new Set(),on=(s,p,r)=>{const dx=s.b[0]-s.a[0],dy=s.b[1]-s.a[1],l=dx*dx+dy*dy,t=((p[0]-s.a[0])*dx+(p[1]-s.a[1])*dy)/l;if(t<=0||t>=1)return;if(Math.hypot(p[0]-s.a[0]-dx*t,p[1]-s.a[1]-dy*t)<r)s.c.push([t,p])};
+ for(const l of H.values())for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){const s=l[i],q=l[j],id=s.id<q.id?s.id*1e6+q.id:q.id*1e6+s.id;if(seen.has(id))continue;seen.add(id);const A=ways[s.k],B=ways[q.k];
+  if(s.k!==q.k){if(s.e0)on(q,s.a,1.8);if(s.e1)on(q,s.b,1.8);if(q.e0)on(s,q.a,1.8);if(q.e1)on(s,q.b,1.8)}else if(Math.abs(s.id-q.id)<2)continue;
+  if(A.br!==B.br)continue;const d=(s.b[0]-s.a[0])*(q.b[1]-q.a[1])-(s.b[1]-s.a[1])*(q.b[0]-q.a[0]);if(Math.abs(d)<1e-6)continue;const t=((q.a[0]-s.a[0])*(q.b[1]-q.a[1])-(q.a[1]-s.a[1])*(q.b[0]-q.a[0]))/d,u=((q.a[0]-s.a[0])*(s.b[1]-s.a[1])-(q.a[1]-s.a[1])*(s.b[0]-s.a[0]))/d;if(t>=0&&t<=1&&u>=0&&u<=1){const p=[s.a[0]+(s.b[0]-s.a[0])*t,s.a[1]+(s.b[1]-s.a[1])*t];s.c.push([t,p]);q.c.push([u,p])}}
+ const N=[],G=new Map(),find=p=>{const x=Math.round(p[0]/2),y=Math.round(p[1]/2);for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const n of G.get(key(x+i,y+j))||[])if(Math.hypot(N[n][0]-p[0],N[n][1]-p[1])<1.9)return n;const q=key(x,y);N.push(p);(G.get(q)||G.set(q,[]).get(q)).push(N.length-1);return N.length-1};
+ const adj=new Map(),link=(a,b,v)=>{if(a===b)return;for(const[p,q]of[[a,b],[b,a]]){if(!adj.has(p))adj.set(p,new Map());const o=adj.get(p).get(q);if(!o||v.w>o.w)adj.get(p).set(q,v)}};
+ for(const s of S){const w=ways[s.k];let l=find(s.a);for(const[,p]of s.c.sort((a,b)=>a[0]-b[0])){const n=find(p);link(l,n,w);l=n}link(l,find(s.b),w)}return{N,adj}}
+function nameWays(d){const g=new Map(),c=80;for(const n of d.names){if(n.p.length<2)continue;for(let i=1;i<n.p.length;i++){const a=n.p[i-1],b=n.p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let s=0;s<=l;s+=c*.6){const k=Math.floor((a[0]+(b[0]-a[0])*s/(l||1))/c)+','+Math.floor((a[1]+(b[1]-a[1])*s/(l||1))/c);const v=g.get(k)||g.set(k,new Set()).get(k);v.add(n)}}}
+ const near=(x,y)=>{const o=new Set();for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const n of g.get((Math.floor(x/c)+i)+','+(Math.floor(y/c)+j))||[])o.add(n);return o};
+ for(const r of d.roads){if(r.n||!CLS[r.c])continue;const L=plen(r.p);let s=L/2,i=1,q=r.p[0];for(;i<r.p.length;i++){const l=Math.hypot(r.p[i][0]-r.p[i-1][0],r.p[i][1]-r.p[i-1][1]);if(s<=l||i===r.p.length-1){const t=l?Math.min(1,s/l):0;q=[r.p[i-1][0]+(r.p[i][0]-r.p[i-1][0])*t,r.p[i-1][1]+(r.p[i][1]-r.p[i-1][1])*t];break}s-=l}
+  let b='',m=3.5;for(const n of near(q[0],q[1])){const e=dpoly(q[0],q[1],n.p);if(e<m){m=e;b=n.n}}r.n=b}}
+const ZM=1.7;// game units per real metre
+// home: a point in metres. Quiet streets close by, bigger roads further out, nothing beyond that
+function buildTown(d,home){nameWays(d);const[hx,hy]=home,far=p=>Math.hypot(p[0]-hx,p[1]-hy),all=d.roads.filter(r=>CLS[r.c]&&r.c!=='lane'&&!r.ramp&&r.br!=='tunnel');let use=all;
+ // a house down a private lane gets its lane
+ {const q=l=>l.reduce((m,r)=>Math.min(m,dpoly(hx,hy,r.p)),1e9),lanes=d.roads.filter(r=>(r.c==='service'||r.c==='track'||r.c==='lane')&&!/parking|drive-through/.test(r.v||'')&&r.br!=='tunnel');if(q(all)>42&&q(lanes)<q(all)-8)use=[...all,...lanes.filter(r=>dpoly(hx,hy,r.p)<320).map(r=>({...r,c:'lane'}))]}
+ let hs=null,hd=1e9;for(const r of use){const q=dpoly(hx,hy,r.p)+(CLS[r.c]<1?0:3);if(q<hd){hd=q;hs=r}}if(!hs||hd>1500)throw Error('noroads');
+ let best=null;for(const[R1,R2]of[[900,430],[1000,650],[1150,1000],[2600,2600]]){const g=graph(R1,R2);if(!best||g.J>best.J)best=g;if(g.J>=9)break}if(!best||!best.J)throw Error('noroads');
+ function graph(R1,R2){const ways=[];for(const r of use){const w=CLS[r.c],R=w>1?R1:R2;let run=[];const put=()=>{if(run.length>1)ways.push({p:run,w,br:r.br,name:r.n?signName(r.n):'Side street',home:r===hs||!!(r.n&&r.n===hs.n&&w===CLS[hs.c])});run=[]};for(const p of r.p){if(far(p)>R+(r===hs?200:0)){if(run.length)run.push(p);put()}else run.push(p)}put()}
+  const{N,adj}=planar(ways);let E=[],uid=0;const hub=k=>adj.get(k).size!==2,G=new Set(),done=new Set();
+  for(const k of adj.keys())if(hub(k))for(const[n1,v]of adj.get(k)){let a=k,b=n1,g=0,hm=v.home,W=v,wl=0;const pts=[N[a],N[b]];while(!hub(b)&&b!==k&&g++<5000){const nx=[...adj.get(b).keys()].find(z=>z!==a),v2=adj.get(b).get(nx);hm||=v2.home;const l=Math.hypot(N[nx][0]-N[b][0],N[nx][1]-N[b][1]);if(l>wl&&v2.name!=='Side street'){wl=l;W=v2}a=b;b=nx;pts.push(N[b])}
+   if(k===b)continue;const key=k<b?k+'|'+n1+'|'+b+'|'+a:b+'|'+a+'|'+k+'|'+n1;if(done.has(key))continue;done.add(key);G.add(k);G.add(b);E.push({a:k,b,p:pts,w:W.w,name:W.name,home:hm})}
+  const P=new Map([...G].map(k=>[k,{x:N[k][0],y:N[k][1],n:1}])),flip=e=>({...e,a:e.b,b:e.a,p:e.p.slice().reverse()}),L=e=>plen(e.p);
+  const fold=(from,to)=>{const a=P.get(from),b=P.get(to);b.x=(b.x*b.n+a.x*a.n)/(a.n+b.n);b.y=(b.y*b.n+a.y*a.n)/(a.n+b.n);b.n+=a.n;P.delete(from);E=E.map(e=>({...e,a:e.a===from?to:e.a,b:e.b===from?to:e.b})).filter(e=>e.a!==e.b)};
+  for(let pass=0;pass<6000;pass++){let ch=false;
    // 1. corners that sit on top of each other are one intersection (divided roads, offset side streets)
-   const ks=[...P.keys()];outer:for(let i=0;i<ks.length;i++)for(let j=i+1;j<ks.length;j++){const a=P.get(ks[i]),b=P.get(ks[j]);if(Math.hypot(a.x-b.x,a.y-b.y)<46){fold(ks[j],ks[i]);ch=true;break outer}}
-   if(ch){if(pass<59){pass--;const n=P.size;if(n>0){// keep folding without spending passes
-     continue}}}
-   for(const e of E){const a=P.get(e.a),b=P.get(e.b);e.p[0]=[a.x,a.y];e.p[e.p.length-1]=[b.x,b.y]}
+   const ks=[...P.keys()];for(let i=0;i<ks.length;i++){if(!P.has(ks[i]))continue;for(let j=i+1;j<ks.length;j++){const a=P.get(ks[i]),b=P.get(ks[j]);if(b&&Math.abs(a.x-b.x)<36&&Math.hypot(a.x-b.x,a.y-b.y)<36){fold(ks[j],ks[i]);ch=true}}}
+   if(ch)continue;for(const e of E){const a=P.get(e.a),b=P.get(e.b);e.p[0]=[a.x,a.y];e.p[e.p.length-1]=[b.x,b.y]}
    // 2. two roads joining the same pair of corners are the two halves of one road
-   const best=new Map();for(const e of E){const k=[e.a,e.b].sort().join('|'),o=best.get(k);if(!o||e.w>o.w||e.w===o.w&&L(e)<L(o))best.set(k,e)}if(best.size<E.length){E=[...best.values()];ch=true}
-   const arms=new Map([...P.keys()].map(k=>[k,[]]));for(const e of E){arms.get(e.a).push(e);arms.get(e.b).push(flip(e))}
-   for(const[k,l]of arms)if(!l.length)P.delete(k);
+   const top=new Map();for(const e of E){const k=[e.a,e.b].sort((x,y)=>x-y).join('|'),o=top.get(k),v=q=>q.w*100+(q.home?500:0)-L(q)/50;if(!o||v(e)>v(o))top.set(k,e)}if(top.size<E.length){E=[...top.values()];continue}
+   const arms=new Map([...P.keys()].map(k=>[k,[]]));for(const e of E){arms.get(e.a).push(e);arms.get(e.b).push(flip(e))}for(const[k,l]of arms)if(!l.length)P.delete(k);
+   const drop=c=>{E=E.filter(e=>!(e.a===c.a&&e.b===c.b||e.a===c.b&&e.b===c.a));ch=true};
    // 3. roads leaving a corner side by side are one road too: keep the bigger
-   const aim=f=>{let i=1;while(i<f.p.length-1&&Math.hypot(f.p[i][0]-f.p[0][0],f.p[i][1]-f.p[0][1])<45)i++;return Math.atan2(f.p[i][1]-f.p[0][1],f.p[i][0]-f.p[0][0])};
-   let cut=null;for(const[k,l]of arms){for(let i=0;i<l.length&&!cut;i++)for(let j=i+1;j<l.length&&!cut;j++){const d=aim(l[i])-aim(l[j]);if(Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))<.42){const end=f=>arms.get(f.b).length===1,s=f=>f.w*100+(end(f)?0:1000)+Math.min(99,L(f)/10);cut=s(l[i])<s(l[j])?l[i]:l[j]}}if(cut)break}
-   if(cut){E=E.filter(e=>!(e.a===cut.a&&e.b===cut.b||e.a===cut.b&&e.b===cut.a));ch=true;continue}
+   const aim=f=>{let i=1;while(i<f.p.length-1&&Math.hypot(f.p[i][0]-f.p[0][0],f.p[i][1]-f.p[0][1])<34)i++;return Math.atan2(f.p[i][1]-f.p[0][1],f.p[i][0]-f.p[0][0])};
+   let cut=null;for(const[,l]of arms){for(let i=0;i<l.length&&!cut;i++)for(let j=i+1;j<l.length&&!cut;j++){const q=aim(l[i])-aim(l[j]);if(Math.abs(Math.atan2(Math.sin(q),Math.cos(q)))<.42){const v=f=>f.w*100+(arms.get(f.b).length===1?0:1000)+(f.home?5000:0)+Math.min(99,L(f)/10);cut=v(l[i])<v(l[j])?l[i]:l[j]}}if(cut)break}
+   if(cut){drop(cut);continue}
    // 4. trim little stubs, then run roads straight through corners where nothing meets
-   const stub=E.find(e=>(arms.get(e.a).length===1||arms.get(e.b).length===1)&&L(e)<105);if(stub){E=E.filter(e=>e!==stub);ch=true;continue}
-   for(const[k,l]of arms)if(l.length===2&&l[0].b!==l[1].b){const f=flip(l[0]),g=l[1],m=f.w>=g.w?f:g;E=E.filter(e=>e.a!==k&&e.b!==k);E.push({a:f.a,b:g.b,p:[...f.p,...g.p.slice(1)],w:Math.max(f.w,g.w),name:m.name});P.delete(k);ch=true;break}
-   if(ch){pass=Math.min(pass,40);if(++uid>4000)break;continue}break}
-  // the biggest connected piece is the town
-  const seen=new Map();let top=null;for(const k of P.keys())if(!seen.has(k)){const c=[k];seen.set(k,c);for(let i=0;i<c.length;i++)for(const e of E){const o=e.a===c[i]?e.b:e.b===c[i]?e.a:null;if(o&&!seen.has(o)){seen.set(o,c);c.push(o)}}if(!top||c.length>top.length)top=c}
-  const keep=new Set(top||[]);E=E.filter(e=>keep.has(e.a));return{P,E,J:Object.values(deg(E)).filter(v=>v>2).length}};
- let g;for(const m of[1.5,.8,.5]){g=attempt(m);if(g.J>=7)break}
- if(!g.J)throw Error('noroads');
- // short city blocks get stretched so there is room to queue
- const ls=g.E.map(e=>plen(e.p)).sort((a,b)=>a-b),z=clamp(175/ls[ls.length*.4|0],1,1.8),dg=deg(g.E),N={},E=[];
- for(const[k,p]of g.P)if(dg[k])N[k]={id:k,x:p.x*z,y:p.y*z};
- for(const e of g.E){const p=thin(e.p.map(q=>[q[0]*z,q[1]*z]),6),A=N[e.a],B=N[e.b];E.push({name:e.name,w:e.w,a:e.a,b:e.b,via:p.slice(1,-1).filter(q=>Math.hypot(q[0]-A.x,q[1]-A.y)>30&&Math.hypot(q[0]-B.x,q[1]-B.y)>30)})}
- const js=Object.values(N).filter(n=>dg[n.id]>2);for(const n of js)n.sig=sig.some(s=>Math.hypot(s[0]*z-n.x,s[1]*z-n.y)<50*z);
- const title=n=>{const c={};for(const e of E)if(e.a===n.id||e.b===n.id)c[e.name]=(c[e.name]||0)+e.w;return Object.keys(c).sort((a,b)=>(a==='Side road')-(b==='Side road')||c[b]-c[a]).slice(0,2).join(' & ')};
- js.sort((a,b)=>Math.hypot(a.x,a.y)-Math.hypot(b.x,b.y));const near=js.slice(0,8).sort((a,b)=>(b.sig?1:0)-(a.sig?1:0)||Math.hypot(a.x,a.y)-Math.hypot(b.x,b.y)).slice(0,5).map(n=>({id:n.id,name:title(n),sig:!!n.sig,far:Math.round(Math.hypot(n.x,n.y)/z)}));
- const water=[];for(const e of els)if(e.type==='way'&&e.geometry&&!e.tags.highway)water.push({pts:thin(e.geometry.map(xy).filter(p=>!e.tags.waterway||Math.hypot(...p)<1500).map(q=>[q[0]*z,q[1]*z]),8),w:e.tags.waterway&&e.tags.natural!=='water'?30*z:0});
- return{name,N,E,start:near[0].id,near,water:water.filter(w=>w.pts.length>1),parks:[],real:true}}
+   const stub=E.find(e=>(arms.get(e.a).length===1||arms.get(e.b).length===1)&&L(e)<(e.home?38:66));if(stub){drop(stub);continue}
+   for(const[k,l]of arms)if(l.length===2&&l[0].b!==l[1].b){const f=flip(l[0]),g=l[1],m=f.w*1e4+L(f)>=g.w*1e4+L(g)?f:g;E=E.filter(e=>e.a!==k&&e.b!==k);E.push({a:f.a,b:g.b,p:[...f.p,...g.p.slice(1)],w:Math.max(f.w,g.w),name:m.name,home:f.home||g.home});P.delete(k);ch=true;break}
+   if(!ch)break}
+  // keep the piece of town the house is in
+  let h=null,m=1e9;for(const e of E){const q=dpoly(hx,hy,e.p)-(e.home?25:0);if(q<m){m=q;h=e}}if(!h)return{J:0};const c=new Set([h.a]),st=[h.a];while(st.length){const k=st.pop();for(const e of E){const o=e.a===k?e.b:e.b===k?e.a:null;if(o!=null&&!c.has(o)){c.add(o);st.push(o)}}}E=E.filter(e=>c.has(e.a));
+  return{P,E,h,J:Object.values(deg(E)).filter(v=>v>2).length}}
+ const{P,E:E0,h}=best,dg0=deg(E0),sc=p=>[(p[0]-hx)*ZM,(p[1]-hy)*ZM],id=k=>'n'+k,at0=k=>P.get(k);
+ // the corner to start at: along your own street, whichever end is a real corner and closer to the door
+ const reach=new Map(),Q=[];{const[t]=along(h.p,hx,hy);reach.set(h.a,t);reach.set(h.b,Math.max(0,plen(h.p)-t));Q.push(h.a,h.b)}const kept=new Set();
+ while(Q.length&&kept.size<28){Q.sort((a,b)=>reach.get(a)-reach.get(b));const k=Q.shift();if(kept.has(k))continue;if(dg0[k]>2)kept.add(k);else if(dg0[k]<2)continue;for(const e of E0){const o=e.a===k?e.b:e.b===k?e.a:null;if(o==null)continue;const q=reach.get(k)+plen(e.p);if(q<(reach.get(o)??1e9)){reach.set(o,q);Q.push(o)}}}
+ const start=[...kept][0],E=E0.filter(e=>kept.has(e.a)||kept.has(e.b)||e===h),N={};for(const e of E)for(const k of[e.a,e.b]){const p=sc([at0(k).x,at0(k).y]);N[id(k)]={id:id(k),x:p[0],y:p[1]}}
+ const EE=E.map(e=>{const p=thin(e.p.map(sc),4),A=N[id(e.a)],B=N[id(e.b)];return{name:e.name,w:e.w,a:id(e.a),b:id(e.b),home:e===h||undefined,via:p.slice(1,-1).filter(q=>Math.hypot(q[0]-A.x,q[1]-A.y)>26&&Math.hypot(q[0]-B.x,q[1]-B.y)>26)}});
+ const dg=deg(EE);for(const k of kept){const n=N[id(k)],w=EE.filter(e=>e.a===n.id||e.b===n.id).map(e=>e.w).sort((a,b)=>b-a);n.sig=d.sig?.length?d.sig.some(s=>{const p=sc(s);return Math.hypot(p[0]-n.x,p[1]-n.y)<48*ZM}):w[0]>=2.3&&w.filter(v=>v>=1.6).length>=3;n.d=Math.round(reach.get(k)*ZM)}
+ const flat=l=>l.map(p=>p.map(q=>sc(q).map(v=>Math.round(v*10)/10)));
+ return{name:d.place.name,N,E:EE,start:id(start),water:[...flat(d.water).map(p=>({pts:p,w:0})),...flat(d.river).map(p=>({pts:thin(p,5),w:26}))],greens:flat(d.parks),parks:[],real:true,theme:'river'}}
+// how far along a line the closest point to (x,y) is, and that point
+function along(p,x,y){let L=0,b=[0,p[0],1e9];for(let i=1;i<p.length;i++){const A=p[i-1],B=p[i],dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1,t=clamp(((x-A[0])*dx+(y-A[1])*dy)/(l*l),0,1),q=[A[0]+dx*t,A[1]+dy*t],s=Math.hypot(q[0]-x,q[1]-y);if(s<b[2])b=[L+l*t,q,s];L+=l}return b}
+/* ---------- your house, your neighbors, your commute ---------- */
+const ROOFS=['#ffc83d','#e2574c','#3a63e0','#3bb3a6','#4a4f63','#8a5a35'],WALLS=['#ffffff','#ffe3c7','#cfe0f7','#d9c3b0','#c9543f'];
+// smallest box around a footprint: centre, long direction, half sizes
+function boxOf(p){let b=null;for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],l=Math.hypot(B[0]-A[0],B[1]-A[1]);if(l<.6)continue;const u=[(B[0]-A[0])/l,(B[1]-A[1])/l];let a=1e9,c=-1e9,d=1e9,e=-1e9;for(const q of p){const s=q[0]*u[0]+q[1]*u[1],t=-q[0]*u[1]+q[1]*u[0];a=Math.min(a,s);c=Math.max(c,s);d=Math.min(d,t);e=Math.max(e,t)}const ar=(c-a)*(e-d);if(!b||ar<b.ar){const s=(a+c)/2,t=(d+e)/2;b={ar,c:[s*u[0]-t*u[1],s*u[1]+t*u[0]],u,hl:(c-a)/2,hw:(e-d)/2}}}if(b&&b.hw>b.hl){b.u=[-b.u[1],b.u[0]];[b.hl,b.hw]=[b.hw,b.hl]}return b}
+const area=p=>{let a=0;for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length];a+=A[0]*B[1]-B[0]*A[1]}return a/2};
+// a plain house for places where nobody has mapped the buildings yet
+function madeUp(d,x,y){let b=null;for(const r of d.roads){if(!CLS[r.c])continue;const q=along(r.p,x,y);if(!b||q[2]<b[2]){b=q}}let a=b?Math.atan2(b[1][1]-y,b[1][0]-x):0;const c=Math.cos(a),s=Math.sin(a);return[[-5,-6],[5,-6],[5,6],[-5,6]].map(([u,v])=>[x+u*c-v*s,y+u*s+v*c])}
+/* town map + real buildings, all measured from your front door */
+async function dressTown(d,h){const m=await townFor(d,[h.x,h.y]),W=m.E.map(e=>[[m.N[e.a].x,m.N[e.a].y],...e.via,[m.N[e.b].x,m.N[e.b].y]]),sc=p=>[(p[0]-h.x)*ZM,(p[1]-h.y)*ZM],gap=(x,y)=>{let q=1e9;for(const w of W)q=Math.min(q,dpoly(x,y,w));return q},ends=Object.values(m.N),r1=v=>Math.round(v*10)/10;
+ // nudge a footprint until it clears the sidewalk
+ const clearOf=(p,min)=>{let c=mid(p);if(gap(c[0],c[1])<min+2)return null;for(let i=0;i<9;i++){let w=1e9;for(const q of p)w=Math.min(w,gap(q[0],q[1]));if(w>=min)return p;p=p.map(q=>[c[0]+(q[0]-c[0])*.88,c[1]+(q[1]-c[1])*.88])}return null};
+ let hp=thin([...h.p.map(sc),sc(h.p[0])],1.2).slice(0,-1);if(hp.length<3)hp=h.p.map(sc);{for(let i=0;i<40;i++){let w=1e9,pt=null;for(const q of hp)for(const l of W){const a=along(l,q[0],q[1]);if(a[2]<w){w=a[2];pt=[q,a[1]]}}if(w>=17)break;const c=mid(hp);let dx=c[0]-pt[1][0],dy=c[1]-pt[1][1],l=Math.hypot(dx,dy)||1;hp=hp.map(q=>[q[0]+dx/l*1.5,q[1]+dy/l*1.5])}}
+ const hc=mid(hp);m.home={x:r1(hc[0]),y:r1(hc[1]),p:hp.map(q=>q.map(r1))};m.hood=[];m.box=[];
+ const all=(d.wide&&d.wide.blds.length>d.blds.length?d.wide:d).blds.filter(b=>b.a>=16&&b!==h.b).map(b=>({b,c:sc(b.m??=mid(b.p))})).map(o=>({...o,r:Math.hypot(...o.c)})).sort((a,b)=>a.r-b.r);
+ for(const{b,c,r}of all){if(r>1500)break;const H=clamp(b.h,3,60)*ZM;if(Math.hypot(c[0]-hc[0],c[1]-hc[1])<9)continue;if(ends.some(n=>Math.abs(n.x-c[0])<19&&Math.abs(n.y-c[1])<19))continue;
+  if(r<560&&H<24&&m.hood.length<330){let p=thin([...b.p.map(sc),sc(b.p[0])],1.3).slice(0,-1);if(p.length<3||p.length>26)continue;p=clearOf(p,15.6);if(p)m.hood.push({p:p.map(q=>q.map(r1)),h:r1(H)})}
+  else if(m.box.length<480&&b.a>30){const g=gap(c[0],c[1]);if(g>150)continue;let p=clearOf(b.p.map(sc),16);if(!p)continue;const o=boxOf(p);if(o)m.box.push([r1(o.c[0]),r1(o.c[1]),Math.round(yaw(...o.u)*1e3)/1e3,r1(o.hl*2),r1(o.hw*2),r1(H)])}}
+ for(const n of Object.values(m.N)){n.x=r1(n.x);n.y=r1(n.y)}m.az=.42;return m}
+/* drawing */
+function face(k,a,b,c,n,hex){const x=(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]),y=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]),z=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),l=Math.hypot(x,y,z);if(l<1e-6)return;if(!n){const s=y<0?-1:1;n=[x/l*s,y/l*s,z/l*s]}if(x*n[0]+y*n[1]+z*n[2]<0)[b,c]=[c,b];k.tri(a,b,c,n,hex)}
+function buildHouse(k,w,p,h,wall,roof,seed,o={}){const r=rnd(seed|0||1),b=boxOf(p);if(!b)return null;r();const A=Math.abs(area(p)),flat=!o.home&&(A>780||h>17.5),ev=flat?h:o.home?6.4:Math.max(4.4,Math.min(h*.62,10)),s0=area(p)<0?-1:1,n=p.length;let door=null;
+ for(let i=0;i<n;i++){const a=p[i],c=p[(i+1)%n],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<.05)continue;const u=[(c[0]-a[0])/l,(c[1]-a[1])/l],N=[u[1]*s0,0,-u[0]*s0],t=(q,y)=>[q[0],y,q[1]];face(k,t(a,0),t(c,0),t(c,ev),N,wall);face(k,t(a,0),t(c,ev),t(a,ev),N,wall);
+  if(o.to&&l>3.4){const v=((o.to[0]-(a[0]+c[0])/2)*N[0]+(o.to[1]-(a[1]+c[1])/2)*N[2])/Math.hypot(o.to[0]-(a[0]+c[0])/2,o.to[1]-(a[1]+c[1])/2);const sc=v*20+Math.min(l,14);if(!door||sc>door.sc)door={sc,a,u,N,l,i}}
+  if(w&&l>4.6){const m=Math.floor((l-1.6)/4.6),rows=flat?Math.max(1,Math.floor((ev-1.4)/5)):ev>8.4?2:1;for(let f=0;f<rows;f++)for(let j=0;j<m;j++){const q=l/2+(j-(m-1)/2)*4.6;(o.home?w[0]:w[r()<.5?0:1]).push([a[0]+u[0]*q+N[0]*.1,(flat?3.4+f*5:rows>1?2.8+f*3.9:Math.min(3.2,ev-1.7)),a[1]+u[1]*q+N[2]*.1,u,N,i])}}}
+ if(flat){const v=p.map(q=>new T3.Vector2(q[0],q[1]));for(const t of T3.ShapeUtils.triangulateShape(v,[]))face(k,...t.map(i=>[p[i][0],h,p[i][1]]),[0,1,0],roof)}
+ else{const g=o.home||r()<.55,half=g?b.hl:Math.max(0,b.hl-b.hw),top=ev+Math.min(b.hw*.72,7.5),out=p.map(q=>{const x=q[0]-b.c[0],y=q[1]-b.c[1],l=Math.hypot(x,y)||1;return[q[0]+x/l*.9,q[1]+y/l*.9]}),rd=p.map(q=>{const t=clamp((q[0]-b.c[0])*b.u[0]+(q[1]-b.c[1])*b.u[1],-half,half)*(g?1+.9/b.hl:1);return[b.c[0]+b.u[0]*t,top,b.c[1]+b.u[1]*t]});
+  for(let i=0;i<n;i++){const j=(i+1)%n,a=[out[i][0],ev-.1,out[i][1]],c=[out[j][0],ev-.1,out[j][1]],end=Math.hypot(rd[i][0]-rd[j][0],rd[i][2]-rd[j][2])<.3,hex=end&&g?wall:roof;face(k,a,c,rd[j],null,hex);face(k,a,rd[j],rd[i],null,hex)}
+  if(o.home)door&&(door.top=top);return{...b,ev,top,door}}
+ return{...b,ev,top:h,door}}
+const winGeo=l=>{const k=new Kit();for(const[x,y,z,u,N]of l){const q=(a,b)=>[x+u[0]*a,y+b,z+u[1]*a];face(k,q(-1,-1.15),q(1,-1.15),q(1,1.15),N,'#fff');face(k,q(-1,-1.15),q(1,1.15),q(-1,1.15),N,'#fff')}return k.geo()};
+function drawHood(){const G=W3;if(G.hood)G.sc.remove(G.hood);G.hood=null;if(!M.hood)return;const g=G.hood=new T3.Group(),k=new Kit(),w=[[],[]],WL=['#ffffff','#fdf3e6','#eef1fb','#f8e8de','#e8f0ea'],RL=['#a9b0cc','#c9a79a','#b9c2b4','#8f97b8','#d1bda4','#b08f86'];M.hood.forEach((o,i)=>{const s=(Math.abs(o.p[0][0]*37+o.p[0][1]*91)|0)+i+1,r=rnd(s);r();buildHouse(k,w,o.p,o.h,WL[r()*5|0],RL[r()*6|0],s)});
+ const m=new T3.Mesh(k.geo(),G.solid);m.castShadow=m.receiveShadow=true;g.add(m,new T3.Mesh(winGeo(w[0]),G.winA.material),new T3.Mesh(winGeo(w[1]),G.winB.material));G.winA.material.side=G.winB.material.side=T3.DoubleSide;G.sc.add(g)}
+// yours: your colors, a front path, a chimney, a mailbox
+function drawHome(){const G=W3;if(G.house)G.sc.remove(G.house);G.house=null;const h=M?.home;if(!h)return;const c=SV.house||{},g=G.house=new T3.Group(),k=new Kit(),w=[[],[]];let to=null;for(const e of M.E){const q=along(e.pts,h.x,h.y);if(!to||q[2]<to[2]&&!(to.h&&!e.home)||e.home&&!to.h)to=Object.assign(q,{h:e.home})}
+ const p=h.p.map(q=>[q[0]+(q[0]-h.x)*.02,q[1]+(q[1]-h.y)*.02]),b=buildHouse(k,w,p,9,c.wall||WALLS[0],c.roof||ROOFS[0],7,{home:1,to:to&&to[1]});if(!b)return;const B=G.box;
+ if(b.door){const d=b.door,x=d.a[0]+d.u[0]*d.l/2,y=d.a[1]+d.u[1]*d.l/2,r=yaw(d.N[0],d.N[2]);w[0]=w[0].filter(q=>q[5]!==d.i||Math.hypot(q[0]-x,q[2]-y)>2.6);k.add(B,mat(x+d.N[0]*.1,2.1,y+d.N[2]*.1,r,.5,4.2,2.3),'#8a4b2f').add(B,mat(x+d.N[0]*.9,.35,y+d.N[2]*.9,r,2,.7,3.6),'#e9ebf5');
+  if(to&&to[2]<150){const q=to[1],l=Math.hypot(q[0]-x,q[1]-y)||1,ux=(q[0]-x)/l,uy=(q[1]-y)/l;if(l>13)k.ribbon([[x+d.N[0]*1.6,y+d.N[2]*1.6],[q[0]-ux*10.5,q[1]-uy*10.5]],1.9,.1,.42,'#f4f1ea');const mx=q[0]-ux*16.4-uy*4,my=q[1]-uy*16.4+ux*4;k.add(B,mat(mx,1.5,my,0,.4,3,.4),'#8a6a55').add(B,mat(mx,3.3,my,yaw(ux,uy),2,1.3,1.2),c.roof||ROOFS[0])}}
+ const t=b.hl*.45,cx=b.c[0]+b.u[0]*t-b.u[1]*b.hw*.35,cy=b.c[1]+b.u[1]*t+b.u[0]*b.hw*.35;k.add(B,mat(cx,b.top-.4,cy,yaw(...b.u),1.7,5,1.7),'#c98b72');h.smoke=[cx,b.top+2.4,cy];h.top=b.top;
+ const m=new T3.Mesh(k.geo(),G.solid);m.castShadow=m.receiveShadow=true;g.add(m,new T3.Mesh(winGeo(w[0]),G.winA.material));G.puffs=[0,1,2,3].map(()=>{const q=new T3.Mesh(G.ball,G.flat({color:'#ffffff',transparent:true,opacity:.5}));g.add(q);return q});
+ const o=new T3.Mesh(G.ring(.92,1,60),G.flat({color:'#f0a500',transparent:true,opacity:.95,depthWrite:false}));o.position.set(h.x,.55,h.y);o.renderOrder=2;g.add(o);G.halo2=o;G.sc.add(g)}
+function homeTick(nt,spark){const G=W3,h=M.home;if(!h||!G.house)return;const t=clockT;G.puffs.forEach((q,i)=>{const u=(t*.16+i/4)%1;q.position.set(h.smoke[0]+u*3+Math.sin(i*2+t)*.4,h.smoke[1]+u*11,h.smoke[2]-u*1.5);q.scale.setScalar(.5+u*1.7);q.material.opacity=.5*(1-u)*(h.pick?0:1)});G.halo2.visible=mode==='pick';const s=26+Math.sin(t*4)*1.6;G.halo2.scale.set(s,1,s);if(nt>.1)spark(h.x,6,h.y,'#ffd67c',nt*.9)}
+/* the commute: out in the morning, back at night */
+function meCar(path,d,s,to,me){return{path,i:0,to,col:SV.house?.roof||ROOFS[0],v:me==='out'?0:VMAX*.6,w:0,s,d,born:S.t,me,id:.9}}
+const meEnd=c=>c.d?M.he.L-M.hs:M.hs;
+function goWork(){const he=M.he,P=[M.N[he.a],M.N[he.b]].filter(n=>n.on)[0];if(!P)return false;const from=other(he,P),d=he.b===P.id?0:1,s0=clamp(d?he.L-M.hs:M.hs,2,he.L-he.R-8),l=he.lane[d];if(l.some(c=>Math.abs(c.s-s0)<16))return false;
+ const g=Object.values(M.N).filter(n=>isGate(n)&&n!==from).map(n=>({n,v:Math.max(...n.arms.map(e=>e.w))*400+Math.hypot(n.x,n.y)})).sort((a,b)=>b.v-a.v)[0]?.n,p=g&&route(from,he,g);if(!p)return false;const c=meCar(p,d,s0,g,'out');const i=l.findIndex(q=>q.s<s0);i<0?l.push(c):l.splice(i,0,c);S.me={c,t0:S.t,g};S.work=g.id;toast('There you go, off to work. Tap your car to ride along');SFX.street();return true}
+function goHome(){const he=M.he,g=isGate(M.N[S.work]||{arms:[]})?M.N[S.work]:Object.values(M.N).filter(n=>isGate(n)).sort((a,b)=>Math.hypot(b.x,b.y)-Math.hypot(a.x,a.y))[0];if(!g)return false;let best=null;
+ for(const e0 of g.arms.filter(e=>other(e,g).on))for(const P of[M.N[he.a],M.N[he.b]]){let p;if(e0===he)p=[he];else{if(!P.on)continue;p=other(e0,g)===P?[e0]:route(g,e0,P);if(!p)continue;const k=p.indexOf(he);p=k>=0?p.slice(0,k+1):[...p,he]}const v=p.reduce((s,e)=>s+e.L,0);if(!best||v<best.v)best={p,v}}
+ if(!best)return false;const c=meCar(best.p,null,0,g,'in');c.from=g;g.queue.unshift(c);S.me={c,t0:S.t,g};toast('Work is done. Get yourself home');SFX.street();return true}
+function meDone(c){const t=Math.round(S.t-S.me.t0),k=c.me,C=S.comm||={};S.me=null;C[k]=t;C['d'+k]=dayN();const b='b'+k,rec=!C[b]||t<C[b];if(rec)C[b]=t;S.cash+=5;
+ if(k==='in'){SFX.win();burst(M.home.x,M.home.y,46,1.2);ringAt(M.home.x,M.home.y,'#ffcf4a',70,1.2);toast(`Home sweet home. ${t} seconds${rec&&C.n?', your best yet':''}`);C.n=1}else{SFX.coin();toast(`You made it to work in ${t} seconds`)}}
+function commute(h){if(!M.he||S.me)return;const d=dayN();if(h>=7.5&&h<10&&S.cg!==d){if(goWork())S.cg=d}else if(h>=17.1&&h<20&&S.cb!==d){if(goHome())S.cb=d}}
+const commuteLine=()=>{const c=S.comm,d=dayN()-1;if(!c||c.din!==d&&c.dout!==d)return'';const a=c.dout===d?`${c.out}s to work`:'',b=c.din===d?`${c.in}s home`:'';return`<p>Your commute: <b>${[a,b].filter(Boolean).join(', ')}</b>.${c.bin?` Best trip home so far: ${c.bin}s.`:''}</p>`};
+/* choosing the house */
+let PK=null;
+async function pickHouse(d){const a=d.at,at=a.house?{x:(a.house.m??=mid(a.house.p))[0],y:a.house.m[1],p:a.house.p,b:a.house}:{x:a.x,y:a.y,p:madeUp(d,a.x,a.y),b:null},m=await dressTown(d,at);m.preview=true;PK={d,at,now:at,o:at,ok:!!a.house,sure:a.sure,raw:JSON.stringify(m)};enterPick(m)}
+function enterPick(m){load(m);S.cfg=HOME;S.clk=10.5;mode='pick';chrome();goal=null;pickBar()}
+function pickBar(){const e=$('pick'),c=SV.house||{},sw=(k,l)=>`<div class="sw2" role="group" aria-label="${k==='roof'?'Roof color':'Wall color'}"><span>${k==='roof'?'Roof':'Walls'}</span>${l.map((h,i)=>`<button data-${k}="${h}" style="background:${h}" aria-pressed="${(c[k]||l[0])===h}" aria-label="${(k==='roof'?['Yellow','Red','Blue','Teal','Slate','Brown']:['White','Cream','Light blue','Tan','Brick'])[i]}"></button>`).join('')}</div>`;
+ e.innerHTML=`<h2>${PK.ok?PK.sure||PK.moved?'Is this your house?':'Is this one yours?':'Where is your house?'}</h2><p>${PK.moved?'Got it. Tap another if that is not it.':PK.ok?PK.sure?'Not it? Tap the right one. Drag to look around.':'I found your street but not the exact door. Tap your house. Drag to look around.':'I could not match a building here. Tap the spot and I will put a house on it.'}</p>${sw('roof',ROOFS)}${sw('wall',WALLS)}<div class="row"><button class="big" data-ok>That is mine</button><button class="alt" data-no>Cancel</button></div>`}
+function tapHouse(x,y){const mx=x/ZM+PK.o.x,my=y/ZM+PK.o.y,b=houseAt(PK.d,mx,my,12),p=b?b.p:madeUp(PK.d,mx,my),c=mid(p);PK.now={x:c[0],y:c[1],p,b};PK.moved=PK.ok=true;const q=p.map(v=>[(v[0]-PK.o.x)*ZM,(v[1]-PK.o.y)*ZM]),m=mid(q);M.home={x:m[0],y:m[1],p:q};SFX.snap();buzz(10);drawHome();pickBar()}
+$('pick').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.roof||d.wall){SV.house={...SV.house,...(d.roof?{roof:d.roof}:{wall:d.wall})};SFX.tap();drawHome();pickBar();return}if('no'in d){PK=null;return menu()}
+ if('ok'in d){b.disabled=true;b.textContent='Opening your street…';try{const m=PK.now===PK.at?JSON.parse(PK.raw):await dressTown(PK.d,PK.now);delete m.preview;PK=null;SFX.win();start(m,HOME)}catch{b.disabled=false;b.textContent='Try again'}}};
 /* ---------- sound: the town plays itself ---------- */
 // every home has a note, every light has a tick, and the chords follow the time of day
 const AU={ctx:null,on:true,n:0,t0:0,chord:0,nextPad:0,rain:null,siren:null};try{AU.on=localStorage.getItem('stoplight-mute')!=='1'}catch{}
@@ -419,7 +537,10 @@ function scenery(){ // one plan per map: which plots hold a building or a tree
  const rand=rnd(7),B=[],Tr=[],P=[];for(const n of Object.values(M.N))P.push(n);
  let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const n of P){a=Math.min(a,n.x);b=Math.min(b,n.y);c=Math.max(c,n.x);d=Math.max(d,n.y)}
  const X0=M.N[M.start],FAR=M.real?760:1e9;const step=31,LK=TH3().leaf,RF=TH3().roof,WALL=['#ffffff','#fff8ee','#f3f4ff','#ffeee6','#e9f4f6'],ROOF=RF||['#f4845f','#5c7cfa','#ffc145','#3bb3a6','#e4709e'],GR=LK||['#8ccf7a','#a9d977','#6fc08a','#bfe08a'];if(M.real){a=Math.max(a,X0.x-FAR);c=Math.min(c,X0.x+FAR);b=Math.max(b,X0.y-FAR);d=Math.min(d,X0.y+FAR)}
- for(let X=a-70;X<c+70;X+=step)for(let Y=b-70;Y<d+70;Y+=step){const x=X+(rand()-.5)*7,y=Y+(rand()-.5)*7;let m=1e9,e0=null;for(const e of M.E){const q=dpoly(x,y,e.pts);if(q<m){m=q;e0=e}}
+ if(M.box){for(const[x,y,rr,wd,ln,h]of M.box)B.push({x,y,r:rr,w:wd,l:ln,h:Math.min(h,60),low:h<15&&wd*ln<900,col:WALL[rand()*5|0],roof:['#a9b0cc','#c9a79a','#b9c2b4','#8f97b8','#d1bda4'][rand()*5|0],near:M.E.filter(e=>dpoly(x,y,e.pts)<170),f:0,go:0,wait:rand()*1.6});
+  const C=[...M.hood.map(o=>{const m=mid(o.p);return[...m,Math.max(...o.p.map(q=>Math.hypot(q[0]-m[0],q[1]-m[1])))]}),...M.box.map(q=>[q[0],q[1],Math.hypot(q[3],q[4])/2]),[M.home.x,M.home.y,Math.max(...M.home.p.map(q=>Math.hypot(q[0]-M.home.x,q[1]-M.home.y)))+4]];
+  for(let X=-720;X<720;X+=21)for(let Y=-720;Y<720;Y+=21){const x=X+(rand()-.5)*17,y=Y+(rand()-.5)*17,g=(M.greens||[]).some(p=>inside(x,y,p));if(rand()>(g?.5:.3)||Tr.length>=700)continue;if(C.some(q=>Math.abs(q[0]-x)<q[2]+3.5&&Math.abs(q[1]-y)<q[2]+3.5&&Math.hypot(q[0]-x,q[1]-y)<q[2]+3.5))continue;let m=1e9;for(const e of M.E)m=Math.min(m,dpoly(x,y,e.pts));if(m<18||M.wat.some(v=>v.w?dpoly(x,y,v.pts)<v.w/2+5:inside(x,y,v.pts)))continue;Tr.push({x,y,s:.55+rand()*.6,col:GR[rand()*4|0],near:Math.hypot(x,y)<330?[M.he||M.E[0]]:M.E.filter(e=>dpoly(x,y,e.pts)<150),f:0})}}
+ else for(let X=a-70;X<c+70;X+=step)for(let Y=b-70;Y<d+70;Y+=step){const x=X+(rand()-.5)*7,y=Y+(rand()-.5)*7;let m=1e9,e0=null;for(const e of M.E){const q=dpoly(x,y,e.pts);if(q<m){m=q;e0=e}}
   if(m<25||m>120)continue;if(M.wat.some(w=>w.w?dpoly(x,y,w.pts)<w.w/2+15:inside(x,y,w.pts)||dpoly(x,y,w.pts)<14))continue;if(P.some(n=>Math.hypot(n.x-x,n.y-y)<38))continue;
   const near=M.E.filter(e=>dpoly(x,y,e.pts)<95),park=M.parks.some(p=>Math.hypot(p[0]-x,p[1]-y)<p[2]+14);if(park)continue;
   if(m<31||rand()<.3){for(let k=0;k<1+rand()*2;k++)Tr.push({x:x+(rand()-.5)*16*(m>38),y:y+(rand()-.5)*16*(m>38),s:.75+rand()*.6,col:GR[rand()*4|0],near,f:0});continue}
@@ -433,12 +554,12 @@ function scenery(){ // one plan per map: which plots hold a building or a tree
  G.blocks.count=G.roofs.count=B.length;G.winA.count=wA.length;G.winB.count=wB.length;for(let i=0;i<wA.length;i++)G.winA.setMatrixAt(i,ZERO);for(let i=0;i<wB.length;i++)G.winB.setMatrixAt(i,ZERO);
  Tr.forEach((o,i)=>{G.trees.setMatrixAt(i,ZERO);G.trees.setColorAt(i,new T3.Color(o.col))});G.trees.count=Tr.length;
  for(const k of['blocks','roofs','winA','winB','trees'])G[k].instanceMatrix.needsUpdate=true;for(const k of['blocks','roofs','trees'])G[k].instanceColor.needsUpdate=true;
- G.B=B;G.Tr=Tr;
+ G.B=B;G.Tr=Tr;drawHood();drawHome();
  // water and parks
  if(G.land)G.sc.remove(G.land);G.land=new T3.Group();G.sc.add(G.land);
  for(const w of M.wat){if(!w.w){const b=new Kit().ribbon([...w.pts,w.pts[0]],w.sea?9:5,.09,.09,'#fff').geo();G.land.add(new T3.Mesh(b,G.bankM))}if(w.w){for(const[m,hw,y]of[[G.bankM,w.w/2+4,.08],[G.waterM,w.w/2,.16]])G.land.add(new T3.Mesh(new Kit().ribbon(w.pts,hw,y,y,'#fff').geo(),m))}else{const s=new T3.Shape();w.pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1]));const g=new T3.ShapeGeometry(s);g.rotateX(Math.PI/2);const m=new T3.Mesh(g,G.waterM);m.position.y=.16;G.land.add(m)}}
  for(const b of G.boats)G.sc.remove(b.m);G.boats=[];boats();
- G.waterM.side=G.bankM.side=G.parkM.side=T3.DoubleSide;
+ G.waterM.side=G.bankM.side=G.parkM.side=T3.DoubleSide;for(const p of M.greens||[]){if(p.length<3)continue;const s=new T3.Shape();p.forEach((q,i)=>i?s.lineTo(q[0],q[1]):s.moveTo(q[0],q[1]));const g=new T3.ShapeGeometry(s);g.rotateX(Math.PI/2);const m=new T3.Mesh(g,G.parkM);m.position.y=.06;G.land.add(m)}
  for(const p of M.parks)for(const[x,y,q]of[[p[0],p[1],p[2]],[p[0]+p[2]*.9,p[1]+p[2]*.35,p[2]*.6]]){const g=new T3.CircleGeometry(q,48);g.rotateX(-Math.PI/2);const m=new T3.Mesh(g,G.parkM);m.position.set(x,.1+q*.0004,y);G.land.add(m)}
 }
 // boats keep to open water: never under a bridge
@@ -447,12 +568,16 @@ function boats(){const G=W3,put=(path,col,s=1)=>{const k=new Kit();k.add(prof([[
   else if(w.sea){for(let i=0;i<4;i++)put([[-420+i*70,w.sea+70+i*34],[430-i*40,w.sea+84+i*30]],['#e2574c','#3a63e0','#f0a500','#8a48b8'][i],1.15)}}
  if(M.wat.some(w=>w.sea)){const w=M.wat.find(w=>w.sea),k=new Kit(),x=Math.max(...Object.values(M.N).filter(n=>n.beach).map(n=>n.x))+118,y=w.sea+66;k.add(new T3.CylinderGeometry(17,21,3,24),mat(x,1.4,y),'#e9d3c0');for(let i=0;i<5;i++)k.add(new T3.CylinderGeometry(4.6-i*.45,5-i*.45,8,24),mat(x,6.8+i*8,y),i%2?'#ffffff':'#e2574c');k.add(new T3.CylinderGeometry(3.6,3.6,1,24),mat(x,43,y),'#2a3357').add(new T3.CylinderGeometry(1.7,1.7,4,12),mat(x,45.4,y),'#ffe9a6').add(new T3.ConeGeometry(3.2,3.4,20),mat(x,49,y),'#e2574c');const m=new T3.Mesh(k.geo(),G.solid);m.castShadow=true;G.land.add(m);G.beacon2=[x,45.4,y]}else G.beacon2=null}
 const inside=(x,y,p)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++)if(p[i][1]>y!==p[j][1]>y&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0])c=!c;return c};
+// street name, painted flat beside the road
+function nameOn(e,d,s){const G=W3,t=at(e,d,s,0);let nx=-t[3],nz=t[2],dx=t[2],dz=t[3];if(dx<-.05||(Math.abs(dx)<=.05&&dz>0)){dx=-dx;dz=-dz}if(nz<0){nx=-nx;nz=-nz}
+ const tw=tex(512,80,c=>{c.font='800 52px Overpass,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff';c.fillText(e.name,256,44,500)}),m=new T3.Mesh(new T3.PlaneGeometry(77,12),G.flat({map:tw,transparent:true,depthWrite:false}));m.geometry.rotateX(-Math.PI/2);m.rotation.y=yaw(dx,dz);m.position.set(t[0]+nx*21.5,.5,t[1]+nz*21.5);m.renderOrder=2;G.sc.add(m);G.names.push(m)}
 function rebuild(){
  const G=W3;dirty=false;if(G.map!==M){G.map=M;M.wat=M.water.map(w=>{if(!w.w)return w;let p=w.pts;if(!M.real)p=w.vert?[[p[0][0],-6000],...p,[p.at(-1)[0],6000]]:[[-6000,p[0][1]],...p,[6000,p.at(-1)[1]]];return{w:w.w,pts:rounded(p,90)}});scenery();for(const q of[...G.press.values(),...G.pulse.values()])G.sc.remove(q);G.press.clear();G.pulse.clear()}
  const k=new Kit(),es=M.E.filter(live),nodes=Object.values(M.N),WALK='#ffffff',ROAD=TH3().road,PAINT='#f4f5ff';
  for(const e of es)k.ribbon(e.pts,14.5,0,.9,WALK);for(const e of es)k.ribbon(e.pts,10,.9,RY,ROAD);
  const disc=(n,r,y,h,c)=>k.add(new T3.CylinderGeometry(r,r,h,72),mat(n.x,y+h/2,n.y),c);
- for(const n of nodes){if(n.on){disc(n,21,0,.9,WALK);disc(n,15.2,.9,RY-.9,ROAD)}else if(isGate(n))disc(n,17,0,.9,WALK)}
+ for(const n of nodes){if(n.on){disc(n,21,0,.9,WALK);disc(n,15.2,.9,RY-.9,ROAD)}else if(isGate(n)||M.preview&&n.arms.length>2){disc(n,17,0,.9,WALK);if(M.preview)disc(n,14.2,.9,RY-.9,ROAD)}}
+ if(G.dim){G.sc.remove(G.dim);G.dim.geometry.dispose();G.dim=null}if(M.real){const q=new Kit();for(const e of M.E)if(!live(e))q.ribbon(e.pts,7,.2,.2,'#fff');if(q.p.length){G.dim=new T3.Mesh(q.geo(),G.bankM);G.dim.frustumCulled=false;G.sc.add(G.dim)}}
  const lamps=[],rail=(p,o)=>k.add(G.box,mat(p[0]-p[3]*o,2.3,p[1]+p[2]*o,yaw(p[2],p[3]),6.2,.5,.6),'#fff').add(G.box,mat(p[0]-p[3]*o,1.5,p[1]+p[2]*o,yaw(p[2],p[3]),.6,1.8,.6),'#fff');
  for(const e of es){const A=M.N[e.a],B=M.N[e.b],s0=A.on?20:8,s1=e.L-(B.on?20:8);for(let s=s0+6;s<s1-4;s+=11){const p=at(e,0,s,0);k.add(G.box,mat(p[0],RY+.02,p[1],yaw(p[2],p[3]),5,.06,.45),PAINT)}
   for(let s=6;s<e.L;s+=6){const p=at(e,0,s,0);if(M.wat.some(w=>w.w&&dpoly(p[0],p[1],w.pts)<w.w/2+5)){rail(p,13.8);rail(p,-13.8)}}
@@ -463,9 +588,8 @@ function rebuild(){
  for(const g of nodes)if(isGate(g)){const e=g.arms.find(live),d=e.a===g.id?0:1,p=at(e,d,0,0),hx=-p[2],hz=-p[3],r=yaw(hx,hz),x=g.x+hx*3,y=g.y+hz*3,off=(f,s)=>[x+hx*f-hz*s,y+hz*f+hx*s];
   k.add(G.box,mat(x,7.4,y,r,22,13,25),'#fff');k.add(G.gable||(G.gable=G.roofs.geometry),mat(x,13.9,y,r+Math.PI/2,29,10,26),g.col);
   let q=off(-11.1,5);k.add(G.box,mat(q[0],4.8,q[1],r,.5,7.8,9),'#2a3357');q=off(-11.1,-6);k.add(G.box,mat(q[0],4.8,q[1],r,.5,7.8,9),'#2a3357');q=off(-11.4,0);k.add(G.box,mat(q[0],10.4,q[1],r,1.4,.9,24),g.col);q=off(6,7);k.add(G.box,mat(q[0],20,q[1],r,3,8,3),'#fff');if(g.beach)for(const[f,z]of[[2,24],[-9,31],[12,30],[0,-25],[10,-32]]){q=off(f,z);k.add(new T3.CylinderGeometry(.25,.25,7,6),mat(q[0],3.5,q[1]),'#fff').add(new T3.ConeGeometry(5.2,2.4,8),mat(q[0],7.6,q[1]),z%2?g.col:'#ffffff')}
-  // street name, painted flat beside the road
-  const s=Math.min(70,e.L*.45),t=at(e,d,s,0);let nx=-t[3],nz=t[2],dx=t[2],dz=t[3];if(dx<-.05||(Math.abs(dx)<=.05&&dz>0)){dx=-dx;dz=-dz}if(nz<0){nx=-nx;nz=-nz}
-  const tw=tex(512,80,c=>{c.font='800 52px Overpass,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff';c.fillText(e.name,256,44,500)}),m=new T3.Mesh(new T3.PlaneGeometry(77,12),G.flat({map:tw,transparent:true,depthWrite:false}));m.geometry.rotateX(-Math.PI/2);m.rotation.y=yaw(dx,dz);m.position.set(t[0]+nx*21.5,.5,t[1]+nz*21.5);m.renderOrder=2;G.sc.add(m);G.names.push(m)}
+  nameOn(e,d,Math.min(70,e.L*.45));}
+ if(M.home){const said=new Set();for(const e of es.filter(e=>M.preview||M.N[e.a].on&&M.N[e.b].on).sort((a,b)=>dpoly(M.home.x,M.home.y,a.pts)-dpoly(M.home.x,M.home.y,b.pts))){if(said.size>11)break;if(e.L<100||e.name==='Side street'||said.has(e.name))continue;said.add(e.name);nameOn(e,0,e===M.he?clamp(M.hs+46,50,e.L-50):e.L/2)}}
  // signals, signs, cabinets
  G.heads=[];G.loopL=[];const lp=[],sg=[];
  for(const n of nodes)if(n.on){for(const e of n.arms){const d=e.b===n.id?0:1,s=at(e,d,e.L-e.R,0),hx=s[2],hz=s[3],r=yaw(hx,hz),o=(f,q)=>[s[0]+hx*f-hz*q,s[1]+hz*f+hx*q];
@@ -490,7 +614,7 @@ const polar=g=>clamp(lerp(.66,1.24,Math.pow(zt(g.d),1.25))+g.tilt,.12,1.38);
 function aim(c,g,phi){const s=Math.sin(phi)*g.d;c.position.set(g.x+Math.sin(g.az)*s,Math.cos(phi)*g.d+2,g.z+Math.cos(g.az)*s);c.lookAt(g.x,2,g.z);c.near=Math.max(1,g.d*.04);c.far=g.d*4+4000;c.aspect=VW/VH;c.updateProjectionMatrix();c.updateMatrixWorld()}
 function frameTown(g){ // find the closest view that still shows every live street
  const pts=[];for(const n of Object.values(M.N))if(n.on||isGate(n))pts.push([n.x,0,n.y],[n.x,24,n.y]);if(!pts.length)return;
- const menu=mode!=='play',wide=VW>900,l=menu&&wide?.12:-1+44/VW,r=1-(menu?(wide?90:40):VW>600?200:130)/VW,t=1-(menu?60:170)/VH,b=menu&&!wide?.12:-1+(menu?70:236)/VH,v=new T3.Vector3();
+ const menu=mode!=='play'&&mode!=='pick',wide=VW>900,l=menu&&wide?.12:-1+44/VW,r=1-(menu?(wide?90:40):VW>600?200:130)/VW,t=1-(menu?60:170)/VH,b=menu&&!wide?.12:-1+(menu?70:236)/VH,v=new T3.Vector3();
  const X=pts.map(p=>p[0]),Z=pts.map(p=>p[2]),x0=Math.min(...X),x1=Math.max(...X),z0=Math.min(...Z),z1=Math.max(...Z),span=Math.max(300,x1-x0,z1-z0);
  if(g.x==null||!isFinite(g.d)||Math.abs(g.x-(x0+x1)/2)>span||Math.abs(g.z-(z0+z1)/2)>span){g.x=(x0+x1)/2;g.z=(z0+z1)/2;g.d=span*2.4}const c=W3.ghost;
  for(let i=0;i<18;i++){g.ref=g.d;const phi=clamp(.66+g.tilt,.12,1.38);aim(c,g,phi);let a=9,e=9,f=-9,h=-9,behind=false;for(const p of pts){v.set(...p).project(c);if(v.z>1||v.z<-1){behind=true;break}a=Math.min(a,v.x);f=Math.max(f,v.x);e=Math.min(e,v.y);h=Math.max(h,v.y)}
@@ -499,13 +623,15 @@ function frameTown(g){ // find the closest view that still shows every live stre
 // tall phones: turn the town so its long side runs up the screen
 function bestAz(){const base=M.az??.42;if(innerWidth>innerHeight*.8||mode==='menu')return base;const w=VW,h=VH;VW=innerWidth;VH=innerHeight;const t=z=>{const g={az:z,tilt:0,d:600};frameTown(g);return g.ref},a=t(base),b=t(base-Math.PI/2);VW=w;VH=h;return b<a*.93?base-Math.PI/2:base}
 function look(dt){
- if(!goal||goal.map!==M){goal={map:M,az:bestAz(),tilt:0,d:600,free:false};if(mode==='menu')goal.az=.5;frameTown(goal);cam={...goal,phi:.66};if(mode==='play'&&!still){cam.d*=1.9;cam.az-=.9}}
+ if(!goal||goal.map!==M){goal={map:M,az:bestAz(),tilt:0,d:600,free:false};if(mode==='menu')goal.az=.5;frameTown(goal);cam={...goal,phi:.66};if(mode==='pick'){Object.assign(goal,{x:M.home.x,z:M.home.y+(VW<700?34:12),d:VW<700?250:190,ref:900,free:true});cam={...goal,d:goal.d*2.2,phi:.66}}else if(M.home&&mode==='play'){goal.intro=S.t<1&&!still?4:0;if(goal.intro)cam={...goal,x:M.home.x,z:M.home.y,d:clamp(homeSize()*4.6+34,84,210),az:goal.az-.5,phi:1.02}}else if(mode==='play'&&!still){cam.d*=1.9;cam.az-=.9}}
+ if(goal.intro>0&&!goal.free){goal.intro-=dt;if(goal.intro>1.2){cam.az+=dt*.12;aim(W3.c,cam,cam.phi);return}}
  if(!goal.free){if(mode==='menu'&&!still)goal.az+=dt*.035;frameTown(goal)}
- else{const r={az:goal.az,tilt:goal.tilt};if((goal.chk=(goal.chk||0)+dt)>.7){goal.chk=0;frameTown(r);goal.ref=r.ref}}
+ else if(mode!=='pick'){const r={az:goal.az,tilt:goal.tilt};if((goal.chk=(goal.chk||0)+dt)>.7){goal.chk=0;frameTown(r);goal.ref=r.ref}}
  if(goal.follow){const c=goal.follow;if(c.gone){goal.follow=null;toast('Home safe')}else if(c.px!=null){goal.x=c.px;goal.z=c.pz;const a=Math.atan2(-c.hx,-c.hz)+.35;goal.az+=Math.atan2(Math.sin(a-goal.az),Math.cos(a-goal.az))*(1-Math.exp(-dt*1.6))}}
- const f=still?1:1-Math.exp(-dt*(goal.follow?9:6));for(const q of['x','z','az'])cam[q]+=(goal[q]-cam[q])*f;cam.d=Math.exp(lerp(Math.log(cam.d),Math.log(goal.d),f));cam.phi+=(polar(goal)-cam.phi)*f;aim(W3.c,cam,cam.phi)}
+ const f=still?1:1-Math.exp(-dt*(goal.follow?9:goal.intro>0||goal.slow>0?1.7:6));if(goal.intro<=0&&goal.intro>-9){goal.intro=-99;goal.slow=2.5}if(goal.slow>0)goal.slow-=dt;for(const q of['x','z','az'])cam[q]+=(goal[q]-cam[q])*f;cam.d=Math.exp(lerp(Math.log(cam.d),Math.log(goal.d),f));cam.phi+=(polar(goal)-cam.phi)*f;aim(W3.c,cam,cam.phi)}
 function groundAt(px,py,c=W3.c){const v=new T3.Vector3(px/VW*2-1,1-py/VH*2,.5).unproject(c).sub(c.position);if(v.y>-.02)return null;const t=-c.position.y/v.y;return[c.position.x+v.x*t,c.position.z+v.z*t]}
-const loose=()=>{goal.free=true;goal.follow=null};
+const homeSize=()=>Math.max(8,...M.home.p.map(q=>Math.hypot(q[0]-M.home.x,q[1]-M.home.y)));
+const loose=()=>{goal.free=true;goal.follow=null;goal.intro=goal.slow=0};
 function zoom(k,px=VW/2,py=VH/2){const f=goal.follow;loose();const d=clamp(goal.d*k,DMIN,goal.ref*1.5),c=W3.ghost;aim(c,goal,polar(goal));const a=groundAt(px,py,c);goal.d=d;if(f){goal.follow=f;return}aim(c,goal,polar(goal));const b=groundAt(px,py,c);if(a&&b&&Math.hypot(b[0]-a[0],b[1]-a[1])<d*2){goal.x+=a[0]-b[0];goal.z+=a[1]-b[1]}hold()}
 const hold=()=>{const R=goal.ref*.7;goal.x=clamp(goal.x,M.N[M.start].x-R,M.N[M.start].x+R);goal.z=clamp(goal.z,M.N[M.start].y-R,M.N[M.start].y+R)};
 function pan(dx,dy){const f=goal.follow;loose();const u=2*goal.d*TH/VH,k=u*Math.min(2.6,1/Math.cos(cam.phi)),C=Math.cos(goal.az),s=Math.sin(goal.az),ax=-dx*u,ay=-dy*k;for(const g of f?[goal]:[goal,cam]){g.x+=C*ax+s*ay;g.z+=-s*ax+C*ay}hold()}
@@ -525,14 +651,14 @@ function draw(dt){
  const blink=S.t*1.6%1<.5;if(G.beacon2&&nt>.1){const q=G.beacon2;spark(q[0],q[1],q[2],'#fff0b8',nt);spark(q[0]+Math.cos(clockT)*3,q[1],q[2]+Math.sin(clockT)*3,'#fff0b8',nt)}
  let am=0;const place3=(c,x,y,hx,hy,t)=>{c.px=x;c.pz=y;c.hx=hx;c.hz=hy;c.id??=Math.random();const v=c.amb||c.id<.24?1:0,g=G.cars[v],i=cnt[v];if(i>=420)return;cnt[v]++;const br=c.v<(c.lv??c.v)-.15||c.v<2;c.lv=c.v;
   g.body.setMatrixAt(i,mat(x,RY,y,yaw(hx,hy),1,1,1,m0));g.body.setColorAt(i,col(c.col));g.tail.setColorAt(i,col(br?'#ff3b3b':'#9c2434'));g.bl.setColorAt(i,col(t<0&&blink?'#ffb42e':'#c98b3a'));g.br.setColorAt(i,col(t>0&&blink?'#ffb42e':'#c98b3a'));
-  if(c.amb){const F=clockT*3%1<.5,R=yaw(hx,hy);for(const q of[0,1]){const z=q?.85:-.85,X=x-hy*z+hx*.4,Z=y+hx*z+hy*.4,lit=(q===0)===F;G.ambL[q].setMatrixAt(0,mat(X,RY+5.35,Z,R,1.1,.75,1.3));G.ambL[q].setColorAt(0,col(lit?(q?'#3f7bff':'#ff3040'):'#7a86b8'));if(lit)spark(X,RY+5.6,Z,q?'#3f7bff':'#ff3040',1)}for(const q of[-1,1]){G.ambL[0].setMatrixAt(q<0?1:2,mat(x-hy*1.98*q-hx*1.2,RY+2.9,y+hx*1.98*q-hy*1.2,R,4.4,.6,.1));G.ambL[0].setColorAt(q<0?1:2,col('#e2343f'))}am=1}
+  if(c.me)G.me=c;if(c.amb){const F=clockT*3%1<.5,R=yaw(hx,hy);for(const q of[0,1]){const z=q?.85:-.85,X=x-hy*z+hx*.4,Z=y+hx*z+hy*.4,lit=(q===0)===F;G.ambL[q].setMatrixAt(0,mat(X,RY+5.35,Z,R,1.1,.75,1.3));G.ambL[q].setColorAt(0,col(lit?(q?'#3f7bff':'#ff3040'):'#7a86b8'));if(lit)spark(X,RY+5.6,Z,q?'#3f7bff':'#ff3040',1)}for(const q of[-1,1]){G.ambL[0].setMatrixAt(q<0?1:2,mat(x-hy*1.98*q-hx*1.2,RY+2.9,y+hx*1.98*q-hy*1.2,R,4.4,.6,.1));G.ambL[0].setColorAt(q<0?1:2,col('#e2343f'))}am=1}
   if(nt>.2){spark(x+hx*4.8,RY+1.8,y+hy*4.8,'#fff2c0',nt*.45);if(br)spark(x-hx*4.8,RY+1.8,y-hy*4.8,'#ff3030',nt*.6)}};
  for(const e of M.E)if(live(e))for(const d of[0,1]){const n=M.N[d?e.a:e.b];for(const c of e.lane[d]){const p=at(e,d,c.s-CAR/2+c.v*ex);place3(c,p[0],p[1],p[2],p[3],n.on&&e.L-c.s<75?turn(n,c):0)}}
  for(const q of S.cross){const u=Math.min(1,q.u+q.c.v*ex/q.len),v=1-u,X=v*v*q.a[0]+2*u*v*q.cx+u*u*q.b[0],Y=v*v*q.a[1]+2*u*v*q.cy+u*u*q.b[1];let dx=v*(q.cx-q.a[0])+u*(q.b[0]-q.cx),dy=v*(q.cy-q.a[1])+u*(q.b[1]-q.cy);const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;place3(q.c,X-dx*CAR/2,Y-dy*CAR/2,dx,dy,q.t)}
  G.cars.forEach((g,v)=>{for(const q in g){g[q].count=cnt[v];if(g[q].instanceColor)g[q].instanceColor.needsUpdate=true}g.body.instanceMatrix.needsUpdate=true;g.beam.visible=nt>.05;g.beam.material.opacity=nt*.6});
  G.ambL[0].count=am?3:0;G.ambL[1].count=am?1:0;for(const q of G.ambL)if(am){q.instanceMatrix.needsUpdate=q.instanceColor.needsUpdate=true}
  look(dt);if(shake>0&&!still){G.c.position.x+=(Math.random()-.5)*shake*cam.d*.006;G.c.position.y+=(Math.random()-.5)*shake*cam.d*.006;G.c.updateMatrixWorld()}
- fxDraw(dt);walkers(dt,k,m0);
+ fxDraw(dt);walkers(dt,k,m0);homeTick(nt,spark);
  /* light and colour of the hour */
  const wet=S.rain>0?1:0;G.wet=lerp(G.wet??0,wet,Math.min(1,dt*1.5));const g=G.sc.fog.color.set(k.g);g.lerp(col(night?'#27325f':'#c9d3e4'),G.wet*.45);G.sc.background.copy(g);G.ground.material.color.copy(g);G.sc.fog.near=cam.d*1.5+160;G.sc.fog.far=cam.d*2.6+1100;G.ground.position.set(cam.x,0,cam.z);G.shade.position.set(cam.x,.3,cam.z);
  G.waterM.color.set(k.w);G.bankM.color.set(k.g).lerp(col('#ffffff'),night?.12:.55);G.parkM.color.set(k.p);
@@ -581,6 +707,7 @@ function walkers(dt,k,m0){const G=W3,mv=mode==='play'&&(speed===0||holding())?0:
  for(const b of G.boats){b.s+=b.v*b.d*mv;if(b.s>b.L-2){b.s=b.L-2;b.d=-1}if(b.s<2){b.s=2;b.d=1}let s=b.s,j=1;for(;j<b.path.length-1;j++){const l=Math.hypot(b.path[j][0]-b.path[j-1][0],b.path[j][1]-b.path[j-1][1]);if(s<=l)break;s-=l}const A=b.path[j-1],B=b.path[j],l=Math.hypot(B[0]-A[0],B[1]-A[1])||1,to=yaw((B[0]-A[0])*b.d,(B[1]-A[1])*b.d);b.a??=to;b.a+=Math.atan2(Math.sin(to-b.a),Math.cos(to-b.a))*Math.min(1,dt*1.6);b.m.position.set(A[0]+(B[0]-A[0])*s/l,.1+Math.sin(clockT*1.4+b.L)*.22,A[1]+(B[1]-A[1])*s/l);b.m.rotation.set(Math.sin(clockT*1.1+b.L)*.05,b.a,0)}}
 /* little HTML tags that sit on top of the world */
 const tags=new Map();function overlay(){const ov=$('ov'),seen=new Set(),v=new T3.Vector3(),put=(key,cls,txt,x,y,z)=>{v.set(x,y,z).project(W3.c);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05)return;seen.add(key);let t=tags.get(key);if(!t){t=document.createElement('i');t.className=cls;ov.append(t);tags.set(key,t)}t.hidden=false;if(t.textContent!==String(txt))t.textContent=txt;t.style.transform=`translate(-50%,-50%) translate(${((v.x+1)/2*VW).toFixed(1)}px,${((1-v.y)/2*VH).toFixed(1)}px)`};
+ if(M.home&&(mode==='play'||mode==='pick'))put('home','th','Home',M.home.x,(M.home.top||14)+(cam.d>420?16:5),M.home.y);if(mode==='play'&&S.me){const c=S.me.c;if(c.px!=null&&c.d!=null)put('you','tq you','You',c.px,14,c.pz)}
  if(mode==='play'){for(const n of Object.values(M.N)){if(n.on&&n.lvl<cap()&&S.cash>=LV[n.lvl+1][1])put('u'+n.id,'tup','↑',n.x,27,n.y);if(isGate(n)&&n.queue.length)put('q'+n.id,'tq',n.queue.length,n.x,30,n.y)}
   if(S.crash){const p=at(S.crash.e,S.crash.d,S.crash.s);put('crash','tc',S.crash.tow?'…':'!',p[0],17,p[1])}if(S.surge)put('surge','ts','Crowd',S.surge.g.x,44,S.surge.g.y);if(S.amb){const c=S.amb.c,q=c.d==null?[S.amb.g.x,S.amb.g.y]:[c.px,c.pz];if(q[0]!=null)put('amb','ta','+',q[0],17,q[1])}}
  for(const[k,t]of tags)if(!seen.has(k)){t.remove();tags.delete(k)}}
@@ -588,20 +715,20 @@ const tags=new Map();function overlay(){const ov=$('ov'),seen=new Set(),v=new T3
 const PT=new Map();let gest=null,moved=0,lastTap=0;
 const loc=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-cv.addEventListener('pointerdown',e=>{if(mode!=='play')return;try{cv.setPointerCapture(e.pointerId)}catch{}PT.set(e.pointerId,loc(e));if(PT.size===1){moved=0;gest={rot:e.button===2||e.shiftKey||e.ctrlKey}}else moved=99});
+cv.addEventListener('pointerdown',e=>{if(mode!=='play'&&mode!=='pick')return;try{cv.setPointerCapture(e.pointerId)}catch{}PT.set(e.pointerId,loc(e));if(PT.size===1){moved=0;gest={rot:e.button===2||e.shiftKey||e.ctrlKey}}else moved=99});
 cv.addEventListener('pointermove',e=>{const o=PT.get(e.pointerId);if(!o)return;const p=loc(e),dx=p[0]-o[0],dy=p[1]-o[1];
  if(PT.size===1){moved+=Math.hypot(dx,dy);if(moved<7)return;if(gest.rot){loose();goal.az-=dx*.006;goal.tilt=clamp(goal.tilt-dy*.004,-.7,.7)}else pan(dx,dy)}
  else if(PT.size===2){const q=[...PT.entries()].find(([k])=>k!==e.pointerId)[1],v0=[o[0]-q[0],o[1]-q[1]],v1=[p[0]-q[0],p[1]-q[1]],l0=Math.hypot(...v0)||1,l1=Math.hypot(...v1)||1;let t=Math.atan2(v1[1],v1[0])-Math.atan2(v0[1],v0[0]);t=Math.atan2(Math.sin(t),Math.cos(t));zoom(l0/l1,(p[0]+q[0])/2,(p[1]+q[1])/2);goal.az+=t;pan(dx/2,dy/2)}
  PT.set(e.pointerId,p)});
 const lift3=e=>{if(!PT.delete(e.pointerId))return;if(e.type==='pointerup'&&!PT.size&&moved<7&&!gest.rot)tap(...loc(e))};cv.addEventListener('pointerup',lift3);cv.addEventListener('pointercancel',lift3);
-cv.addEventListener('wheel',e=>{if(mode!=='play')return;e.preventDefault();const p=loc(e);zoom(Math.exp(clamp(e.deltaY*(e.deltaMode?20:1),-160,160)*(e.ctrlKey?.009:.0022)),p[0],p[1])},{passive:false});
-function tap(px,py){const p=groundAt(px,py);if(!p)return;const u=2*cam.d*TH/VH,now=performance.now(),dbl=now-lastTap<330;lastTap=now;
+cv.addEventListener('wheel',e=>{if(mode!=='play'&&mode!=='pick')return;e.preventDefault();const p=loc(e);zoom(Math.exp(clamp(e.deltaY*(e.deltaMode?20:1),-160,160)*(e.ctrlKey?.009:.0022)),p[0],p[1])},{passive:false});
+function tap(px,py){const p=groundAt(px,py);if(!p)return;if(mode==='pick')return tapHouse(p[0],p[1]);const u=2*cam.d*TH/VH,now=performance.now(),dbl=now-lastTap<330;lastTap=now;
  if(dbl){lastTap=0;return flyTo(p[0],p[1],goal.d*.38)}
  if(S.amb){const c=S.amb.c,q=c.d==null?[S.amb.g.x,S.amb.g.y]:[c.px,c.pz];if(q[0]!=null&&Math.hypot(q[0]-p[0],q[1]-p[1])<Math.max(16,34*u))return helpAmb()}
  if(S.crash){const q=at(S.crash.e,S.crash.d,S.crash.s);if(Math.hypot(q[0]-p[0],q[1]-p[1])<Math.max(16,30*u)){S.crash.t=Math.min(S.crash.t,8);S.crash.tow=true;fx.tap();return toast('Tow truck on the way')}}
  if(u<.32){let b=null,bd=8;const all=[...S.cross.map(q=>q.c)];for(const e of M.E)if(live(e))all.push(...e.lane[0],...e.lane[1]);for(const c of all){const d=Math.hypot(c.px-p[0],c.pz-p[1]);if(d<bd){bd=d;b=c}}if(b){goal.free=true;goal.follow=b;goal.d=Math.min(goal.d,85);return toast('Riding along. Drag to let go')}}
  const n=Object.values(M.N).filter(n=>n.on).sort((a,b)=>Math.hypot(a.x-p[0],a.y-p[1])-Math.hypot(b.x-p[0],b.y-p[1]))[0];pick(n&&Math.hypot(n.x-p[0],n.y-p[1])<Math.max(26,34*u)?n:null)}
-$('view').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.z;if(v==='fit'){goal.free=false;goal.follow=null;goal.az=bestAz();goal.tilt=0}else if(v==='turn'){loose();goal.az+=Math.PI/4}else zoom(v==='in'?.55:1.8)};
+$('view').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.z;if(v==='home'){flyTo(M.home.x,M.home.y,clamp(homeSize()*5+40,105,230))}else if(v==='fit'){goal.free=false;goal.follow=null;goal.az=bestAz();goal.tilt=0}else if(v==='turn'){loose();goal.az+=Math.PI/4}else zoom(v==='in'?.55:1.8)};
 /* ---------- interface ---------- */
 let tt;function toast(s){if(mode!=='play')return;$('toast').textContent=s;$('toast').style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>$('toast').style.opacity=0,4200)}
 $('curve').innerHTML=`<path d="M0 40 ${Array.from({length:49},(_,i)=>`L${i*5} ${38-demand(i/2%24)*34}`).join(' ')} L240 40Z" fill="currentColor" opacity=".22"/><line id="now" y1="0" y2="40" stroke="currentColor" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
@@ -687,18 +814,18 @@ const LEVELS=[
  {id:'bridge',map:'bridge',title:'Two Bridges',learn:'Everyone has to cross the river',clk:9.5,cash:10,cap:3,mult:.94,town:1,events:['crash','amb','crowd','rain'],first:100,every:58,par:17,steps:[]},
  {id:'frost',map:'frost',title:'Frostvale',learn:'Snow makes every start slow',clk:9.5,cash:10,cap:3,mult:.9,town:1,events:['rain','amb','crash','crowd'],first:80,every:56,par:18,steps:[]},
  {id:'palm',map:'palm',title:'Palm Bay',learn:'Beach crowds at 11 and 5',clk:9.5,cash:10,cap:3,mult:.94,town:1,events:['amb','crash','rain','crowd'],first:120,every:62,par:17,sched:[{h:11,say:'Beach time. Everyone is heading south'},{h:17,out:1,say:'Sunburned and going home. Everyone at once'}],steps:[]}];
-const HOME={id:'home',title:'Your streets',town:1,real:1,freeSig:1,clk:9.5,cash:10,cap:3,mult:.95,events:['rain','crash','amb','crowd'],first:110,every:60,par:17,steps:[]};
+const HOME={id:'home',title:'Your streets',town:1,real:1,freeSig:1,clk:7.4,cash:10,cap:3,mult:.95,events:['rain','crash','amb','crowd'],first:110,every:60,par:17,steps:[]};
 const DAILY=()=>{const d=daily(),t=d.twist;return{id:'day',day:d,title:'Daily town',town:1,clk:t.clk||6,cash:t.cash||20,cap:3,mult:.95,flat:t.flat,rain:t.rain,lefts:t.left,events:t.ev||['crash','amb','rain','crowd'],first:t.ev?18:70,every:t.every||60,par:15,on2:3,steps:[]}};
 const TOWNS=LEVELS.filter(l=>l.town),LESSONS=LEVELS.filter(l=>!l.town);
 const mapOf=c=>c.day?c.day.map():TOWNMAPS[c.map||'town']();
 const locked=c=>{const i=TOWNS.indexOf(c);return i>0&&(SV.open[TOWNS[i-1].id]||0)<5};
 const lvOf=id=>id==='home'?HOME:id==='day'?DAILY():LEVELS.find(l=>l.id===id)||TOWNS[0];
-const total=()=>Math.min(14,Object.values(M.N).filter(n=>n.arms.length>2).length), opened=()=>Object.values(M.N).filter(n=>n.on);
+const total=()=>Math.min(M.real?16:14,Object.values(M.N).filter(n=>n.arms.length>2).length), opened=()=>Object.values(M.N).filter(n=>n.on);
 /* ---------- saving ---------- */
 function tidy(v){v.runs||={};v.open||={};v.days||={};if(v.run){v.runs[v.run.lv]??=v.run;v.last=v.run.lv;v.open[v.run.lv]=Math.max(v.open[v.run.lv]||0,v.run.nodes?.length||0);v.run=null}if(v.stars.town===1&&!v.fix){v.stars.town=2;v.open.town=9}v.fix=1;const k=Object.keys(v.days).sort();while(k.length>40)delete v.days[k.shift()];return v}
 let SV={v:1,ts:0,stars:{},best:0,run:null,runs:{},open:{},days:{}},cloud=null,cloudBusy=false,cloudWant=false,saved='';
 try{const s=JSON.parse(localStorage.getItem('stoplight-save')||'null');if(s?.v===1)SV=tidy({...SV,...s});SV.best=Math.max(SV.best||0,+localStorage.getItem('stoplight-best')||0);saved='Saved on this device.'}catch{}
-const snap=()=>({lv:S.cfg.id,wave:{...S.wave},flow:S.flow,late:S.late,saves:S.saves||0,blocks:S.blocks,dk:S.cfg.day?.key,name:M.name,clk:S.clk,t:S.t,home:S.home,cash:S.cash,wait:S.wait,step:S.step,ev:S.ev,heat:S.heat,day:S.day,full:S.full,solved:S.solved,dh:S.dh,dw:S.dw,dayMul:S.dayMul,map:M.real?M.raw:null,nodes:opened().map(n=>({id:n.id,lvl:n.lvl,p:JSON.parse(JSON.stringify(n.p)),cars:n.cars||0}))});
+const snap=()=>({lv:S.cfg.id,comm:S.comm,cg:S.cg,cb:S.cb,work:S.work,wave:{...S.wave},flow:S.flow,late:S.late,saves:S.saves||0,blocks:S.blocks,dk:S.cfg.day?.key,name:M.name,clk:S.clk,t:S.t,home:S.home,cash:S.cash,wait:S.wait,step:S.step,ev:S.ev,heat:S.heat,day:S.day,full:S.full,solved:S.solved,dh:S.dh,dw:S.dw,dayMul:S.dayMul,map:M.real?M.raw:null,nodes:opened().map(n=>({id:n.id,lvl:n.lvl,p:JSON.parse(JSON.stringify(n.p)),cars:n.cars||0}))});
 function save(run=true){if(run&&mode==='play'){const r={...snap(),dawn:S.dawn};SV.runs[r.lv]=r;SV.last=r.lv;if(S.cfg.town)SV.open[r.lv]=Math.max(SV.open[r.lv]||0,opened().length)}SV.ts=Date.now();try{localStorage.setItem('stoplight-save',JSON.stringify(SV))}catch{}push()}
 async function push(){if(!cloud)return;if(cloudBusy){cloudWant=true;return}cloudBusy=true;try{const v=JSON.parse(JSON.stringify(SV));delete v.runs.home;await cloud.set(v);saved='Saved to your account.'}catch{cloud=null}cloudBusy=false;if(cloudWant){cloudWant=false;push()}}
 async function connect(){try{const[db,user]=await Promise.all([window.claude?.use('db'),window.claude?.use('user')]);const id=await user?.id();if(!db||!id)return;const ref=db.doc('data/users/'+id+'/save'),s=await ref.get();if(!s.exists&&s.metadata?.fromCache)return;
@@ -746,7 +873,7 @@ function pace(dt){const c=S.cfg,on=opened(),worst=Math.max(...on.map(n=>n.press)
  S.calm=clamp(S.calm+(calm?dt:-dt*.7),0,400);
  if(worst>.55)SFX.beat();if(c.day&&S.clk>=S.clk0+24)return dayDone();
  if(c.town){const left=total()-on.length;
-  if(left>0){S.since+=dt;const rush=hr()>6.7&&hr()<9.4||hr()>15.7&&hr()<18.5;if((!rush||c.day)&&on.every(n=>n.lvl)&&S.since>(c.day?40:52)&&(S.calm>20+on.length*2||(S.since>150&&worst<.2))){const g=Object.values(M.N).filter(n=>isGate(n)&&n.arms.length>2).sort((a,b)=>b.arms.filter(live).length-a.arms.filter(live).length||Math.hypot(a.x-M.N[M.start].x,a.y-M.N[M.start].y)-Math.hypot(b.x-M.N[M.start].x,b.y-M.N[M.start].y))[0];
+  if(left>0){S.since+=dt;const rush=hr()>6.7&&hr()<9.4||hr()>15.7&&hr()<18.5;if((!rush||c.day)&&on.every(n=>n.lvl)&&S.since>(c.day?40:52)&&(S.calm>20+on.length*2||(S.since>150&&worst<.2))){const g=Object.values(M.N).filter(n=>isGate(n)&&n.arms.length>2).sort((a,b)=>M.home?a.d/Math.max(...a.arms.map(e=>e.w))**.6-b.d/Math.max(...b.arms.map(e=>e.w))**.6:b.arms.filter(live).length-a.arms.filter(live).length||Math.hypot(a.x-M.N[M.start].x,a.y-M.N[M.start].y)-Math.hypot(b.x-M.N[M.start].x,b.y-M.N[M.start].y))[0];
     if(g){grow(g);fx.street(g);S.since=0;S.calm=0;toast(`You have this handled. New street: ${g.names.join(' & ')}`);save();if(total()===opened().length){S.full=S.clk;if(!c.day)starUp(1)}}}}
   else{if(S.full==null)S.full=S.clk;if(S.calm>55){S.calm=0;S.heat=Math.min(2.2,S.heat*1.04)}if(worst>.6)S.heat=Math.max(.8,S.heat-dt*.004);if(!c.day&&!S.solved&&S.clk>=S.full+24)return solved()}}
  if(c.goal&&S.home>=c.goal&&!c.steps[S.step])return win();
@@ -765,28 +892,22 @@ const dateOf=k=>new Date(Math.floor(k/10000),Math.floor(k/100)%100-1,k%100).toLo
 function streak(){let n=0,d=new Date();if(!SV.days[dayKey(d)])d.setDate(d.getDate()-1);while(SV.days[dayKey(d)]){n++;d.setDate(d.getDate()-1)}return n}
 function menuCard(){const R=SV.runs,last=R[SV.last]&&!(SV.last==='day'&&R.day.dk!==dayKey())?R[SV.last]:null,L=last&&lvOf(last.lv),next=LESSONS.find(l=>!SV.stars[l.id]),d=daily(),dd=SV.days[d.key],k=streak();
  const place=last&&(L.real?esc(last.name||'your streets'):L.title);
- card(`<div class="hd">${lens}${back?`<a class="x" href="${back}" aria-label="Back to desktop">×</a>`:''}</div><h1>Stoplight Town</h1>${last?`<button class="big full" data-a="cont">Continue ${place}<small>${L.town?`Day ${Math.floor(last.clk/24)+1}, ${last.nodes.length} intersection${last.nodes.length>1?'s':''}, ${last.home} cars home`:`${last.home} of ${L.goal} cars home`}</small></button>`:'<p>Run the lights. Keep everyone moving. Start with lesson one, it takes three minutes.</p>'}
- <h2>Learn</h2><div class="lv">${LESSONS.map((l,i)=>`<button data-a="lv" data-i="${l.id}" class="${l===next&&!last?'nx':''}"><b>${i+1}. ${l.title}</b><span>${l.learn}</span>${star(SV.stars[l.id]||0)}</button>`).join('')}</div>
+ card(`<div class="hd">${lens}${back?`<a class="x" href="${back}" aria-label="Back to desktop">×</a>`:''}</div><h1>Stoplight Town</h1>${last?`<button class="big full" data-a="cont">Continue ${place}<small>${L.town?`Day ${Math.floor(last.clk/24)+1}, ${last.nodes.length} intersection${last.nodes.length>1?'s':''}, ${last.home} cars home`:`${last.home} of ${L.goal} cars home`}</small></button>`:'<p>Run the lights. Keep everyone moving. New here? Lesson one takes three minutes.</p>'}
+ ${hosted?'':`<h2>Your street</h2><p class="sm">Type your address and run the lights outside your own house.</p>${R.home&&SV.last!=='home'?`<button class="big full" data-a="home" style="margin-bottom:10px">Back to ${esc(R.home.name||'your street')}<small>${R.home.nodes.length} intersection${R.home.nodes.length>1?'s':''}, ${R.home.home} cars home</small></button>`:''}<form id="f"><input id="addr" aria-label="Address" placeholder="Street address, city, state" autocomplete="street-address"><button class="big">Go</button></form>${navigator.geolocation?'<button class="lnk" id="geo" type="button">Use my location</button>':''}<div id="msg" class="note" role="status"></div>`}<h2>Learn</h2><div class="lv">${LESSONS.map((l,i)=>`<button data-a="lv" data-i="${l.id}" class="${l===next&&!last?'nx':''}"><b>${i+1}. ${l.title}</b><span>${l.learn}</span>${star(SV.stars[l.id]||0)}</button>`).join('')}</div>
  <h2>Towns</h2><div class="tw">${TOWNS.map((c,i)=>{const lk=locked(c);return`<button data-a="lv" data-i="${c.id}" ${lk?'disabled':''} class="${lk?'lk':''}"><i>${pic(c)}</i><b>${c.title}</b><span>${lk?`Open 5 intersections in ${TOWNS[i-1].title} first`:c.learn}</span>${lk?'':star(SV.stars[c.id]||0)}</button>`}).join('')}</div>
  <h2>Today only</h2><button class="dy" data-a="day"><i>${MINI['d'+d.key]??=mini(d.map())}</i><b>${dateOf(d.key)}: ${d.twist.name}</b><span>${d.twist.t} One day, as many cars home as you can.</span><em>${dd?`Your best: ${dd.n} cars`:'Not played yet'}${k>1?`, ${k} day streak`:''}</em></button>
- ${hosted?'':`<h2>Your streets</h2><p class="sm">Play at the light near your house.</p><form id="f"><input id="addr" aria-label="Address" placeholder="Type an address" autocomplete="street-address"><button class="big">Go</button></form>${navigator.geolocation?'<button class="lnk" id="geo" type="button">Use my location</button>':''}<div id="msg" class="note" role="status"></div>`}
- <p class="note">${saved?saved+' ':''}${hosted?'Real addresses work in the version on its own website.':'Streets come from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.'} Traffic follows a typical weekday.</p>`,
- {cont:()=>resume(last),lv:b=>{const c=lvOf(b.dataset.i),r=R[c.id];r&&c.town?resume(r):start(mapOf(c),c)},day:()=>{const r=R.day;r&&r.dk===d.key&&!r.done?resume(r):start(d.map(),DAILY())}});
- const f=$('f');if(f){f.onsubmit=e=>{e.preventDefault();const q=$('addr').value.trim();if(q)streets(()=>findPlace(q))};if($('geo'))$('geo').onclick=()=>streets(()=>new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lon:p.coords.longitude,name:'Your neighborhood'}),()=>no(Error('noloc')),{timeout:12000,maximumAge:3e5})))}}
-let asking=0;async function streets(find){const id=++asking,say=t=>{if(asking===id&&$('msg'))$('msg').textContent=t};say('Finding your streets…');
- try{const p=await find();say('Building '+p.name+'…');const m=await realMap(p);if(asking!==id||!$('msg'))return;
-  $('msg').innerHTML=`<p>Found ${esc(m.name)}. Which corner is yours?</p><div class="col">${m.near.map((c,i)=>`<button type="button" class="alt cor" data-c="${i}"><b>${esc(c.name)}</b><small>${c.sig?'Has a traffic light':'No light yet'}, about ${c.far<30?'right there':c.far<950?Math.round(c.far*3.28/50)*50+' feet away':(c.far/1609).toFixed(1)+' miles away'}</small></button>`).join('')}</div>`;
-  for(const b of $('msg').querySelectorAll('[data-c]'))b.onclick=()=>{asking++;start(trim(m,m.near[+b.dataset.c].id),HOME)};$('msg').scrollIntoView({block:'nearest',behavior:still?'auto':'smooth'})}
- catch(er){say({notfound:'No match for that address. Try adding the city.',noroads:'No intersections close to there. Try a busier spot.',noloc:'Your location is not available here. Type an address instead.'}[er.message]||'The street map service did not answer. Try again in a minute.')}}
-// keep the corners around the one you picked, so a big city still plays like a town
-function trim(m,id,keep=24){const D=new Map([[id,0]]),Q=[id],L=e=>plen([[m.N[e.a].x,m.N[e.a].y],...e.via,[m.N[e.b].x,m.N[e.b].y]]),dg=deg(m.E),done=new Set();while(Q.length&&done.size<keep){Q.sort((a,b)=>D.get(a)-D.get(b));const k=Q.shift();if(done.has(k)||dg[k]<3)continue;done.add(k);for(const e of m.E){const o=e.a===k?e.b:e.b===k?e.a:null;if(!o)continue;const d=D.get(k)+L(e);if(d<(D.get(o)??1e9)){D.set(o,d);Q.push(o)}}}
- const E=m.E.filter(e=>done.has(e.a)||done.has(e.b)),N={},c=m.N[id];for(const e of E)for(const k of[e.a,e.b])N[k]={...m.N[k],x:m.N[k].x-c.x,y:m.N[k].y-c.y};const mv=p=>[p[0]-c.x,p[1]-c.y];return{name:m.name,N,E:E.map(e=>({...e,via:e.via.map(mv)})),start:id,water:m.water.map(w=>({...w,pts:w.pts.map(mv)})),parks:[],real:true,theme:'river'}}
-function chrome(){const p=mode==='play';$('snd').classList.toggle('m',!p);$('danger').style.opacity=0;$('hud').hidden=$('speed').hidden=$('view').hidden=!p;$('cover').hidden=p;$('credit').hidden=!M.real;if(!p){pick(null);$('coach').hidden=true;tip=null;$('toast').style.opacity=0}}
+  <p class="note">${saved?saved+' ':''}${hosted?'Real addresses work in the version on its own website.':'Maps by <a href="https://openfreemap.org">OpenFreeMap</a>, <a href="https://openmaptiles.org">OpenMapTiles</a> and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.'} Traffic follows a typical weekday.</p>`,
+ {cont:()=>resume(last),home:()=>resume(R.home),lv:b=>{const c=lvOf(b.dataset.i),r=R[c.id];r&&c.town?resume(r):start(mapOf(c),c)},day:()=>{const r=R.day;r&&r.dk===d.key&&!r.done?resume(r):start(d.map(),DAILY())}});
+ const f=$('f');if(f){f.onsubmit=e=>{e.preventDefault();const q=$('addr').value.trim();if(q)streets(()=>findPlace(q))};if($('geo'))$('geo').onclick=()=>streets(()=>new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lon:p.coords.longitude,name:'Your neighborhood',exact:true,road:'',num:''}),()=>no(Error('noloc')),{timeout:12000,maximumAge:3e5})))}}
+let asking=0;async function streets(find){const id=++asking,say=t=>{if(asking===id&&$('msg'))$('msg').textContent=t};say('Finding your address…');
+ try{const p=await find();if(asking!==id)return;say('Drawing your neighborhood…');const d=await loadPlace(p);if(asking!==id||mode!=='menu')return;await pickHouse(d)}
+ catch(er){say({notfound:'I could not find that address. Check the spelling, or add the city and state.',noroads:'I found the address, but there are no mapped roads within two miles of it.',noloc:'Your location is not available here. Type an address instead.',offline:'The map service is not answering. Check your connection and try again.'}[er.message]||'Something went wrong drawing that spot. Try again, or try a neighbor\'s address.')}}
+function chrome(){const p=mode==='play';$('snd').classList.toggle('m',!p);$('danger').style.opacity=0;$('hud').hidden=$('speed').hidden=$('view').hidden=!p;$('cover').hidden=p;$('credit').hidden=!M.real;$('pick').hidden=mode!=='pick';$('hm').hidden=!M.home;if(mode==='pick'){$('cover').hidden=true;$('view').hidden=false}if(!p){pick(null);$('coach').hidden=true;tip=null;$('toast').style.opacity=0}}
 function start(map,cfg=TOWNS[0],run){const raw=map.real?map.raw||JSON.stringify(map):null;load(map,cfg.day?cfg.day.key%99991:0);M.raw=raw;mode='play';S.cfg=cfg;S.clk=S.clk0=cfg.clk;S.cash=cfg.cash;S.nextEvent=cfg.first||1e9;snooze={};flash=null;tip=null;bld=!!cfg.build;
  for(const id of cfg.on||[])grow(M.N[id]);for(let i=1;i<(cfg.on2||0);i++){const g=Object.values(M.N).filter(n=>isGate(n)&&n.arms.length>2)[0];if(g)grow(g)}
  if(cfg.day)for(const n of opened())n.lvl=1;for(const id in cfg.lvl||{})M.N[id].lvl=cfg.lvl[id];if(cfg.real&&!run)for(const n of opened())if(n.sig&&n.id===M.start)n.lvl=0;for(const id in cfg.prog||{})Object.assign(M.N[id].p,JSON.parse(JSON.stringify(cfg.prog[id])));
- if(run){for(const k of['clk','t','home','cash','wait','step','ev','heat','full','solved','dh','dw','dayMul','flow','late','saves','wave','blocks','df'])if(run[k]!=null)S[k]=run[k];S.nextEvent=cfg.first?S.t+40:1e9;for(const o of run.nodes){const n=M.N[o.id];if(!n)continue;if(!n.on)grow(n);n.lvl=o.lvl;n.p=o.p;n.cars=o.cars}}
- for(const n of opened()){n.eff=effective(n);n.born=run?-99:S.t}S.day=dayN();S.nextSave=S.t+20;S.dawn=run?.dawn||snap();setSpeed(1);chrome();if(VW>600||cfg.goal)pick(M.N[M.start]);coachTick();if(run)toast('Welcome back. The streets are filling up again');else if(cfg.town){toast(cfg.day?`${cfg.day.twist.name}. ${cfg.day.twist.t}`:cfg.real?M.name:`${cfg.title}. ${cfg.learn}`);SFX.street()}}
+ if(run){for(const k of['clk','t','home','cash','wait','step','ev','heat','full','solved','dh','dw','dayMul','comm','cg','cb','work','flow','late','saves','wave','blocks','df'])if(run[k]!=null)S[k]=run[k];S.nextEvent=cfg.first?S.t+40:1e9;for(const o of run.nodes){const n=M.N[o.id];if(!n)continue;if(!n.on)grow(n);n.lvl=o.lvl;n.p=o.p;n.cars=o.cars}}
+ for(const n of opened()){n.eff=effective(n);n.born=run?-99:S.t}S.day=dayN();S.nextSave=S.t+20;S.dawn=run?.dawn||snap();setSpeed(1);chrome();if(VW>600||cfg.goal)pick(M.N[M.start]);coachTick();if(run)toast('Welcome back. The streets are filling up again');else if(cfg.town){toast(cfg.real?`Welcome to ${M.he?.name&&M.he.name!=='Side street'?M.he.name:M.name}`:cfg.day?`${cfg.day.twist.name}. ${cfg.day.twist.t}`:`${cfg.title}. ${cfg.learn}`);SFX.street()}}
 function resume(r){r=JSON.parse(JSON.stringify(r));const c=lvOf(r.lv);start(r.map?JSON.parse(r.map):mapOf(c),c,r)}
 function starUp(k){const id=S.cfg.id;if((SV.stars[id]||0)<k){SV.stars[id]=k;return true}}
 const party=()=>{for(const n of opened())burst(n.x,n.y,16,1.3);SFX.win()};
@@ -795,7 +916,7 @@ function win(){const c=S.cfg,a=avg(),k=a<=c.stars[1]?3:a<=c.stars[0]?2:1,i=LEVEL
  card(`${star(k,1)}<h1>${c.title}: done</h1><p>${c.done}</p><p class="note">Average wait ${a}s, and ${flowPct()}% never stopped. ${k<3?`Get it to ${c.stars[k===1?0:1]}s or less for ${k===1?'two':'three'} stars.`:'That is as good as it gets.'}</p><div class="row"><button class="big" data-a="nx">Next: ${nx.title}</button><button class="alt" data-a="re">Replay</button><button class="alt" data-a="m">All levels</button></div>`,{nx:()=>start(mapOf(nx),nx),re:()=>start(mapOf(c),c),m:menu})}
 function report(){SFX.dawn();const on=opened(),w=on.slice().sort((a,b)=>(b.wsum||0)-(a.wsum||0)).find(n=>n.lvl<3)||null,cars=S.home-S.dh,aw=Math.round((S.wait-S.dw)/Math.max(1,cars));mode='report';const st3=S.solved&&aw<=S.cfg.par&&cars>60&&starUp(3);if(st3)party();
  const go=f=>()=>{f?.();for(const n of on)n.wsum=0;S.dh=S.home;S.dw=S.wait;S.df=S.flow;mode='play';S.dawn=snap();save();chrome();toast(`Day ${dayN()}`)};
- card(`<h1>Day ${dayN()-1} is done</h1><p>${cars} car${cars===1?'':'s'} home, ${aw}s average wait, ${Math.round((S.flow-(S.df||0))/Math.max(1,cars)*100)}% never stopped. ${st3?'<b>Third star!</b> You beat the town record. ':S.solved?`Get a day under ${S.cfg.par}s for the third star. `:''}${w?`Your slowest spot was <b>${esc(w.names.join(' & '))}</b>.`:''} ${on.length<total()?`${on.length} of ${total()} intersections open.`:'Every intersection is open.'} Tomorrow has a little more traffic.</p><p><b>Pick one for tomorrow</b></p><div class="col"><button class="big full" data-a="c">40 coins<small>Spend it wherever you like</small></button>${w?`<button class="big full" data-a="u">Free ${LV[w.lvl+1][0].toLowerCase()}<small>Installed at ${esc(w.names.join(' & '))}</small></button>`:''}<button class="big full" data-a="q">A quieter day<small>15% fewer cars, to catch your breath</small></button></div>`,
+ card(`<h1>Day ${dayN()-1} is done</h1><p>${cars} car${cars===1?'':'s'} home, ${aw}s average wait, ${Math.round((S.flow-(S.df||0))/Math.max(1,cars)*100)}% never stopped. ${st3?'<b>Third star!</b> You beat the town record. ':S.solved?`Get a day under ${S.cfg.par}s for the third star. `:''}${w?`Your slowest spot was <b>${esc(w.names.join(' & '))}</b>.`:''} ${on.length<total()?`${on.length} of ${total()} intersections open.`:'Every intersection is open.'} Tomorrow has a little more traffic.</p>${commuteLine()}<p><b>Pick one for tomorrow</b></p><div class="col"><button class="big full" data-a="c">40 coins<small>Spend it wherever you like</small></button>${w?`<button class="big full" data-a="u">Free ${LV[w.lvl+1][0].toLowerCase()}<small>Installed at ${esc(w.names.join(' & '))}</small></button>`:''}<button class="big full" data-a="q">A quieter day<small>15% fewer cars, to catch your breath</small></button></div>`,
  {c:go(()=>{S.dayMul=1;S.cash+=40}),u:go(()=>{S.dayMul=1;w.lvl++;w.p.stop=false;dirty=true}),q:go(()=>S.dayMul=.85)})}
 function solved(){S.solved=true;starUp(2);party();const nt=TOWNS[TOWNS.indexOf(S.cfg)+1];SV.best=Math.max(SV.best,S.home);SV.runs[S.cfg.id]={...snap(),dawn:S.dawn};mode='won';save(false);card(`${star(SV.stars[S.cfg.id]||2,1)}<h1>${S.cfg.real?esc(M.name):S.cfg.title} solved</h1><p>All ${total()} intersections open, and you ran them for a full day. ${S.home} cars home, ${avg()}s average wait.</p><p>Keep going for the third star: one day with an average wait of ${S.cfg.par}s or less. Traffic keeps climbing.</p><div class="row"><button class="big" data-a="k">Keep going</button>${nt?`<button class="alt" data-a="nt">Next: ${nt.title}</button>`:''}<button class="alt" data-a="m">All levels</button></div>`,{k:()=>{mode='play';chrome();save()},nt:()=>start(mapOf(nt),nt),m:menu})}
 // the daily: one shared town, one day, one number to beat
@@ -813,5 +934,5 @@ let last=0,acc=0,coachT=0;function frame(ts){requestAnimationFrame(frame);const 
 try{init3()}catch(e){W3=null}
 if(W3){const b=cv.parentElement.getBoundingClientRect();VW=Math.max(1,b.width);VH=Math.max(1,b.height);quality(W3.qual);menu();connect();requestAnimationFrame(frame)}
 else $('card').innerHTML='<h1>Stoplight Town</h1><p>This game draws in 3D, and 3D graphics did not start in this browser. Try another browser, or turn on hardware acceleration.</p>';
-if(location.hash==='#test')window.T={grow,audioTick,zoom,pan,flyTo,tap,get W3(){return W3},get goal(){return goal},get cam(){return cam},step,get S(){return S},get M(){return M},lean,AU,audioInit,SFX,TOWNS,LESSONS,HOME,DAILY,mapOf,trim,gen,daily,mini,helpAmb,waves,chain,switchNow,dayDone,menuCard,fx,quality,start,practice,buildReal,realMap,findPlace,LEVELS,diagnose,save,resume,snap,menu,get SV(){return SV},get tip(){return tip},coachTick,effective,pick,set mode(v){mode=v},get mode(){return mode},setSpeed};
+if(location.hash==='#test')window.T={grow,audioTick,zoom,pan,flyTo,tap,get W3(){return W3},get goal(){return goal},get cam(){return cam},step,get S(){return S},get M(){return M},lean,AU,audioInit,SFX,TOWNS,LESSONS,HOME,DAILY,mapOf,gen,daily,mini,helpAmb,waves,chain,switchNow,dayDone,menuCard,fx,quality,start,practice,buildTown,loadPlace,findPlace,pickHouse,tapHouse,dressTown,goWork,goHome,streets,LEVELS,diagnose,save,resume,snap,menu,get SV(){return SV},get tip(){return tip},coachTick,effective,pick,set mode(v){mode=v},get mode(){return mode},setSpeed};
 })();
