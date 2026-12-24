@@ -1,0 +1,16 @@
+{
+  "id": "/games/stoplight-town/",
+  "name": "Stoplight Town",
+  "short_name": "Stoplight Town",
+  "lang": "en",
+  "description": "Run the traffic lights in a tiny 3D town, or on your own street.",
+  "scope": "/games/stoplight-town/",
+  "start_url": "/games/stoplight-town/",
+  "display": "standalone",
+  "background_color": "#fff0bf",
+  "theme_color": "#1c2550",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

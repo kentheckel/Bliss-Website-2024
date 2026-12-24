@@ -12,6 +12,10 @@ After unlocking, only an allowlisted game path can be resumed. The Games folder
 has a Lock games control. If adding another game, include the two head scripts
 and add its path to `access.js` as well as the desktop/phone game lists.
 
+Stoplight Town is public, with no arcade password: /stoplight goes straight to it, and it
+installs to a home screen through its `manifest.webmanifest`. The Games folder itself
+stays locked. Do not add the two head scripts to it.
+
 Stoplight Town (`stoplight-town/`) is a self-contained page: `index.html`, one CSS
 file and one JS file, with Three.js r128 from cdnjs. Progress saves in the browser.
 Real addresses are looked up with Nominatim (Photon as backup). Streets, buildings
