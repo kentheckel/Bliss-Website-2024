@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="robots" content="noindex,nofollow"><meta name="description" content="An interactive 3D proposal for Podium Entertainment from Antisocial Friends Club. Explore four genre channels, 43 book channels and the revenue model."><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Podium Audiobooks on YouTube · Antisocial Friends Club</title>
+<style>
+@font-face{font-family:DM;src:url(DM400.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}@font-face{font-family:DM;src:url(DM700.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}@font-face{font-family:Lora;src:url(Lora400.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}@font-face{font-family:Lora;src:url(Lora400i.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}@font-face{font-family:Pen;src:url(Pen700.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}@font-face{font-family:Mono;src:url(Mono400.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+:root{--ink:#222d37;--paper:#faf8f1;--rust:#a53c2b;--lite:#626769;--rule:#cbc9c1}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 DM,sans-serif;overflow:hidden}button,input{font:inherit;color:inherit}button,a{cursor:pointer;touch-action:manipulation}a{color:var(--ink);text-decoration-thickness:1px;text-underline-offset:3px}button{border:none;background:none;padding:0}button:hover,a:hover{color:var(--rust)}button:focus-visible,canvas:focus-visible,a:focus-visible{outline:2px solid var(--rust);outline-offset:2px}
+body:before{content:'';pointer-events:none;position:fixed;inset:0;background-image:var(--grain);opacity:.25;z-index:-1}
+#app{height:100vh;height:100dvh;display:grid;grid-template-rows:74px 1fr 49px;padding:0 3.35vw}
+header,footer,nav,.row,.brand,.tools,.switch,.logo,.chips,.action{display:flex;align-items:center}header,footer,.row{justify-content:space-between;gap:12px}header{border-bottom:1px solid var(--ink)}footer{border-top:1px solid var(--rule);font-size:13px;color:#535d63}
+.logo{font:400 22px Lora;gap:11px;letter-spacing:-.75px}.logo svg{width:37px;height:37px}small,.mono,.indexno{font:12px/1.5 Mono,monospace;letter-spacing:.07em;text-transform:uppercase}
+nav{gap:24px}nav button{font-weight:700;font-size:14px;min-height:40px}#idx{display:flex;align-items:center;gap:8px}
+.switch{gap:0;border:1px solid #a7aaa5;border-radius:60px;padding:3px}.switch button{font-size:14px;line-height:1;padding:0 16px;border-radius:30px;height:33px}.switch button[aria-pressed=true]{background:var(--ink);color:white}
+main{min-height:0;display:grid;grid-template-columns:clamp(305px,26vw,440px) 1fr;position:relative}
+aside{padding:22px 0;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:thin}#panel{margin:auto 0;padding:5px 0 10px;position:relative}h1,h2,h3,p{margin:0}h1,h2{font:400 clamp(42px,4.3vw,82px)/1.06 Lora,serif;letter-spacing:-.057em}h1 em,h2 em{color:var(--rust)}h2{font-size:clamp(31px,3vw,56px);overflow-wrap:anywhere}h3{font:bold 20px/1.18 DM;letter-spacing:-.04em}p{font-size:clamp(16px,1.16vw,21px);margin:21px 0 0;color:#3b4850;max-width:37em}
+.kick{color:var(--rust);margin-bottom:18px;font-weight:400}
+.scribble{font:700 clamp(22px,1.75vw,33px)/1.1 Pen;color:var(--rust);display:inline-block;margin-top:26px;transform:rotate(-2deg);padding:0 4px 6px 0;border-bottom:2px solid;border-radius:0 0 50% 10%}
+.legend{display:grid;grid-template-columns:1fr 1fr;row-gap:9px;column-gap:8px;margin:27px 0 0;padding-top:20px;border-top:1px solid var(--rule)}
+.legend button{display:flex;gap:8px;align-items:center;text-align:left;font-size:15px;min-height:29px}
+.dot{display:inline-block;background:var(--c);width:17px;height:17px;border-radius:45% 55% 50% 47%;border:1px solid var(--ink);transform:rotate(-12deg);flex-shrink:0;box-shadow:0 1px #0003}
+#scene{position:relative;min-width:0;min-height:0;margin-left:8px}
+canvas{display:block;touch-action:none;width:100%;height:100%;cursor:grab}
+.tools{position:absolute;bottom:13px;left:0;right:0;justify-content:center;gap:14px;font-size:13px;color:#52595e;pointer-events:none}
+.tools>span{background:#faf8f1e8;padding:4px 7px;border-radius:9px}.tools .row{pointer-events:auto;border:1px solid var(--rule);border-radius:55px;background:var(--paper);gap:2px;padding:2px}.tools button{min-width:36px;height:34px;padding:0 5px;font-size:21px;line-height:1}.tools .reset{font-size:13px;border-right:1px solid var(--rule);border-left:1px solid var(--rule);padding:0 13px;height:19px}
+#tip{position:absolute;pointer-events:none;max-width:240px;background:var(--ink);color:white;border-radius:4px;font-size:14px;padding:7px 11px;box-shadow:1px 3px 9px #0001}
+.back{font-size:13px;margin-bottom:19px;color:var(--rust);text-decoration:underline;text-underline-offset:3px}
+.sub{font-size:14px;color:var(--lite);margin-top:11px}.group{display:flex;gap:7px;align-items:center;margin-bottom:14px}
+ul{padding:0;list-style:none;margin:16px 0 0;max-height:34vh;overflow-y:auto;scrollbar-width:thin}li{border-bottom:1px solid var(--rule)}li button{width:100%;text-align:left;padding:9px 5px 9px 0;font-size:15px;display:flex;align-items:baseline;gap:10px}li button span:last-child{flex:1}li button b{font-size:12px;color:var(--rust)}
+.cover{width:clamp(72px,8vw,140px);float:right;margin:2px 0 12px 14px;box-shadow:0 3px 7px #20190a30;transform:rotate(2deg)}.action{gap:9px 18px;flex-wrap:wrap;font-size:14px;margin-top:18px}.idea{padding:14px 0;border-top:1px solid var(--rule);margin-top:19px;clear:both}.idea p{font:italic clamp(19px,1.7vw,30px)/1.3 Lora;margin:6px 0 0;letter-spacing:-.04em}
+dialog{background:var(--paper);padding:26px;width:min(640px,94vw);max-height:85dvh;color:inherit;border:1px solid var(--ink);border-radius:5px;box-shadow:5px 16px 70px #0a0a1020}dialog::backdrop{background:#1c24324d}dialog h2{font-size:32px}dialog .close{font-size:28px;width:40px;height:40px}input{border:1px solid var(--rule);background:white;width:100%;padding:10px 12px;margin-top:15px;border-radius:3px}#list{max-height:52dvh;min-height:100px}#list button{align-items:center;font-size:16px}#list em{font:13px DM;color:var(--lite);display:block}#list .num{color:var(--lite);text-align:right;flex:0 0 78px;font:12px Mono}.note{font-size:14px;margin:10px 0 0}.notes h3{margin:22px 0 5px}.notes p{font-size:16px;margin:0 0 12px}.mob{display:none}
+@media(max-width:950px) and (min-width:761px){.logo{font-size:18px}#app{padding:0 2.4vw}main{grid-template-columns:265px 1fr}nav{gap:13px}.legend button{font-size:14px}.tools{flex-wrap:wrap;gap:6px}.legend{row-gap:6px}h1{font-size:39px}footer{font-size:12px}}
+@media(max-width:760px){
+#app{padding:0 16px;grid-template-rows:89px minmax(0,1fr) 32px}header{align-items:flex-start;padding-top:10px;position:relative}.logo{font-size:18px;gap:7px}.logo svg{width:26px;height:26px}.switch{position:absolute;left:0;bottom:6px;padding:2px}.switch button{font-size:13px;height:30px;padding:0 14px}#idx{position:absolute;right:0;bottom:4px}nav .plan{min-height:29px}nav button{font-size:13px}
+main{grid-template-columns:1fr;grid-template-rows:minmax(0,57%) minmax(0,43%)}#scene{grid-row:1;margin:0 -8px}aside{grid-row:2;border-top:1px solid var(--rule);padding:9px 0 0}#panel{margin:0;padding-bottom:26px}.tools{bottom:5px;font-size:12px;gap:6px}.tools button{height:31px;min-width:34px}.tools .reset{font-size:12px}.desktop{display:none}.mob{display:inline}h1,h2{font-size:clamp(26px,7.2vw,36px);letter-spacing:-.05em}h1 br{display:none}.kick{margin:0 0 5px;font-size:11px}p{margin-top:8px;font-size:15px}.legend{grid-template-columns:1fr 1fr 1fr;margin:11px 0 0;padding-top:7px;gap:3px 8px}.legend button{font-size:13px;gap:5px;min-height:31px}.dot{width:13px;height:13px}.scribble{font-size:21px;margin-top:15px}footer{font-size:10px;letter-spacing:-.02em}.back{margin:1px 0 8px}.group{margin:0 0 5px;font-size:11px}.sub{margin-top:6px}.idea{margin-top:12px;padding:9px 0 2px}.cover{width:69px}.action{margin-top:10px}ul{max-height:none}dialog{padding:16px}#list .num{flex-basis:48px;font-size:11px}
+}
+@media(max-height:525px) and (orientation:landscape){#app{grid-template-rows:50px 1fr 23px;padding:0 15px}main{grid-template-columns:33% 1fr;grid-template-rows:1fr}aside{grid-row:1;border:0}#scene{grid-column:2;grid-row:1}header{align-items:center;padding-top:0}.logo{font-size:16px}.logo svg{width:22px}.switch,#idx{position:static}.switch button{padding:0 10px}nav{gap:10px}h1{font-size:31px}.tools{bottom:2px}.legend{grid-template-columns:1fr 1fr}.tools>span{display:none}}
+[hidden]{display:none!important}
+#app{grid-template-rows:74px minmax(0,1fr) 49px;grid-template-columns:minmax(0,1fr)}
+nav a{text-decoration:none;font-weight:700;font-size:15px;line-height:38px;position:relative}
+nav a[aria-current=page]{color:var(--rust)}
+nav a[aria-current=page]::after{content:'';height:3px;background:currentColor;position:absolute;left:0;bottom:0;width:100%;border-radius:90% 30% 42% 50%;transform:rotate(-1deg)}
+#idx{font-size:14px;padding:7px 0}
+main{grid-template-columns:clamp(328px,29vw,525px) minmax(0,1fr)}
+h1{font-size:clamp(36px,3.51vw,67px);line-height:1.1}
+.logo,nav a,.qty{white-space:nowrap}
+.scribble{text-decoration:none}
+.qty{font:13px Mono;color:var(--lite);margin-left:auto;margin-right:17px}
+.legend{padding:15px 0;border-bottom:1px solid var(--rule);margin-bottom:18px}
+.legend button{font-size:16px;gap:10px}
+.inline{text-decoration:underline;text-underline-offset:3px}
+.booklabel{margin:24px 0 0;color:var(--lite)}
+#panel ul{margin-top:5px;border-top:1px solid var(--rule)}
+.explain{margin-top:7px}
+.read{min-height:0;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.wrap{width:100%;max-width:1160px;margin:auto;padding:clamp(32px,5vh,80px) 20px 80px}
+.wrap h2{font-size:clamp(38px,4.1vw,60px);line-height:1.13;letter-spacing:-.05em}
+.wrap .lede{font-size:clamp(17px,1.45vw,21px);max-width:46em;margin:16px 0 32px;line-height:1.45}
+.wrap .kick{margin-bottom:12px}
+.wrap small{color:var(--rust)}
+.wrap h3{font:400 clamp(25px,2.25vw,34px)/1.17 Lora;letter-spacing:-.045em}
+.wrap h3+.cols,.wrap small+h3{margin-top:14px}
+.wrap p{margin-top:12px;font-size:17px;line-height:1.55;max-width:54em}
+.wrap p.sub{font-size:14px;max-width:61em}
+.wrap .scribble{margin-top:34px;font-size:26px}
+.lrule{border-top:1px solid var(--ink);margin:44px 0 33px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,66px)}
+.cols.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,46px)}
+.cols h2{font-size:clamp(28px,3.1vw,41px)}
+.cols h3{font-size:clamp(23px,2vw,30px)}
+.cols .idea{border:0;padding:0;margin:8px 0 0;font-style:italic}
+.phases>div{border-top:2px solid var(--ink);padding-top:18px}
+.presets,.choose,.choose button{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.presets{justify-content:space-between;margin-bottom:29px}
+.presets .back{margin:0;padding:6px 0}
+.choose button{border:1px solid #a7a89f;border-radius:40px;padding:9px 17px;font-size:15px;font-weight:700;line-height:1.3;justify-content:center}
+.choose button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.choose button[aria-pressed=true] .dot{border-color:#ffffffb0}
+#switcher{margin:26px 0 28px}
+#schedule article+article{margin-top:30px;padding-top:25px;border-top:1px solid var(--rule)}
+.week{border-collapse:collapse;margin:8px 0 0;line-height:1.38}
+.week th,.week td{vertical-align:top;text-align:left;border-top:1px solid var(--rule);padding:9px 0}
+.week th{font:13px Mono;text-transform:uppercase;padding:11px 18px 0 0;color:var(--rust)}
+.week td{color:#35414b}
+.sheet{padding:clamp(20px,2.35vw,34px);background-color:#fffdf7;background-image:var(--grain);box-shadow:1px 2px 0 #d3cdbc,3px 5px 0 #e9e3d4,0 7px 18px #4c30150c;border:1px solid #ccc8bc;align-self:start}
+#schedule .sheet{margin-top:33px;border-left:5px solid var(--c,var(--rust))}
+#schedule .sheet p{font:italic 21px/1.53 Lora;letter-spacing:-.027em;max-width:47em}
+#schedule .back{margin:18px 0 0;font-size:15px}
+.money>.sheet{margin-top:-5px}
+.money{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);align-items:start}
+#inputs,.editors{margin:16px 0 8px;font-variant-numeric:tabular-nums}
+.editors label,#inputs label{display:grid;grid-template-columns:1fr 112px;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--rule);font-size:15px}
+#inputs label{font-weight:bold;font-size:16px}
+.editors label i,#inputs label i,.bar i{display:block;font:400 14px/1.37 DM;color:var(--lite);margin-top:3px}
+label input{margin:0;background:#fffefa9c;border:1px solid #bdbcb1;text-align:right;padding:9px 6px;font-size:16px;border-radius:3px;font-weight:bold;appearance:textfield;-moz-appearance:textfield}
+input::-webkit-inner-spin-button{appearance:none}
+input:focus-visible{outline:1px solid var(--rust)}
+details{margin-top:17px;border-top:1px solid var(--rule);padding-top:15px}
+summary{font-size:15px;color:var(--rust);font-weight:700;cursor:pointer}
+#state{font-size:11px;color:var(--lite)}
+#total,.big{color:var(--rust);font:400 clamp(42px,4vw,63px)/1.1 Lora;letter-spacing:-.04em;overflow-wrap:anywhere;margin-top:6px}
+#stages{gap:7px;margin:16px 0 24px}
+#stages button{font-size:13px;padding:7px 12px}
+.bar{margin:12px 0 0}
+.bar .row{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.bar i{display:inline;font-size:13px;margin-left:5px}
+.track{height:8px;background:#eae6da;margin-top:6px;border-radius:2px;overflow:hidden}
+.track div{height:100%;border-radius:2px;transition:width .3s}
+.ruling{margin:20px 0 14px;border-top:1px solid var(--ink)}
+#reach,.note-line{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px;font-size:14px}
+#reach b,.note-line>div b{display:block;font:400 clamp(23px,2vw,32px)/1.25 Lora;letter-spacing:-.035em;overflow-wrap:anywhere}
+#hold{font-size:13px}
+.note-line{grid-template-columns:1fr repeat(3,minmax(0,1fr));border-block:1px solid var(--rule);margin-top:40px;padding:22px 0;align-items:center}
+.note-line>div:first-child,.note-line>div b{color:var(--rust)}
+.note-line p{grid-column:1/-1;font-size:16px;margin:0;max-width:100%}
+#outcome{margin:22px 0 12px}
+#outcome .row{padding:11px 0;border-top:1px solid var(--rule)}
+#outcome .row:last-child{font-weight:bold;border-color:var(--ink)}
+#expenseNote{font:14px/1.42 DM;letter-spacing:0;text-transform:none;display:block}
+@media(min-width:761px) and (max-width:990px){
+ #idx span{display:none}nav a{font-size:14px}nav{gap:16px}
+ main{grid-template-columns:275px minmax(0,1fr)}h1{font-size:34px}.legend button{font-size:14px}
+ .qty{margin-right:3px}.wrap{padding:38px 8px 54px}.bar i{display:block;margin-left:0}#stages button{font-size:12px;padding:7px}
+ .tools>span{display:none}.phases p{font-size:16px}
+}
+@media(max-width:760px){
+ #app{grid-template-rows:91px minmax(0,1fr) 32px}
+ #idx{top:8px;bottom:auto;padding:6px 0;font-size:13px;gap:6px}
+ .logo{padding-top:3px}nav{position:absolute;bottom:6px;left:0;right:0;gap:5px;justify-content:space-between}nav a{font-size:clamp(12px,3.4vw,15px);line-height:35px;letter-spacing:-.025em}
+ main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,54%) minmax(0,46%)}
+ .legend{grid-template-columns:repeat(4,1fr);padding:5px 0;margin:12px 0 8px;gap:7px;display:flex;justify-content:space-between}
+ .legend button{font-size:13px;gap:5px}.qty{display:none}
+ h1{font-size:clamp(23px,6.4vw,35px)}
+ #panel .sub{font-size:14px}.tools{font-size:11px}.tools>span{padding:4px 0}
+ .wrap{padding:23px 3px 54px}.wrap .kick{margin-bottom:11px}
+ .wrap h2{font-size:clamp(31px,8.4vw,42px)}.wrap .lede{margin:12px 0 21px;font-size:16px}
+ .wrap p{font-size:16px;margin-top:9px}.wrap h3{font-size:25px}
+ .cols,.cols.three{grid-template-columns:minmax(0,1fr);gap:23px}
+ .lrule{margin:31px 0 24px}
+ .choose{gap:6px}.choose button{font-size:13px;padding:8px 12px;gap:6px}
+ #switcher{display:grid;grid-template-columns:1fr 1fr;margin:15px 0 22px}
+ #schedule .sheet p{font-size:18px}
+ .sheet{padding:18px 14px}#stages{gap:5px}
+ #stages button{font-size:12px;padding:8px}
+ .presets{margin-bottom:19px;gap:6px}
+ #cases{width:100%;justify-content:space-between;gap:4px}
+ #cases button{font-size:clamp(11px,3vw,14px);padding:9px clamp(6px,2vw,16px);flex:auto}
+ .editors label,#inputs label{grid-template-columns:1fr 93px;padding:11px 0}
+ .bar i{display:block;margin-left:0}
+ .note-line{grid-template-columns:1fr 1fr;margin-top:30px}
+ #reach b,.note-line>div b{font-size:23px}
+}
+@media(max-width:355px){#idx span,.tools>span{display:none}.legend button{font-size:12px}.legend{gap:5px}}
+@media(max-height:525px) and (orientation:landscape){
+ #app{grid-template-rows:51px minmax(0,1fr) 24px;padding:0 10px}
+ .logo{font-size:14px}.logo svg{width:18px}nav{position:static;gap:12px}nav a{font-size:12px}
+ #idx{position:static}#idx span{display:none}main{grid-template-columns:35% 1fr;grid-template-rows:minmax(0,1fr)}
+ h1{font-size:24px}.legend{display:grid;grid-template-columns:1fr 1fr}
+}
+.resources{display:flex;align-items:center;gap:24px}.resources a{font-weight:700}
+#byGenre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin:24px 0 0;font-size:14px}
+#byGenre>div{border-top:1px solid var(--rule);padding:12px 0}
+#byGenre .group{font-size:16px;margin-bottom:6px}
+#byGenre b{display:block;font:400 26px Lora;letter-spacing:-.04em;color:var(--rust);margin:13px 0 5px}
+#mobileResult{display:none}
+@media(max-width:760px){
+ #scene{margin:0}
+ .resources{gap:12px;font-size:11px}
+ #mobileResult{display:block;font-weight:700;font-size:14px;padding:7px 0 0;color:var(--rust)}
+ #byGenre{grid-template-columns:1fr 1fr;font-size:13px}
+ #panel h1{font-size:clamp(22px,6.3vw,35px)}
+}
+@media(max-width:350px){.resources{gap:8px;font-size:10px}}
+</style></head>
+<body><div id="app"><header><div class="logo"><svg viewBox="0 0 42 37" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><path d="M2 7L2 31Q13 29 21 34Q28 29 40 31V7Z" fill="#f6d596"/><path d="M21 31Q16 25 5 27V3Q15 1 21 7Q29 1 37 3V27Q27 25 21 31Z" fill="#fffdf5"/><path d="M21 7V31M9 10L16 12M9 15L16 17M9 20L16 22M25 12L32 10M25 17L32 15M25 22L32 20"/><path d="M26 6V21L28 19L30 21V4Z" fill="#c44735" stroke="none"/></svg>Podium Audiobooks</div>
+<nav aria-label="Presentation">
+<a href="#network">Network</a><a href="#programming">Programming</a><a href="#revenue">Revenue</a><a href="#launch">Launch plan</a>
+</nav><button id="idx" aria-label="Search book channels" title="Search book channels"><svg width="19" height="19" viewBox="0 0 18 18"><g stroke="currentColor" stroke-width="1.6" fill="none"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M11.5 11.5L16.5 16.5"/></g></svg><span>Book index</span></button>
+</header>
+<main id="network" class="page"><aside aria-live="polite"><div id="panel"></div></aside>
+<div id="scene"><canvas id="map" tabindex="0" aria-label="Interactive 3D YouTube network. Drag to orbit, shift-drag to pan, pinch or scroll to zoom. Arrow keys orbit, plus and minus zoom, Home resets. The book index lists all channels."></canvas>
+<div id="tip" hidden></div><div class="tools"><span class="desktop">Drag to orbit · Scroll to zoom · Shift-drag to pan</span><span class="mob">Drag to orbit · Pinch to zoom</span><div class="row"><button id="minus" aria-label="Zoom out">−</button><button id="reset" class="reset">Reset view</button><button id="plus" aria-label="Zoom in">+</button></div></div></div>
+</main>
+<section id="programming" class="page read" hidden>
+<div class="wrap">
+<div class="mono kick">The weekly schedule</div>
+<h2>Four hosts. <em>Four different conversations.</em></h2>
+<p class="lede">Every genre channel publishes two horizontal shows and at least seven Shorts a week. Tuesdays rotate between rankings, monthly recommendations and genre news. Fridays belong to the audience book club. Every video features a Podium title.</p>
+<div class="choose" id="switcher" aria-label="Choose a genre"></div>
+<div id="schedule"></div><p class="sub">Show the relationship on screen and say it aloud. Check the applicable YouTube promotion disclosure before release. Give the host room to say who should skip this book.</p>
+<div class="lrule"></div>
+<h3>Where does a viewer go next?</h3>
+<div class="cols three">
+<div><small>1 · Discovery</small><p>A Short poses a question. The related video opens the full discussion on that same genre channel.</p></div>
+<div><small>2 · Recommendation</small><p>The host makes a case for one book. An end screen and the description point to its official YouTube listening playlist.</p></div>
+<div><small>3 · Listening</small><p>The dedicated book channel plays the story in order. At the end, offer the next installment or another pick from the host.</p></div>
+</div>
+<p class="sub">The related-video link requires advanced features. The episode can feature a playlist from another channel. <a href="https://support.google.com/youtube/answer/14075157?hl=en" target="_blank" rel="noopener">Shorts links</a> · <a href="https://support.google.com/youtube/answer/6388789?hl=en" target="_blank" rel="noopener">End screens</a></p>
+<a href="#revenue" class="scribble">Explore the revenue model</a>
+</div></section>
+<section id="revenue" class="page read" hidden>
+<div class="wrap">
+<div class="mono kick">Illustrative four-week model · USD</div>
+<h2>What could the network <em>earn?</em></h2>
+<p class="lede">Shows and audiobooks can earn from YouTube ads and Premium. A host read can sell books. The model keeps those two sources of value separate.</p>
+<div class="presets"><div class="choose" id="cases"><button data-case="0">Early audience</button><button data-case="1" aria-pressed="true">Planning case</button><button data-case="2">Breakout</button></div><button id="resetModel" class="back">Reset assumptions</button></div>
+<div class="cols money">
+<div>
+<div class="row"><h3>Audience assumptions</h3><span id="state" class="mono">Editable</span></div>
+<div id="inputs"></div><div id="mobileResult"></div>
+<details id="rates"><summary>Edit viewing time, RPM and channel eligibility</summary>
+<div id="advanced" class="editors"></div>
+<p class="sub">RPM here means creator receipts from ads and Premium combined per 1,000 views on earning channels. Shorts use engaged views. Adjust the percentage of activity on approved channels to model a partial rollout.</p></details>
+</div>
+<div class="sheet">
+<div class="mono">YouTube receipts · before costs</div>
+<div id="total" aria-live="polite"></div>
+<div id="stages" class="choose"><button data-stage="0">Pre-approval</button><button data-stage="1">Genre only</button><button data-stage="2" aria-pressed="true">All eligible</button></div>
+<div id="bars"></div><div class="ruling"></div>
+<div id="reach"></div>
+<p id="hold" class="sub"></p>
+</div>
+</div>
+<div class="note-line" id="contrast"></div>
+<details id="split"><summary>Compare the four genre audiences and their book channels</summary>
+<p class="sub">The starting example gives each host the same audience. The number of books changes by genre. Each line combines one genre channel and its related book channels. Partial approval rates apply evenly.</p><div id="byGenre"></div></details>
+<div class="lrule"></div>
+<div class="cols">
+<div><div class="mono kick">The value of a house read</div><h2>One title in the spotlight.</h2>
+<p>Each horizontal episode carries a 30–60 second host read for a single Podium title. At full pace that’s 32 reads in four weeks. The publisher earns only when a promotion generates additional value, such as a book sale.</p>
+<div class="editors" id="sales"></div></div>
+<div class="sheet"><small>Estimated exposures to the read</small>
+<div class="big" id="exposures"></div><p class="sub">Show views × the share still watching when the read begins. Repeat exposures count. This is neither unique reach nor sponsor income.</p>
+<div id="outcome"></div><small id="expenseNote"></small></div>
+</div>
+<div class="lrule"></div>
+<h3>Why test an hour-long episode?</h3>
+<div class="cols"><div>
+<p>Longer sessions can increase Premium watch time and create more natural ad breaks. A 75-minute upload can still average 10 minutes viewed. Mid-rolls are available on eligible videos of eight minutes or more, and a slot does not guarantee an ad.</p>
+<p>Change average viewing time above to see the effect on watch hours. Revenue changes only when actual RPM, eligible activity or views change.</p>
+</div><div>
+<p><a target="_blank" rel="noopener" href="https://www.youtube.com/channel/UCSIgqQOCxrQVtU0dl9pB3Kg">Fantasy Fangirls</a> drew roughly 29K–50K views on episodes 2–6 of one book discussion series, each over 2½ hours long. Public counts show interest. Only the channel can see how long fans stayed.</p>
+<p><a target="_blank" rel="noopener" href="https://sendfox.com/zackargyle/c/vjk6o6/2025-year-in-review-transparency-report-and-giveaway">Epic Fantasy Audiobooks</a> reported 630K views, 580K hours and about $8,500 in revenue in 2025, with about $7,100 in author payouts. That’s 55 minutes per view for a listening library. A hosted show needs its own test.</p>
+</div></div>
+<details><summary>How to read the estimates and verify assumptions</summary>
+<p>The three scenarios test assumptions. They do not predict Podium’s results. The planning case asks whether a new show could sustain 10,000 views per release, below the established example above. A book channel with 1,000 views per cycle would produce 43,000 across all 43 titles, compared with about 48,500 per four weeks for the mature listening example if evenly spread over 13 cycles. Different formats, release ages and audiences make both comparisons directional.</p>
+<p>The model assumes 32 shows and the minimum 112 Shorts each cycle. Use average in-period views per new upload. Older genre videos are excluded. Book views include all chapter and listening videos on each title channel. Counts are plays, so one person may appear many times. We exclude Shorts from watch hours here. No ad fill rate, commercial agreement or guaranteed monthly audience is implied.</p>
+<p>Under standard YouTube rules a channel must independently qualify and pass review, including when created through Content Manager. Confirm any different terms in Podium’s Books agreement before using the revenue scenarios. Exchange assumptions for Studio data, actual rights costs, sponsor contracts and retailer reporting.</p>
+<p class="sub"><a href="https://support.google.com/youtube/answer/4568863?hl=en" target="_blank" rel="noopener">Content Manager</a> · <a href="https://support.google.com/youtube/answer/9314357?hl=en" target="_blank" rel="noopener">RPM</a> · <a href="https://support.google.com/youtube/answer/6306276?hl=en" target="_blank" rel="noopener">Premium</a> · <a href="https://support.google.com/youtube/answer/6175006?hl=en" target="_blank" rel="noopener">Mid-rolls</a></p>
+</details>
+<a href="#launch" class="scribble">See the launch plan</a>
+</div></section>
+<section id="launch" class="page read" hidden><div class="wrap">
+<div class="mono kick">Proposed first 90 days</div>
+<h2>Four channels on air. <em>One team behind them.</em></h2>
+<p class="lede">ASFC runs the editorial and production schedule. Podium uses its content management system to coordinate the catalog, permissions and reporting behind all 47 proposed channels.</p>
+<div class="cols three phases">
+<div><small>Days 1–30</small><h3>Cast and clear.</h3><p>Pay three working BookTubers per genre to audition. Test a familiar book and a lesser-known one. Choose the host whose next pick viewers want to hear.</p><p>Verify CMS access, audiobook delivery, territories, artwork, excerpts and narrator rights. Record a two-week buffer and choose similar unfeatured titles for comparison.</p></div>
+<div><small>Days 31–86</small><h3>Run eight weeks.</h3><p>Publish eight horizontal shows and at least 28 Shorts each week across the four genre channels. That’s 64 shows and 224+ Shorts in eight weeks.</p><p>Launch the corresponding book channels in rights-cleared groups. Coordinate any migration with YouTube. Keep a single authorized edition and preserve existing playback until the new route works.</p></div>
+<div><small>Days 87–90</small><h3>Decide what earns a rerun.</h3><p>Compare similar releases at the same age. Check whether hosts bring people back, whether listeners try less familiar books and whether sequel sales cover the cost of the program.</p><p>A returning audience without additional listening calls for a better book selection. Revisit retailer results at day 120 if reports lag.</p></div>
+</div>
+<div class="lrule"></div>
+<div class="cols">
+<div><h3>Who makes it?</h3><p>Four on-camera creators, two producers and a shared studio technician batch two weeks of programming at a time. Each host can cover the wider genre and disagree with a pick.</p>
+<p>Four editors own the horizontal shows. A shared Shorts editor leads vertical packaging with help from each genre editor. One programming lead, one thumbnail designer, one publishing coordinator and a channel analyst manage releases and feedback.</p>
+<p>Podium supplies a rights and metadata lead and a retail reporting partner. The proposed roles can be shared across existing teams.</p></div>
+<div><h3>What would convince us?</h3><p>For each genre, compare the 14 days after a book’s first feature with half of its prior 28 days of listening hours. Adjust for the change over those windows on a similar unfeatured book.</p><p>Our suggested hurdle is a 20% lift on at least two of three tested titles and more returning viewers in weeks 5–8 than in weeks 1–4. Extend the test for new channels without a baseline. Track prices, release dates and concurrent promotions.</p>
+<p>Before adding more titles, reconcile net YouTube receipts, incremental book margin, rights and production costs. Separate tagged visits from confirmed orders.</p></div>
+</div>
+<div class="lrule"></div>
+<div class="mono kick">The starting material</div><h3>Which titles belong on the first four shows?</h3>
+<p class="lede">Choose one familiar series and one less familiar series in each genre. We’ll pair each with a host and a question worth debating.</p>
+<p>For a first working session, bring 90 days of YouTube analytics, the rights list and weekly sales by title. Start with a familiar series in search, invite its narrator to the club and put a lesser-known series to a vote. Measure whether fans try it and pay for the next volume.</p>
+<p>Of 67 public playlists across seven genres, 54 explicitly say “Book 1.” That gives a host a chance to introduce an entire series with a single recommendation.</p>
+<p>We counted 42 playlists across <a href="https://www.youtube.com/@podium.entertainment" target="_blank" rel="noopener">Podium’s four selected YouTube shelves</a> in December 2026. One fantasy playlist combines two volumes of <i>Condemning the Heavens</i>. The map gives each a channel, for 43 book channels in total. The proposed network reflects a sample of the catalog. It does not imply 43 current channels or cleared rights.</p>
+<p class="sub"><a target="_blank" rel="noopener" href="https://blog.youtube/news-and-events/new-chapter-books-youtube/">YouTube Books</a> · <a target="_blank" rel="noopener" href="https://support.google.com/youtube/answer/1311392?hl=en">Monetization policies</a> · <a target="_blank" rel="noopener" href="https://support.google.com/youtube/answer/154235?hl=en">Promotion disclosures</a></p>
+<a href="#network" class="scribble">Return to the 3D map</a>
+</div></section>
+<footer><span>Antisocial Friends Club<span class="desktop"> &nbsp; / &nbsp; YouTube strategy</span></span><div class="resources"><a href="podium-tour.mp4" target="_blank" rel="noopener">Watch the 34s tour</a><a href="Podium-YouTube-Audit.pdf" target="_blank" rel="noopener">Read the audit<span class="desktop"> (PDF)</span></a></div><span class="desktop">Proposal for Podium &nbsp;·&nbsp; Dec 2026</span></footer></div>
+<dialog id="library"><div class="row"><h2>Book index</h2><button class="close" aria-label="Close book index">×</button></div><input type="search" id="search" placeholder="Find a book, author or genre" aria-label="Find a book, author or genre"><ul id="list"></ul><p class="note" id="count"></p></dialog>
+
+<script>
+const db=[[{"name": "Puck Shy", "author": "Teagan Hunter", "tracks": 30, "series": "Carolina Comets", "first": false, "id": 6354, "url": "https://www.podiumentertainment.com/titles/6354/puck-shy", "hook": "She almost ran him over. Now they’ve matched on a dating app. Would you swipe right?", "narrator": "Tim Paige, Callie Dalton", "duration": "6 hr, 21 min", "image": "6354.png"}, {"name": "Sanibel Dreams", "author": "Hope Holloway", "tracks": 27, "series": "Shellseeker Beach, Book 1", "first": true, "id": 272, "url": "https://podiumentertainment.com/titles/272/sanibel-dreams", "hook": "Would you keep the family’s beach cottages or sell everything and start over?", "narrator": "Leslie Howard", "duration": "7 hr, 43 min", "playlist": "PLGZdCd0eAYxo", "image": "272.png"}, {"name": "Levi Bailey Has Butterflies", "author": "Jen Atkinson", "tracks": 46, "series": "Another Bailey Brother, Book 1", "first": true, "id": 31507, "url": "https://podiumentertainment.com/titles/31507/levi-bailey-has-butterflies", "hook": "Would you date someone who threw your carefully planned life off schedule?", "narrator": "Rachel L. Jacobs, Oliver Clarke", "duration": "8 hr, 14 min", "image": "31507.png"}, {"name": "Provincetown Whispers", "author": "Kimberly Thomas", "tracks": 28, "series": "A Cape Cod Series, Book 1", "first": true}, {"name": "Until the Last Breath", "author": "Shanora Williams", "tracks": 37, "series": "", "first": false}, {"name": "Return to Me", "author": "Katie Winters", "tracks": 26, "series": "A Katama Bay Series, Book 1", "first": true}, {"name": "Twenty-Four Three", "author": "K.C. Mills", "tracks": 10, "series": "Assassin's Heart, Book 1", "first": true}, {"name": "Keeping Astrid", "author": "Nicole Flockton", "tracks": 34, "series": "Alliez Security, Book 1", "first": true}, {"name": "Voiceless", "author": "M. Sinclair", "tracks": 19, "series": "Willowdale Village Collection, Book 1", "first": true}, {"name": "New Beginnings in Rosemary Beach", "author": "Cecelia Scott", "tracks": 26, "series": "Young at Heart, Book 1", "first": true}, {"name": "You're Mine", "author": "Miss Jenesequa", "tracks": 23, "series": "", "first": false}, {"name": "Ride and Die", "author": "Lucía Ashta", "tracks": 27, "series": "Ridgemore, Book 1", "first": true}], [{"name": "The Law", "author": "Jim Butcher", "tracks": 19, "series": "A Dresden Files Standalone", "first": false, "id": 1936, "url": "https://podiumentertainment.com/titles/1936/the-law", "hook": "What changes when the author becomes the voice of Harry Dresden?", "narrator": "Jim Butcher", "duration": "3 hr, 23 min", "image": "1936.png"}, {"name": "Schooled in Magic", "author": "Christopher G. Nuttall", "tracks": 52, "series": "Schooled in Magic, Book 1", "first": true}, {"name": "Condemning the Heavens 1", "series": "Condemning the Heavens, Book 1", "author": "Tinalynge", "playlist": "PLdTUdZNOPIWY", "tracks": 99, "bundle": true, "first": true}, {"name": "Condemning the Heavens 2", "series": "Condemning the Heavens, Book 2", "author": "Tinalynge", "playlist": "PLdTUdZNOPIWY", "tracks": 99, "bundle": true, "first": false}, {"name": "Forge of Destiny", "author": "Yrsillar", "tracks": 67, "series": "Destiny Cycle, Book 1", "first": true}, {"name": "A Coup of Tea", "author": "Casey Blair", "tracks": 30, "series": "Tea Princess Chronicles, Book 1", "first": true}, {"name": "A Journey of Black and Red", "author": "Alex Gilbert", "tracks": 33, "series": "A Journey of Black and Red, Book 1", "first": true}, {"name": "Ancient Things", "author": "Ryan English", "tracks": 40, "series": "The Land of Broken Roads, Book 1", "first": true}, {"name": "Any House in a Storm", "author": "Jenny Schwartz", "tracks": 14, "series": "Hidden Sanctuary, Book 1", "first": true}, {"name": "Arcane Era", "author": "Darren Hultberg Jr", "tracks": 23, "series": "Rise of the Combat Mage, Book 1", "first": true}, {"name": "Backwoods Summoner", "author": "Noah Layton", "tracks": 37, "series": "Backwoods Summoner, Book 1", "first": true}, {"name": "Betrayals & Broken Promises", "author": "Takari Hunter", "tracks": 34, "series": "Masquerade of Myths, Book 1", "first": true}, {"name": "Between Life and Death", "author": "Jaclyn Kot", "tracks": 59, "series": "Between Life and Death Series, Book 1", "first": true}], [], [{"name": "He Who Fights with Monsters", "author": "Shirtaloon (Travis Deverell)", "tracks": 115, "series": "He Who Fights with Monsters, Book 1", "first": true, "id": 4590, "url": "https://www.podiumentertainment.com/titles/4590/he-who-fights-with-monsters-a-litrpg-adventure", "hook": "Would you spend 29 hours with a hero whose powers all seem evil?", "narrator": "Heath Miller", "duration": "28 hr, 56 min", "next": "https://podiumentertainment.com/titles/4249/he-who-fights-with-monsters-2-a-litrpg-adventure", "playlist": "PLAze0SfWw2wM", "image": "4590.png"}, {"name": "Pit Fighter", "author": "Plum Parrot (MC Gallup)", "tracks": 39, "series": "Victor of Tucson, Book 1", "first": true, "id": 4413, "url": "https://podiumentertainment.com/titles/4413/pit-fighter-a-litrpg-progression-fantasy", "hook": "You have zero stats. How do you survive your first arena fight?", "narrator": "Robb Moreira", "duration": "13 hr, 55 min", "image": "4413.jpg"}, {"name": "My Werewolf System", "author": "JKSManga", "tracks": 93, "series": "My Werewolf System, Book 1", "first": true}, {"name": "Dungeon Bound", "author": "Bastian Knight", "tracks": 37, "series": "Dungeon Bound, Book 1", "first": true}, {"name": "Cinnamon Bun", "author": "RavensDagger", "tracks": 69, "series": "Cinnamon Bun, Book 1", "first": true, "id": 2295, "url": "https://podiumentertainment.com/titles/2295/cinnamon-bun", "hook": "Can you beat a dungeon by making friends with the monsters?", "narrator": "Reba Buhr", "duration": "15 hr, 9 min", "image": "2295.png"}, {"name": "First Steps", "author": "David Burke", "tracks": 49, "series": "Descend, Book 1", "first": true}, {"name": "Rule of Cool", "author": "Matthew Siege", "tracks": 43, "series": "", "first": false}, {"name": "Prototype", "author": "Jez Cajiao", "tracks": 72, "series": "", "first": false}, {"name": "A New Beginning", "author": "Shadowsfinger", "tracks": 46, "series": "Dimension Apocalypse, Book 1", "first": true}, {"name": "A Wild Fey Has Appeared!", "author": "unice5656", "tracks": 29, "series": "Fantasia, Book 1", "first": true}, {"name": "A Wild Knight of Flowers", "author": "Andrew Karevik", "tracks": 61, "series": "Perv or Paladin, Book 1", "first": true}, {"name": "Ascendant", "author": "EmergencyComplaints", "tracks": 78, "series": "Ascendant, Book 1", "first": true}], [{"name": "Backyard Starship", "author": "J.N. Chaney and Terry Maggert", "tracks": 43, "series": "Backyard Starship, Book 1", "first": true, "id": 3035, "url": "https://podiumentertainment.com/titles/3035/backyard-starship", "hook": "You inherit a farm, a starship under the barn and an android bird. Where do you go first?", "narrator": "Jeffrey Kafer", "duration": "12 hr, 58 min", "image": "3035.png"}, {"name": "The Hospital", "author": "Keith C. Blackmore", "tracks": 3, "series": "A Mountain Man Novella", "first": false, "playlist": "PLJnyVeoWDFwQ"}, {"name": "Ruins of the Galaxy", "author": "Christopher Hopper and J.N. Chaney", "tracks": 46, "series": "Ruins of the Galaxy, Book 1", "first": true}, {"name": "The Unusual Second Life of Thomas Weaver", "author": "Shawn Inmon", "tracks": 65, "series": "Middle Falls Time Travel, Book 1", "first": true, "playlist": "PLQHQwfHrfclI"}, {"name": "Wayward Galaxy", "author": "Jason Anspach and J.N. Chaney", "tracks": 55, "series": "Wayward Galaxy, Book 1", "first": true}, {"name": "A Witch's Sin", "author": "Daniel B. Greene", "tracks": 25, "series": "Neon Ghosts, Book 1", "first": true}], [], []];
+const TAU=Math.PI*2, cos=Math.cos, sin=Math.sin, min=Math.min,max=Math.max,abs=Math.abs, ink='#222d37', red='#b4402c', paper='#faf8f1';
+const mix=(a,b,t)=>a+(b-a)*t,clamp=(v,a,b)=>max(a,min(b,v)),ease=t=>(t=clamp(t,0,1),t*t*(3-2*t));
+let seed=99;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+const genres=[
+ ['Romance','#ee9c9d','The chemistry test','A romance reader and a rotating guest pick the first meeting they’d replay. They hear the scene before seeing the cover.','Which first date deserves a second chapter?'],
+ ['Fantasy','#b6a4dd','The world builder','A lore obsessive uses a hand-drawn map to explain one rule of a fictional world and the cost of breaking it.','Which world would you actually want to live in?'],
+ ['Mystery','#efb56a','The case file','A mystery reader gives the audience two clues and a deadline to lock in a theory. Keep the solution inside the book.','What did the witness leave out?'],
+ ['LitRPG','#7bc7b3','The build debate','A reader who also plays RPGs puts two paths to survival on the table. Viewers choose a power before hearing the consequences.','Would you fight the monsters or make friends with them?'],
+ ['Sci-Fi','#8ebae5','The thought experiment','A science fiction creator takes one invention seriously and decides whether the story makes it work.','You just inherited a starship. What breaks first?'],
+ ['Fiction','#d5c775','The book club','A book club regular puts one character’s impossible choice to a vote. The next episode opens with a reader’s defense.','Could you keep this family secret?'],
+ ['Nonfiction','#a9c98d','The skeptic','A curious interviewer tests one claim with an expert, then recommends a chapter that complicates the answer.','What did everyone get wrong about this story?']
+].map(([name,color,format,bio,example],i)=>({name,color,format,bio,example,i,books:db[i],long:['Romance','Fantasy','Mystery, thriller & horror','LitRPG','Science fiction','General fiction','Nonfiction'][i]}));
+const ring=[3,1,4,0],nodes=[],main={name:'Podium CMS',kind:'root',k:-1,x:0,z:0,r:2.28,color:'#253446'},pilotIds=[4590,4413,2295,6354,272,31507];
+nodes.push(main);
+for(let g of genres){
+ if(!ring.includes(g.i))continue;
+ let a=(ring.indexOf(g.i)-.5)*TAU/4;
+ Object.assign(g,{kind:'hub',g:g.i,a,x:5.06*sin(a),z:-5.06*cos(a),r:1.80,k:nodes.length});nodes.push(g);
+ let n=g.books.length,split=Math.floor(n/2);
+ g.books.forEach((b,j)=>{
+ let outer=j>=split,num=outer?n-split:split,u=outer?j-split:j,angle=a+((u+.5)/num-.5)*min(1.39,num*.236)+(outer?.012:-.012),d=(outer?10.65:8.4)+.11*sin(4*j+g.i);
+ Object.assign(b,{kind:'book',g:g.i,k:nodes.length,j,a:angle,x:d*sin(angle),z:-d*cos(angle),r:.708,color:g.color,tilt:(rand()-.5)*.45,featured:pilotIds.includes(b.id)});nodes.push(b);
+ });
+}
+let W,H,sc,ox,oy,cam,ctx,canvas,hit=[],hover=null,active=null,mode='network',moving=null,drag=null,paint=true,film=false;
+const base=()=>({x:0,z:0,yaw:.028,pitch:.88,zoom:1});
+let view=base();
+function shade(col,d){return '#'+col.slice(1).match(/../g).map(s=>clamp(parseInt(s,16)+d,0,255).toString(16).padStart(2,'0')).join('')}
+const fibers=document.createElement('canvas');fibers.width=fibers.height=300;
+{let f=fibers.getContext('2d'),a=f.createImageData(300,300);for(let p=0;p<a.data.length;p+=4){let l=rand()*255;a.data[p]=a.data[p+1]=a.data[p+2]=l;a.data[p+3]=rand()*40}f.putImageData(a,0,0);for(let i=0;i<1150;i++){f.strokeStyle=rand()>.5?'#ffffff50':'#27160c20';f.lineWidth=rand()*.7;let x=rand()*300,y=rand()*300;f.beginPath();f.moveTo(x,y);f.lineTo(x+rand()*6-3,y+rand()*6-3);f.stroke()}}
+function camera(c,w,h,v,scale,cx,cy){
+ ctx=c;W=w;H=h;ox=cx;oy=cy;sc=scale*v.zoom;let yaw=v.yaw,el=v.pitch;
+ cam={...v,s:sin(yaw),c:cos(yaw),se:sin(el),ce:cos(el),D:55};hit=[];
+}
+function P(x,y,z){
+ let {s,c,se,ce,D}=cam; x-=cam.x;z-=cam.z;let X=x*c+z*s,Z=-x*s+z*c,depth=Z*ce+y*se,m=sc*D/(D-depth);return [ox+m*X,oy+(Z*se-y*ce)*m,m,depth]
+}
+function path(pts,fill,edge,width=1,grain=0){
+ let c=ctx;c.beginPath();c.moveTo(...pts[0].slice(0,2));for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);
+ if(fill){c.closePath();c.fillStyle=fill;c.fill();if(grain){c.save();c.globalAlpha*=grain;c.fillStyle=c.createPattern(fibers,'repeat');c.fill();c.restore()}}
+ if(edge){c.lineWidth=width;c.strokeStyle=edge;c.stroke()}
+}
+function line(p,q,col=ink,w=1){let c=ctx;c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
+function label(s,x,y,font,col=ink,align='center'){let c=ctx;c.fillStyle=col;c.font=font;c.textBaseline='middle';c.textAlign=align;c.fillText(s,x,y)}
+function ground(x,z,r,seed=1,y=0,N=60){let pts=[];for(let i=0;i<N;i++){let a=TAU*i/N,d=r*(1+.006*sin(seed+9*a)+.009*cos(3*a+seed)+.004*sin(17*a+seed));pts.push(P(x+d*cos(a),y,z+d*sin(a)))}return pts}
+function disk(n,r,y,col,s=0){
+ let {x,z,k}=n;let p=P(x,y,z),m=p[2],book=n.kind=='book',w=clamp(m*.014,.55,1.65),N=book?26:64;
+ const ring=(v,a=0,b=0)=>ground(x+a,z+b,r,k,v,N);
+ path(ring(.005,book?.08:.13,book?.14:.24),'#382c2218');path(ring(.01,.05,.07),'#342a2224');
+ path(ring(y-(book?.075:n===main?.22:.132)),shade(col,-50),'#292726bf',w);
+ path(ring(y),col,'#27323c',w,film?.52:.98);
+ if(!book){
+  let edge=ground(x,z,r*.928,k+7,y+.005,67);edge.push(edge[0]);path(edge,null,n===main?'#fffcdf91':'#2e313bb5',w*.84);
+  if(s){let e=ground(x,z,r*1.10,k+2,y+.04,64);e.push(e[0]);path(e,null,red,1.5)}
+ }
+}
+function book(n,h,selected){
+ let {x,z,tilt:orig,color}=n,m=P(x,h,z)[2],w=clamp(m*.013,.53,1.8),t=.11+min(.14,n.tracks*.0015),b=.414,l=.555,a=orig,C=cos(a),S=sin(a);
+ const q=(u,v,y)=>P(x+u*C-v*S,h+y,z+u*S+v*C);
+ let dark=shade(color,-60),col=selected?'#fffef8':'#fffaf0';
+ let corners=(u,v,Y)=>[q(-u,-v,Y),q(u,-v,Y),q(u,v,Y),q(-u,v,Y)];
+ path(corners(b,l,0),dark,ink,w);let low=corners(b-.018,l-.023,.025),high=corners(b-.018,l-.023,t);
+ for(let i=0;i<4;i++){let j=(i+1)%4;let p=low[i],r=low[j];if((r[0]-p[0])*(high[i][1]-p[1])-(r[1]-p[1])*(high[i][0]-p[0])>0){path([p,r,high[j],high[i]],i==3?dark:'#ded7c6',ink,w);if(m>62){for(let v=.05;v<t-.01;v+=.038){let u=corners(b-.018,l-.023,v);line(u[i],u[j],'#837568',.44)}}}}
+ path(corners(b,l,t+.008),col,ink,w*1.2);
+ let rect=(u,v,d,e,Y,fill)=>path([q(u,v,Y),q(d,v,Y),q(d,e,Y),q(u,e,Y)],fill);
+ rect(-b+.01,-l+.009,-b+.115,l-.01,t+.01,selected?red:dark);line(q(-.295,-.54,t+.01),q(-.295,.54,t+.01),ink,w*.8);
+ if(m>41){
+ let A=q(.052,0,t+.016),B=q(1.052,0,t+.016),D=q(.052,1,t+.016);ctx.save();ctx.transform((B[0]-A[0])/100,(B[1]-A[1])/100,(D[0]-A[0])/100,(D[1]-A[1])/100,A[0],A[1]);
+ if(D[1]-A[1]<0){ctx.rotate(Math.PI)}let txt=n.name.replace(": Publisher's Pack","").split(' '),lines=[],sz=9.4;
+ for(;sz>4.4;sz-=.5){lines=[];let u='';ctx.font='bold '+sz+'px DM';for(let word of txt){if(u&&ctx.measureText(u+' '+word).width>52){lines.push(u);u=''}u+=(u?' ':'')+word}lines.push(u);if(lines.length<=5&&lines.every(t=>ctx.measureText(t).width<54))break}
+ line([-21,-33],[21,-33],dark,1);label('P O D I U M',0,-38,'4px Mono',ink);
+ lines.forEach((s,j)=>label(s,0,-5+sz*1.03*(j-(lines.length-1)/2),'bold '+sz+'px DM',ink));label(String(n.j+1).padStart(2,'0'),0,33,'7px Mono',ink);line([-16,26],[16,26],dark,1);ctx.restore()
+ }else{
+ for(let [idx,len] of [.41,.35,.26].entries())line(q(-.17+(.41-len)/2,-.22+idx*.115,t+.02),q(-.17+(.41+len)/2,-.22+idx*.115,t+.02),ink,w*1.18);
+ line(q(-.03,.255,t+.02),q(.14,.255,t+.02),dark,w*1.7)
+ }
+ if(selected||n.j==0)path([q(.16,.39,t+.022),q(.27,.39,t+.022),q(.27,.615,t+.022),q(.215,.56,t+.022),q(.16,.615,t+.022)],red);
+}
+function openBook(n,y){
+ let m=P(0,y,0)[2],w=clamp(m*.025,.8,2.6),phi=cam.yaw-.05-.10*sin(cam.yaw);
+ const q=(u,v,b=0)=>P(u*cos(phi)-(v-.15)*sin(phi),y+.09+.235*sin(abs(u)*2.31)+b,(v-.15)*cos(phi)+u*sin(phi));
+ for(let dir of [-1,1]){
+ let sheet=(a,l,r)=>{let pts=[];for(let sign of [-1,1])for(let j=0;j<=12;j++)pts.push(q(dir*r*(sign<0?j:12-j)/12,sign*l,a));return pts};
+ path(sheet(0,1,1.34),'#b8583e','#191c21',w);
+ for(let i=0;i<5;i++)path(sheet(.055+i*.063,.945-i*.013,1.26-i*.014),i==4?'#fffdf4':'#e5ddc9',ink,w*.66);
+ for(let j=0;j<8;j++){let pts=[];for(let i=0;i<10;i++)pts.push(q(dir*(.16+i*(j==7?.058:.093)),j*.15-.55,.315));path(pts,null,j==0?red:'#283949b3',w*(j==0?1.7:.74))}
+ }
+ path([q(.24,.51,.32),q(.41,.51,.32),q(.41,1.32,.32),q(.324,1.19,.32),q(.24,1.32,.32)],'#c84832',ink,w*.5)
+}
+function wire(a,b,col,width,v=1,bend=.3){
+ let x=b.x-a.x,z=b.z-a.z,l=Math.hypot(x,z),d=bend/l,p=[];
+ for(let j=0;j<=22;j++){let t=j/22*v,k=sin(Math.PI*t)*d+.0009*sin(t*23+a.k);p.push(P(a.x+t*x+z*k,.025,a.z+t*z-x*k))}path(p,null,col,width)
+}
+function grainBG(x,y,w,h){ctx.fillStyle=paper;ctx.fillRect(x,y,w,h);ctx.save();ctx.globalAlpha=.24;ctx.fillStyle=ctx.createPattern(fibers,'repeat');ctx.fillRect(x,y,w,h);ctx.restore()}
+function isPilot(n){return n===main||n.kind==='hub'&&(n.g===3||n.g===0)||n.featured}
+function draw({pilot=0,build=1,focus=null,point=null,logos=1,level=0}={}){
+ let c=ctx;c.lineJoin='round';c.lineCap='round';
+ let s=clamp(sc/37,.76,1.84);
+ let fades=(n)=>n===main?1:(isPilot(n)?1:1-pilot)*(focus==null||n.g===focus?1:.035);
+ let growth=n=>n===main?1:n.kind==='hub'?ease((build-.035*(ring.indexOf(n.g)))/.26):ease((build-.33-.018*n.j-.024*ring.indexOf(n.g))/.275);
+ let visible=nodes.map(n=>({n,p:P(n.x,.07,n.z),grow:growth(n)})).filter(({p,grow,n})=>grow>.002&&p[0]>-3*p[2]&&p[0]<W+3*p[2]&&p[1]>-3*p[2]&&p[1]<H+3*p[2]);
+ let picked=hover||point;
+ for(let g of genres){
+ if(!ring.includes(g.i))continue;
+ let a=fades(g);if(a<.004)continue;
+ c.globalAlpha=a*growth(g);wire(main,g,ink,1.54*s,growth(g),.22);
+ for(let b of g.books){
+ let v=growth(b);if(!v||fades(b)<.004)continue;
+ let on=b===picked||picked===g||focus===g.g||pilot>.7&&isPilot(b);
+ c.globalAlpha=fades(b)*v;wire(g,b,on?ink:'#697276',s*(on?1.22:.81),v,.14*sin(b.j*4.1))
+ }
+ }
+ visible.sort((a,b)=>a.p[3]-b.p[3]);
+ let tags=[];
+ for(let {n,p,grow} of visible){
+ let on=picked===n,alpha=fades(n)*grow,r=n.r*(.5+.5*grow),h=n===main?.25:n.kind==='hub'?.16:.094;
+ if(alpha<.004)continue;c.globalAlpha=alpha;
+ if(n.kind==='book'){disk(n,r,h,on?shade(n.color,-12):n.color);if(grow>.6)book(n,h+(on?.19:0),on)}
+ else{disk(n,r,h,n.color,on||focus===n.g);if(n===main)openBook(n,h)}
+ let tp=P(n.x,h+(n.kind==='book'?.16:0),n.z),m=tp[2];
+ if(alpha>.24)hit.push({n,x:tp[0],y:tp[1],rx:r*m,ry:r*m*cam.se,depth:tp[3]});
+ if(n.kind!=='book')tags.push({n,tp,m,alpha,on})
+ }
+ for(let {n,tp,m,alpha,on} of tags){
+ let root=n===main,fs=clamp(m*(root?.55:.62),root?11:12,root?51:34),x=tp[0],y=tp[1]+(root?1.30*m*cam.se:0);
+ c.globalAlpha=alpha*logos;let bg=n.color,fg=root?'#fffef4':ink,title=n.name;
+ c.font=(root?'400 ':'bold ')+fs+'px '+(root?'Lora':'DM');
+ let tw=c.measureText(title).width;
+ if(root&&m<26){title='CMS';tw=c.measureText(title).width}if(!root&&tw>m*n.r*1.8&&m>21){fs*=m*n.r*1.8/tw;c.font='bold '+fs+'px DM';tw=c.measureText(title).width}
+ if((cam.se<.44||tw>m*n.r*1.84||root&&cam.se<.62)&&alpha>.1){
+ c.fillStyle=bg;c.beginPath();c.roundRect(x-tw/2-6,y-fs*.71,tw+12,fs*1.45,4);c.fill();c.strokeStyle=ink;c.lineWidth=.68;c.stroke()
+ }
+ label(title,x,y,c.font,fg);
+ if(!root&&cam.se>.55&&m>26&&pilot<.7){let sous='YT CHANNEL';label(sous,x,y+fs*.95,clamp(m*.29,9,16)+'px Mono',ink)}
+ }
+ c.globalAlpha=1;
+}
+
+const $=id=>document.getElementById(id),panel=$('panel'),mobile=()=>innerWidth<=760;
+canvas=$('map');document.documentElement.style.setProperty('--grain','url('+fibers.toDataURL()+')');
+let ratio,ww,hh,mag,dx,dy,modeAlpha=0,pointers=new Map(),wasDrag=false;
+const dot=g=>'<span class="dot" style="--c:'+g.color+'"></span>',jump=(n,html)=>'<button data-node="'+n.k+'">'+html+'</button>';
+function section(g){return '<div class="group mono">'+dot(g)+g.long+'</div>'}
+function link(url,s){return '<a target="_blank" rel="noopener" href="'+url+'">'+s+'</a>'}
+
+function populate(){
+ let n=active,g=n&&genres[n.g],out='';
+ if(!n){
+ out=`<div class="mono kick">A proposed YouTube network</div><h1>Four genre hubs.<br> <em>43 book channels.</em></h1>
+ <p>Each genre has its own YouTube channel and host. Follow their picks to a separate listening channel for every book.</p>
+ <div class="legend">${ring.map(i=>{let b=genres[i];return jump(b,dot(b)+b.name+' <span class="qty">'+b.books.length+'</span>')}).join('')}</div>
+ <p class="sub">Podium runs all 47 channels behind the scenes through one <button data-node="-1" class="inline">content manager</button>.</p>
+ <a class="scribble" href="#programming">What’s on this week?</a>`
+ }else if(n===main){
+ out=`<button class="back" data-home>Full network</button><div class="mono kick">Behind the scenes</div><h2>One content manager.</h2>
+ <p>Podium’s CMS manages rights, metadata, delivery and reporting across all 47 YouTube channels. Only the genre and book channels publish to fans.</p>
+ <div class="idea"><small>On camera</small><p>Four hosts help fans pick a book. Each title channel gives them a place to listen.</p></div>
+ <p class="sub">Verify each channel’s eligibility with YouTube. The CMS has no uploads or revenue of its own in this model.</p>
+ <a class="scribble" href="#revenue">Where does the money come from?</a>`
+ }else if(n.kind==='hub'){
+ out=`<button class="back" data-home>All four hubs</button>${section(g)}<h2>${g.format}</h2>
+ <p>${g.bio}</p>
+ <p class="sub"><b>One ${g.name} YouTube channel</b><br>2 horizontal videos + 7 or more Shorts each week.</p>
+ <button class="scribble" data-show="${g.i}">See a week of ${g.name}</button>
+ <div class="booklabel mono">${g.books.length} connected book channels</div>
+ <ul>${g.books.map((b,i)=>'<li>'+jump(b,'<span class="indexno">'+String(i+1).padStart(2,'0')+'</span><span>'+b.name+'</span>')+'</li>').join('')}</ul>`
+ }else{
+ let hook=n.hook||({0:'Which scene in '+n.name+' would you send to a friend?',1:'Which rule of the world in '+n.name+' would you want to break?',3:'What would you upgrade first in '+n.name+'?',4:'What would you do differently on day one in '+n.name+'?'})[n.g];
+ out=`<button class="back" data-node="${g.k}">Back to ${g.name}</button><div class="group mono">${dot(g)} ${g.name} / Book channel</div>
+ ${n.image?'<img class="cover" src="'+n.image+'" alt="">':''}<h2>${n.name}</h2>
+ <div class="sub">${n.author}${n.series?'<br>'+n.series:''}${n.duration?'<br>'+n.duration:''}${n.narrator?'<br>Read by '+n.narrator:''}</div>
+ <div class="idea"><small>The ${g.name} host asks</small><p>“${hook}”</p></div>
+ <p class="explain">This book gets its own YouTube channel. Start with a welcome from the host, play the authorized chapters in order, then offer ${n.first?'the next volume':'another pick from the host'}.</p>
+ <div class="sub">${n.bundle?'Two books currently share one playlist. Split the editions after clearance.':'Current playlist · '+n.tracks+' video'+(n.tracks===1?'':'s')}</div>
+ <div class="action">${n.playlist?link('https://www.youtube.com/playlist?list='+n.playlist,'Current playlist'):''}${n.url?link(n.url,'Podium edition'):''}${n.next?link(n.next,'Book 2'):''}${!n.url&&!n.playlist?link('https://www.youtube.com/@podium.entertainment/search?query='+encodeURIComponent(n.name),'Find on Podium'):''}</div>
+ <button class="scribble" data-show="${g.i}">See the ${g.name} schedule</button>`
+ }
+ panel.innerHTML=out;panel.parentElement.scrollTop=0
+}
+function size(){
+ let box=canvas.getBoundingClientRect();if(!box.width||!box.height)return;ww=box.width;hh=box.height;ratio=min(devicePixelRatio||1,2.5);canvas.width=Math.round(ww*ratio);canvas.height=Math.round(hh*ratio);let v=hh-(mobile()?48:62);
+ mag=min((ww-3)/24.12,v/19.1);dx=ww/2;dy=v*.456+(mobile()?4:8);paint=true
+}
+function go(to,ms=720){
+ to.yaw+=Math.round((view.yaw-to.yaw)/TAU)*TAU;
+ moving={start:performance.now(),from:{...view},to,ms:matchMedia('(prefers-reduced-motion: reduce)').matches?1:ms};paint=true
+}
+
+function select(n){
+ active=n;hover=null;$('tip').hidden=true;populate();
+ if(!n||n===main)go(base());
+ else{let g=genres[n.g],a=g.a,hub=n.kind==='hub';
+ go({x:hub?sin(a)*7.15:n.x,z:hub?-cos(a)*7.15:n.z,yaw:hub?a:clamp(n.tilt,-.22,.22)*-1,pitch:hub?.95:1,zoom:hub?1.46:6.3})}
+}
+function redraw(ts){
+ if(moving){let {start,from,to,ms}=moving,k=clamp((ts-start)/ms,0,1);for(let p in view)view[p]=mix(from[p],to[p],ease(k));if(k>=1)moving=null;paint=true}
+ let v=mode==='pilot'?1:0;if(abs(modeAlpha-v)>.001){modeAlpha=mix(modeAlpha,v,.17);paint=true}
+ if(paint&&!film&&ww&&!$('network').hidden){let c=canvas.getContext('2d');c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,ww,hh);camera(c,ww,hh,view,mag,dx,dy);draw({pilot:modeAlpha,point:active,focus:active?.g});paint=false}
+ requestAnimationFrame(redraw)
+}
+function test(x,y){let best,score=Infinity;for(let a of hit){if(mode==='pilot'&&!isPilot(a.n))continue;let d=Math.hypot((x-a.x)/max(12,a.rx),(y-a.y)/max(11,a.ry));if(d<1.15&&d<score){best=a.n;score=d}}return best}
+function pointer(e){let r=canvas.getBoundingClientRect();return [e.clientX-r.x,e.clientY-r.y]}
+function hide(){hover=null;$('tip').hidden=true;paint=true}
+function zoom(z){moving=null;view.zoom=clamp(z,.59,10);paint=true}
+function pan(x,y){let f=mag*view.zoom,Y=y/max(.25,sin(view.pitch));view.x=clamp(view.x-(x*cos(view.yaw)-Y*sin(view.yaw))/f,-13,13);view.z=clamp(view.z-(x*sin(view.yaw)+Y*cos(view.yaw))/f,-13,13)}
+canvas.addEventListener('pointerdown',e=>{moving=null;canvas.setPointerCapture(e.pointerId);let t=pointer(e);pointers.set(e.pointerId,t);wasDrag=pointers.size>1;drag=t;hide();canvas.style.cursor='grabbing'});
+canvas.addEventListener('pointermove',e=>{
+ let [x,y]=pointer(e),old=pointers.get(e.pointerId);
+ if(!old){if(e.pointerType!=='mouse')return;let n=test(x,y);if(n!==hover){hover=n;paint=true}canvas.style.cursor=n?'pointer':'grab';$('tip').hidden=!n;
+ if(n){let a=$('tip');a.textContent=n===main?'Podium · Content manager':n.kind==='hub'?n.long:n.name;a.style.left=clamp(x+14,0,ww-a.offsetWidth)+'px';a.style.top=max(0,y-a.offsetHeight-9)+'px'}return}
+ if(!wasDrag&&Math.hypot(x-drag[0],y-drag[1])<4)return;wasDrag=true;
+ let u=x-old[0],v=y-old[1];
+ if(pointers.size===2){let b=Array.from(pointers.values()).find(t=>t!==old);zoom(view.zoom*Math.hypot(x-b[0],y-b[1])/max(1,Math.hypot(old[0]-b[0],old[1]-b[1])));pan(u*.5,v*.5)}
+ else if(e.shiftKey||e.buttons===2)pan(u,v);
+ else{view.yaw+=u*.0082;view.pitch=clamp(view.pitch+v*.0055,.145,1.56)}
+ pointers.set(e.pointerId,[x,y]);paint=true
+});
+canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);if(!wasDrag&&drag){let n=test(...pointer(e));if(n)select(n)}drag=null;canvas.style.cursor='grab'});
+canvas.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);drag=null;wasDrag=true});
+canvas.onpointerleave=hide;canvas.oncontextmenu=e=>e.preventDefault();
+canvas.onwheel=e=>{e.preventDefault();hide();let [x,y]=pointer(e),a=view.zoom;zoom(view.zoom*Math.exp(-clamp(e.deltaY*.00165,-.35,.35)));pan((x-dx)*(1-view.zoom/a),(y-dy)*(1-view.zoom/a))};
+canvas.onkeydown=e=>{if(['ArrowLeft','ArrowUp','ArrowDown','ArrowRight','+','=','-','Home','Escape'].includes(e.key)){e.preventDefault();moving=null;if(e.key==='ArrowRight')view.yaw+=.13;if(e.key==='ArrowLeft')view.yaw-=.13;if(e.key==='ArrowUp')view.pitch=min(1.56,view.pitch+.095);if(e.key==='ArrowDown')view.pitch=max(.145,view.pitch-.095);if(e.key==='+'||e.key==='=')zoom(view.zoom*1.24);if(e.key==='-')zoom(view.zoom/1.24);if(e.key==='Home'||e.key==='Escape')select(null);paint=true}};
+function index(){let q=$('search').value.trim().toLowerCase();let items=nodes.filter(b=>b.kind==='book'&&(b.name+' '+b.series+' '+b.author+' '+genres[b.g].long).toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));$('list').innerHTML=items.map(b=>'<li>'+jump(b,dot(genres[b.g])+'<span>'+b.name+'<em>'+b.author+' · '+genres[b.g].name+'</em></span><span class="num">'+(b.bundle?'Bundle':b.tracks+' video'+(b.tracks>1?'s':''))+'</span>')+'</li>').join('');
+$('count').textContent=items.length+' of 43 proposed book channels';$('list').scrollTop=0}
+function route(){
+ const hash=location.hash.slice(1);
+ const page=['programming','revenue','launch'].includes(hash)?hash:'network';
+ document.querySelectorAll('.page').forEach(e=>e.hidden=e.id!==page);
+ document.querySelectorAll('nav a').forEach(e=>e.hash==='#'+page?e.setAttribute('aria-current','page'):e.removeAttribute('aria-current'));
+ $(page).scrollTop=0;if(page==='network'){size();paint=true}
+}
+addEventListener('hashchange',route);
+document.addEventListener('click',e=>{
+ let b=e.target.closest('[data-node],[data-home],[data-show]');
+ if(!b)return;
+ if(b.dataset.show){schedule(+b.dataset.show);location.hash='programming';return}
+ $('library').close();if($('network').hidden)location.hash='network';
+ select(b.dataset.node?nodes.find(n=>n.k===Number(b.dataset.node)):null);
+});
+for(let d of document.querySelectorAll('dialog')){d.querySelector('.close').onclick=()=>d.close();d.addEventListener('click',e=>{if(e.target===d){let r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}})}
+$('idx').onclick=()=>{$('search').value='';index();$('library').showModal();$('search').focus()};$('search').oninput=index;
+$('plus').onclick=()=>zoom(view.zoom*1.36);$('minus').onclick=()=>zoom(view.zoom/1.36);$('reset').onclick=()=>select(null);
+route();populate();size();new ResizeObserver(size).observe(canvas);document.fonts.ready.then(()=>{size();paint=true});requestAnimationFrame(redraw)
+
+;(() => {
+  const hubs = [0,3,1,4];
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const week = {
+    0: {
+      list: 'Which meet-cute deserves a second date?',
+      picks: 'Rank three first encounters by how quickly you’d text back. Compare the near collision in <i>Puck Shy</i> with the upset to a carefully planned life in <i>Levi Bailey Has Butterflies</i>. Ask fans for a wildcard pick.',
+      club: 'She almost ran him over. Would you swipe right?',
+      discussion: 'Play the opening of <i>Puck Shy</i> before revealing the cover. Two guests take opposite sides on the match. Let the audience vote, then read the defense that changed the most minds.',
+      shorts: [
+        'Write his first dating-app message after the near miss in <i>Puck Shy</i>.',
+        'The case for putting <i>Levi Bailey Has Butterflies</i> above <i>Puck Shy</i>.',
+        'YouTube’s audiobook launch, explained with a tour of <i>Puck Shy</i>.',
+        'Keep the cottages or sell? Make the <i>Sanibel Dreams</i> decision in 15 seconds.',
+        'Blind listen to <i>Puck Shy</i>. Guess the sport before the cover reveal.',
+        'Recreate the club’s best argument for swiping left on <i>Puck Shy</i>.',
+        'Next club vote. A beach escape in <i>Sanibel Dreams</i> or a life upended in <i>Levi Bailey Has Butterflies</i>?'
+      ],
+      read: 'A quick pick from our publisher, Podium. Imagine you’ve just matched with a guy on a dating app. Now imagine the reason you recognize him is that you nearly hit him with your car. That’s the setup for <i>Puck Shy</i> by Teagan Hunter. Tim Paige and Callie Dalton tell both sides. Start chapter one on the book’s YouTube channel below and tell me what you’d put in that first message.'
+    },
+    3: {
+      list: 'Zero stats or powers that look evil?',
+      picks: 'Rank this month’s three toughest starts. Put <i>Pit Fighter</i> and <i>He Who Fights with Monsters</i> up against the friendship strategy in <i>Cinnamon Bun</i>. Give the audience one chance to swap the order.',
+      club: 'Can you trust a hero with a villain’s powers?',
+      discussion: 'Build a case for and against Jason in <i>He Who Fights with Monsters</i>. Ask listeners to judge his choices before they see his abilities. Reveal the powers and run the same poll again.',
+      shorts: [
+        'You have zero stats in <i>Pit Fighter</i>. Pick your first move.',
+        'Why <i>Cinnamon Bun</i> gets my vote for the best survival strategy.',
+        'How YouTube’s audiobook rollout handles a 29-hour quest in <i>He Who Fights with Monsters</i>.',
+        'Design the worst possible heroic power for Jason in <i>He Who Fights with Monsters</i>.',
+        'Let chat draft a dungeon party from <i>Cinnamon Bun</i> and <i>Pit Fighter</i>.',
+        'Replay the club vote on Jason’s powers in <i>He Who Fights with Monsters</i>.',
+        'Next club challenge. Win the arena in <i>Pit Fighter</i> or make a friend in <i>Cinnamon Bun</i>?'
+      ],
+      read: 'Here’s a pick from our publisher, Podium. If you’ve ever spent an hour building a good character and then picked every ability that makes you look like the villain, meet Jason. <i>He Who Fights with Monsters</i> by Shirtaloon gives him nearly 29 hours to make his case, with Heath Miller narrating. Try chapter one on the book’s YouTube channel below. Would you let this guy join your party?'
+    },
+    1: {
+      list: 'Three ways into fantasy, ranked for a first listen',
+      picks: 'Give a newcomer three doors. Try a standalone in <i>The Law</i>, a first lesson in <i>Schooled in Magic</i> or a longer commitment with <i>Condemning the Heavens</i>. Rank this month’s picks by how soon a listener feels at home.',
+      club: 'Is this how Harry Dresden sounds in your head?',
+      discussion: 'Before playing <i>The Law</i>, ask fans to describe Harry’s voice in three words. Listen to author Jim Butcher perform the part. Compare notes with a first-time reader and vote on the line that surprised you.',
+      shorts: [
+        'Describe Harry’s voice in <i>The Law</i> before hearing Jim Butcher.',
+        'Can a Dresden standalone win? My ranking for <i>The Law</i> in 30 seconds.',
+        'What YouTube’s audiobook launch means for a two-book pack like <i>Condemning the Heavens</i>.',
+        'Pitch a class you’d take on day one of <i>Schooled in Magic</i>.',
+        'Author or actor? Guess who’s reading <i>The Law</i> before the reveal.',
+        'Read the club’s most surprising three-word review of Harry’s voice in <i>The Law</i>.',
+        'Vote for the next world to explore. <i>A Coup of Tea</i> or <i>Forge of Destiny</i>?'
+      ],
+      read: 'A quick recommendation from our publisher, Podium. Close your eyes and picture Harry Dresden answering the phone. Got the voice? Now you can hear how Jim Butcher imagines him. He wrote <i>The Law</i> and narrates it himself. It’s a standalone Dresden story that runs just over three hours. Follow the link below to the book’s YouTube channel, play chapter one and tell us how close you were.'
+    },
+    4: {
+      list: 'Which ship would you trust on your first mission?',
+      picks: 'Rank three space adventures for this month’s listening list. Compare <i>Backyard Starship</i>, <i>Wayward Galaxy</i> and <i>Ruins of the Galaxy</i> on the strength of their opening chapters. Let one skeptical newcomer make the final call.',
+      club: 'You inherit a starship. What breaks first?',
+      discussion: 'Draw the farm from <i>Backyard Starship</i> and ask the club how to get a ship out from under a barn. Give viewers a repair budget and an android bird. Vote on the first mission you’d actually risk.',
+      shorts: [
+        'Sketch the strangest inheritance in <i>Backyard Starship</i> from memory.',
+        'The opening that put <i>Wayward Galaxy</i> on my list this month.',
+        'Inside YouTube’s audiobook launch. Find chapter one of <i>Backyard Starship</i>.',
+        'Build a three-item toolkit for the barn in <i>Backyard Starship</i>.',
+        'You get one question for the android bird in <i>Backyard Starship</i>. Ask it.',
+        'Test the club’s cheapest launch plan for <i>Backyard Starship</i> on a paper model.',
+        'Pick our next mission. <i>Ruins of the Galaxy</i> or a trip through time with <i>The Unusual Second Life of Thomas Weaver</i>?'
+      ],
+      read: 'Here’s a recommendation from our publisher, Podium. You just inherited a farm. Under the barn there’s a starship, and you’ve also got an android bird. I’d want to know what happened to the instruction manual. That’s <i>Backyard Starship</i> by J.N. Chaney and Terry Maggert, narrated by Jeffrey Kafer. Head to the book’s YouTube channel below and play chapter one. Then come back with your first flight plan.'
+    }
+  };
+  const switcher = $('switcher');
+  const target = $('schedule');
+  switcher.setAttribute('role','group');
+  switcher.innerHTML = hubs.map(i => `<button type="button" data-genre="${i}" aria-controls="schedule" aria-pressed="false">${dot(genres[i])}${genres[i].name}</button>`).join('');
+  function schedule(i=0) {
+    i=Number(i);
+    if(!hubs.includes(i)) i=0;
+    const g=genres[i], b=g.books[0], sample=week[i];
+    target.style.setProperty('--c',g.color);
+    for(const btn of switcher.querySelectorAll('button[data-genre]')) {
+      btn.setAttribute('aria-pressed',String(Number(btn.dataset.genre)===i));
+    }
+    target.innerHTML = `
+      <div class="cols">
+        <div>
+          <article><small>Tue · Horizontal · Monthly rankings</small>
+            <h3 class="idea">${sample.list}</h3>
+            <p>${sample.picks}</p>
+          </article>
+          <article><small>Fri · Horizontal · Live book club</small>
+            <h3 class="idea">${sample.club}</h3>
+            <p>${sample.discussion}</p>
+            <p class="sub">Test a 60–90 minute discussion against a shorter edition. Compare watch time per impression and returning viewers.</p>
+          </article>
+        </div>
+        <div>
+          <small>Daily · Seven ${g.name} Shorts</small>
+          <table class="week" aria-label="One ${g.name} Short each day"><tbody>
+            ${sample.shorts.map((pitch,j)=>`<tr><th scope="row">${days[j]}</th><td>${pitch}</td></tr>`).join('')}
+          </tbody></table>
+          <p class="sub">Wednesday covers genre news. This example revisits <a href="https://blog.youtube/news-and-events/new-chapter-books-youtube/" target="_blank" rel="noopener">YouTube’s audiobook announcement</a>.</p>
+        </div>
+      </div>
+      <div class="sheet">
+        <small>Sample host read · 30–60 seconds · One book per episode</small>
+        <p>“${sample.read}”</p>
+        <button type="button" class="back" data-node="${b.k}">Find ${b.name} on the map →</button>
+      </div>`;
+  }
+  window.schedule=schedule;
+  switcher.addEventListener('click',event=>{
+    const button=event.target.closest('button[data-genre]');
+    if(button) schedule(button.dataset.genre);
+  });
+  schedule();
+})();
+
+(()=>{
+ const campaigns=[[1000,1500,100,12,10],[10000,5000,1000,24,18],[50000,25000,5000,34,30]];
+ const fmt=v=>Math.round(v).toLocaleString('en-US'),usd=v=>v.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0,maximumFractionDigits:Math.abs(v)<100&&v%1?2:0});
+ function fields(id,rows){
+  $(id).innerHTML=rows.map(([key,label,initial,cap=1e7,step=1,sub])=>`<label for="${key}"><span>${label}${sub?'<i>'+sub+'</i>':''}</span><input type="number" min="0" max="${cap}" step="${step}" id="${key}" value="${initial}" placeholder="Optional" inputmode="${step===1?'numeric':'decimal'}"></label>`).join('')
+ }
+ fields('inputs',[
+ ['shows','Views per horizontal episode',10000,1e8,1,'32 episodes across four channels'],
+ ['shorts','Engaged views per Short',5000,1e8,1,'112 Shorts at the minimum pace'],
+ ['titles','Views per book channel',1000,1e8,1,'43 channels, all listening videos combined per book']]);
+ fields('advanced',[
+ ['shTime','Minutes watched per show view',24,180,.5],['bkTime','Minutes watched per book view',18,1440,.5],
+ ['shRate','Horizontal RPM ($)',5,1000,.01],['sRate','Shorts RPM ($)',.05,1000,.01],['bRate','Book RPM ($)',6,1000,.01],
+ ['hubShare','Genre views on earning channels (%)',100,100],['bookShare','Book views on earning channels (%)',100,100]]);
+ fields('sales',[
+ ['still','Viewers still watching at the read (%)',60,100],
+ ['sold','Incremental books sold',0,1e8,1,'Only sales above the expected baseline'],
+ ['margin','Contribution per extra book ($)',8,1e4,.01,'After retailer and per-sale costs'],
+ ['cost','Four-week program cost ($)','',1e9,.01,'Production, operations and remaining rights costs']]);
+ const inputs=document.querySelectorAll('#revenue input');
+ const val=id=>clamp(Number($(id).value),0,Number($(id).max));
+ function choose(sel,v){document.querySelectorAll('#'+sel+' button').forEach((b,i)=>b.setAttribute('aria-pressed',i===v))}
+ function audience(i){
+  ['shows','shorts','titles','shTime','bkTime'].forEach((id,k)=>$(id).value=campaigns[i][k]);choose('cases',i);$('state').textContent='Editable';update()
+ }
+ function stage(i){$('hubShare').value=i?100:0;$('bookShare').value=i===2?100:0;update()}
+ function update(){
+  const a=val('shows')*32,s=val('shorts')*112,b=val('titles')*43;
+  let sh=a*val('shRate')/1000,ss=s*val('sRate')/1000,bo=b*val('bRate')/1000;
+  const h=val('hubShare')/100,t=val('bookShare')/100;
+  choose('stages',h===1&&t===1?2:h===1&&t===0?1:!h&&!t?0:-1);
+  let money=[sh*h,ss*h,bo*t],total=money.reduce((a,b)=>a+b,0),all=sh+ss+bo;
+  $('total').textContent=usd(total);
+  $('bars').innerHTML=['Horizontal shows','Shorts','Book channels'].map((name,i)=>`<div class="bar"><div class="row"><span>${name} <i>${fmt([a,s,b][i])}${i===1?' engaged':''} views</i></span><strong>${usd(money[i])}</strong></div><div class="track"><div style="background:${['#65b49d','#aa92d5','#7baadb'][i]};width:${100*money[i]/(all||1)}%"></div></div></div>`).join('');
+  const hours=(a*val('shTime')+b*val('bkTime'))/60;
+  $('reach').innerHTML=`<div><b>${fmt(a+b)}</b>show + book views</div><div><b>${fmt(hours)}</b>hours, excluding Shorts</div>`;
+  $('hold').textContent=fmt(val('shTime'))+' minutes per show view and '+fmt(val('bkTime'))+' per book view. Earnings depend on approval and effective RPM.';
+  $('contrast').innerHTML=`<div class="mono">Same audience<br>Different approvals</div><div><b>$0</b>Before approval</div><div><b>${usd(sh+ss)}</b>Only four hubs earn</div><div><b>${usd(all)}</b>All 47 channels earn</div>`;
+  $('contrast').innerHTML+=`<p>${all?'The four genre channels account for <strong>'+fmt((sh+ss)*100/all)+'%</strong> of potential platform receipts. ':''}Each eligible book channel adds <b>${usd(bo/43)}</b> on average. Can the host also sell the next book in the series?</p>`;
+  $('mobileResult').textContent=usd(total)+' YouTube receipts · '+fmt(hours)+' hours';
+  $('byGenre').innerHTML=ring.map(i=>{
+   const g=genres[i],n=g.books.length,perHub=(sh+ss)*h/4,bookAmt=bo*t*n/43;
+   return `<div><div class="group">${dot(g)}<strong>${g.name}</strong></div><span>${fmt(a/4)} show views<br>${fmt(s/4)} engaged Shorts views<br>${n} books · ${fmt(n*val('titles'))} views</span><b>${usd(perHub+bookAmt)}</b><span>${usd(perHub)} from the hub<br>${usd(bookAmt)} from its books</span></div>`
+  }).join('');
+  const exp=a*val('still')/100,u=Math.floor(val('sold')),m=val('margin'),sales=u*m,amount=total+sales,cost=val('cost'),net=amount-cost;
+  $('exposures').textContent=fmt(exp);
+  const line=(k,v)=>'<div class="row"><span>'+k+'</span><b>'+usd(v)+'</b></div>';
+  const given=$('cost').value!=='';
+  $('outcome').innerHTML=line('YouTube receipts',total)+line('Extra book contribution',sales)+(given?line('Program costs',-cost)+line('After costs',net):line('Before program costs',amount));
+  $('expenseNote').textContent=given?(net<0?(m>0?'Another '+fmt(Math.ceil(-net/m))+' incremental book sales would cover this gap.':'At zero margin, book sales cannot cover the gap.'):'Modeled receipts plus book contribution cover the entered cost.'):'Enter program costs to estimate the result after expenses.';
+ }
+ inputs.forEach(e=>{
+  e.addEventListener('input',()=>{
+   if(e.value!==''&&(+e.value<0||+e.value>+e.max))e.value=val(e.id);
+   if(['shows','shorts','titles','shTime','bkTime'].includes(e.id)){choose('cases',-1);$('state').textContent='Custom'}
+   update()
+  });
+  e.onchange=()=>{if(!e.value&&e.id!=='cost')e.value='0';if(e.value!==''&&e.step==='1')e.value=Math.floor(val(e.id));update()}
+ });
+ document.querySelectorAll('[data-case]').forEach(e=>e.onclick=()=>audience(+e.dataset.case));
+ document.querySelectorAll('[data-stage]').forEach(e=>e.onclick=()=>stage(+e.dataset.stage));
+ $('resetModel').onclick=()=>{inputs.forEach(e=>e.value=e.defaultValue);audience(1);stage(2)};
+ audience(1);
+})();
+
+</script></body></html>
+<!--Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Copyright 2011 The Lora Project Authors (https://github.com/cyrealtype/Lora-Cyrillic), with Reserved Font Name "Lora".
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Copyright 2020 The DM Mono Project Authors (https://www.github.com/googlefonts/dm-mono)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+-->
