@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head>
-<meta charset="UTF-8"><meta name="robots" content="noindex,nofollow"><meta name="description" content="An interactive 3D proposal for Podium Entertainment from Antisocial Friends Club. Explore four genre channels, 43 book channels and the revenue model."><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Podium Audiobooks on YouTube · Antisocial Friends Club</title>
+<meta charset="UTF-8"><meta name="robots" content="noindex,nofollow"><meta name="description" content="An interactive 3D proposal for Podium Entertainment from Antisocial Friends Club. Explore four genre channels, 43 book channels and the launch plan."><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Podium Audiobooks on YouTube · Antisocial Friends Club</title>
 <style>
 @font-face{font-family:DM;src:url(DM400.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}@font-face{font-family:DM;src:url(DM700.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}@font-face{font-family:Lora;src:url(Lora400.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}@font-face{font-family:Lora;src:url(Lora400i.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}@font-face{font-family:Pen;src:url(Pen700.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}@font-face{font-family:Mono;src:url(Mono400.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
 :root{--ink:#222d37;--paper:#faf8f1;--rust:#a53c2b;--lite:#626769;--rule:#cbc9c1}
@@ -69,9 +69,7 @@ h1{font-size:clamp(36px,3.51vw,67px);line-height:1.1}
 .cols h3{font-size:clamp(23px,2vw,30px)}
 .cols .idea{border:0;padding:0;margin:8px 0 0;font-style:italic}
 .phases>div{border-top:2px solid var(--ink);padding-top:18px}
-.presets,.choose,.choose button{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.presets{justify-content:space-between;margin-bottom:29px}
-.presets .back{margin:0;padding:6px 0}
+.choose,.choose button{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .choose button{border:1px solid #a7a89f;border-radius:40px;padding:9px 17px;font-size:15px;font-weight:700;line-height:1.3;justify-content:center}
 .choose button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .choose button[aria-pressed=true] .dot{border-color:#ffffffb0}
@@ -85,41 +83,10 @@ h1{font-size:clamp(36px,3.51vw,67px);line-height:1.1}
 #schedule .sheet{margin-top:33px;border-left:5px solid var(--c,var(--rust))}
 #schedule .sheet p{font:italic 21px/1.53 Lora;letter-spacing:-.027em;max-width:47em}
 #schedule .back{margin:18px 0 0;font-size:15px}
-.money>.sheet{margin-top:-5px}
-.money{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);align-items:start}
-#inputs,.editors{margin:16px 0 8px;font-variant-numeric:tabular-nums}
-.editors label,#inputs label{display:grid;grid-template-columns:1fr 112px;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--rule);font-size:15px}
-#inputs label{font-weight:bold;font-size:16px}
-.editors label i,#inputs label i,.bar i{display:block;font:400 14px/1.37 DM;color:var(--lite);margin-top:3px}
-label input{margin:0;background:#fffefa9c;border:1px solid #bdbcb1;text-align:right;padding:9px 6px;font-size:16px;border-radius:3px;font-weight:bold;appearance:textfield;-moz-appearance:textfield}
-input::-webkit-inner-spin-button{appearance:none}
-input:focus-visible{outline:1px solid var(--rust)}
-details{margin-top:17px;border-top:1px solid var(--rule);padding-top:15px}
-summary{font-size:15px;color:var(--rust);font-weight:700;cursor:pointer}
-#state{font-size:11px;color:var(--lite)}
-#total,.big{color:var(--rust);font:400 clamp(42px,4vw,63px)/1.1 Lora;letter-spacing:-.04em;overflow-wrap:anywhere;margin-top:6px}
-#stages{gap:7px;margin:16px 0 24px}
-#stages button{font-size:13px;padding:7px 12px}
-.bar{margin:12px 0 0}
-.bar .row{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
-.bar i{display:inline;font-size:13px;margin-left:5px}
-.track{height:8px;background:#eae6da;margin-top:6px;border-radius:2px;overflow:hidden}
-.track div{height:100%;border-radius:2px;transition:width .3s}
-.ruling{margin:20px 0 14px;border-top:1px solid var(--ink)}
-#reach,.note-line{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px;font-size:14px}
-#reach b,.note-line>div b{display:block;font:400 clamp(23px,2vw,32px)/1.25 Lora;letter-spacing:-.035em;overflow-wrap:anywhere}
-#hold{font-size:13px}
-.note-line{grid-template-columns:1fr repeat(3,minmax(0,1fr));border-block:1px solid var(--rule);margin-top:40px;padding:22px 0;align-items:center}
-.note-line>div:first-child,.note-line>div b{color:var(--rust)}
-.note-line p{grid-column:1/-1;font-size:16px;margin:0;max-width:100%}
-#outcome{margin:22px 0 12px}
-#outcome .row{padding:11px 0;border-top:1px solid var(--rule)}
-#outcome .row:last-child{font-weight:bold;border-color:var(--ink)}
-#expenseNote{font:14px/1.42 DM;letter-spacing:0;text-transform:none;display:block}
 @media(min-width:761px) and (max-width:990px){
  #idx span{display:none}nav a{font-size:14px}nav{gap:16px}
  main{grid-template-columns:275px minmax(0,1fr)}h1{font-size:34px}.legend button{font-size:14px}
- .qty{margin-right:3px}.wrap{padding:38px 8px 54px}.bar i{display:block;margin-left:0}#stages button{font-size:12px;padding:7px}
+ .qty{margin-right:3px}.wrap{padding:38px 8px 54px}
  .tools>span{display:none}.phases p{font-size:16px}
 }
 @media(max-width:760px){
@@ -139,15 +106,7 @@ summary{font-size:15px;color:var(--rust);font-weight:700;cursor:pointer}
  .choose{gap:6px}.choose button{font-size:13px;padding:8px 12px;gap:6px}
  #switcher{display:grid;grid-template-columns:1fr 1fr;margin:15px 0 22px}
  #schedule .sheet p{font-size:18px}
- .sheet{padding:18px 14px}#stages{gap:5px}
- #stages button{font-size:12px;padding:8px}
- .presets{margin-bottom:19px;gap:6px}
- #cases{width:100%;justify-content:space-between;gap:4px}
- #cases button{font-size:clamp(11px,3vw,14px);padding:9px clamp(6px,2vw,16px);flex:auto}
- .editors label,#inputs label{grid-template-columns:1fr 93px;padding:11px 0}
- .bar i{display:block;margin-left:0}
- .note-line{grid-template-columns:1fr 1fr;margin-top:30px}
- #reach b,.note-line>div b{font-size:23px}
+ .sheet{padding:18px 14px}
 }
 @media(max-width:355px){#idx span,.tools>span{display:none}.legend button{font-size:12px}.legend{gap:5px}}
 @media(max-height:525px) and (orientation:landscape){
@@ -157,23 +116,16 @@ summary{font-size:15px;color:var(--rust);font-weight:700;cursor:pointer}
  h1{font-size:24px}.legend{display:grid;grid-template-columns:1fr 1fr}
 }
 .resources{display:flex;align-items:center;gap:24px}.resources a{font-weight:700}
-#byGenre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin:24px 0 0;font-size:14px}
-#byGenre>div{border-top:1px solid var(--rule);padding:12px 0}
-#byGenre .group{font-size:16px;margin-bottom:6px}
-#byGenre b{display:block;font:400 26px Lora;letter-spacing:-.04em;color:var(--rust);margin:13px 0 5px}
-#mobileResult{display:none}
 @media(max-width:760px){
  #scene{margin:0}
  .resources{gap:12px;font-size:11px}
- #mobileResult{display:block;font-weight:700;font-size:14px;padding:7px 0 0;color:var(--rust)}
- #byGenre{grid-template-columns:1fr 1fr;font-size:13px}
  #panel h1{font-size:clamp(22px,6.3vw,35px)}
 }
 @media(max-width:350px){.resources{gap:8px;font-size:10px}}
 </style></head>
 <body><div id="app"><header><div class="logo"><svg viewBox="0 0 42 37" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><path d="M2 7L2 31Q13 29 21 34Q28 29 40 31V7Z" fill="#f6d596"/><path d="M21 31Q16 25 5 27V3Q15 1 21 7Q29 1 37 3V27Q27 25 21 31Z" fill="#fffdf5"/><path d="M21 7V31M9 10L16 12M9 15L16 17M9 20L16 22M25 12L32 10M25 17L32 15M25 22L32 20"/><path d="M26 6V21L28 19L30 21V4Z" fill="#c44735" stroke="none"/></svg>Podium Audiobooks</div>
 <nav aria-label="Presentation">
-<a href="#network">Network</a><a href="#programming">Programming</a><a href="#revenue">Revenue</a><a href="#launch">Launch plan</a>
+<a href="#network">Network</a><a href="#programming">Programming</a><a href="#launch">Launch plan</a>
 </nav><button id="idx" aria-label="Search book channels" title="Search book channels"><svg width="19" height="19" viewBox="0 0 18 18"><g stroke="currentColor" stroke-width="1.6" fill="none"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M11.5 11.5L16.5 16.5"/></g></svg><span>Book index</span></button>
 </header>
 <main id="network" class="page"><aside aria-live="polite"><div id="panel"></div></aside>
@@ -195,58 +147,6 @@ summary{font-size:15px;color:var(--rust);font-weight:700;cursor:pointer}
 <div><small>3 · Listening</small><p>The dedicated book channel plays the story in order. At the end, offer the next installment or another pick from the host.</p></div>
 </div>
 <p class="sub">The related-video link requires advanced features. The episode can feature a playlist from another channel. <a href="https://support.google.com/youtube/answer/14075157?hl=en" target="_blank" rel="noopener">Shorts links</a> · <a href="https://support.google.com/youtube/answer/6388789?hl=en" target="_blank" rel="noopener">End screens</a></p>
-<a href="#revenue" class="scribble">Explore the revenue model</a>
-</div></section>
-<section id="revenue" class="page read" hidden>
-<div class="wrap">
-<div class="mono kick">Illustrative four-week model · USD</div>
-<h2>What could the network <em>earn?</em></h2>
-<p class="lede">Shows and audiobooks can earn from YouTube ads and Premium. A host read can sell books. The model keeps those two sources of value separate.</p>
-<div class="presets"><div class="choose" id="cases"><button data-case="0">Early audience</button><button data-case="1" aria-pressed="true">Planning case</button><button data-case="2">Breakout</button></div><button id="resetModel" class="back">Reset assumptions</button></div>
-<div class="cols money">
-<div>
-<div class="row"><h3>Audience assumptions</h3><span id="state" class="mono">Editable</span></div>
-<div id="inputs"></div><div id="mobileResult"></div>
-<details id="rates"><summary>Edit viewing time, RPM and channel eligibility</summary>
-<div id="advanced" class="editors"></div>
-<p class="sub">RPM here means creator receipts from ads and Premium combined per 1,000 views on earning channels. Shorts use engaged views. Adjust the percentage of activity on approved channels to model a partial rollout.</p></details>
-</div>
-<div class="sheet">
-<div class="mono">YouTube receipts · before costs</div>
-<div id="total" aria-live="polite"></div>
-<div id="stages" class="choose"><button data-stage="0">Pre-approval</button><button data-stage="1">Genre only</button><button data-stage="2" aria-pressed="true">All eligible</button></div>
-<div id="bars"></div><div class="ruling"></div>
-<div id="reach"></div>
-<p id="hold" class="sub"></p>
-</div>
-</div>
-<div class="note-line" id="contrast"></div>
-<details id="split"><summary>Compare the four genre audiences and their book channels</summary>
-<p class="sub">The starting example gives each host the same audience. The number of books changes by genre. Each line combines one genre channel and its related book channels. Partial approval rates apply evenly.</p><div id="byGenre"></div></details>
-<div class="lrule"></div>
-<div class="cols">
-<div><div class="mono kick">The value of a house read</div><h2>One title in the spotlight.</h2>
-<p>Each horizontal episode carries a 30–60 second host read for a single Podium title. At full pace that’s 32 reads in four weeks. The publisher earns only when a promotion generates additional value, such as a book sale.</p>
-<div class="editors" id="sales"></div></div>
-<div class="sheet"><small>Estimated exposures to the read</small>
-<div class="big" id="exposures"></div><p class="sub">Show views × the share still watching when the read begins. Repeat exposures count. This is neither unique reach nor sponsor income.</p>
-<div id="outcome"></div><small id="expenseNote"></small></div>
-</div>
-<div class="lrule"></div>
-<h3>Why test an hour-long episode?</h3>
-<div class="cols"><div>
-<p>Longer sessions can increase Premium watch time and create more natural ad breaks. A 75-minute upload can still average 10 minutes viewed. Mid-rolls are available on eligible videos of eight minutes or more, and a slot does not guarantee an ad.</p>
-<p>Change average viewing time above to see the effect on watch hours. Revenue changes only when actual RPM, eligible activity or views change.</p>
-</div><div>
-<p><a target="_blank" rel="noopener" href="https://www.youtube.com/channel/UCSIgqQOCxrQVtU0dl9pB3Kg">Fantasy Fangirls</a> drew roughly 29K–50K views on episodes 2–6 of one book discussion series, each over 2½ hours long. Public counts show interest. Only the channel can see how long fans stayed.</p>
-<p><a target="_blank" rel="noopener" href="https://sendfox.com/zackargyle/c/vjk6o6/2025-year-in-review-transparency-report-and-giveaway">Epic Fantasy Audiobooks</a> reported 630K views, 580K hours and about $8,500 in revenue in 2025, with about $7,100 in author payouts. That’s 55 minutes per view for a listening library. A hosted show needs its own test.</p>
-</div></div>
-<details><summary>How to read the estimates and verify assumptions</summary>
-<p>The three scenarios test assumptions. They do not predict Podium’s results. The planning case asks whether a new show could sustain 10,000 views per release, below the established example above. A book channel with 1,000 views per cycle would produce 43,000 across all 43 titles, compared with about 48,500 per four weeks for the mature listening example if evenly spread over 13 cycles. Different formats, release ages and audiences make both comparisons directional.</p>
-<p>The model assumes 32 shows and the minimum 112 Shorts each cycle. Use average in-period views per new upload. Older genre videos are excluded. Book views include all chapter and listening videos on each title channel. Counts are plays, so one person may appear many times. We exclude Shorts from watch hours here. No ad fill rate, commercial agreement or guaranteed monthly audience is implied.</p>
-<p>Under standard YouTube rules a channel must independently qualify and pass review, including when created through Content Manager. Confirm any different terms in Podium’s Books agreement before using the revenue scenarios. Exchange assumptions for Studio data, actual rights costs, sponsor contracts and retailer reporting.</p>
-<p class="sub"><a href="https://support.google.com/youtube/answer/4568863?hl=en" target="_blank" rel="noopener">Content Manager</a> · <a href="https://support.google.com/youtube/answer/9314357?hl=en" target="_blank" rel="noopener">RPM</a> · <a href="https://support.google.com/youtube/answer/6306276?hl=en" target="_blank" rel="noopener">Premium</a> · <a href="https://support.google.com/youtube/answer/6175006?hl=en" target="_blank" rel="noopener">Mid-rolls</a></p>
-</details>
 <a href="#launch" class="scribble">See the launch plan</a>
 </div></section>
 <section id="launch" class="page read" hidden><div class="wrap">
@@ -437,8 +337,8 @@ function populate(){
  out=`<button class="back" data-home>Full network</button><div class="mono kick">Behind the scenes</div><h2>One content manager.</h2>
  <p>Podium’s CMS manages rights, metadata, delivery and reporting across all 47 YouTube channels. Only the genre and book channels publish to fans.</p>
  <div class="idea"><small>On camera</small><p>Four hosts help fans pick a book. Each title channel gives them a place to listen.</p></div>
- <p class="sub">Verify each channel’s eligibility with YouTube. The CMS has no uploads or revenue of its own in this model.</p>
- <a class="scribble" href="#revenue">Where does the money come from?</a>`
+ <p class="sub">Verify each channel’s eligibility with YouTube before launch.</p>
+ <a class="scribble" href="#launch">See the launch plan</a>`
  }else if(n.kind==='hub'){
  out=`<button class="back" data-home>All four hubs</button>${section(g)}<h2>${g.format}</h2>
  <p>${g.bio}</p>
@@ -506,7 +406,7 @@ function index(){let q=$('search').value.trim().toLowerCase();let items=nodes.fi
 $('count').textContent=items.length+' of 43 proposed book channels';$('list').scrollTop=0}
 function route(){
  const hash=location.hash.slice(1);
- const page=['programming','revenue','launch'].includes(hash)?hash:'network';
+ const page=['programming','launch'].includes(hash)?hash:'network';
  document.querySelectorAll('.page').forEach(e=>e.hidden=e.id!==page);
  document.querySelectorAll('nav a').forEach(e=>e.hash==='#'+page?e.setAttribute('aria-current','page'):e.removeAttribute('aria-current'));
  $(page).scrollTop=0;if(page==='network'){size();paint=true}
@@ -638,71 +538,6 @@ route();populate();size();new ResizeObserver(size).observe(canvas);document.font
     if(button) schedule(button.dataset.genre);
   });
   schedule();
-})();
-
-(()=>{
- const campaigns=[[1000,1500,100,12,10],[10000,5000,1000,24,18],[50000,25000,5000,34,30]];
- const fmt=v=>Math.round(v).toLocaleString('en-US'),usd=v=>v.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0,maximumFractionDigits:Math.abs(v)<100&&v%1?2:0});
- function fields(id,rows){
-  $(id).innerHTML=rows.map(([key,label,initial,cap=1e7,step=1,sub])=>`<label for="${key}"><span>${label}${sub?'<i>'+sub+'</i>':''}</span><input type="number" min="0" max="${cap}" step="${step}" id="${key}" value="${initial}" placeholder="Optional" inputmode="${step===1?'numeric':'decimal'}"></label>`).join('')
- }
- fields('inputs',[
- ['shows','Views per horizontal episode',10000,1e8,1,'32 episodes across four channels'],
- ['shorts','Engaged views per Short',5000,1e8,1,'112 Shorts at the minimum pace'],
- ['titles','Views per book channel',1000,1e8,1,'43 channels, all listening videos combined per book']]);
- fields('advanced',[
- ['shTime','Minutes watched per show view',24,180,.5],['bkTime','Minutes watched per book view',18,1440,.5],
- ['shRate','Horizontal RPM ($)',5,1000,.01],['sRate','Shorts RPM ($)',.05,1000,.01],['bRate','Book RPM ($)',6,1000,.01],
- ['hubShare','Genre views on earning channels (%)',100,100],['bookShare','Book views on earning channels (%)',100,100]]);
- fields('sales',[
- ['still','Viewers still watching at the read (%)',60,100],
- ['sold','Incremental books sold',0,1e8,1,'Only sales above the expected baseline'],
- ['margin','Contribution per extra book ($)',8,1e4,.01,'After retailer and per-sale costs'],
- ['cost','Four-week program cost ($)','',1e9,.01,'Production, operations and remaining rights costs']]);
- const inputs=document.querySelectorAll('#revenue input');
- const val=id=>clamp(Number($(id).value),0,Number($(id).max));
- function choose(sel,v){document.querySelectorAll('#'+sel+' button').forEach((b,i)=>b.setAttribute('aria-pressed',i===v))}
- function audience(i){
-  ['shows','shorts','titles','shTime','bkTime'].forEach((id,k)=>$(id).value=campaigns[i][k]);choose('cases',i);$('state').textContent='Editable';update()
- }
- function stage(i){$('hubShare').value=i?100:0;$('bookShare').value=i===2?100:0;update()}
- function update(){
-  const a=val('shows')*32,s=val('shorts')*112,b=val('titles')*43;
-  let sh=a*val('shRate')/1000,ss=s*val('sRate')/1000,bo=b*val('bRate')/1000;
-  const h=val('hubShare')/100,t=val('bookShare')/100;
-  choose('stages',h===1&&t===1?2:h===1&&t===0?1:!h&&!t?0:-1);
-  let money=[sh*h,ss*h,bo*t],total=money.reduce((a,b)=>a+b,0),all=sh+ss+bo;
-  $('total').textContent=usd(total);
-  $('bars').innerHTML=['Horizontal shows','Shorts','Book channels'].map((name,i)=>`<div class="bar"><div class="row"><span>${name} <i>${fmt([a,s,b][i])}${i===1?' engaged':''} views</i></span><strong>${usd(money[i])}</strong></div><div class="track"><div style="background:${['#65b49d','#aa92d5','#7baadb'][i]};width:${100*money[i]/(all||1)}%"></div></div></div>`).join('');
-  const hours=(a*val('shTime')+b*val('bkTime'))/60;
-  $('reach').innerHTML=`<div><b>${fmt(a+b)}</b>show + book views</div><div><b>${fmt(hours)}</b>hours, excluding Shorts</div>`;
-  $('hold').textContent=fmt(val('shTime'))+' minutes per show view and '+fmt(val('bkTime'))+' per book view. Earnings depend on approval and effective RPM.';
-  $('contrast').innerHTML=`<div class="mono">Same audience<br>Different approvals</div><div><b>$0</b>Before approval</div><div><b>${usd(sh+ss)}</b>Only four hubs earn</div><div><b>${usd(all)}</b>All 47 channels earn</div>`;
-  $('contrast').innerHTML+=`<p>${all?'The four genre channels account for <strong>'+fmt((sh+ss)*100/all)+'%</strong> of potential platform receipts. ':''}Each eligible book channel adds <b>${usd(bo/43)}</b> on average. Can the host also sell the next book in the series?</p>`;
-  $('mobileResult').textContent=usd(total)+' YouTube receipts · '+fmt(hours)+' hours';
-  $('byGenre').innerHTML=ring.map(i=>{
-   const g=genres[i],n=g.books.length,perHub=(sh+ss)*h/4,bookAmt=bo*t*n/43;
-   return `<div><div class="group">${dot(g)}<strong>${g.name}</strong></div><span>${fmt(a/4)} show views<br>${fmt(s/4)} engaged Shorts views<br>${n} books · ${fmt(n*val('titles'))} views</span><b>${usd(perHub+bookAmt)}</b><span>${usd(perHub)} from the hub<br>${usd(bookAmt)} from its books</span></div>`
-  }).join('');
-  const exp=a*val('still')/100,u=Math.floor(val('sold')),m=val('margin'),sales=u*m,amount=total+sales,cost=val('cost'),net=amount-cost;
-  $('exposures').textContent=fmt(exp);
-  const line=(k,v)=>'<div class="row"><span>'+k+'</span><b>'+usd(v)+'</b></div>';
-  const given=$('cost').value!=='';
-  $('outcome').innerHTML=line('YouTube receipts',total)+line('Extra book contribution',sales)+(given?line('Program costs',-cost)+line('After costs',net):line('Before program costs',amount));
-  $('expenseNote').textContent=given?(net<0?(m>0?'Another '+fmt(Math.ceil(-net/m))+' incremental book sales would cover this gap.':'At zero margin, book sales cannot cover the gap.'):'Modeled receipts plus book contribution cover the entered cost.'):'Enter program costs to estimate the result after expenses.';
- }
- inputs.forEach(e=>{
-  e.addEventListener('input',()=>{
-   if(e.value!==''&&(+e.value<0||+e.value>+e.max))e.value=val(e.id);
-   if(['shows','shorts','titles','shTime','bkTime'].includes(e.id)){choose('cases',-1);$('state').textContent='Custom'}
-   update()
-  });
-  e.onchange=()=>{if(!e.value&&e.id!=='cost')e.value='0';if(e.value!==''&&e.step==='1')e.value=Math.floor(val(e.id));update()}
- });
- document.querySelectorAll('[data-case]').forEach(e=>e.onclick=()=>audience(+e.dataset.case));
- document.querySelectorAll('[data-stage]').forEach(e=>e.onclick=()=>stage(+e.dataset.stage));
- $('resetModel').onclick=()=>{inputs.forEach(e=>e.value=e.defaultValue);audience(1);stage(2)};
- audience(1);
 })();
 
 </script></body></html>
