@@ -418,7 +418,7 @@ test('Deck pockets keep prices intact and sales history tappable at phone and ta
         const range=document.createRange();
         range.selectNodeContents(text);
         const box=range.getBoundingClientRect(),cell=text.parentElement.getBoundingClientRect();
-        if(box.left<cell.left-1 || box.right>cell.right+1 ||
+        if(box.left<cell.left-1 || box.right>cell.right+1 || box.top<cell.top-1 || box.bottom>cell.bottom+1 ||
            box.height>1.5*parseFloat(getComputedStyle(text).lineHeight))issues.push(text.textContent);
       }
       return issues;
@@ -437,6 +437,16 @@ test('Deck pockets keep prices intact and sales history tappable at phone and ta
   });
   assert.equal(await history.locator('strong').innerText(),'$100000.00');
   for(const width of [320,375,430,768])await checkPrices(width);
+  // Longer fallback labels need new row heights after rotating to a narrow screen.
+  await prices.evaluate(row=>{
+    const [market,buyback,last]=row.querySelectorAll('strong');
+    market.textContent='Protected';
+    row.querySelector('.mc-basis').textContent='Off market';
+    buyback.textContent='No buyback';
+    last.textContent='Unavailable';
+  });
+  await checkPrices(375);
+  await checkPrices(320);
 });
 
 test('Binder previews name both homes, preserve swaps and require consent for a new gap in a full binder',async t=>{
