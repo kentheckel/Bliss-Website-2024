@@ -227,12 +227,16 @@ test('My cards exposes every physical copy and trades the one selected in the vi
       const x=box.x+box.width/2,y=box.y+box.height/2;
       await send('touchStart',[{x,y}]);
       for(const distance of [25,65,110])await send('touchMove',[{x:x-distance,y}]);
+      // Hold the finger still at the end of the gesture. A synthetic fling
+      // makes Chromium consume the next tap to stop scrolling.
+      await page.waitForTimeout(150);
       await send('touchEnd',[]);
       await thumbs.nth((initial+1)%10).and(dialog.locator('[aria-pressed=true]')).waitFor();
       const swiped=await serial();
       assert.notEqual(swiped,original);
-      // On touch devices the synthetic click may land after touchEnd.
-      // Wait for the bound serial, not the duration of the slide animation.
+      // A swipe can suppress an immediate synthetic tap. Let the outgoing
+      // card leave, then check the exact serial after each navigation.
+      await dialog.locator('.mc-exiting').waitFor({state:'detached'});
       const bound=id=>dialog.locator('.mc-info [data-copy-star="'+id+'"]').waitFor();
       await prev.tap();
       await bound(original);
@@ -308,7 +312,7 @@ test('All copies, live market sort, and the ice print use one physical serial',a
   await page.waitForSelector('.shop-header');
   const ice='12345678901234567890zice';
   await page.evaluate(ice=>{
-    OddEngine.state.collection.cube={'Full Art':2,Standard:1,
+    OddEngine.state.collection.cube={'Full Art':2,Standard:1,Holographic:0,
       prints:{'Full Art':[500000,500000],Standard:[10]},
       serials:{'Full Art':['22345678901234567890zwood',ice],Standard:['32345678901234567890']}};
     OddEngine.save();
@@ -393,5 +397,101 @@ test('Each ribbon follows its own serial through a binder swap, removal and refi
   await dialog.locator('.fd-apply').tap();
   assert.deepEqual(await assignment(),after);
   assert.equal(await loose.innerText(),'Filed');
+  assert.deepEqual(trades,[]);
+});
+
+test('Binder previews name both homes, preserve swaps and require consent for a new gap in a full binder',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,serviceWorkers:'block'});
+  page.setDefaultTimeout(10000);
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  const trades=await openCollection(page,true,true);
+  const {first,second,spare}=await page.evaluate(()=>{
+    const s=OddEngine.state, decks=OddCatalogBrowser.collectingDecks();
+    const night=decks.find(d=>d.id==='after-dark'), big=decks.find(d=>d.title==='Animals');
+    const [first,second,spare]=s.collection.luna.serials.Standard;
+    const books={[night.rewardKey]:{luna:first},[big.rewardKey]:{luna:second}};
+    s.collection={luna:{Standard:3,Holographic:0,prints:{Standard:[55,55,1000]},serials:{Standard:[first,second,spare]}}};
+    let n=800;
+    for(const {id} of night.cards)if(id!=='luna'){
+      const serial=String(++n).padStart(20,'0');
+      books[night.rewardKey][id]=serial;
+      s.collection[id]={Standard:1,Holographic:0,prints:{Standard:[100]},serials:{Standard:[serial]}};
+    }
+    s.story.binderFiles={books,loose:[spare]};
+    s.pinnedSets=[night.id,'natural-history'];
+    OddEngine.save();
+    for(const reward of [...Object.values(s.rewards),...Object.values(s.wallet.deckHonors)])reward.seen=true;
+    OddEngine.save();
+    location.hash='binder/natural-history';
+    return {first,second,spare};
+  });
+  const dialog=page.locator('.fd-dialog[open]'),apply=dialog.locator('.fd-apply'),allow=dialog.locator('.fd-consent input');
+  const row=serial=>dialog.locator('.fd-copy[data-serial="'+serial+'"]');
+  const homes=()=>page.evaluate(()=>Object.fromEntries([...WikiFiling.index().bySerial].filter(([,p])=>p.subject==='luna')
+    .map(([id,p])=>[id,p.deck.title])));
+  const openSlot=page.locator('[data-pocket="luna"] .ob-card-back');
+  await openSlot.tap();
+  assert.deepEqual(await dialog.locator('.fd-copy').evaluateAll(rows=>rows.map(r=>r.dataset.serial)),[spare,second,first]);
+  assert.match(await row(first).innerText(),/Complete/);
+  assert.match(await row(second).innerText(),/1\/175/);
+  await row(first).tap();
+  assert.match(await dialog.locator('.fd-from').innerText(),/After Dark[\s\S]+20\/20 → 19\/20[\s\S]+Empty slot/);
+  assert.match(await dialog.locator('.fd-to').innerText(),/Natural History[\s\S]+0\/20 → 1\/20/);
+  assert.equal(await dialog.locator('.fd-to .fd-art').getAttribute('data-print'),first);
+  assert.equal(await dialog.locator('.fd-to .fd-sleeve').evaluate(el=>getComputedStyle(el).animationName),'fd-transfer');
+  assert.equal(await apply.isDisabled(),true);
+  await allow.check();
+  assert.equal(await apply.isEnabled(),true);
+  await row(spare).tap();
+  assert.equal(await allow.isVisible(),false);
+  assert.equal(await apply.innerText(),'File copy');
+  await row(first).tap();
+  assert.equal(await allow.isChecked(),false,'a previous consent cannot carry over');
+  assert.equal(await apply.isDisabled(),true);
+  await row(second).tap();
+  assert.equal(await allow.isVisible(),false);
+  assert.match(await dialog.locator('.fd-from').innerText(),/1\/175 → 0\/175/);
+  assert.deepEqual(await homes(),{[first]:'After Dark',[second]:'Animals'},'preview is read only');
+  await apply.tap();
+  assert.deepEqual(await homes(),{[first]:'After Dark',[second]:'Natural History'});
+
+  await page.setViewportSize({width:768,height:1024});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('[data-pocket="luna"] .mc-slot-action').tap();
+  await row(first).tap();
+  assert.equal(await allow.isVisible(),false,'swapping prints keeps both pockets filled');
+  assert.match(await dialog.locator('.fd-from').innerText(),/Stays complete/);
+  assert.equal(await dialog.locator('.fd-from .fd-art').getAttribute('data-print'),second);
+  assert.equal(await dialog.locator('.fd-to .fd-art').getAttribute('data-print'),first);
+  assert.equal(await dialog.locator('.fd-to .fd-sleeve').evaluate(el=>getComputedStyle(el).animationName),'none');
+  await apply.tap();
+  assert.deepEqual(await homes(),{[second]:'After Dark',[first]:'Natural History'});
+
+  await page.evaluate(()=>{location.hash='binder/my-cards';});
+  await page.locator('.copy-controls input').fill('Luna Moth');
+  await page.getByRole('button',{name:'All copies',exact:true}).tap();
+  const full=page.locator('.mc-bookmark[data-serial="'+second+'"]');
+  assert.equal(await full.innerText(),'Complete');
+  await full.tap();
+  await page.setViewportSize({width:320,height:568});
+  await dialog.locator('.fd-move').tap();
+  await dialog.locator('.fd-target').filter({hasText:'Animals'}).first().tap();
+  assert.equal(await apply.isDisabled(),true);
+  assert.ok(await apply.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight),'short phone shows the action');
+  await allow.check();
+  await dialog.locator('.fd-remove').tap();
+  assert.equal(await apply.isDisabled(),true,'changing mode resets consent');
+  await dialog.locator('.fd-close').tap();
+  assert.deepEqual(await homes(),{[second]:'After Dark',[first]:'Natural History'});
+  await full.tap();
+  await dialog.locator('.fd-remove').tap();
+  await allow.check();
+  await apply.tap();
+  assert.deepEqual(await homes(),{[first]:'Natural History'});
+  assert.equal(await full.innerText(),'Loose');
+  assert.deepEqual(errors,[]);
   assert.deepEqual(trades,[]);
 });
