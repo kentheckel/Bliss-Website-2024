@@ -1,11 +1,11 @@
 (() => {
   'use strict';
   const styles = {
-    pristine:['Pristine','Glacier','One copy below 0.050000 in each eligible pocket.'],
-    art:['Full Art','Sunburst','Full Art for every eligible subject.'],
-    mono:['Monochrome','Silver gelatin','A Black & White print of every eligible subject.'],
-    first:['First Owner','Wax seal','A copy you pulled yourself for each pack subject. Tracking starts with this release.'],
-    master:['Master Collector','Crown','Every regular finish, color treatment and named Full Art edition. Seasonal editions count. One-off event stamps are optional.']
+    pristine:['Pristine','Glacier','File a copy below 0.050000 in each eligible pocket.'],
+    art:['Full Art','Sunburst','File a Full Art print in each eligible pocket.'],
+    mono:['Monochrome','Silver gelatin','File a Black & White print in each eligible pocket.'],
+    first:['First Owner','Wax seal','File a copy you pulled yourself for each pack subject. Tracking starts with this release.'],
+    master:['Master Collector','Crown','Fill each eligible pocket and collect every regular finish, color treatment and named Full Art edition. Loose prints count. Prints in other binders do not. Seasonal editions count. One-off event stamps are optional.']
   };
   const full=new Set([...WikiEditions.authoredFull,...WikiEditions.full]);
   const illustrator=new Set(['luna','aurora','nautilus','orrery',...WikiEditions.illustrators]);
@@ -39,22 +39,26 @@
     }));
   }
   function score(deck,state=OddEngine.state){
+    const filing=window.WikiFiling.index(state);
     const earned=ownedAwards(deck,state);
     const rows=Object.entries(styles).map(([key,[name,cover,rule]])=>
       ({key,name,cover,rule,earned:earned.includes(key),total:0,missing:[]}));
     const mine=new Set(state.story.myPackPrints||[]);
     const [pristine,art,mono,first,master]=rows;
     for (const card of deck.cards) {
-      const prints=copies(card,state);
+      const print=filing.slot(deck,card);
       const check=(row,ok,label='')=>{
         row.total++;
         if(!ok)row.missing.push({card,label});
       };
       if(!OddEngine.drawable(card.id))continue;
-      check(pristine,prints.some(p=>p.grade<50000));
-      if(full.has(card.id))check(art,prints.some(p=>p.finish==='Full Art'));
-      check(mono,prints.some(p=>p.treatment==='Black & White'));
-      check(first,prints.some(p=>p.serial && mine.has(p.serial)));
+      check(pristine,print?.grade<50000);
+      if(full.has(card.id))check(art,print?.finish==='Full Art');
+      check(mono,print && WikiPrintTreatment(print.subject,print.finish,print.grade,print.serial)==='Black & White');
+      check(first,print && mine.has(print.serial));
+      // Master Collector spans multiple editions. Only the filed copy
+      // and extras outside other binders can count towards this goal.
+      const prints=print ? copies(card,state).filter(p=>p.serial===print.serial || !filing.bySerial.has(p.serial)) : [];
       const have=new Set(prints.flatMap(p=>[p.finish,p.treatment]));
       for(const finish of editions(card))check(master,have.has(finish),finish);
     }
@@ -80,7 +84,11 @@
     const x=make('button','×',()=>dialog.close());x.className='nb-close';x.setAttribute('aria-label','Close mastery');
     heading.append(make('h2','Binder mastery'),x);
     dialog.append(heading,make('p','Collect pack prints to unlock permanent covers. Story-only and award cards are exempt. Your original completion stays sealed.'));
-    for(const row of score(deck)) {
+    function refresh(){
+      for(const report of dialog.querySelectorAll('details'))report.remove();
+      for(const row of score(deck))show(row);
+    }
+    function show(row){
       const report=make('details'),summary=make('summary'),words=make('span');
       words.append(make('strong',row.name),make('small',row.earned?'Unlocked · '+row.cover:(row.total-row.missing.length)+' / '+row.total+' · '+row.cover));
       summary.append(cover(deck,row.key),words);
@@ -99,7 +107,7 @@
           for(const {card,label} of row.missing.slice(offset,offset+15)){
             const b=make('button',card.title+(label?' · '+label:'')+' →',()=>OddCatalogBrowser.showCardRoutes(card,api,id=>{
               dialog.close();document.querySelector('.nb-reader[open]')?.close();window.OddSelectPack(id);
-            }));
+            },deck));
             list.append(b);
           }
           offset+=15;more.hidden=offset>=row.missing.length;
@@ -111,8 +119,14 @@
     }
     document.body.append(dialog);
     const dismiss=()=>dialog.close();
+    refresh();
     window.addEventListener('atlas:restored',dismiss);
-    dialog.addEventListener('close',()=>{window.removeEventListener('atlas:restored',dismiss);dialog.remove();},{once:true});
+    window.addEventListener('atlas:filing',refresh);
+    dialog.addEventListener('close',()=>{
+      window.removeEventListener('atlas:restored',dismiss);
+      window.removeEventListener('atlas:filing',refresh);
+      dialog.remove();
+    },{once:true});
     dialog.showModal();
   }
   window.WikiMastery={styles,score,claim,ownedAwards,copies,menu};

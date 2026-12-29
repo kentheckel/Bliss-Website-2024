@@ -121,16 +121,23 @@
   function refreshFinder(dialog,refresh){
     const lifetime=new AbortController();
     const update=()=>{if(dialog.open)refresh();};
-    for(const event of ['atlas:trade','atlas:restored'])window.addEventListener(event,update,{signal:lifetime.signal});
+    for(const event of ['atlas:trade','atlas:restored','atlas:filing'])window.addEventListener(event,update,{signal:lifetime.signal});
     dialog.addEventListener('close',()=>lifetime.abort(),{once:true});
   }
-  function showCardRoutes(card,api,choosePack=window.WikiOpenShop) {
+  function showCardRoutes(card,api,choosePack=window.WikiOpenShop,deck) {
     const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','Find '+card.title);
     const head=make('div',undefined,'dialog-top');head.append(make('span','Card finder'),action('Close',()=>dialog.close()));
     const body=make('section',undefined,'guide-inner');
     function render(){
-      body.replaceChildren(make('h2',card.title),make('p',api.owned(card.id)?'Collected':'Missing'),
-        routeList([card],api,id=>{dialog.close();choosePack(id);}));
+      const filing=deck ? window.WikiFiling.index(api.state) : null;
+      const print=filing?.slot(deck,card);
+      const status=deck ? (print?'Filed in ':'Empty slot in ')+deck.title : api.owned(card.id)?'Collected':'Missing';
+      body.replaceChildren(make('h2',card.title),make('p',status));
+      if(filing?.candidates(deck,card).length){
+        body.append(action(print?'Manage filed copy':'Choose a copy you own',()=>
+          window.WikiFilingDialog.open({serial:print?.serial,deck,card})));
+      }
+      body.append(routeList([card],api,id=>{dialog.close();choosePack(id);}));
     }
     refreshFinder(dialog,render);render();
     dialog.append(head,body);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
@@ -142,7 +149,7 @@
   }
   function findDeckPacks(api,choosePack,initialDeck=''){
     const all=collectingDecks().slice().sort((a,b)=>a.title.localeCompare(b.title));
-    let storyOwned;
+    let filing,missing;
     const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','Find packs for a deck');
     const head=make('div',undefined,'dialog-top');head.append(make('span','Booster shop'),action('Close',()=>dialog.close()));
     const body=make('section',undefined,'guide-inner'),controls=make('div',undefined,'atlas-controls');
@@ -161,18 +168,20 @@
         if(limit<visible.length)results.append(action('Show more decks',()=>{limit+=24;show();}));
         return;
       }
-      const missing=current.cards.filter(c=>!api.owned(c.id)&&(current.binder||!storyOwned.has(c.id)));
       const chosen=cards.value?missing.filter(c=>c.id===cards.value):missing;
       results.append(make('h3',current.title));
-      results.append(make('p',(current.cards.length-missing.length)+' / '+current.cards.length+' collected'));
+      results.append(make('p',(current.cards.length-missing.length)+' / '+current.cards.length+' filed'));
+      if(chosen.length===1 && filing.candidates(current,chosen[0]).length){
+        results.append(action('Choose a copy you own',()=>window.WikiFilingDialog.open({deck:current,card:chosen[0]})));
+      }
       if(chosen.length)results.append(routeList(chosen,api,id=>{dialog.close();choosePack(id);}));
       else results.append(make('strong','Deck complete'));
     }
     function select(){
       const previous=cards.value;
-      storyOwned=new Set(window.ODD_CARDS.filter(c=>c.campaignFinish&&api.owned(c.id)).map(c=>c.canonicalId));
       current=decks.value===''?null:all[Number(decks.value)];
-      const missing=current?.cards.filter(c=>!api.owned(c.id)&&(current.binder||!storyOwned.has(c.id)))||[];
+      filing=current && window.WikiFiling.index(api.state);
+      missing=current?.cards.filter(c=>!filing.slot(current,c))||[];
       cards.replaceChildren(new Option('Any missing card',''),...missing.map(c=>new Option(c.article,c.id)));
       if(missing.some(c=>c.id===previous))cards.value=previous;
       else if(missing.length===1)cards.value=missing[0].id;
@@ -203,21 +212,30 @@
       list.push(print);printsBySubject.set(print.canonicalId,list);
     }
     const ownedStoryPrint=card=>(printsBySubject.get(card.id)||[]).some(print=>api.owned(print.id));
-    const ownsSubject=card=>api.owned(card.id)||(!(mode==='decks'&&selected?.binder)&&ownedStoryPrint(card));
+    let filing;
+    const ownsSubject=card=>mode==='decks' ? !!filing.slot(selected,card) : api.owned(card.id)||ownedStoryPrint(card);
     let selected=collectingDecks().find(d=>d.rewardKey===deckTitle)||collectingDecks().find(d=>d.title===deckTitle)||collectingDecks()[0];
     let shelf=selected.shelf,articleShelf='',query='',missing=false,limit=40;
     const sorted=[...world.cards].sort((a,b)=>a.article.localeCompare(b.article));
     let detailCard=null;
     function detail(card,focus=true){
-      if(!card.atlas){showCardRoutes(card,api,id=>{dialog.close();selectPack(id);});return;}
+      const deck=mode==='decks' ? selected : undefined;
+      if(!card.atlas){showCardRoutes(card,api,id=>{dialog.close();selectPack(id);},deck);return;}
       detailCard=card;
       if(focus)window.OddEngine.inspected(card.id);
       const back=action(mode==='decks'?'Back to deck':'Back to index',render);
       const title=make('h2',card.article);
-      const info=make('p',[...new Set([card.atlas.shelf,card.atlas.category])].filter(Boolean).join(' · ')+' · Tier '+card.atlas.tier+' · '+(ownsSubject(card)?'Collected':'Missing'));
+      const print=deck && filing.slot(deck,card);
+      const status=deck ? (print?'Filed in ':'Empty slot in ')+deck.title : ownsSubject(card)?'Collected':'Missing';
+      const info=make('p',[...new Set([card.atlas.shelf,card.atlas.category])].filter(Boolean).join(' · ')+' · Tier '+card.atlas.tier+' · '+status);
       const article=make('a','Read on Wikipedia','btn btn-line');article.href=card.url;article.target='_blank';article.rel='noopener noreferrer';
       const credit=make('a','Wikidata','btn btn-line');credit.hidden=!card.atlas.qid; if(card.atlas.qid)credit.href='https://www.wikidata.org/wiki/'+card.atlas.qid;credit.target='_blank';credit.rel='noopener noreferrer';
       body.replaceChildren(back,title,info,make('p',card.desc||''),article,credit,make('h3','Collecting decks'),make('p',(world.decksById.get(card.id)||[]).join(' · ')));
+      if(print){
+        info.after(action('Inspect filed copy',()=>window.OddBinder.inspect(print.subject,api,print.finish,{serial:print.serial,condition:print.grade})));
+      }else if(deck && filing.candidates(deck,card).length){
+        info.after(action('Choose a copy you own',()=>window.WikiFilingDialog.open({deck,card})));
+      }
       const editions=window.WikiEditions, styles=(editions.styles[card.id]||[]).map(i=>editions.names[i]);
       if(editions.full.includes(card.id)||editions.authoredFull.includes(card.id))styles.unshift('Full Art (original color, Black & White, Gilded)');
       if(editions.illustrators.includes(card.id)||['luna','aurora','nautilus','orrery'].includes(card.id))styles.unshift('Illustrator');
@@ -225,7 +243,11 @@
       if(styles.length)body.append(make('h3','Special editions'),make('p',[...new Set(styles)].join(' · ')));
       body.prepend(finderCover(card));body.lastElementChild?.classList.add('edition-notes');
       body.append(routeList([card],api,id=>{dialog.close();selectPack(id);}));
-      if(ownedStoryPrint(card))body.append(action('View your filed story edition',()=>{dialog.close();location.hash='#binder/campaign';}));
+      if(ownedStoryPrint(card)){
+        const story=printsBySubject.get(card.id).find(print=>api.owned(print.id));
+        const serial=api.state.collection[story.id]?.serials?.Archive?.[0];
+        body.append(action('View your story edition',()=>window.OddBinder.inspect(story.id,api,'Archive',{serial})));
+      }
       if(focus){dialog.scrollTop=0;back.focus({preventScroll:true});}
     }
     function render(){
@@ -236,6 +258,7 @@
       const input=make('input');input.type='search';input.value=query;input.placeholder='Article name';const checkbox=make('input');checkbox.type='checkbox';checkbox.checked=missing;
       const more=action('Show more',()=>{limit+=40;update();});
       if(decks){
+        filing=window.WikiFiling.index(api.state);
         const categories=[...new Set(collectingDecks().map(d=>d.shelf))].sort();
         const family=pick(categories,shelf),within=collectingDecks().filter(d=>d.shelf===shelf).sort((a,b)=>a.title.localeCompare(b.title));
         if(!within.includes(selected))selected=within[0];
@@ -264,17 +287,17 @@
       function update(){
         const cards=decks?selected.cards:articleShelf?sorted.filter(c=>c.atlas.shelf===articleShelf):sorted,owned=cards.reduce((n,c)=>n+(ownsSubject(c)?1:0),0);
         const matches=cards.filter(c=>(!missing||!ownsSubject(c))&&c.article.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-        summary.textContent=owned.toLocaleString()+' / '+cards.length.toLocaleString()+' collected'+(query||missing?' · '+matches.length.toLocaleString()+' matches':'');
+        summary.textContent=owned.toLocaleString()+' / '+cards.length.toLocaleString()+(decks?' filed':' collected')+(query||missing?' · '+matches.length.toLocaleString()+' matches':'');
         rows.replaceChildren();
         rows.classList.toggle('deck-subjects',decks);rows.classList.toggle('finder-tiles',!decks);
         for(const card of matches.slice(0,limit)){
           const b=action(card.article,()=>detail(card));
           b.prepend(finderCover(card));
-          const held=selected.binder&&decks?api.owned(card.id):ownsSubject(card);
-          b.append(make('small',held?'Collected':'Missing'));
+          const held=ownsSubject(card);
+          b.append(make('small',decks?(held?'Filed':'Empty slot'):(held?'Collected':'Missing')));
           if(decks&&!held){
             const tile=make('div',undefined,'hunt-deck-tile');
-            const link=action(routeLabel(card),()=>showCardRoutes(card,api,id=>{dialog.close();selectPack(id);}));tile.append(b,link);rows.append(tile);
+            const link=action(routeLabel(card),()=>showCardRoutes(card,api,id=>{dialog.close();selectPack(id);},selected));tile.append(b,link);rows.append(tile);
           }else rows.append(b);
         }
         more.hidden=matches.length<=limit;
@@ -303,7 +326,11 @@
       if(decks)body.append(prize,action('Find packs for this deck',()=>{dialog.close();findDeckPacks(api,selectPack,selected.rewardKey);}));
       body.append(rows,more);update();
     }
-    refreshFinder(dialog,()=>detailCard?detail(detailCard,false):render());
+    refreshFinder(dialog,()=>{
+      if(!detailCard)return render();
+      if(mode==='decks')filing=window.WikiFiling.index(api.state);
+      detail(detailCard,false);
+    });
     render();dialog.showModal();
   }
   function bindPicker(root,current,onSelect) {

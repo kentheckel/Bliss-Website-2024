@@ -121,9 +121,8 @@
   }
   function render(root,api){
     const world=window.OddWorldAtlas;
-    const owned=new Set(Object.keys(api.state.collection).filter(api.owned));
-    for(const c of window.ODD_CARDS)if(c.canonicalId&&owned.has(c.id))owned.add(c.canonicalId);
-    const entries=window.OddCatalogBrowser.collectingDecks().map(deck=>({deck,held:deck.cards.reduce((n,c)=>n+Number(deck.binder?api.owned(c.id):owned.has(c.id)),0)}));
+    const filing=window.WikiFiling.index(api.state);
+    const entries=window.OddCatalogBrowser.collectingDecks().map(deck=>({deck,held:filing.count(deck)}));
     const filter=node('input');filter.type='search';filter.placeholder='Deck or card';filter.setAttribute('aria-label','Search decks or card names');
     const shelf=node('select');shelf.setAttribute('aria-label','Deck shelf');shelf.add(new Option('All shelves',''));
     [...new Set(entries.map(e=>e.deck.shelf))].sort().forEach(s=>shelf.add(new Option(s,s)));
@@ -154,8 +153,8 @@
         const b=node('button',null,'deck-box');b.type='button';b.onclick=()=>{location.hash='decks/'+encodeURIComponent(deck.rewardKey);};
         const matched=q&&!deck.title.toLowerCase().includes(q)?deck.cards.find(c=>c.article.toLowerCase().includes(q)):null;
         const c=matched||deck.cards.find(c=>studio.has(c.id))||deck.cards.find(c=>c.source!=='catalog')||deck.cards.find(c=>c.atlas?.filename)||deck.cards[0];
-        const progress=node('progress');progress.max=deck.cards.length;progress.value=held;progress.setAttribute('aria-label',deck.title+' collected');
-        b.append(cover(c,deck.title,deck.shelf),node('small',deck.shelf),node('strong',deck.title),node('span',held+' / '+deck.cards.length+' collected'),progress,
+        const progress=node('progress');progress.max=deck.cards.length;progress.value=held;progress.setAttribute('aria-label',deck.title+' filed');
+        b.append(cover(c,deck.title,deck.shelf),node('small',deck.shelf),node('strong',deck.title),node('span',held+' / '+deck.cards.length+' filed'),progress,
           node('span',window.OddEngine.deckRewardLabel(deck),'deck-prize'));
         if(api.state.pinnedSets.includes(deck.binder?deck.id:deck.rewardKey))b.append(node('small','Pinned in My Sets','deck-pin-label'));
         if(matched)b.append(node('small','Includes '+matched.article));grid.append(b);

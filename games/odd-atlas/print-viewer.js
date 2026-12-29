@@ -23,7 +23,7 @@
     return svg;
   }
 
-  function mount({dialog,panel,close,head,details,prints,start,miniPrint,editionLabel,gradeLabel,render}){
+  function mount({dialog,panel,close,head,details,prints,start,miniPrint,editionLabel,gradeLabel,render,filing}){
     const n=prints.length;
     let current=start,model,gesture;
     const header=el('div','mc-header'),body=el('div','mc-body');
@@ -33,7 +33,7 @@
     const tools=el('div','mc-actions'),counter=el('span','mc-index');
     const aside=el('div','mc-side'),tray=el('div','mc-rail'),info=el('div','mc-info');
     const sheet=el('div','mc-sheet');
-    const legend=el('p','mc-legend',n+' copies · Condition and estimated market value');
+    const legend=el('p','mc-legend',n+' copies · Condition, binder and market estimate');
     sheet.append(legend);
     const overview=button('mc-overview',null,()=>grid(sheet.hidden));
     const gridPath='M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z';
@@ -87,13 +87,24 @@
       b.dataset.index=i;
       b.title=(i+1)+' / '+n+' · '+name+' · '+grade;
       b.setAttribute('aria-label',b.title);
-      b.append(el('span','mc-mini'),el('b','',name),el('small','',grade),el('span','mc-quote'));
+      b.append(el('span','mc-mini'),el('b','',name),el('small','',grade),el('span','mc-owner'),el('span','mc-quote'));
       tray.append(b);
       b.setAttribute('aria-pressed','false');
       if(!observer||n<=15)paint(b);
       else observer.observe(b);
       return b;
     });
+    function updateFiling(plan){
+      choices.forEach((b,i)=>{
+        const owner=plan.bySerial.get(prints[i].serial);
+        const where=owner?.deck.title||'Loose';
+        b.classList.toggle('is-filed',!!owner);
+        b.querySelector('.mc-owner').textContent=where;
+        b.title=(i+1)+' / '+n+' · '+editionLabel(prints[i])+' · '+gradeLabel(prints[i])+' · '+where;
+        b.setAttribute('aria-label',b.title);
+      });
+    }
+    updateFiling(filing);
     tray.classList.toggle('mc-two-rows',n>5&&n<=10);
     function center(){
       const pick=choices[current];
@@ -118,7 +129,7 @@
       overview.setAttribute('aria-expanded',String(open));
       overview.replaceChildren(icon(open?'M8 4 1 12l7 8M2 12h20':gridPath),open?'Back':'All '+n);
       for(const b of choices){
-        b.className=open?'mc-pick':'mc-thumb';
+        b.classList.toggle('mc-pick',open);b.classList.toggle('mc-thumb',!open);
         if(!open)b.setAttribute('aria-label',b.title);
       }
       if(open){
@@ -229,7 +240,7 @@
     });
     enlarge(false);
     select(start,0);
-    return {frame,center,compare:()=>grid(true),destroy:()=>observer?.disconnect()};
+    return {frame,center,updateFiling,compare:()=>grid(true),destroy:()=>observer?.disconnect()};
   }
   window.WikiPrintViewer={mount};
 })();

@@ -91,17 +91,15 @@
         return;
       }
       rules.append(el('p','The shop takes the lower of catalog value and the lowest other listing, then pays 25% of that amount. Offers range from 1¢ to $5 per eligible copy. Collectors set their own marketplace prices.'));
-      const label=el('label','Keep in my binder','policy-label');
+      const label=el('label','Keep in my collection','policy-label');
       const choice=el('select');for(const [id,name] of [['each','One of every finish'],['best','Only the best print of each article']]){
         const opt=el('option',name);opt.value=id;opt.selected=id===policy;choice.append(opt);
       }
       choice.onchange=()=>{policy=choice.value;selection.clear();notice='';sale();};label.append(choice);body.append(label);
-      rules.append(el('p',policy==='each'?'Your last copy of each finish stays in the binder. Standard Commons can be worth as little as a penny.':'Your best print of each article and all Archive rewards stay. Lower finishes can be sold down to zero.'));
+      rules.append(el('p',policy==='each'?'Your best copy of each finish stays in your collection. Standard Commons can be worth as little as a penny.':'Your best print of each article and all Archive rewards stay. Lower finishes can be sold down to zero if loose.'));
       rules.append(el('p','Choose quantities below, then review the sale to collect game cash. Cards from free refills and earned packs can be sold. Cards from purchased packs can be listed in the player marketplace.'));
-      const offers=ex.offers(window.ODD_CARDS,e.state.collection,policy);
-      const covered=window.WikiBinderSales.policy()==='all' && window.WikiBinderSales.coverage();
-      const rows=covered ? offers.filter(r=>!covered.has(r.id)) : offers;
-      if(rows.length<offers.length)body.append(el('p','Extras from completed binders are excluded.'));
+      const rows=ex.offers(window.ODD_CARDS,e.state.collection,policy);
+      body.append(el('p','Prints filed in binders are protected. Swap or remove them in My Cards.'));
       if(!rows.length){body.append(el('p','No eligible extras yet. File a free refill pack to find duplicates, or change which prints you keep.','empty-sale'));return;}
       const eligible=el('span',undefined,'bulk-count');
       const matches=()=>rows.filter(r=>(r.card.title+' '+r.finish).toLowerCase().includes(bulkQuery.trim().toLowerCase()));
@@ -120,8 +118,7 @@
         quote.lastChild.textContent=number?number+' selected':'Choose extra prints below';
         quote.querySelector('strong').textContent=ex.cash(items.reduce((n,r)=>n+r.quantity*r.unit,0));
         stack.replaceChildren(...(items.length?items:rows).slice(0,3).map(r=>{
-          const counts=e.state.collection[r.id],best=ex.finishes.find(f=>counts[f]>0);
-          const first=ex.eligibleCopies(counts,r.finish,policy!=='best'||r.finish===best)[0];
+          const first=r.copies[0];
           const face=window.OddBinder.cardFace(r.id,r.finish,{interactive:false,compact:true,condition:first?.grade,serial:first?.serial});
           face.inert=true;return face;
         }));
@@ -164,7 +161,7 @@
       function confirmSale(){
         const items=selected();if(!items.length)return;
         const gross=items.reduce((sum,r)=>sum+r.quantity*r.unit,0);
-        body.replaceChildren(el('h2','Review your sale'),el('p','These copies will leave your binder. Your decks keep their articles.'));
+        body.replaceChildren(el('h2','Review your sale'),el('p','Only loose copies will be sold. All binder slots stay filled as they are.'));
         for(const r of items){const line=el('div',undefined,'story-payout');line.append(el('span',r.quantity+' × '+r.card.title+' · '+r.finish),el('b',ex.cash(r.quantity*r.unit)));body.append(line);}
         const confirm=action('Sell for '+ex.cash(gross),async()=>{
           if(salePending)return;

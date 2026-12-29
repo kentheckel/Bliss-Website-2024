@@ -51,6 +51,7 @@ test('WikiTCG menus work with a local account and market', async t=>{
       await page.evaluate(()=>{
         Object.defineProperty(OddAccount,'signedIn',{value:true});
         OddEngine.state.wallet.cents=151225;
+        OddEngine.state.story.binderFiles={books:{},loose:['1'.repeat(20),'2'.repeat(20)]};
         OddEngine.state.collection.cube={Standard:2,prints:{Standard:[234567,345678]},serials:{Standard:['1'.repeat(20),'2'.repeat(20)]}};
       });
       if(width<=1024){

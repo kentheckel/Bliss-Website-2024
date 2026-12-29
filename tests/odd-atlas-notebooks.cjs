@@ -37,6 +37,7 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
       const finish=c.id==='luna'?'Illustrator':'Standard';
       s.collection[c.id]={[finish]:1,prints:{[finish]:[++n*200]},serials:{[finish]:[String(n).padStart(20,'0')]}};
     }
+    s.pinnedSets=[decks[0].id];OddEngine.save();
     const atlas=decks.find(d=>!d.binder && d.cards.length>30);
     const huge=decks.reduce((a,b)=>a.cards.length>b.cards.length?a:b);
     for(const d of [...decks.slice(1,6),atlas,huge,OACampaignCollection.rewardDecks[0]]) {

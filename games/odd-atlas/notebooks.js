@@ -118,7 +118,7 @@
           search.value=''; draw(); search.focus();
         }));
         else empty.append(node('h2',null,'Your first shelf is waiting.'),
-          node('p',null,'Collect every card in a set to bind it into a book. It stays here even if you sell a card.'),
+          node('p',null,'File a copy in every pocket to unlock a notebook. You keep the notebook if you move a card later.'),
           link('Browse decks','#decks','btn btn-light'));
         racks.append(empty);
       }
@@ -132,49 +132,46 @@
     host.focus({preventScroll:true});
   }
 
-  function sleeve(card,api,deck) {
+  function sleeve(card,api,deck,filing) {
     const pocket = node('div','nb-sleeve');
-    const held = api.owned(card.id);
-    const copies = api.state.collection[card.id];
-    const selected=deck&&api.state.story?.sleeves?.[deck.rewardKey]?.[card.id];
-    const preferred=selected&&Object.entries(copies?.serials||{}).find(([,ids])=>ids.includes(selected));
-    const finish = preferred?.[0] || (held ? api.finish(card.id) : 'Standard');
-    const grades = copies?.prints?.[finish] || [];
-    const condition = preferred ? grades[preferred[1].indexOf(selected)] : grades.reduce((best,g)=>best==null || g<best ? g : best, null);
-    const serial = preferred ? selected : copies?.serials?.[finish]?.[grades.indexOf(condition)];
-    const face = window.OddBinder.cardFace(card.id,finish,{compact:true,interactive:false,condition,serial});
+    const print=deck && filing.slot(deck,card);
+    const subject=print?.subject || card.id;
+    const copies=api.state.collection[subject];
+    // A prize on the endpaper commemorates an award, not another slot.
+    const finish=print?.finish || (deck ? 'Standard' : api.finish(subject));
+    const grades=copies?.prints?.[finish] || [];
+    const condition=deck ? print?.grade : grades.reduce((best,g)=>best==null || g<best ? g : best, null);
+    const serial=deck ? print?.serial : copies?.serials?.[finish]?.[grades.indexOf(condition)];
+    if(serial)pocket.dataset.serial=serial;
+    const face=window.OddBinder.cardFace(subject,finish,{compact:true,interactive:false,condition,serial});
     face.inert = true;
     pocket.append(face);
-    if (held) {
-      const inspect = button('nb-inspect','',()=>window.OddBinder.inspect(card.id,api,finish,{serial}));
+    const changeable=deck && filing.candidates(deck,card).length>(print?1:0);
+    if (print || !deck) {
+      const inspect = button('nb-inspect','',()=>window.OddBinder.inspect(subject,api,finish,{serial,condition}));
       inspect.setAttribute('aria-label','Inspect '+card.title+' · '+(card.campaignFinish || finish));
       pocket.append(inspect);
-      if(deck&&Object.values(copies?.serials||{}).flat().length>1){
-        const swap=button('nb-swap','Choose copy',()=>window.WikiMuseum.compare(card.id,serial,pick=>{
-          const ok=OddEngine.campaignTransaction(s=>{
-            const pages=s.story.sleeves??={};
-            (pages[deck.rewardKey]??={})[card.id]=pick.serial;
-            return true;
-          });
-          if(ok)pocket.replaceWith(sleeve(card,api,deck));
-          return ok;
-        }));
-        swap.setAttribute('aria-label','Choose display copy of '+card.title);
-        swap.onpointerdown=event=>event.stopPropagation();
-        pocket.append(swap);
-      }
     } else {
       pocket.classList.add('nb-reference');
-      const tag = node('span','nb-tag','Reference');
-      tag.setAttribute('aria-label',card.title+' · Reference image, not currently owned');
-      pocket.append(tag);
+      if(!changeable){
+        const tag = node('span','nb-tag','Reference');
+        tag.setAttribute('aria-label',card.title+' · No copy filed in this binder');
+        pocket.append(tag);
+      }
+    }
+    if(changeable){
+      const swap=button('nb-swap',print?'Choose copy':'File copy',()=>
+        window.WikiFilingDialog.open({serial,deck,card}));
+      swap.setAttribute('aria-label',(print?'Choose copy of ':'File ')+card.title+' in '+deck.title);
+      swap.onpointerdown=event=>event.stopPropagation();
+      pocket.append(swap);
     }
     return pocket;
   }
 
-  function endpaper(deck,group,api) {
+  function endpaper(deck,group,api,filing) {
     const end = node('div','nb-end');
-    const count = group.filter(c=>api.owned(c.id)).length;
+    const count = filing.count(deck);
     const mark = api.state.wallet.deckHonors?.[deck.rewardKey];
     const award = deck.bonus || (deck.binder && window.ODD_CARDS.find(c=>c.completesSet===deck.id));
     end.append(node('div','nb-seal','✓'),node('span','nb-attest','Collection complete'),
@@ -185,7 +182,7 @@
     }
     if (mark) end.append(node('span','nb-earned',window.OddExchange.cash(mark.cents)+' earned'));
     end.append(node('span','nb-total',count+' of '+group.length+' currently held'));
-    if (count<group.length) end.append(node('small',null,'Reference images fill pockets for cards you don’t currently own.'));
+    if (count<group.length) end.append(node('small',null,'Reference images mark pockets without a filed copy.'));
     return end;
   }
 
@@ -235,6 +232,7 @@
     const wide = matchMedia('(min-width: 720px), (orientation: landscape) and (min-width: 560px)');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const count = Math.ceil(group.length/4);
+    let filing=window.WikiFiling.index(api.state);
     let step, last, index = Number(read(deck,'page')) || 0;
     let turn, drag, frame, ignoreClick = false;
 
@@ -247,10 +245,10 @@
       page.append(heading);
       if (n<count) {
         const grid = node('div','nb-grid');
-        for (const card of group.slice(n*4,n*4+4)) grid.append(sleeve(card,api,deck));
+        for (const card of group.slice(n*4,n*4+4)) grid.append(sleeve(card,api,deck,filing));
         page.append(grid);
       } else if (n===last+step-1) {
-        page.append(endpaper(deck,group,api));
+        page.append(endpaper(deck,group,api,filing));
       } else {
         const inside = node('div','nb-inside');
         inside.append(cover(deck));
@@ -420,6 +418,10 @@
     const controller = new AbortController();
     const {signal} = controller;
     wide.addEventListener('change',layout,{signal});
+    window.addEventListener('atlas:filing',()=>{
+      filing=window.WikiFiling.index(api.state);
+      layout();
+    },{signal});
     for (const name of ['hashchange','atlas:trade','atlas:restored']) window.addEventListener(name,dismiss,{signal});
     window.addEventListener('storage',e=>{
       if(e.key===window.OddAccount.storageKey || e.key===null) dismiss();
