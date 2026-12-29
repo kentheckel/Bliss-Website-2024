@@ -277,10 +277,10 @@
         primary.textContent = 'Flip deck';
       } else {
         const item = pack.cards[viewedIndex];
-        const discovery = item.isNew ? 'New to your binder.' : item.isNewFinish ? 'New finish.' : 'Another copy for your binder.';
+        const discovery = item.isNew ? 'New article.' : item.isNewFinish ? 'New finish.' : 'Another copy.';
         const hit=options.progressHint?.(viewedIndex);
         hint.classList.toggle('wp-hit',Boolean(hit));
-        hint.textContent = hit || discovery + ' ' + (last ? 'All cards are in your binder.' : 'Swipe it aside for the next card.');
+        hint.textContent = hit || discovery + ' ' + (last ? 'Last card in this pack.' : 'Swipe it aside for the next card.');
         primary.textContent = last ? (window.OddEngine.stock().total ? 'Next pack' : 'View pack summary') : 'Next card';
       }
       stage.setAttribute('aria-label', drawing ? 'Opened wrapper with ' + remaining + ' face-down cards' : pack.faceUp ? 'Card ' + step + ' of ' + pack.cards.length + ', face up' : 'Face-down deck of ' + remaining + ' cards');

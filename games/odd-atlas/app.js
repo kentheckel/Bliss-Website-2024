@@ -638,7 +638,9 @@
     cleanupOpening=window.OddStack.mount(surface,{
       progressHint:i=>window.WikiPackProgress.hint(hints[i]),
       pack, animateEntry, sound:chime, cardFace:binder.cardFace, art:room.get(pack.packType).art,
-      onReveal:(pull,current,anchor)=>window.OddCelebration.newPull({pull,pack:current,api,anchor}),
+      onReveal:(pull,current,anchor)=>window.OddCelebration.newPull({
+        pull,pack:current,api,anchor,progress:hints[current.index]?.[0]
+      }),
       onExtract:()=>advance(engine.extract),
       onFlip:()=>advance(engine.flip),
       onNext:()=>advance(engine.next),
@@ -662,7 +664,11 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-29-serials',title:'One print, one binder',date:'December 29, 2026',notes:[
+  const releases=[{id:'2026-12-29-binder-bounties',title:'The last card counts',date:'December 29, 2026',notes:[
+    ['Binder bounties','Big checklists and tough pulls now pay up to $200. If you already earned a smaller reward, the difference goes straight to your wallet.'],
+    ['Pack openings','See the celebration when you reveal the card that fills the last slot. Filling a binder again brings back the animation without paying twice.'],
+    ['Full Art','The colored footer on Woodcut and other Full Art prints now reaches both edges.']
+  ]},{id:'2026-12-29-serials',title:'One print, one binder',date:'December 29, 2026',notes:[
     ['My Cards','Gold means this exact copy is filed. Green means it’s loose. Tap the ribbon to choose a binder or swap prints.'],
     ['Your collection','Existing notebook choices come first, then earned and pinned binders. Some slots may now be empty where one copy used to count twice. You keep every reward.'],
     ['Trading','Filed prints stay out of sales and trades. Remove a print from its binder or swap in a spare to make it available.']
@@ -891,7 +897,7 @@
   });
   render();
   // Do not cover a recovery screen, reward, or an active pack reveal.
-  if((state.packsOpened>0 || Object.keys(state.collection).length>0) && !['conflict','switched','error','offline'].includes(window.OddAccount.phase)){
+  if(!engine.peekReward() && (state.packsOpened>0 || Object.keys(state.collection).length>0) && !['conflict','switched','error','offline'].includes(window.OddAccount.phase)){
     try{if(localStorage.getItem('wikitcg.release.seen')!==releases[0].id && !document.querySelector('dialog[open]'))openRelease();}catch{}
   }
   if('serviceWorker' in navigator && location.protocol==='https:') {

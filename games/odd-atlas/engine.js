@@ -109,21 +109,52 @@
   }));
   const collectingDecks = new Map([...catalogDecks, ...window.OACampaignCollection.rewardDecks].map(deck=>[deck.rewardKey,deck]));
 
-  function deckPrize(deck) {
-    if (deck.prizeCents !== undefined) return deck.prizeCents;
-    if (deck.campaign) return 10000;
-    const size = deck.originalSize ?? deck.cards.length;
-    if (size < 12) return 2500;
-    if (size < 36) return 5000;
-    if (size < 75) return 10000;
-    return 20000;
+  // Price the current checklist. Count a chase only if even the best retail
+  // pack makes it rare. Daily shop rotation and the player's inventory must
+  // never change an earned prize. Story-only cards have no retail odds.
+  const difficultyByDeck=new WeakMap();
+  let bestOdds;
+  function deckDifficulty(deck) {
+    if (difficultyByDeck.has(deck)) return difficultyByDeck.get(deck);
+    if (!bestOdds) {
+      bestOdds=new Map();
+      for (const pack of shopEditions) {
+        for (const [id,p] of subjectPlan(pack).odds) {
+          if (p>(bestOdds.get(id)||0)) bestOdds.set(id,p);
+        }
+      }
+    }
+    let underTwo=0, underOne=0, underHalf=0;
+    for (const card of deck.cards) {
+      const chance=bestOdds.get(card?.id);
+      if (!chance) continue;
+      if (chance<.02) underTwo++;
+      if (chance<.01) underOne++;
+      if (chance<.005) underHalf++;
+    }
+    const n=deck.cards.length;
+    const tier=n>=75 || underOne>=10 || underHalf>=3 ? 20000 :
+      n>=50 || underOne>=6 || underHalf>=2 ? 15000 :
+      n>=36 || underOne>=3 || underHalf>=1 || underTwo>=10 ? 10000 :
+      n>=12 ? 5000 : 2500;
+    const result={underTwo,underOne,underHalf,cents:Math.max(tier,deck.prizeCents||0)};
+    difficultyByDeck.set(deck,result);
+    return result;
   }
-  function deckRewardLabel(deck) {
+  function deckPrize(deck) {
+    return deck.campaign ? 10000 : deckDifficulty(deck).cents;
+  }
+  function deckRewardParts(deck) {
     const earned = state.wallet.deckHonors?.[deck.rewardKey];
     const value = '$' + ((earned?.cents ?? deckPrize(deck)) / 100);
     const mastery = deck.binder && masteries.find(entry=>entry.card.completesSet===deck.id);
-    return (earned ? 'Earned ' : 'Complete for ') + value + (gear.qualifies(deck)?' + Collector’s Edition booster':'') + (deck.bonus?' + '+deck.bonus.title+' Full Art':'') + (mastery ? ' + ' + mastery.card.title + ' (Archive)' : '');
+    const parts=[(earned ? 'Earned ' : 'Complete for ') + value];
+    if (gear.qualifies(deck)) parts.push('Collector’s Edition booster');
+    if (deck.bonus) parts.push(deck.bonus.title+' Full Art');
+    if (mastery) parts.push(mastery.card.title+' (Archive)');
+    return parts;
   }
+  const deckRewardLabel=deck=>deckRewardParts(deck).join(' + ');
   const illustratorIds = new Set(['luna', 'aurora', 'nautilus', 'orrery']);
   const fullArtIds = new Set(window.WikiEditions.authoredFull);
   for(const id of window.WikiEditions.full)fullArtIds.add(id);
@@ -573,13 +604,16 @@
     const honors = state.wallet.deckHonors ??= {};
     for (const [key,deck] of collectingDecks) {
       const honor = honors[key];
+      const full = deck.cards.length>0 && filing.count(deck)===deck.cards.length;
+      if (!honor && !full && !(deck.binder && state.rewards['mastery:'+deck.id])) continue;
+      // A completed book can have a gap after a move or the serial migration.
+      // Remember that transition separately from its one-time prize receipt.
+      if (honor?.seen) {
+        if (!full) honor.refill='open';
+        else if (honor.refill==='open') honor.refill='ready';
+      }
       const prize = deckPrize(deck);
       if (honor && honor.cents >= prize) continue;
-      if (!honor) {
-        const historicSeal = deck.binder && state.rewards['mastery:'+deck.id];
-        const completed = historicSeal || (deck.cards.length && filing.count(deck)===deck.cards.length);
-        if (!completed) continue;
-      }
       // The receipt is proof of completion, even after a card has been sold.
       const cents = prize - (honor?.cents || 0);
       if (!Number.isSafeInteger(state.wallet.cents+cents)) continue;
@@ -597,28 +631,45 @@
     return true;
   }
 
-  function peekReward() {
+  function peekReward(matches) {
     sync();
     for (const [key,honor] of Object.entries(state.wallet.deckHonors || {})) {
       const deck=collectingDecks.get(key);
-      if (honor.seen || !deck) continue;
+      if (!deck) continue;
+      if (honor.seen) {
+        if (honor.refill==='ready') {
+          const refill={key:'refill:'+key,deck,cents:0,refilled:true};
+          if (!matches || matches(refill)) return refill;
+        }
+        continue;
+      }
       const sealKey='mastery:'+deck.id;
       const seal=deck.binder && state.rewards[sealKey];
-      if (seal && !seal.seen) return {key:sealKey,id:seal.id,deck,cents:honor.cents};
-      return {key:'honor:'+key,deck,cents:honor.cents};
+      const reward=seal && !seal.seen ? {key:sealKey,id:seal.id,deck,cents:honor.cents} :
+        {key:'honor:'+key,deck,cents:honor.cents};
+      if (!matches || matches(reward)) return reward;
     }
     for (const [key,reward] of Object.entries(state.rewards)) {
-      if (!reward.seen && byId.has(reward.id)) return {key,id:reward.id};
+      const item={key,id:reward.id};
+      if (!reward.seen && byId.has(reward.id) && (!matches || matches(item))) return item;
     }
     return null;
   }
 
-  function dismissReward(key) {
-    const first = peekReward();
+  function dismissReward(key,matches) {
+    const first = peekReward(matches);
     if (!first || first.key !== key) return false;
     if (first.id) state.rewards[key].seen = true;
-    if (first.deck) state.wallet.deckHonors[first.deck.rewardKey].seen = true;
-    return persist();
+    if (first.deck) {
+      const honor=state.wallet.deckHonors[first.deck.rewardKey];
+      honor.seen = true;
+      delete honor.refill;
+    }
+    // Keep an acknowledgement in memory if local storage is full. Restoring
+    // the unseen flag here would reopen the same dialog on every close.
+    if (persist(false,true)) return true;
+    sync();
+    return false;
   }
 
 
@@ -1126,7 +1177,7 @@
     if (event.key === storageKey || event.key === null) sync();
   });
   window.OddEngine = { state, save, campaignTransaction, filePrint, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
-    earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
+    earnReward, peekReward, dismissReward, deckPrize, deckDifficulty, deckRewardParts, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     claimPress,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
 })();
 
