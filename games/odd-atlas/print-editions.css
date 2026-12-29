@@ -364,3 +364,47 @@
 @keyframes press-hop { 0%,100% { transform:translate(0,0) } 30%,70% { transform:translate(38cqw,0) } 50% { transform:translate(45cqw,-7cqw) } }
 @keyframes press-beam { from { transform:scaleX(.18) rotate(12deg); opacity:.42 } to { transform:scaleX(1.06) rotate(-11deg); opacity:.98 } }
 @keyframes press-bounce { 0% { transform:translate(0,0) scale(1.24,.75) } 50% { transform:translate(18cqw,-13cqw) } 100% { transform:translate(35cqw,0) scale(1.24,.75) } }
+
+/* Die-cut cards preserve the normal card's layout footprint and interactive wrapper. */
+.ob-card[data-press=guitarcut] {
+  --stock:#a76032;--paper:#fff4ce;--ink:#32200e;
+  --texture:repeating-linear-gradient(91deg,#e5b37325 0 .5cqw,#5d230c34 .6cqw .9cqw,transparent 1cqw 2.1cqw),linear-gradient(145deg,#452511,#ce8950 47%,#653616);
+  clip-path:polygon(39% 0,61% 0,65% 9%,57% 13%,57% 37%,73% 33%,84% 37%,84% 48%,77% 56%,90% 63%,97% 77%,94% 90%,81% 98%,50% 100%,19% 98%,6% 90%,3% 77%,10% 63%,23% 56%,16% 48%,16% 37%,27% 33%,43% 37%,43% 13%,35% 9%);
+}
+.ob-card[data-press=guitarcut] .ob-print {border-radius:0}
+.ob-card[data-press=guitarcut] .ob-band {display:none}
+.ob-card[data-press=guitarcut] .ob-art {inset:36% 18% 30%;border-radius:50%;background:#352313a0}
+.ob-card[data-press=guitarcut] .ob-print::before {
+  content:'';position:absolute;z-index:1;left:47%;top:2%;width:6%;height:58%;
+  background:repeating-linear-gradient(90deg,#f1d69a 0 1px,#47321e 1px 3px),repeating-linear-gradient(0deg,transparent 0 3cqw,#292017 3.1cqw 3.4cqw);
+  pointer-events:none;
+}
+.ob-card[data-press=guitarcut] .ob-card-body {inset:auto 13% 12%;width:auto;text-align:center}
+.ob-card[data-press=guitarcut] .ob-card-desc {display:none}
+.ob-card[data-press=guitarcut] .ob-bottom {left:15%;right:15%;bottom:4%;background:transparent;justify-content:center}
+.ob-card[data-press=guitarcut] .ob-float {display:none}
+.ob-card[data-press=applecut] {
+  --stock:#830c25;--paper:#fff0d9;--texture:radial-gradient(ellipse at 30% 38%,#ffbb6b88,transparent 45%),linear-gradient(148deg,#b8223c,#7d0a22 58%,#3b0818);
+  clip-path:polygon(48% 16%,55% 4%,74% 1%,71% 9%,61% 15%,53% 17%,67% 17%,83% 24%,94% 38%,98% 55%,91% 73%,78% 90%,63% 98%,50% 94%,36% 98%,21% 90%,9% 73%,2% 55%,6% 38%,17% 24%,33% 17%);
+}
+.ob-card[data-press=applecut] .ob-print::before{content:'';position:absolute;top:0;left:49%;width:26%;height:18%;background:linear-gradient(35deg,#3f661c,#b8cf65);border-radius:90% 5% 90% 10%}
+.ob-card[data-press=applecut] .ob-band{display:none}
+.ob-card[data-press=applecut] .ob-art{inset:21% 12% 30%;border-radius:50%;background:#41051b66}
+.ob-card[data-press=applecut] .ob-card-body{inset:auto 13% 12%;width:auto;text-align:center}
+.ob-card[data-press=applecut] .ob-card-desc{display:none}
+.ob-card[data-press=applecut] .ob-bottom{left:22%;right:22%;bottom:6%;justify-content:center;background:transparent}
+.ob-card[data-press=applecut] .ob-float{display:none}
+.ob-card[data-press=prismfoil] {--stock:#392a50;--paper:#fffbea;--blend:normal;--texture:linear-gradient(125deg,#25e6ce66,#ffd76c99 23%,#ef6ac455 42%,#5e9aff99 67%,#e8ec9277)}
+.ob-card[data-press=prismfoil] .ob-art::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 22%,#e8fff6a0 40%,#ed85ed55 51%,transparent 68%);mix-blend-mode:screen;opacity:.6}
+@media (prefers-reduced-motion:no-preference){.ob-card[data-press=prismfoil]:not(.ob-compact) .ob-art::after{animation:prism-glaze 4s ease-in-out infinite alternate}}
+@keyframes prism-glaze{from{transform:translateX(-45%)}to{transform:translateX(45%)}}
+.weekly-foundry-preview{width:min(240px,75vw);margin:1rem auto}
+
+/* On an irregular silhouette, prioritize name, rarity and the edition certificate. */
+.ob-card.ob-fullart:is([data-press=guitarcut],[data-press=applecut]) .ob-card-body{inset:auto 14% 21%;padding:0;text-align:center}
+.ob-card.ob-fullart:is([data-press=guitarcut],[data-press=applecut]) .ob-card-body .ob-card-desc{display:none!important}
+.ob-card.ob-fullart:is([data-press=guitarcut],[data-press=applecut]) .ob-card-name{font:600 9cqw/1.04 var(--ob-serif);letter-spacing:-.03em}
+.ob-card.ob-fullart:is([data-press=guitarcut],[data-press=applecut]) .ob-print-kicker{justify-content:center}
+.ob-card.ob-fullart:is([data-press=guitarcut],[data-press=applecut]) .ob-bottom{left:15%;right:15%;bottom:8%;height:auto;margin:0;padding:1.4cqw 0;border:none;flex-wrap:wrap;gap:.7cqw;justify-content:center}
+.ob-card.ob-fullart:is([data-press=guitarcut],[data-press=applecut]) :is(.ob-finish,.ob-card-source){font-size:3.1cqw;white-space:normal;text-align:center;letter-spacing:0}
+.ob-card.ob-fullart[data-press=applecut] .ob-bottom{left:22%;right:22%;bottom:12%}

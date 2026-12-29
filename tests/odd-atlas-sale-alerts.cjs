@@ -81,7 +81,7 @@ test('Card sale receipts, read status and collection',async t=>{
       const button=name=>inbox.getByRole('button',{name,exact:true});
       const rows=inbox.locator('.mx-receipts li');
       const checkWidth=async()=>assert.ok(await inbox.evaluate(d=>d.scrollWidth<=d.clientWidth));
-      assert.equal(await badge.innerText(),'20+');
+      assert.equal(await badge.innerText(),'115+');
       assert.match(await bell.getAttribute('aria-label'),/500 unread/);
       await bell.tap();
       await inbox.getByText('500 cards sold').waitFor();

@@ -63,7 +63,7 @@ window.createCollectorGear=function({state,pocket,packs,pools,editions,decks,cha
       return true;
     });
   }
-  const counterPool=editions.filter(p=>p.atlas&&p.cost>0).sort((a,b)=>a.id.localeCompare(b.id));
+  const counterPool=editions.filter(p=>p.atlas&&p.cost>0&&!p.weeklyIssue).sort((a,b)=>a.id.localeCompare(b.id));
   function pick(d=day()){
     const pack=counterPool[d%counterPool.length];
     return {pack,day:d,price:Math.max(1,Math.round(window.OddExchange.buyPrice(pack)*.8))};

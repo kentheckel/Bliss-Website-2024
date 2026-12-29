@@ -60,7 +60,7 @@ window.WikiSpecialPrints = (() => {
   function pool(card, date = new Date()) {
     const options = card.id === 'cube' ? [...editions.values()] :
       [...new Set([...(matches.get(card.id)||[]), ...(matches.get(card.article?.toLowerCase())||[])])];
-    return options.filter(edition => (!edition.group || !card.campaignFinish) &&
+    return options.filter(edition => !edition.challengeOnly && (!edition.group || !card.campaignFinish) &&
       (!edition.month || date.getMonth()+1 === edition.month));
   }
   const full = new Set(window.WikiEditions.full);
@@ -115,6 +115,13 @@ window.WikiSpecialPrints = (() => {
     ['beacon', 'Lighthouse Beacon', 'A warm beam sweeps out from the lantern over a dark sea.', ['lighthouse', 'Lighthouse', 'Lighthouse of Alexandria', 'Augustin-Jean Fresnel', 'Beacon']],
     ['flipbook', 'Flipbook', 'A bouncing ink dot moves through hand-drawn poses on a stack of pages.', ['Flip book', 'Praxinoscope', 'thaumatrope', 'Chronophotography', 'Eadweard Muybridge', 'Zoopraxiscope', 'Stop motion']]
   ]);
+  collection('Die-cut curiosities', [
+    ['guitarcut','Guitar Silhouette','The Archives’ Foundry challenge awards a die-cut guitar once per collection. No pack can roll it.',['Guitar']],
+    ['applecut','Orchard Die-Cut','An apple-shaped red lacquer print with a leaf and gold embossing. Rare Full Art treatment.',['Apple']],
+    ['prismfoil','Prismatic Glaze','Shifting rainbow reflections in an iridescent ceramic glaze.',['Porcelain','Opal','opal','Iridescence','Stained glass']]
+  ]);
+  editions.get('guitarcut').challengeOnly=true;
+  // Mark eligibility after all previous FA numbers have been assigned.
   includeMatchedCards();
   window.WikiEditions.full = [...full];
   window.WikiEditions.illustrators.push('cube');

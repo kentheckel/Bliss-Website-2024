@@ -922,6 +922,19 @@
     }));
   }
 
+  async function claimFoundry(answer) {
+    if (typeof answer!=='string' || answer.replace(/[^a-z]/gi,'').toUpperCase()!=='EADGBE') return false;
+    return withPocketLock(()=>campaignTransaction((s,credit)=>{
+      if(s.story.foundryGuitar) return false;
+      const card=cards.find(c=>c.article==='Guitar');
+      if(!card || !fullArtIds.has(card.id))return false;
+      const serial=mintSerial()+'zguitarcut';
+      credit(card.id,'Full Art',mintGrade(),false,serial);
+      s.story.foundryGuitar=serial;
+      return serial;
+    }));
+  }
+
   function challengePack(goal){
     if(!goal.deck)return null;
     if(!challengePacks.has(goal.deck)){
@@ -1092,7 +1105,7 @@
     if (event.key === storageKey || event.key === null) sync();
   });
   window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
-    earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
+    earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     claimPress,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
 })();
 
