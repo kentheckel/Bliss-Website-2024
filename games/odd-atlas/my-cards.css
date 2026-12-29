@@ -151,7 +151,7 @@
 }
 .mc-left {right:92%;transform:rotate(-9deg)}
 .mc-right {left:92%;transform:rotate(9deg)}
-.mc-stage button {position:absolute;top:50%;transform:translateY(-50%);background:#10221fed;box-shadow:0 4px 12px #05130e70}
+.mc-stage button {position:absolute;z-index:3;top:50%;transform:translateY(-50%);background:#10221fed;box-shadow:0 4px 12px #05130e70}
 .mc-stage button svg {width:23px;height:23px}
 .mc-prev {left:3%}
 .mc-next {right:3%}

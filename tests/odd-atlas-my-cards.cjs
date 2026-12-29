@@ -228,16 +228,23 @@ test('My cards exposes every physical copy and trades the one selected in the vi
       await thumbs.nth((initial+1)%10).and(dialog.locator('[aria-pressed=true]')).waitFor();
       const swiped=await serial();
       assert.notEqual(swiped,original);
+      // On touch devices the synthetic click may land after touchEnd.
+      // Wait for the bound serial, not the duration of the slide animation.
+      const bound=id=>dialog.locator('.mc-info [data-copy-star="'+id+'"]').waitFor();
       await prev.tap();
+      await bound(original);
       assert.equal(await serial(),original);
       await next.tap();
+      await bound(swiped);
       assert.equal(await serial(),swiped);
       await star.tap();
+      await star.and(dialog.locator('[aria-pressed=true]')).waitFor();
       assert.equal(await star.getAttribute('aria-pressed'),'true');
       assert.equal(await page.evaluate(id=>WikiFavorites.has(id),swiped),true);
       const serials=[];
       for(let i=0;i<10;i++){
         await thumbs.nth(i).tap();
+        await thumbs.nth(i).and(dialog.locator('[aria-pressed=true]')).waitFor();
         assert.equal(await selected(),i);
         serials.push(await serial());
       }
