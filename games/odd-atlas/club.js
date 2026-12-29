@@ -65,6 +65,7 @@ window.AtlasClub = (() => {
     const title =
       entry?.[0] ||
       {
+        foundry: 'The Lost Guitar',
         race: 'Daily Wikipedia Race',
         mystery: 'Mystery card',
         weekly: 'Weekly exhibit',
@@ -125,6 +126,7 @@ window.AtlasClub = (() => {
         ['press', 'Daily newspaper'],
         ['museum', 'Personal museum'],
         ['trails', 'Rabbit Holes'],
+        ['foundry', 'The Lost Guitar'],
         ['race', 'Wikipedia Race'],
         ['mystery', 'Mystery card'],
         ['weekly', 'Weekly exhibit'],
@@ -160,6 +162,31 @@ window.AtlasClub = (() => {
         grid.append(tile);
       });
       board.append(grid, link('Original campaign · Night Inventory', 'campaign'));
+      return;
+    }
+    if (key === 'foundry') {
+      const card=ODD_CARDS.find(c=>c.article==='Guitar');
+      const receipt=E.state.story.foundryGuitar;
+      const preview=OddBinder.cardFace(card.id,'Full Art',{interactive:false,previewEdition:WikiSpecialPrints.edition('0'.repeat(20)+'zguitarcut')});
+      preview.classList.add('weekly-foundry-preview');
+      board.append(node('small','FOUNDRY / ONE OF A KIND'),node('h2','The luthier’s locked cabinet'),preview);
+      if(receipt){
+        board.append(node('p','You already claimed this silhouette. Replay is not a second mint.'),link('Return to the Archives',''));
+        return;
+      }
+      const source=node('a','Read the original Guitar article ↗');source.href=card.url;source.target='_blank';source.rel='noopener noreferrer';
+      const answer=input('Six notes, from lowest to highest');
+      const claim=button('Unlock the cabinet',async()=>{
+        claim.disabled=true;
+        try {
+          const serial=await E.claimFoundry(answer.value);
+          if(serial){api.toast('Guitar Silhouette filed in My cards');render(main,api);}
+          else note('The lock did not open. Check the standard tuning, from the lowest string to the highest.');
+        } catch {note('Could not save this print. Try again.');}
+        finally {claim.disabled=false;}
+      });
+      board.append(node('p','A luthier left six tuning pegs in a locked cabinet. Find the standard six-string tuning, low to high, to claim the exclusive Guitar Silhouette Full Art.'),source,answer,claim);
+      answer.addEventListener('keydown',e=>{if(e.key==='Enter')claim.click();});
       return;
     }
     if (key === 'press') return window.WikiPress.draw(board,api);
@@ -979,6 +1006,6 @@ window.AtlasClub = (() => {
     alerts,
     render,
     progress: () => ({ completed: cases.filter((_, i) => done('case' + (i + 1))).length }),
-    handles: (h) => /^#story(?:\/(?:[1-8]|press|museum(?:\/[a-f0-9]{32})?|trails|race|mystery|weekly|watch|gallery(?:\/\d+)?))?$/.test(h),
+    handles: (h) => /^#story(?:\/(?:[1-8]|press|museum(?:\/[a-f0-9]{32})?|trails|race|mystery|weekly|foundry|watch|gallery(?:\/\d+)?))?$/.test(h),
   };
 })();

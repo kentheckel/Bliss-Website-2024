@@ -58,6 +58,9 @@
   quickMarket.onclick=()=>window.WikiMarket.open();
   account.insertAdjacentHTML('afterbegin',icon('profile',17));
   tray.append(quickMarket);
+  const updateButton=document.createElement('button');
+  updateButton.type='button';updateButton.textContent='What’s new';updateButton.onclick=()=>openRelease();
+  tray.append(updateButton);
   for(const [button,label] of [[sound,'Game sound'],[settings,'Field guide']]){
     const row=document.createElement('label');row.htmlFor=button.id;row.textContent=label;row.prepend(button);tray.append(row);
   }
@@ -137,7 +140,8 @@
     flip:{duration:.083,frequency:2400,level:.10},
     draw:{duration:.20,frequency:1450,level:.09},
     slide:{duration:.11,frequency:1900,level:.07},
-    paper:{duration:.075,frequency:3400,level:.065}
+    paper:{duration:.075,frequency:3400,level:.065},
+    seal:{duration:.14,frequency:850,level:.16}
   };
   function paperSound(type) {
     const {duration,frequency,level}=paperSounds[type];
@@ -643,6 +647,7 @@
         summary=engine.file(pack.ticket);
         if(!summary) {drawPack();return;}
         filedRun.push(summary);
+        chime('seal');
         chime('file');
         const nextId=nextPackId(pack.packType);
         try {
@@ -655,6 +660,37 @@
         }
       }
     });
+  }
+  // Keep this release list append-only; the first entry is the newest edition.
+  const releases=[{id:'2026-12-28-foundry',title:'The Fanfare & Foundry update',date:'December 28, 2026',notes:[
+    ['Boosters','String Theory and The Orchard bring curated instruments and fruit to the shop.'],
+    ['Shop','A traveling merchant arrives with a different shelf every Monday (UTC).'],
+    ['Collectibles','Discover Orchard Die-Cut and Prismatic Glaze Full Art.'],
+    ['Archives','A luthier’s challenge hides an exclusive Guitar Silhouette print.'],
+    ['Game feel','A tactile filing sound, smoother timer updates, and less background activity.'],
+    ['Notifications','115+ honors Wikipedia’s birthday: January 15. The inbox still shows every sale.']
+  ]}];
+  function openRelease(){
+    const dialog=document.createElement('dialog');
+    dialog.className='weekly-release guide-dlg';
+    dialog.setAttribute('aria-label','What’s new in WikiTCG');
+    const last=releases[0];
+    const inner=document.createElement('section');inner.className='weekly-release-inner';
+    const heading=document.createElement('h2');heading.textContent='What’s new';inner.append(heading);
+    for(const r of releases){
+      const date=document.createElement('small');date.textContent=r.date;
+      const title=document.createElement('h3');title.textContent=r.title;
+      inner.append(date,title);
+      for(const [label,copy] of r.notes){
+        const item=document.createElement('div');item.className='weekly-release-note';
+        const strong=document.createElement('strong');strong.textContent=label;
+        const line=document.createElement('p');line.textContent=copy;item.append(strong,line);inner.append(item);
+      }
+    }
+    const close=document.createElement('button');close.type='button';close.className='btn btn-light';close.textContent='Back to the game';close.onclick=()=>dialog.close();
+    inner.append(close);dialog.append(inner);
+    dialog.addEventListener('close',()=>{try{localStorage.setItem('wikitcg.release.seen',last.id);}catch{}dialog.remove();},{once:true});
+    document.body.append(dialog);dialog.showModal();close.focus();
   }
   function openGuide(tab='') {
     const body=$('#guide-content');
@@ -798,7 +834,7 @@
   accountPanel();
   let refilling=false;
   async function refreshMounts(){
-    if(refilling)return;
+    if(refilling||document.hidden)return;
     refilling=true;
     try {
       await engine.gear.refill();
@@ -838,6 +874,10 @@
     }
   });
   render();
+  // Do not cover a recovery screen, reward, or an active pack reveal.
+  if((state.packsOpened>0 || Object.keys(state.collection).length>0) && !['conflict','switched','error','offline'].includes(window.OddAccount.phase)){
+    try{if(localStorage.getItem('wikitcg.release.seen')!==releases[0].id && !document.querySelector('dialog[open]'))openRelease();}catch{}
+  }
   if('serviceWorker' in navigator && location.protocol==='https:') {
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
   }

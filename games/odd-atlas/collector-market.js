@@ -33,7 +33,8 @@ function updateBell(data){
   if(!bell)return;
   const {unread,wanted}=inboxFor(data);
   const count=unread+wanted.length;
-  bell.querySelector('span').textContent=count ? (count>20?'20+':String(count)) : '';
+  bell.title='Notifications · 115 honors Wikipedia’s January 15 birthday';
+  bell.querySelector('span').textContent=count ? (count>115?'115+':String(count)) : '';
   bell.setAttribute('aria-label','Notifications'+(unread?', '+unread+' unread':'')+
     (wanted.length?', '+wanted.length+' wishlist listings':''));
 }

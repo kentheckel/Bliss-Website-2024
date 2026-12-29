@@ -125,7 +125,7 @@
     if(refresh && (tiles.length!==Object.values(v.stock).filter(q=>q>0).length ||
         tiles.some(tile=>Number(tile.dataset.stock)!==v.stock[tile.dataset.stockPack]))){refresh();return;}
     if(Number(count.textContent)!==v.total && refresh){refresh();return;}
-    count.textContent=v.total;
+    if(count.textContent!==String(v.total))count.textContent=v.total;
     const timer=root.querySelector('[data-mounted-time]');
     const hours=Math.floor(v.seconds/3600),minutes=Math.floor(v.seconds/60)%60;
     const time=(hours?hours+':':'')+(hours?String(minutes).padStart(2,'0'):minutes)+':'+String(v.seconds%60).padStart(2,'0');
@@ -135,10 +135,11 @@
 
       b.textContent=left?Math.floor(left/3600)+'h '+Math.floor(left/60)%60+'m '+left%60+'s':v.full?'Pocket full':'Refilling…';
     }
-    if(timer)timer.textContent=v.full?'Paused · shelf full':'Next pack in '+time;
-    const clock=root.querySelector('[data-refill-clock]');if(clock)clock.textContent=bag.mounts&&!v.seconds?"Refilling…":time;
+    const setText=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value;};
+    setText(timer,v.full?'Paused · shelf full':'Next pack in '+time);
+    const clock=root.querySelector('[data-refill-clock]');setText(clock,bag.mounts&&!v.seconds?"Refilling…":time);
     const line=root.querySelector('[data-pocket-line]');
-    if(line) line.textContent=n+' sealed on your shelf';
+    setText(line,n+' sealed on your shelf');
   }
   function duration(seconds) {
     if(seconds>=3600 && seconds%3600===0)return (seconds/3600)+' h';

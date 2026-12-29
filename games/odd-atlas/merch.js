@@ -588,6 +588,21 @@
   for(const p of editions)if(p.previousArticles && p.previousArticles.length!==p.articles.length && !p.fixedPool)
     p.description=p.articles.length+' possible subjects. Seven different cards per pack.';
 
+  // Curator's first weekly issue. Reuses established article identities and rarity weights.
+  for (const [id,title,topic,cost,seconds,description,names] of [
+    ['weekly-string-theory','String Theory','Arts & Music',189,600,'A cabinet of real musical instruments: strings, reeds, brass and keys.',[
+      'Guitar','Electric guitar','Bass guitar','Violin','Lute','Sitar','Harp','Piano','Synthesizer','Accordion','Saxophone','Trumpet','Clarinet','Trombone','Flute','Oboe','Cello','Double bass','Tuba','Drum','Musical instrument','String instrument','Percussion instrument']],
+    ['weekly-orchard','The Orchard','Living World',279,1200,'An illustrated fruit stand, from apples to avocados.',[
+      'Apple','Cherry','Pear','Orange (fruit)','Banana','Peach','Mango','Strawberry','Watermelon','Pomegranate','Coconut','Lemon','Plum','Apricot','Avocado']]
+  ]) {
+    const articles=names.map(name=>lookup.get(name));
+    if(articles.some(c=>!c)||new Set(articles).size!==names.length)throw Error('Invalid weekly booster: '+id);
+    const pack={id,title,family:topic,sets:[],atlas:true,fixedPool:true,weeklyIssue:true,price:cost,cost,seconds,description,articles,
+      art:'assets/packs/press/'+id+'.svg'};
+    physical.push(pack);allPacks.set(id,pack);keep(pack,topic,title);
+    for(const card of articles)include(pack,card);
+  }
+
   function resolve(pack) {
     const stored = typeof pack === 'string' ? allPacks.get(pack) : allPacks.get(pack?.id);
     return editionFor.get(stored) || null;

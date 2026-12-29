@@ -303,11 +303,12 @@ test('gallery specimens can be pulled, stamped and restored on their named subje
   const snapshot = JSON.parse(JSON.stringify(game.OddEngine.state));
   const serial = '0123456789abcdef0123';
   const specimens = [...prints.series.values()].flat();
-  assert.equal(new Set(specimens.map(s => s.edition.key)).size, 24);
+  assert.equal(new Set(specimens.map(s => s.edition.key)).size, 27);
   for (const [index, {edition, subject}] of specimens.entries()) {
     const card = game.ODD_CARDS.find(c => c.id === subject || c.article === subject);
     assert.ok(drawable.has(card.id), subject);
     const choices = prints.pool(card);
+    if (edition.challengeOnly) {assert.ok(!choices.includes(edition)); continue;}
     const position = choices.indexOf(edition);
     assert.ok(position >= 0, edition.name + ' is unavailable for ' + subject);
     const roll = (position + .5) / choices.length;
@@ -920,4 +921,46 @@ test('portrait boosters, collector foils and all surprise events stay on their a
     }
   }
   assert.equal(art.size,8);
+});
+
+test('weekly release adds two valid pools without changing the old counter schedule',async()=>{
+  const game=open(), E=game.OddEngine, merch=game.OddMerch;
+  const newPacks=merch.editions.filter(p=>p.weeklyIssue);
+  assert.equal(newPacks.length,2);
+  for(const p of newPacks){
+    assert.ok(p.fixedPool);
+    const pool=E.poolFor(p.id);
+    assert.ok(pool.length>7);
+    assert.equal(new Set(pool.map(c=>c.id)).size,pool.length);
+    assert.equal(pool.filter(c=>c.campaignFinish).length,0);
+    assert.match(read(p.art),/<svg/);
+    assert.ok(Math.abs(pool.reduce((n,c)=>n+E.pullChance(p.id,c.id),0)-7)<1e-7);
+    const s=JSON.parse(JSON.stringify(E.state));
+    s.pocket.unlocked.push(p.id);
+    s.pocket.stock={[p.id]:1};
+    assert.ok(E.applySnapshot(JSON.stringify(s)));
+    const opened=await E.deal(p.id);
+    assert.equal(new Set(opened.cards.map(c=>c.id)).size,7);
+    assert.ok(opened.cards.every(c=>pool.some(v=>v.id===c.id)));
+    assert.ok(E.parseSave(JSON.stringify(E.state)));
+  }
+  const old=merch.editions.filter(p=>p.atlas&&p.cost>0&&!p.weeklyIssue).sort((a,b)=>a.id.localeCompare(b.id));
+  for(const d of [20000,20001,20002,20815])assert.equal(E.gear.pick(d).pack.id,old[d%old.length].id);
+});
+test('the Foundry silhouette is a once-only, serial-stamped challenge reward',async()=>{
+  const game=open(), E=game.OddEngine, P=game.WikiSpecialPrints;
+  const guitar=game.ODD_CARDS.find(c=>c.article==='Guitar');
+  const apple=game.ODD_CARDS.find(c=>c.article==='Apple');
+  assert.ok(!P.pool(guitar).some(p=>p.key==='guitarcut'));
+  assert.ok(!P.pool(game.ODD_CARDS.find(c=>c.id==='cube')).some(p=>p.key==='guitarcut'));
+  assert.ok(P.pool(apple).some(p=>p.key==='applecut'));
+  assert.equal(await E.claimFoundry('wrong'),false);
+  const serial=await E.claimFoundry('E A D G B E');
+  assert.match(serial,/^[0-9a-f]{20}zguitarcut$/);
+  assert.equal(P.edition(serial).name,'Guitar Silhouette');
+  assert.equal(E.state.collection[guitar.id]['Full Art'],1);
+  assert.equal(await E.claimFoundry('EADGBE'),false);
+  assert.ok(E.applySnapshot(JSON.stringify(E.state)));
+  assert.equal(E.state.story.foundryGuitar,serial);
+  assert.equal(await E.claimFoundry('EADGBE'),false);
 });

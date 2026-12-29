@@ -110,6 +110,19 @@
         <div class="upgrade-grid">${pocket}${rules}</div>
         <small>Display case · ${gear.caseSize(honors)} spaces${honors<9?' · Complete '+(3-honors%3)+' more '+(honors%3===2?'deck':'decks')+' for 3 extra spaces':''}</small></div>`;
     }
+    function traveler(){
+      const routes=[
+        ['The instrument case','String Theory','Music Around the World','Instruments'],
+        ['The orchard cart','The Orchard','Botanical Cabinet','Farms & Harvests'],
+        ['The observatory van','Stars & Galaxies','Spaceflight','Shape & Space'],
+        ['The cabinet on wheels','Coastal Waters','Mammal Cabinet','Fossil Cabinet']
+      ];
+      const first=Math.floor((Date.UTC(2026,11,28)/86400000+3)/7);
+      const week=Math.floor((Date.now()/86400000+3)/7)-first;
+      const [title,...names]=routes[((week%routes.length)+routes.length)%routes.length];
+      const picks=names.map(name=>editions.find(p=>p.title===name)).filter(Boolean);
+      return '<section class="travel-merchant" aria-label="Traveling merchant"><header><div><small>WEEKLY VISITOR · MONDAY UTC</small><h3>'+esc(title)+'</h3><p>A different collection of boosters every week. Regular shop prices.</p></div></header><div class="travel-wares">'+picks.map(p=>'<button type="button" data-product="'+esc(p.id)+'">'+wrap(p)+'<span><strong>'+esc(p.title)+'</strong><small>'+cash(exchange.buyPrice(p))+'</small></span></button>').join('')+'</div></section>';
+    }
     function daily(){
       const b=bag(),today=gear.pick(),held=gear.held(b);
       const offerRows=(held&&held.day!==today.day?[held,today]:[today]).map(o=>{
@@ -230,11 +243,12 @@
           <button type="button" data-store-market aria-label="Card Marketplace">Market</button>
         </div>
         <div data-gear-status role="status" tabindex="-1"></div>
-        ${upgrades?desk(rewards):`<div data-deals>${daily()}</div><div class="market-search">
+        ${upgrades?desk(rewards):`<div data-deals>${traveler()}${daily()}</div><div class="market-search">
           <input type="search" aria-label="Search the shop" data-search placeholder="Pack or subject">
           <select aria-label="Topic" data-topic><option value="">All topics</option>${topics.map(t=>'<option>'+esc(t)+'</option>').join('')}</select>
         </div><div data-listing></div>`}</section>`;
       launchDialog();
+      bindChoices(body.querySelector('[data-deals]')||document.createElement('div'));
       async function useGear(button,action,message){
         button.disabled=true;
         let ok=false;
