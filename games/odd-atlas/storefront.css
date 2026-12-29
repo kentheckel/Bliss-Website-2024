@@ -159,7 +159,7 @@ body:has(.collector-market-room[open]) .sale-row{background:#25332b;border:1px s
 .travel-merchant{margin:0 0 16px;padding:16px;background:linear-gradient(135deg,#39463a,#23352e);border:1px solid #71816e;border-radius:14px;color:#f6eedc}
 .travel-merchant header small{font:600 10px/1.2 var(--mono);letter-spacing:.1em;color:#f0c786}
 .travel-merchant h3{font:600 26px/1.1 Georgia,serif;color:#fff0d5;margin:5px 0}
-.travel-merchant p{font:400 12px/1.4 system-ui;color:#d5dfd2;margin:0 0 14px}
+.market .travel-merchant p{font:400 12px/1.4 system-ui;color:#d5dfd2;margin:0 0 14px}
 .travel-wares{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .travel-wares button{display:flex;align-items:center;gap:9px;text-align:left;min-width:0;min-height:68px;background:#17251f;border:1px solid #81917e;border-radius:9px;color:#f3ebd8;padding:8px;cursor:pointer}
 .travel-wares img{width:38px;height:54px;object-fit:contain;flex:none}

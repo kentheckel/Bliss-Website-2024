@@ -399,3 +399,12 @@
 @media (prefers-reduced-motion:no-preference){.ob-card[data-press=prismfoil]:not(.ob-compact) .ob-art::after{animation:prism-glaze 4s ease-in-out infinite alternate}}
 @keyframes prism-glaze{from{transform:translateX(-45%)}to{transform:translateX(45%)}}
 .weekly-foundry-preview{width:min(240px,75vw);margin:1rem auto}
+
+/* On an irregular silhouette, prioritize name, rarity and the edition certificate. */
+.ob-card.ob-fullart:is([data-press=guitarcut],[data-press=applecut]) .ob-card-body{inset:auto 14% 21%;padding:0;text-align:center}
+.ob-card.ob-fullart:is([data-press=guitarcut],[data-press=applecut]) .ob-card-body .ob-card-desc{display:none!important}
+.ob-card.ob-fullart:is([data-press=guitarcut],[data-press=applecut]) .ob-card-name{font:600 9cqw/1.04 var(--ob-serif);letter-spacing:-.03em}
+.ob-card.ob-fullart:is([data-press=guitarcut],[data-press=applecut]) .ob-print-kicker{justify-content:center}
+.ob-card.ob-fullart:is([data-press=guitarcut],[data-press=applecut]) .ob-bottom{left:15%;right:15%;bottom:8%;height:auto;margin:0;padding:1.4cqw 0;border:none;flex-wrap:wrap;gap:.7cqw;justify-content:center}
+.ob-card.ob-fullart:is([data-press=guitarcut],[data-press=applecut]) :is(.ob-finish,.ob-card-source){font-size:3.1cqw;white-space:normal;text-align:center;letter-spacing:0}
+.ob-card.ob-fullart[data-press=applecut] .ob-bottom{left:22%;right:22%;bottom:12%}

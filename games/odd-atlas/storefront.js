@@ -121,7 +121,7 @@
       const week=Math.floor((Date.now()/86400000+3)/7)-first;
       const [title,...names]=routes[((week%routes.length)+routes.length)%routes.length];
       const picks=names.map(name=>editions.find(p=>p.title===name)).filter(Boolean);
-      return '<section class="travel-merchant" aria-label="Traveling merchant"><header><div><small>WEEKLY VISITOR · MONDAY UTC</small><h3>'+esc(title)+'</h3><p>A different collection of boosters every week. Regular shop prices.</p></div></header><div class="travel-wares">'+picks.map(p=>'<button type="button" data-product="'+esc(p.id)+'">'+wrap(p)+'<span><strong>'+esc(p.title)+'</strong><small>'+cash(exchange.buyPrice(p))+'</small></span></button>').join('')+'</div></section>';
+      return '<section class="travel-merchant" aria-label="Traveling merchant"><header><div><small>WEEKLY VISITOR · MONDAY UTC</small><h3>'+esc(title)+'</h3><p>A different collection of boosters every week. Regular shop prices.</p></div></header><div class="travel-wares">'+picks.map(p=>'<button type="button" data-product="'+esc(p.id)+'">'+wrap(p,'eager')+'<span><strong>'+esc(p.title)+'</strong><small>'+cash(exchange.buyPrice(p))+'</small></span></button>').join('')+'</div></section>';
     }
     function daily(){
       const b=bag(),today=gear.pick(),held=gear.held(b);

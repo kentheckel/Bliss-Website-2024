@@ -169,13 +169,13 @@ window.AtlasClub = (() => {
       const receipt=E.state.story.foundryGuitar;
       const preview=OddBinder.cardFace(card.id,'Full Art',{interactive:false,previewEdition:WikiSpecialPrints.edition('0'.repeat(20)+'zguitarcut')});
       preview.classList.add('weekly-foundry-preview');
-      board.append(node('small','FOUNDRY / ONE OF A KIND'),node('h2','The luthier’s locked cabinet'),preview);
+      board.append(node('small','FOUNDRY / ONE PER COLLECTION'),node('h2','The luthier’s locked cabinet'),preview);
       if(receipt){
         board.append(node('p','You already claimed this silhouette. Replay is not a second mint.'),link('Return to the Archives',''));
         return;
       }
       const source=node('a','Read the original Guitar article ↗');source.href=card.url;source.target='_blank';source.rel='noopener noreferrer';
-      const answer=input('Six notes, from lowest to highest');
+      const answer=input('Six notes, from lowest to highest');answer.placeholder='Six notes · low to high';
       const claim=button('Unlock the cabinet',async()=>{
         claim.disabled=true;
         try {
