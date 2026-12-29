@@ -86,7 +86,7 @@ window.AtlasClub = (() => {
     const note = (text) => (status.textContent = text);
     const period = key === 'weekly' ? week() : day();
     const token = entry ? 'case' + key : key + period;
-    function win(cents = 500) {
+    function win(cents = 500, prize = null, score = '') {
       if (!entry && period !== (key === 'weekly' ? week() : day()))
         return note('The challenge has changed. Reopen it to play.');
       const ok = save((a, s, credit) => {
@@ -97,14 +97,22 @@ window.AtlasClub = (() => {
           (a.issued ??= {})[serial] = day();
           credit(entry[1], 'Holographic', Math.floor(Math.random() * 1000000), false, serial);
         }
+        if (prize) credit(prize.id, 'Holographic');
         wins[token] = true;
         s.wallet.cents += cents;
       });
-      if (!ok && !done(token)) return note('Could not save. Try again.');
+      if (!ok && !done(token)) {
+        note('Could not save. Try again.');
+        if (score) board.replaceChildren(node('p',score), button('Retry reward', () => win(cents,prize,score)));
+        return;
+      }
       board.replaceChildren(
         node('small', entry ? 'CASE CLOSED' : 'CHALLENGE COMPLETE'),
         node('h2', ok ? money(cents) + ' earned' : 'Already collected'),
       );
+      if (score) board.append(node('p',score),button('Race again',()=>render(main,api)));
+      if (prize && ok) board.append(image(prize.id), button(prize.title + ' · Holographic', () =>
+        OddBinder.inspect(prize.id,api,'Holographic')));
       if (entry)
         board.append(
           image(entry[1]),
@@ -125,7 +133,7 @@ window.AtlasClub = (() => {
         ['press', 'Daily newspaper'],
         ['museum', 'Personal museum'],
         ['trails', 'Rabbit Holes'],
-        ['race', 'Wikipedia Race'],
+        ['race', 'Daily Wiki Race · ' + dailyRace(day()).card.title + ' foil'],
         ['mystery', 'Mystery card'],
         ['weekly', 'Weekly exhibit'],
         ['gallery', 'My exhibits'],
@@ -223,7 +231,7 @@ window.AtlasClub = (() => {
       }
       return;
     }
-    if (key === 'race' || key === '3') return race(stage, note, win, key === 'race' ? period : 0);
+    if (key === 'race' || key === '3') return race(stage, win, key === 'race' ? period : 0, done(token));
     if (key === '1') {
       p(
         'The curator cut the wave into nine pieces. Tap two tiles to exchange them. Restore the print to open the wall.',
@@ -555,78 +563,222 @@ window.AtlasClub = (() => {
     stage.append(grid, left, right, button('Reset', reset), count);
     reset();
   }
-  function race(stage, note, win, seed) {
-    const routes = [
-      ['Luna moth', 'Charles Darwin'],
-      ['Ice hockey', 'Pacific Ocean'],
-      ['Rubik’s Cube', 'Germany'],
-      ['Moon', 'Leonardo da Vinci'],
-      ['Coffee', 'Silk Road'],
-      ['Jazz', 'Atlantic Ocean'],
-      ['Penguin', 'Australia'],
-      ['Origami', 'Printing press'],
-      ['Chess', 'India'],
-      ['Bee', 'Sunflower'],
-      ['Bicycle', 'Paris'],
-    ];
-    const [start, target] = routes[seed % routes.length],
-      trail = [];
-    const path = node('p'),
-      panel = node('div'),
-      retry = button('Restart', () => {
-        trail.length = 0;
-        visit(start);
-      });
-    stage.append(
-      node('h2', start + ' → ' + target),
-      node('p', 'Reach the target in six links. Fewer hops earn more. Search only the links on the current page.'),
-      path,
-      panel,
-      retry,
-    );
-    let turn = 0;
-    async function visit(title) {
-      const request = ++turn;
-      panel.textContent = 'Opening Wikipedia…';
-      try {
-        const url =
-          'https://en.wikipedia.org/w/api.php?origin=*&action=parse&format=json&redirects=1&prop=links&page=' +
-          encodeURIComponent(title.replaceAll('’', "'"));
-        const { parse } = await (await fetch(url, { signal: AbortSignal.timeout(12000) })).json();
-        if (turn !== request || !stage.isConnected) return;
-        const links = parse.links.filter((l) => l.ns === 0 && 'exists' in l).map((l) => l['*']);
-        trail.push(parse.title);
-        path.textContent = trail.length - 1 + ' / 6 · ' + trail.join(' → ');
-        if (parse.title === target) return win(seed ? 1400 - 150 * (trail.length - 1) : 500);
-        if (trail.length > 6) {
-          panel.textContent = 'Out of links. Try a different path.';
-          return;
+  // Coprime rotations give everyone the same 552 courses before repeating.
+  function dailyRace(seed) {
+    const starts = ['Ice hockey','Coffee','Moon','Jazz','Penguin','Chess','Bicycle','Banana',
+      'Submarine','Pizza','Volcano','Lego','Silk Road','Piano','Chocolate','Skateboard',
+      'Antarctica','Octopus','Baseball','Internet','Cleopatra','Cleveland','Dinosaur','Tea'];
+    const prizes = 'axolotl origami pulsar amber curling camera dodo cube firefly hotair nautilus theremin opal slinky aurora moai paperclip wombat labyrinth astrolabe funicular voyager coelacanth'.split(' ');
+    const card = cards.get(prizes[seed % prizes.length]);
+    return { start: starts[seed % starts.length], target: card.article, card };
+  }
+
+  // Rebuild an inert Wikipedia fragment with only reader markup and local controls.
+  function articleBody(html, title, follow) {
+    const template = node('template');
+    template.innerHTML = html;
+    const body = node('article', null, 'wr-copy');
+    const anchors = new Map();
+    const base = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(title.replaceAll(' ', '_'));
+    const tags = new Set('p h2 h3 h4 h5 h6 b strong i em u sub sup small span div br hr ul ol li dl dt dd blockquote figure figcaption table caption thead tbody tfoot tr th td code pre abbr cite section'.split(' '));
+    function jump(id) {
+      const dest = anchors.get(id);
+      if (dest) dest.scrollIntoView({block:'start'});
+    }
+    function copy(src, parent) {
+      if (src.nodeType === 3) return parent.append(src.data);
+      if (src.nodeType !== 1 || src.namespaceURI !== 'http://www.w3.org/1999/xhtml') return;
+      const tag = src.localName;
+      if (/^(script|style|link|noscript|iframe|form|object|template)$/.test(tag) ||
+          src.matches('.mw-editsection,.noprint,.mw-empty-elt,.metadata,.navbox,.mw-hidden-catlinks,[hidden]')) return;
+      let out;
+      if (tag === 'img') {
+        const url = src.getAttribute('src') || '';
+        if (!/^(https:)?\/\/upload\.wikimedia\.org\//i.test(url) || Number(src.getAttribute('width') || 100) < 32) return;
+        out = node('img');
+        out.loading = 'lazy';
+        out.alt = src.getAttribute('alt') || '';
+        out.referrerPolicy = 'no-referrer';
+        out.src = url.startsWith('//') ? 'https:' + url : url;
+        if (src.width && src.height) {
+          out.width = src.width;
+          out.height = src.height;
         }
-        const search = input('Filter ' + links.length + ' links', 'search'),
-          list = node('div', null, 'jump-list'),
-          read = node('a', 'Read ' + parse.title + ' ↗');
-        read.href = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(parse.title);
-        read.target = '_blank';
-        read.rel = 'noopener';
-        const show = () =>
-          list.replaceChildren(
-            ...links
-              .filter((t) => t.toLowerCase().includes(search.value.toLowerCase()))
-              .map((t) => button(t, () => visit(t))),
-          );
-        panel.replaceChildren(read, search, list);
-        search.oninput = show;
-        show();
-        note('');
-      } catch {
-        if (turn === request)
-          panel.replaceChildren(
-            node('p', 'Wikipedia is unavailable. Your route is still here.'),
-            button('Retry', () => visit(title)),
-          );
+      } else if (tag === 'a' && !src.classList.contains('new')) {
+        try {
+          const url = new URL(src.getAttribute('href') || '', base);
+          if (url.origin === 'https://en.wikipedia.org' && url.pathname.startsWith('/wiki/') && !url.search) {
+            const next = decodeURIComponent(url.pathname.slice(6)).replaceAll('_',' ');
+            const fragment = decodeURIComponent(url.hash.slice(1));
+            if (next === title && fragment) out = button('', () => jump(fragment));
+            else if (next && next !== title && !/^(?:file|image|media|category|talk|user|user talk|help|special|wikipedia|portal|template|module|draft|mediawiki|book|timedtext|wp|project|[a-z ]+ talk):/i.test(next)) {
+              out = button('', () => follow(next, fragment));
+              out.title = next;
+            }
+          }
+        } catch { /* Preserve the visible label of malformed links. */ }
+      }
+      if (!out) out = node(tags.has(tag) ? tag : 'span');
+      if (src.id) anchors.set(src.id, out);
+      if (tag === 'td' || tag === 'th') {
+        out.colSpan = src.colSpan;
+        out.rowSpan = src.rowSpan;
+      }
+      if (tag === 'table' && src.classList.contains('infobox')) {
+        out.className = 'wr-info';
+        if (window.matchMedia('(max-width:720px)').matches) {
+          const details = node('details');
+          details.append(node('summary','Article facts and images'));
+          parent.append(details);
+          parent = details;
+        }
+      }
+      parent.append(out);
+      for (const child of src.childNodes) copy(child, out);
+    }
+    for (const child of template.content.childNodes) copy(child, body);
+    return { body, jump };
+  }
+
+  async function wiki(params) {
+    const url = 'https://en.wikipedia.org/w/api.php?origin=*&format=json&formatversion=2&redirects=1&' + params;
+    const response = await fetch(url, {signal:AbortSignal.timeout(18000), credentials:'omit'});
+    if (!response.ok) throw Error('Wikipedia unavailable');
+    const data = await response.json();
+    if (data.error) throw Error(data.error.code);
+    return data;
+  }
+
+  function race(stage, win, seed, claimed) {
+    const daily = seed ? dailyRace(seed) : {start:'Banana', target:'Jet ski', card:cards.get('labyrinth')};
+    const from = input('Starting article'), to = input('Destination article');
+    from.maxLength = to.maxLength = 180;
+    from.value = 'Banana';
+    to.value = 'Jet ski';
+    const shared = location.hash.split('/').slice(2);
+    if (seed && shared.length === 2) {
+      try {
+        [from.value,to.value] = shared.map(v => decodeURIComponent(v).slice(0,180));
+      } catch { /* Keep the sample course. */ }
+    }
+    const intro = node('div', null, 'wr-intro');
+    const info = node('div');
+    const caption = seed ? 'DAILY  /  ' + new Date(seed * 86400000).toISOString().slice(0,10) + ' UTC' : 'FILE 03';
+    info.append(node('small', caption), node('h2', daily.start + ' → ' + daily.target),
+      node('p', 'Follow blue links through Wikipedia. No search, no link limit. The clock starts when your first article opens.'),
+      node('strong', (claimed ? 'Collected ✓ ' : 'Win ') + daily.card.title + ' · Holographic'),
+      node('p', seed ? 'Plus $5–$12.50 in game cash. Fewer clicks pay more. Resets at midnight UTC.' : 'Archive plate 3 · $5 in game cash'),
+      button(claimed ? 'Race again' : 'Start race', () => play(daily.start,daily.target,true)));
+    intro.append(info,image(daily.card.id));
+    stage.append(intro);
+    if (!seed) return;
+    const practice = node('details', null, 'wr-custom');
+    practice.open = shared.length === 2;
+    const notice = node('p');
+    notice.setAttribute('role','status');
+    const clean = field => field.value.trim().replaceAll('_',' ').replaceAll('’',"'");
+    const course = () => '#story/race/' + encodeURIComponent(clean(from)) + '/' + encodeURIComponent(clean(to));
+    function custom(share) {
+      const a = clean(from), b = clean(to);
+      if (!a || !b || /[|#]/.test(a+b) || a === b) {
+        notice.textContent = 'Enter two different article titles without # or |.';
+        return;
+      }
+      notice.textContent = '';
+      if (!share) return play(a,b,false);
+      const url = location.href.split('#')[0] + course();
+      navigator.clipboard?.writeText(url).then(() => notice.textContent = 'Course link copied.').catch(() => notice.textContent = url);
+      if (!navigator.clipboard) notice.textContent = url;
+    }
+    practice.append(node('summary','Race friends · Choose any two articles'),
+      node('p','Enter English Wikipedia titles and share the course. Start together and compare times. Practice runs have no prizes.'),
+      from,to,button('Start practice',()=>custom(false)),button('Copy course link',()=>custom(true)),notice);
+    stage.append(practice);
+
+    function play(start, target, ranked) {
+      const dialog = node('dialog', null, 'wr-reader');
+      dialog.setAttribute('aria-label','Wikipedia race');
+      const bar = node('div',null,'wr-bar'), clock = node('strong'), path = node('div',null,'wr-path');
+      const reader = node('div',null,'wr-scroll'), message = node('div',null,'wr-message');
+      reader.tabIndex = 0;
+      message.setAttribute('role','status');
+      const trail = [], history = [];
+      let busy = false, goal, began, timer;
+      const elapsed = () => {
+        const t = Math.floor((performance.now()-began)/1000);
+        return Math.floor(t/60) + ':' + String(t%60).padStart(2,'0');
+      };
+      function tick() { clock.textContent = elapsed() + ' · ' + (history.length-1) + ' clicks'; }
+      const back = button('← Back', () => visit(trail.at(-2)?.title,'',true));
+      const leave = () => { clearInterval(timer); dialog.close(); dialog.remove(); };
+      dialog.oncancel = e => { e.preventDefault(); leave(); };
+      bar.append(node('b','Finish → ' + target),clock,back,button('Exit',leave));
+      dialog.append(bar,path,message,reader);
+      stage.append(dialog);
+      dialog.showModal();
+      visit(start);
+
+      async function visit(title, fragment='', rewind=false) {
+        if (!title || busy || !dialog.isConnected) return;
+        busy = true;
+        back.disabled = true;
+        message.textContent = 'Opening ' + title + '…';
+        try {
+          const [data, lookup] = await Promise.all([
+            wiki('action=parse&prop=text&disableeditsection=1&page=' + encodeURIComponent(title)),
+            goal || wiki('action=query&titles=' + encodeURIComponent(target)).then(r=>r.query.pages[0])
+          ]);
+          if (!dialog.isConnected) return;
+          if (!lookup?.pageid || lookup.ns !== 0) throw Error('target');
+          goal = lookup;
+          const page = data.parse;
+          if (!page?.pageid || !page.text || page.ns > 0) throw Error('page');
+          if (!trail.length && page.pageid === goal.pageid) throw Error('same');
+          const {body,jump} = articleBody(page.text,page.title,visit);
+          const source = node('a','Wikipedia contributors · Original article ↗');
+          source.href = 'https://en.wikipedia.org/?curid=' + page.pageid;
+          const license = node('a','CC BY-SA 4.0 · Reformatted ↗');
+          license.href = 'https://creativecommons.org/licenses/by-sa/4.0/';
+          for (const a of [source,license]) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+          const foot = node('footer');
+          foot.append(source,license);
+          if (rewind) trail.pop();
+          else {
+            if (trail.length) trail.at(-1).scroll = reader.scrollTop;
+            trail.push({title:page.title,scroll:0});
+          }
+          reader.replaceChildren(node('h1',page.title),body,foot);
+          reader.focus({preventScroll:true});
+          reader.scrollTop = trail.at(-1).scroll;
+          if (fragment) jump(fragment);
+          history.push(page.title);
+          path.textContent = history.join(' → ');
+          path.scrollLeft = path.scrollWidth;
+          message.textContent = '';
+          if (trail.length === 1 && !timer) {
+            began = performance.now();
+            timer = setInterval(() => dialog.isConnected ? tick() : clearInterval(timer), 500);
+          }
+          tick();
+          if (page.pageid !== goal.pageid) return;
+          const score = clock.textContent + ' · ' + path.textContent;
+          leave();
+          if (ranked) win(seed ? Math.max(500,1400-150*(history.length-1)) : 500, seed ? daily.card : null, score);
+          else {
+            notice.textContent = 'Finished! ' + score;
+            notice.scrollIntoView({block:'nearest'});
+          }
+        } catch (err) {
+          if (!dialog.isConnected) return;
+          const why = err.message === 'target' ? 'Destination not found.' : err.message === 'same' ?
+            'Both titles lead to the same article.' : 'Couldn’t open ' + title + '. Check the title or connection.';
+          message.replaceChildren(node('span',why), button('Retry',()=>visit(title,fragment,rewind)));
+        } finally {
+          busy = false;
+          back.disabled = trail.length < 2;
+        }
       }
     }
-    visit(start);
   }
   const owned = () =>
     Object.keys(E.state.collection).filter(
@@ -979,6 +1131,6 @@ window.AtlasClub = (() => {
     alerts,
     render,
     progress: () => ({ completed: cases.filter((_, i) => done('case' + (i + 1))).length }),
-    handles: (h) => /^#story(?:\/(?:[1-8]|press|museum(?:\/[a-f0-9]{32})?|trails|race|mystery|weekly|watch|gallery(?:\/\d+)?))?$/.test(h),
+    handles: (h) => /^#story(?:\/(?:[1-8]|press|museum(?:\/[a-f0-9]{32})?|trails|race(?:\/[^/]{1,1800}\/[^/]{1,1800})?|mystery|weekly|watch|gallery(?:\/\d+)?))?$/.test(h),
   };
 })();
