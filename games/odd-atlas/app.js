@@ -662,7 +662,11 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-28-foundry',title:'The Fanfare & Foundry update',date:'December 28, 2026',notes:[
+  const releases=[{id:'2026-12-28-my-cards',title:'Every copy in My Cards',date:'December 28, 2026',notes:[
+    ['Collection','Switch from Stacks to All copies to lay out every print. Sort by market estimate or by how many you own.'],
+    ['Card viewer','Swipe between copies, tap to flip, or hold and drag to turn a card in the light. Tap the grid to compare the whole stack.'],
+    ['Prices','Compare the shop buyback with the market estimate. Open a print to see what the estimate is based on.']
+  ]},{id:'2026-12-28-foundry',title:'The Fanfare & Foundry update',date:'December 28, 2026',notes:[
     ['Boosters','String Theory and The Orchard bring curated instruments and fruit to the shop.'],
     ['Shop','A traveling merchant arrives with a different shelf every Monday (UTC).'],
     ['Collectibles','Discover Orchard Die-Cut and Prismatic Glaze Full Art.'],
@@ -690,7 +694,7 @@
     const close=document.createElement('button');close.type='button';close.className='btn btn-light';close.textContent='Back to the game';close.onclick=()=>dialog.close();
     inner.append(close);dialog.append(inner);
     dialog.addEventListener('close',()=>{try{localStorage.setItem('wikitcg.release.seen',last.id);}catch{}dialog.remove();},{once:true});
-    document.body.append(dialog);dialog.showModal();close.focus();
+    document.body.append(dialog);dialog.showModal();close.focus({preventScroll:true});dialog.scrollTop=0;
   }
   function openGuide(tab='') {
     const body=$('#guide-content');

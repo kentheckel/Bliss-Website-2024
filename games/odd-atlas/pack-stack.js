@@ -512,5 +512,5 @@
     };
   }
 
-  window.OddStack = { mount };
+  window.OddStack = { mount, back };
 })();

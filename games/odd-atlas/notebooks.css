@@ -218,7 +218,9 @@
 }
 .nb-page {
   --gutter:to right;
-  position:absolute;inset:0;transform-origin:left center;
+  /* Keep sleeve buttons in the page hit plane under perspective. The
+     animated page turn replaces this transform while the book is inert. */
+  position:absolute;inset:0;transform-origin:left center;transform:translateZ(0);
   background:var(--stock),var(--leaf);color:var(--print);
   border-radius:0 2.5% 2.5% 0/0 1.8% 1.8% 0;backface-visibility:hidden;
   -webkit-backface-visibility:hidden;container-type:size;overflow:hidden;

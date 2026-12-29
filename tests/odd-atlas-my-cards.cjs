@@ -8,7 +8,7 @@ const {existsSync,readFileSync}=require('node:fs');
 const game=path.resolve(__dirname,'../games/odd-atlas');
 const url='http://localhost/games/odd-atlas/';
 
-async function openCollection(page,standalone){
+async function openCollection(page,standalone,tenCopies=false){
   const trades=[],remote={owner:'gallery-test',revision:0,snapshot:null};
   const market={profile:'test',profiles:{test:{name:'Collector'}},listings:[],sales:[],notices:[],auctions:[]};
   await page.route('**/*',route=>{
@@ -46,7 +46,7 @@ async function openCollection(page,standalone){
   });
   await page.goto(url);
   await page.waitForSelector('.shop-header',{timeout:20000});
-  await page.evaluate(()=>{
+  await page.evaluate(tenCopies=>{
     let n=0;
     const serial=()=>String(++n).padStart(20,'0');
     const ids=[...new Set([...WikiEditions.authoredFull,...WikiEditions.full])].slice(0,75);
@@ -56,9 +56,15 @@ async function openCollection(page,standalone){
         serials:{Standard:[serial()],Holographic:[serial()],'Full Art':[serial(),serial()]}};
     });
     OddEngine.state.collection.luna={Standard:1,Holographic:0,prints:{Standard:[55]},serials:{Standard:[serial()]}};
+    if(tenCopies){
+      // Two identically graded copies must still be independently selectable and tradable.
+      OddEngine.state.collection.luna={Standard:9,Holographic:1,
+        prints:{Standard:[55,55,1000,5000,72000,265000,390000,580000,810000],Holographic:[12200]},
+        serials:{Standard:Array.from({length:9},serial),Holographic:[serial()]}};
+    }
     OddEngine.save();
     location.hash='binder/my-cards';
-  });
+  },tenCopies);
   await page.waitForSelector('.gallery-subject');
   return trades;
 }
@@ -173,4 +179,159 @@ test('My cards retains whole fans, loads early and resumes after listing',async 
       assert.deepEqual(errors,[]);
     });
   }
+});
+
+test('My cards exposes every physical copy and trades the one selected in the viewer',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  for(const [width,height,standalone] of [[375,812,true],[768,1024,false]]){
+    await t.test(width+'px',async t=>{
+      const page=await browser.newPage({viewport:{width,height},hasTouch:true,serviceWorkers:'block'});
+      t.after(()=>page.close());
+      page.setDefaultTimeout(8000);
+      const errors=[];
+      page.on('pageerror',err=>errors.push(err.message));
+      const trades=await openCollection(page,standalone,true);
+      const holdings=await page.evaluate(()=>OddEngine.state.collection.luna.serials);
+      await page.locator('.copy-controls input').fill('Luna Moth');
+      const tile=page.locator('.gallery-subject').filter({has:page.locator('[data-subject=luna]')});
+      assert.equal(await tile.locator('.gallery-leaf').count(),10);
+      assert.match(await tile.locator('.gallery-meta .mc-market').innerText(),/\$\d/);
+      const original=await tile.locator('.copy-star').getAttribute('data-copy-star');
+      await tile.locator('.gallery-fan').tap();
+      const dialog=page.locator('.ob-inspector[open]'),thumbs=dialog.locator('.mc-thumb');
+      const star=dialog.locator('.mc-info .copy-star'),serial=()=>star.getAttribute('data-copy-star');
+      const selected=()=>thumbs.evaluateAll(nodes=>nodes.findIndex(n=>n.getAttribute('aria-pressed')==='true'));
+      const next=dialog.locator('.mc-next'),prev=dialog.locator('.mc-prev');
+      await star.waitFor();
+      assert.equal(await serial(),original);
+      assert.equal(await thumbs.count(),10);
+      assert.match(await dialog.locator('.mc-info .mc-market').innerText(),/\$\d/);
+      // Check before interacting. Playwright's auto-scroll on tap could otherwise hide a regression.
+      for(const selector of ['.mc-next','.mc-prev','.mc-overview','.mc-spin','.mc-thumb[aria-pressed=true]','.ob-close']){
+        const control=dialog.locator(selector);
+        await control.waitFor();
+        assert.ok(await control.evaluate(node=>{
+          const {left,right,top,bottom}=node.getBoundingClientRect();
+          return left>=-1&&right<=innerWidth+1&&top>=-1&&bottom<=innerHeight+1;
+        }),selector+' should be reachable without scrolling');
+      }
+      const initial=await selected();
+      assert.ok(initial>=0);
+      const box=await dialog.locator('.mc-stage').boundingBox();
+      const touch=await page.context().newCDPSession(page);
+      const send=(type,touchPoints)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints});
+      const x=box.x+box.width/2,y=box.y+box.height/2;
+      await send('touchStart',[{x,y}]);
+      for(const distance of [25,65,110])await send('touchMove',[{x:x-distance,y}]);
+      await send('touchEnd',[]);
+      await thumbs.nth((initial+1)%10).and(dialog.locator('[aria-pressed=true]')).waitFor();
+      const swiped=await serial();
+      assert.notEqual(swiped,original);
+      await prev.tap();
+      assert.equal(await serial(),original);
+      await next.tap();
+      assert.equal(await serial(),swiped);
+      await star.tap();
+      assert.equal(await star.getAttribute('aria-pressed'),'true');
+      assert.equal(await page.evaluate(id=>WikiFavorites.has(id),swiped),true);
+      const serials=[];
+      for(let i=0;i<10;i++){
+        await thumbs.nth(i).tap();
+        assert.equal(await selected(),i);
+        serials.push(await serial());
+      }
+      assert.deepEqual([...serials].sort(),Object.values(holdings).flat().sort());
+      await dialog.locator('.mc-overview').tap();
+      const picks=dialog.locator('.mc-sheet .mc-pick');
+      await picks.first().waitFor();
+      assert.equal(await picks.count(),10);
+      const target=serials.findIndex(id=>id!==original&&id!==swiped&&holdings.Standard.includes(id));
+      await picks.nth(target).tap();
+      await picks.first().waitFor({state:'hidden'});
+      assert.equal(await serial(),serials[target]);
+      assert.equal(await star.getAttribute('aria-pressed'),'false');
+      await dialog.getByText('List this print',{exact:true}).click();
+      await page.locator('.mx-offer input').fill('19.95');
+      await page.getByText('Review listing',{exact:true}).click();
+      await page.getByRole('button',{name:/^List for/}).click();
+      await page.waitForSelector('.collector-market-room',{state:'detached'});
+      assert.deepEqual(trades,[{action:'list',subject:'luna',finish:'Standard',serial:serials[target]}]);
+      assert.equal(await tile.locator('.gallery-leaf').count(),9);
+      assert.deepEqual(errors,[]);
+    });
+  }
+});
+
+test('All copies, live market sort, and the ice print use one physical serial',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,serviceWorkers:'block'});
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  page.setDefaultTimeout(10000);
+  await openCollection(page,true,true);
+  const search=page.locator('.copy-controls input'),tiles=page.locator('.gallery-subject');
+  await search.fill('Luna Moth');
+  await tiles.first().locator('.gallery-detail').tap();
+  const grid=page.locator('.mc-sheet');
+  await grid.waitFor();
+  assert.equal(await grid.locator('.mc-pick').count(),10);
+  assert.match(await grid.locator('.mc-quote').first().innerText(),/≈ \$/);
+  assert.ok(await grid.evaluate(g=>g.scrollWidth<=g.clientWidth && g.scrollHeight<=g.clientHeight));
+  await page.locator('.mc-header .ob-close').tap();
+  await page.getByRole('button',{name:'All copies',exact:true}).click();
+  assert.equal(await tiles.count(),10);
+  assert.equal(new Set(await tiles.locator('.copy-star').evaluateAll(bs=>bs.map(b=>b.dataset.copyStar))).size,10);
+  await page.getByLabel('Edition',{exact:true}).selectOption('Holographic');
+  assert.equal(await tiles.count(),1);
+  await tiles.first().locator('.gallery-fan').click();
+  const viewer=page.locator('.mc-viewer');
+  assert.equal(await viewer.locator('.mc-thumb').count(),10);
+  assert.equal(await viewer.locator('.wi-model').getAttribute('data-lustre'),'foil');
+  await page.keyboard.press('Escape');
+
+  // An ice print that sold for $150 has a different guide from the other
+  // identical-grade print. A sale of an unrelated finish must not set it.
+  await page.evaluate(()=>location.hash='packs');
+  await page.waitForSelector('.shop-header');
+  const ice='12345678901234567890zice';
+  await page.evaluate(ice=>{
+    OddEngine.state.collection.cube={'Full Art':2,Standard:1,
+      prints:{'Full Art':[500000,500000],Standard:[10]},
+      serials:{'Full Art':['22345678901234567890zwood',ice],Standard:['32345678901234567890']}};
+    OddEngine.save();
+  },ice);
+  const trade={subject:'cube',finish:'Full Art',grade:500000,sold_at:new Date().toISOString(),price:15000,serial:'42345678901234567890zice'};
+  await page.route('**/api/odd-market',route=>route.fulfill({json:{
+    listings:[],auctions:[],sales:[trade,{...trade,finish:'Standard',price:1,serial:'52345678901234567890'}]
+  }}));
+  await page.evaluate(async()=>{await WikiMarket.book();location.hash='binder/my-cards';});
+  await search.fill('cube');
+  await page.getByLabel('Sort by',{exact:true}).selectOption('market');
+  assert.equal(await tiles.count(),3);
+  assert.equal(await tiles.first().locator('.copy-star').getAttribute('data-copy-star'),ice);
+  assert.match(await tiles.first().locator('.mc-market').innerText(),/\$150\.00/);
+  assert.match(await tiles.first().locator('.mc-prices').innerText(),/\$5\.00/);
+  await tiles.first().locator('.gallery-fan').tap();
+  const model=viewer.locator('.wi-model:not(.mc-exiting)');
+  assert.equal(await model.getAttribute('data-stock'),'ice');
+  assert.equal(await model.locator('.wi-frost').count(),2);
+  await viewer.locator('.mc-flip').tap();
+  await viewer.locator('.wi-model[data-side=back]').waitFor();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await viewer.locator('.mc-flip').tap();
+  assert.equal(await model.getAttribute('data-side'),'front');
+  await viewer.locator('.mc-zoom').tap();
+  await page.keyboard.press('Escape');
+  assert.equal(await viewer.isVisible(),true);
+  await page.keyboard.press('ArrowRight');
+  assert.notEqual(await viewer.locator('.mc-info .copy-star').getAttribute('data-copy-star'),ice);
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await viewer.locator('.mc-info .copy-star').getAttribute('data-copy-star'),ice);
+  await viewer.locator('.mc-info .mc-prices button').click();
+  await page.locator('.mh-dialog .mh-chart').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await viewer.isVisible(),true);
+  assert.deepEqual(errors,[]);
 });

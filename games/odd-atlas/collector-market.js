@@ -66,9 +66,10 @@ function showDeposit(text){
 }
 window.addEventListener('atlas:deposited',()=>showDeposit(automatic));
 window.addEventListener('atlas:deposit-pending',()=>showDeposit('Deposit pending · retries automatically'));
+function cachedBook(){return snapshot && Date.now()<freshUntil ? snapshot : null;}
 function book(allowCached = false) {
   if (pending) return pending;
-  if (allowCached && snapshot && Date.now() < freshUntil) return Promise.resolve(snapshot);
+  if (allowCached && cachedBook()) return Promise.resolve(snapshot);
   const request = fetch('/api/odd-market', {credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)})
     .then(async response => {
       if (!response.ok) throw Error('Could not load current listings.');
@@ -487,33 +488,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    show(groups.keys().next().value);focusPanel();
  }
  function suggestedPrice(c){
-   const card=cards.get(c.subject);
-   const clamp=n=>Math.max(1,Math.min(10000000,Math.round(n)));
-   const wear=g=>1.2-.4*Math.max(0,Math.min(1,g/1000000));
-   const peers=data.listings.filter(x=>x.subject===c.subject&&x.finish===c.finish&&edition(x)===edition(c)&&x.serial!==c.serial);
-   const now=Date.now(),month=30*86400000;
-   const sales=(data.sales||[]).filter(x=>x.subject===c.subject&&x.finish===c.finish&&edition(x)===edition(c)&&x.price>0&&Date.parse(x.sold_at)>=now-month&&Date.parse(x.sold_at)<=now);
-   let center,basis;
-   if(sales.length){
-     const comparable=sales.map(s=>({price:s.price*wear(c.grade)/wear(s.grade),weight:1-(now-Date.parse(s.sold_at))/(2*month)})).sort((a,b)=>a.price-b.price);
-     let remaining=comparable.reduce((sum,x)=>sum+x.weight,0)/2;
-     center=comparable.find(x=>(remaining-=x.weight)<=0).price;
-     basis=sales.length+' comparable sale'+(sales.length===1?'':'s')+' in 30 days, adjusted for float. Newer trades carry more weight.';
-   }else{
-     const catalog=Math.max(1,ex().price(card,c.finish));
-     center=catalog*wear(c.grade)*(edition(c)!==c.finish?1.5:1);
-     const competing=peers.filter(x=>!x.mine&&x.ask>0);
-     if(competing.length){
-       const lowest=Math.min(...competing.map(x=>x.ask*wear(c.grade)/wear(x.grade)));
-       center=Math.sqrt(center*lowest);
-       basis='No comparable sale in 30 days. Estimate blends catalog rarity, finish and float with the lowest competing ask.';
-     }else{
-       basis='No comparable sale in 30 days. Estimate uses catalog rarity, finish and float.';
-       if(!peers.length)basis+=' Yours would be the only listed copy of this edition. The wider range leaves room to test a premium.';
-     }
-   }
-   const uncertain=sales.length<3;
-   return {center:clamp(center),low:clamp(center*(uncertain ? .7 : .9)),high:clamp(center*(sales.length===0&&!peers.length?2:uncertain?1.4:1.1)),basis};
+   return window.WikiCollectionValue.estimate(cards.get(c.subject),c.finish,c.grade,c.serial,data);
  }
  function pricePrint(c,copies,value='',method='list'){
    const notes=detailLayout(c,copies?()=>pickPrint(copies):paint),price=node('input'),label=node('label','Asking price in game dollars');
@@ -1275,5 +1250,5 @@ if(bell){
   window.addEventListener('online',check);
   check();
 }
-window.WikiMarket={revealBounty,open,listPrint:(copy,onListed)=>open(null,null,false,undefined,copy,null,onListed),settings:()=>open(null,null,true),cardLink,book,unit,rankList,bulk};
+window.WikiMarket={revealBounty,open,listPrint:(copy,onListed)=>open(null,null,false,undefined,copy,null,onListed),settings:()=>open(null,null,true),cardLink,book,cachedBook,unit,rankList,bulk};
 })();
