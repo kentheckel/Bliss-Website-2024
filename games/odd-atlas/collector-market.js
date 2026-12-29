@@ -28,15 +28,29 @@ function inboxFor(data){
   const wanted=window.AtlasClub?.alerts(data)||[];
   return {sales,fresh,notices,unread,wanted};
 }
+let socialCount=0, requests=0, latestSocialCheck=0;
+async function checkFriends(){
+  if(!window.WikiSocial||!window.OddAccount?.signedIn||document.hidden)return;
+  const turn=++latestSocialCheck;
+  try{
+    const data=await WikiSocial.call('summary');
+    if(turn!==latestSocialCheck)return;
+    requests=data.incoming||0;socialCount=(data.unread||0)+requests;
+    updateBell(snapshot||{sales:[],notices:[],listings:[]});
+    for(const b of document.querySelectorAll('[data-friend-alerts]'))b.textContent=friendLabel();
+  }catch{} // Sales and auction notices work independently.
+}
+function friendLabel(){return 'Friends'+(socialCount?' · '+socialCount+' new':'');}
+window.addEventListener('wiki:friends',checkFriends);
 function updateBell(data){
   const bell=document.querySelector('#auction-bell');
   if(!bell)return;
   const {unread,wanted}=inboxFor(data);
-  const count=unread+wanted.length;
+  const count=unread+wanted.length+socialCount;
   bell.title='Notifications · 115 honors Wikipedia’s January 15 birthday';
   bell.querySelector('span').textContent=count ? (count>115?'115+':String(count)) : '';
   bell.setAttribute('aria-label','Notifications'+(unread?', '+unread+' unread':'')+
-    (wanted.length?', '+wanted.length+' wishlist listings':''));
+    (wanted.length?', '+wanted.length+' wishlist listings':'')+(socialCount?', '+socialCount+' friend updates':''));
 }
 function markSalesRead(profile,id,single=false){
   if(!profile||!id)return;
@@ -240,6 +254,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      section.append(summary);
    }
    const stats=info.stats||{};
+   if(data.profiles?.[id] && !editing)section.append(btn('Collector profile',()=>window.WikiFriends.open(id)));
    if(stats.museum)window.WikiMuseum.visitLink(section,id);
    window.AtlasClub.profile(section,stats.exhibits);
    if(stats.packs!=null)section.append(facts([['Packs opened',stats.packs],['Cards owned',stats.total],['Decks completed',stats.completed||0]]));
@@ -1000,6 +1015,8 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(alerts){
      const feed=inboxFor(data);
      const {sales,notices,unread,wanted}=feed;
+     const social=btn(friendLabel(),()=>window.WikiFriends.open(null,null,requests?'friends':'activity'));
+     social.dataset.friendAlerts='';section.append(social);
      if(!notices.length&&!wanted.length&&!sales.length)section.append(node('p','Outbids, wins, losses and sale receipts will appear here.'));
      const actions=node('div',null,'mx-read-actions');
      if(unread){
@@ -1255,9 +1272,10 @@ async function cardLink(parent,card){
 }
 const bell=document.querySelector('#auction-bell');
 if(bell){
-  bell.onclick=()=>open(null,null,false,undefined,null,'alerts');
+  bell.onclick=()=>{checkFriends();open(null,null,false,undefined,null,'alerts');};
   const check=()=>{if(!document.hidden&&window.OddAccount?.signedIn)book(true).catch(()=>{});};
-  setInterval(check,60000);
+  setInterval(check,60000);setInterval(checkFriends,60000);
+  window.addEventListener('focus',checkFriends);window.addEventListener('wiki:ready',checkFriends,{once:true});
   window.addEventListener('focus',check);
   document.addEventListener('visibilitychange',check);
   window.addEventListener('online',check);

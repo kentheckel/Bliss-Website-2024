@@ -1,3 +1,7 @@
+import {project,socialCommand} from './social.js';
+import {publicMuseum} from './museum.js';
+import {publishIssue} from './press.js';
+import {prepareSwap} from './swap.js';
 import {isPackAction,rotation,preparePack,applyPack} from './sealed.js';
 import {collectorActions,collectorCommand} from './collector.ts';
 import baseGroups from './prices.json' with {type:'json'};
@@ -19,10 +23,23 @@ async function sql(actor,operation,token,command){
  const r=await fetch(db+'/rest/v1/rpc/'+rpc,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(payload)});
  if(!r.ok)throw Error('Exchange ledger unavailable');return r.json();
 }
+async function social(actor,operation,command){
+ const r=await fetch(db+'/rest/v1/rpc/wikitcg_social',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},
+   body:JSON.stringify({actor,operation,command})});
+ if(!r.ok)throw new RangeError('Friends is temporarily unavailable. Try again.');
+ return r.json();
+}
+// Social updates are secondary to saving. Out-of-order jobs are ignored in SQL.
+function refreshSocial(actor,save,revision,previous=null){
+ if(!Number.isSafeInteger(revision))return;
+ EdgeRuntime.waitUntil(Promise.resolve().then(()=>social(actor,'refresh',{snapshot:project(save,revision,previous)}))
+  .catch(()=>console.warn('Could not refresh collector profile.')));
+}
 function reject(msg){throw new RangeError(msg);}
 function validate(save,action,input){
  const cash=save.wallet?.cents;
  if(!Number.isSafeInteger(cash)||cash<0)reject('Check your binder and game balance.');
+ if(action==='swap')return prepareSwap(input);
  if(action==='bounty'){
    if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(input.bounty)||!Number.isInteger(input.ask)||input.ask<1)reject('Review the collector offer.');
    if(input.listed===true){
@@ -132,6 +149,7 @@ Deno.serve(async req=>{
   const gatewayKey=req.headers.get('x-wiki-gateway')||'';
   if(toHex(await crypto.subtle.digest('SHA-256',encoder.encode(gatewayKey)))!=='998d6d6d89bd0ff2a062ccd7f63bc4fe7146888e344babfcdcdca2bb6e1c9599')return json({error:'Open WikiTCG to use this exchange.'},403);
   const packet=await req.json(),action=packet.action,session=req.headers.get('x-wiki-session')||'';
+  if(action==='press'&&!session)return json(await publishIssue(packet,db,key));
   if(action==='packBrowse'&&!session)return json(await sql(null,action,null,{offers:rotation()}));
   if(action==='browse'&&!session)return json(await sql(null,'browse',null,{}));
   if(!/^[A-Za-z0-9_-]{43}$/.test(session))return json({error:'Sign in to trade.'},401);
@@ -149,9 +167,15 @@ Deno.serve(async req=>{
    apply(save,effect);delete save.wallet.marketHold;
    save.wallet.marketStamp=plan.id;
    remote.revision=await put(remote.owner,remote.revision,save);remote.snapshot=JSON.stringify(save);
+   if(effect.remove?.length||effect.add)refreshSocial(actor,save,remote.revision);
    return effect;
   }
   if(save?.wallet?.marketHold)await resolveHold();
+  if(action==='social'){
+   const {operation,command}=socialCommand(packet.input,save,remote.revision||0);
+   const result=await social(actor,operation,command);
+   return json(result,result.error?400:200);
+  }
   if(action==='population'){
     const {subject,finish,serial}=packet.input||{};
     if(!save?.collection?.[subject]?.serials?.[finish]?.includes(serial))return json({error:'Choose an owned print.'},400);
@@ -169,7 +193,10 @@ Deno.serve(async req=>{
    if(proposed?.owner!==remote.owner||proposed.revision!==remote.revision||typeof proposed.snapshot!=='string')return json({error:'This binder has changed.'},409);
    const next=JSON.parse(proposed.snapshot);
    if(next.wallet?.marketHold||(next.wallet?.marketStamp||null)!==(save?.wallet?.marketStamp||null))return json({error:'Restore the current traded binder.'},409);
-   const r=await fetch(upstream,{method:'PUT',headers,body:JSON.stringify(proposed)});return json(await r.json(),r.status);
+   const r=await fetch(upstream,{method:'PUT',headers,body:JSON.stringify(proposed)});
+   const saved=await r.json();
+   if(r.ok)refreshSocial(actor,next,saved.revision,save);
+   return json(saved,r.status);
   }
   if(action==='browse'){
    const total=Object.values(save?.collection||{}).reduce((sum:number,c:any)=>sum+Object.values(c.prints||{}).reduce((n:number,g:any)=>n+(Array.isArray(g)?g.length:0),0),0);
@@ -182,7 +209,7 @@ Deno.serve(async req=>{
        return n<0?[]:[{id:i.id,finish:i.finish,serial:i.serial,grade:c.prints[i.finish][n]}];
      })
    }));
-   const book=await sql(actor,'browse',null,{packs:save?.packsOpened||0,total,completed:Object.keys(save?.wallet?.deckHonors||{}).length,pulls:save?.pulledEditions||{},exhibits});
+   const book=await sql(actor,'browse',null,{packs:save?.packsOpened||0,total,completed:Object.keys(save?.wallet?.deckHonors||{}).length,pulls:save?.pulledEditions||{},exhibits,museum:publicMuseum(save)});
    if(save?.collection){
      // The registry is optional during rollout. Its failure must never block trading.
      const copies=[];
@@ -197,7 +224,7 @@ Deno.serve(async req=>{
  }
   if(!save||packet.revision!==remote.revision)return json({error:'Sync your binder and review the trade again.'},409);
   const command=collectorEnabled(action)?collectorCommand(save,action,packet.input||{},base,validate):validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
-  if((action==='collectOffer'||action==='buy'||action==='cancel'||action==='deliver')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
+  if((action==='collectOffer'||action==='buy'||action==='cancel'||action==='deliver'||action==='swap'&&command.verb==='collect')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
   save.wallet.marketHold={body,mac:await sign(actor+body)};
   const settle=async()=>{
     remote.revision=await put(remote.owner,remote.revision,save);
