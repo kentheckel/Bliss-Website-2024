@@ -342,3 +342,64 @@ test('All copies, live market sort, and the ice print use one physical serial',a
   assert.equal(await viewer.isVisible(),true);
   assert.deepEqual(errors,[]);
 });
+
+test('Binder ribbons show the last eligible print across filters and refresh on the same tile',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,serviceWorkers:'block'});
+  page.setDefaultTimeout(6500);
+  const trades=await openCollection(page,true,true);
+  const search=page.locator('.copy-controls input');
+  await search.fill('Luna Moth');
+  await page.getByRole('button',{name:'All copies',exact:true}).tap();
+  const ribbon=page.locator('.mc-bookmark'),books=page.locator('.mc-books[open]');
+  assert.equal(await ribbon.count(),10);
+  await page.getByLabel('Edition',{exact:true}).selectOption('Holographic');
+  assert.equal(await ribbon.count(),1);
+  assert.equal(await ribbon.innerText(),'Binder');
+  await ribbon.tap();
+  assert.match(await books.innerText(),/After Dark/);
+  assert.equal(await books.locator('li.mc-last,li .mc-last').count(),0);
+  await books.getByRole('button',{name:'Close binders'}).tap();
+
+  // A sync removes the nine hidden Standard copies. The remaining edition
+  // must visibly warn before opening the listing flow.
+  await page.evaluate(()=>{
+    const s=OddEngine.state, c=s.collection.luna;
+    c.Standard=0;c.prints.Standard=[];c.serials.Standard=[];
+    s.pinnedSets=['after-dark'];
+    OddBinder.render(document.querySelector('#main'),OddEngine);
+  });
+  assert.equal(await ribbon.innerText(),'Last copy');
+  await ribbon.tap();
+  assert.match(await books.locator('li').first().innerText(),/After Dark\s+Pinned\s+Last copy/);
+  await page.keyboard.press('Escape');
+  await page.locator('.gallery-fan').tap();
+  const detail=page.locator('.mc-book-link.mc-last');
+  assert.match(await detail.innerText(),/Last copy in \d+ binders/);
+  await detail.tap();
+  await books.getByRole('button',{name:'Close binders'}).tap();
+  assert.equal(await page.locator('.mc-viewer[open]').count(),1);
+  await page.keyboard.press('Escape');
+
+  // No new serial or price. A pin alone should add and remove a badge.
+  await page.getByLabel('Edition',{exact:true}).selectOption('');
+  await page.evaluate(()=>{
+    OddEngine.state.collection.q762={Standard:1,prints:{Standard:[250]},serials:{Standard:['99999999999999999999']}};
+    OddBinder.render(document.querySelector('#main'),OddEngine);
+  });
+  await search.fill('Leonardo da Vinci');
+  const tile=page.locator('.gallery-subject').filter({has:page.locator('[data-subject=q762]')});
+  assert.equal(await tile.count(),1);
+  assert.equal(await tile.locator('.mc-bookmark').count(),0);
+  const pin=on=>page.evaluate(on=>{
+    const d=OddCatalogBrowser.collectingDecks().find(d=>!d.binder && d.cards.some(c=>c.id==='q762'));
+    OddEngine.state.pinnedSets=on?[d.rewardKey]:[];
+    OddBinder.render(document.querySelector('#main'),OddEngine);
+  },on);
+  await pin(true);
+  assert.equal(await tile.locator('.mc-bookmark').innerText(),'Last copy');
+  await pin(false);
+  assert.equal(await tile.locator('.mc-bookmark').count(),0);
+  assert.deepEqual(trades,[]);
+});

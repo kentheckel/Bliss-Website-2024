@@ -17,18 +17,26 @@
 
   // Count all prints that can fill each pocket, including non-tradable story prints.
   // Use the notebook shelf, so unpinned books and old completion receipts still count.
-  function coverage(state=window.OddEngine.state) {
+  function coverage(state=window.OddEngine.state,{shelf=false}={}) {
     const counts = new Map(Object.entries(state.collection).map(([id,c])=>
       [id,finishes.reduce((n,f)=>n+(c[f]||0),0)]));
     const owned = id=>counts.get(id)>0;
     const slots = new Map();
-    for (const deck of window.OddBinder.completedBooks({state,owned})) {
+    const books = new Set(window.OddBinder.completedBooks({state,owned}));
+    const pins = new Set(state.pinnedSets);
+    // The gallery includes unfinished binders as well. Only Atlas decks
+    // actually added to My Sets count here. Sale policies stay completed-only.
+    const decks = shelf ? [...window.OddCatalogBrowser.collectingDecks(), ...window.OACampaignCollection.rewardDecks] : books;
+    for (const deck of decks) {
+      const completed=books.has(deck), pinned=pins.has(deck.binder ? deck.id : deck.rewardKey);
+      if (!completed && !pinned && !deck.binder && !deck.campaign) continue;
       for (const card of deck.cards) {
         const options = deck.binder || card.campaignFinish ? [card] :
           deck.campaign ? window.OACampaignCollection.companionOptions(card) :
           [card,...(substitutes.get(card.id)||[])];
-        const pocket = {deck,card,count:0};
+        const pocket = {deck,card,completed,pinned,count:0};
         for (const {id} of options) {
+          if (shelf && !owned(id)) continue;
           if (!slots.has(id)) slots.set(id,[]);
           slots.get(id).push(pocket);
           pocket.count += counts.get(id)||0;
