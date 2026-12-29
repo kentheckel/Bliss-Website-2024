@@ -73,7 +73,7 @@
     if(!portrait&&card?.source==='catalog'&&!studio.has(card.id)&&!['q171344','q130777'].includes(card.id)&&(card.atlas.filename||!shelf))window.OddWorldAtlas.attachImage(img,card);
     return frame;
   }
-  function fullArtGallery() {
+  function fullArtGallery(group) {
     const dialog=node('dialog',null,'full-art-gallery');
     dialog.setAttribute('aria-label','Full Art gallery');
     const head=node('header'), close=node('button','Close','btn btn-line');
@@ -89,6 +89,7 @@
     for (const group of specimens.keys()) choice.add(new Option(group, group));
     choice.add(new Option('Featured prints',''));
     for(const id of plates)choice.add(new Option(cards.get(id).title,id));
+    if(specimens.has(group))choice.value=group;
     const filter=node('label','Compare prints');filter.append(choice);
     const grid=node('div',null,'full-art-grid');
     function show(){
@@ -116,7 +117,7 @@
       });
     }
     choice.onchange=show;
-    dialog.append(head,node('p','Preview each edition on a subject that can pull it. Choose a named card to compare its finishes.'),filter,grid);
+    dialog.append(head,node('p','Preview each edition and find out where to look for it. Choose a named card to compare its finishes.'),filter,grid);
     document.body.append(dialog);show();dialog.showModal();
   }
   function render(root,api){
@@ -147,7 +148,7 @@
     function update(){
       const q=filter.value.trim().toLowerCase();
       banner.hidden=!!(q||shelf.value);
-      const featured=new Set(['Screen Actors','Film Directors','Jazz Players','Artists at Work','Lives in Science','Inventors at Work','The Writers’ Desk','Expeditions','Company Founders','Sporting Lives']);
+      const featured=new Set(['Jam Session','Screen Actors','Film Directors','Jazz Players','Artists at Work','Lives in Science','Inventors at Work','The Writers’ Desk','Expeditions','Company Founders','Sporting Lives']);
       const found=entries.filter(({deck:d})=>(!shelf.value||d.shelf===shelf.value)&&(d.title.toLowerCase().includes(q)||d.cards.some(c=>c.article.toLowerCase().includes(q)))).sort((a,b)=>Number(b.held>0)-Number(a.held>0)||Number(featured.has(b.deck.title))-Number(featured.has(a.deck.title))||a.deck.title.localeCompare(b.deck.title));
       count.textContent=found.length+' collecting decks';grid.replaceChildren();
       for(const {deck,held} of found.slice(0,limit)){
@@ -165,5 +166,5 @@
     filter.oninput=shelf.onchange=()=>{limit=18;update();};more.onclick=()=>{limit+=18;update();};
     root.replaceChildren(head,tools,banner,count,grid,more);update();
   }
-  window.WikiDeckGallery={render,cover};
+  window.WikiDeckGallery={render,cover,fullArtGallery};
 })();

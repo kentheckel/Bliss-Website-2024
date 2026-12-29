@@ -54,6 +54,96 @@ window.AtlasClub = (() => {
     return select;
   }
   const money = OddExchange.cash;
+  function foundry(board, main, api, status) {
+    const card = cards.get('q6607');
+    const receipt = E.state.story.foundryGuitar;
+    const held = receipt && E.state.collection[card.id]?.serials?.['Full Art']?.includes(receipt);
+    const preview = OddBinder.cardFace(card.id, 'Full Art', {
+      interactive: false,
+      previewEdition: WikiSpecialPrints.byKey('guitarcut'),
+    });
+    preview.classList.add('weekly-foundry-preview');
+    board.classList.add('foundry');
+    const casework = node('div', null, 'foundry-case');
+    const lock = node('div', null, 'foundry-lock');
+    casework.append(preview);
+    board.append(casework, lock);
+    lock.append(node('small', 'FOUNDRY  /  ONE PER COLLECTION'), node('h2', receipt ? 'The cabinet is open' : 'The luthier’s locked cabinet'));
+
+    if (receipt) {
+      board.classList.add('foundry-solved');
+      lock.append(node('p', 'You already claimed this silhouette. Each cabinet holds a single print.'));
+      if (held) lock.append(button('Inspect my guitar', () =>
+        OddBinder.inspect(card.id, api, 'Full Art', {serial: receipt})));
+      lock.append(link('Return to the Archives', ''));
+      return;
+    }
+
+    const answer = input('Six notes, from lowest to highest');
+    answer.placeholder = '· · · · · ·';
+    answer.autocomplete = 'off';
+    answer.autocapitalize = 'characters';
+    answer.spellcheck = false;
+    answer.maxLength = 24;
+    const notes = node('div', null, 'foundry-notes');
+    const display = node('div', null, 'foundry-display');
+    const clear = button('Clear', () => {
+      answer.value = '';
+      status.textContent = '';
+    });
+    display.append(answer, clear);
+    notes.setAttribute('role', 'group');
+    notes.setAttribute('aria-label', 'Tap notes from low to high');
+    for (const name of 'ABCDEFG') {
+      notes.append(button(name, () => {
+        if (answer.value.length >= 6) return;
+        answer.value += name;
+        status.textContent = '';
+        api.signal('paper');
+      }));
+    }
+    answer.addEventListener('input', () => {
+      answer.value = answer.value.toUpperCase().replace(/[\s,./–—-]/g, '');
+      status.textContent = '';
+    });
+    const claim = button('Unlock the cabinet', async () => {
+      if (!E.foundryTuned(answer.value)) {
+        status.textContent = 'The last peg sticks. Check the tuning or unfold the luthier’s note.';
+        return;
+      }
+      claim.disabled = true;
+      try {
+        const serial = await E.claimFoundry(answer.value);
+        if (serial) api.toast('Guitar Silhouette filed in My cards');
+        if (!board.isConnected || location.hash !== '#story/foundry') return;
+        if (serial || E.state.story.foundryGuitar) {
+          render(main, api);
+          if (serial) api.signal('foil');
+          main.querySelector('.foundry-lock button, .foundry-lock a')?.focus();
+          return;
+        }
+        status.textContent = 'Could not save this print. Try again.';
+      } catch {
+        status.textContent = 'Could not save this print. Try again.';
+      } finally {
+        claim.disabled = false;
+      }
+    }, 'foundry-unlock');
+    answer.addEventListener('keydown', event => { if (event.key === 'Enter') claim.click(); });
+    const clue = node('details');
+    const source = node('a', 'Guitar on Wikipedia ↗');
+    source.href = card.url;
+    source.target = '_blank';
+    source.rel = 'noopener noreferrer';
+    const message = node('p');
+    for (const word of 'Every apprentice deserves good brass equipment.'.split(' ')) {
+      message.append(node('u', word[0]), word.slice(1) + ' ');
+    }
+    clue.append(node('summary', 'Unfold the luthier’s note'), message, source);
+    lock.append(node('p', 'Tap or type the six notes of standard guitar tuning, lowest to highest.'),
+      display, notes, claim, status, clue);
+  }
+
   function render(main, api) {
     const key = location.hash.split('/')[1] || '',
       id = Number(key) - 1,
@@ -133,7 +223,8 @@ window.AtlasClub = (() => {
         ['gallery', 'My exhibits'],
         ['watch', 'Wishlist'],
       ]) {
-        tabs.append(link(label + (done(k + (k === 'weekly' ? week() : day())) ? ' ✓' : ''), k));
+        const solved = k === 'foundry' ? E.state.story.foundryGuitar : done(k + (k === 'weekly' ? week() : day()));
+        tabs.append(link(label + (solved ? ' ✓' : ''), k));
       }
       if (E.state.story.goldTickets > 0)
         board.append(
@@ -164,31 +255,7 @@ window.AtlasClub = (() => {
       board.append(grid, link('Original campaign · Night Inventory', 'campaign'));
       return;
     }
-    if (key === 'foundry') {
-      const card=ODD_CARDS.find(c=>c.article==='Guitar');
-      const receipt=E.state.story.foundryGuitar;
-      const preview=OddBinder.cardFace(card.id,'Full Art',{interactive:false,previewEdition:WikiSpecialPrints.edition('0'.repeat(20)+'zguitarcut')});
-      preview.classList.add('weekly-foundry-preview');
-      board.append(node('small','FOUNDRY / ONE PER COLLECTION'),node('h2','The luthier’s locked cabinet'),preview);
-      if(receipt){
-        board.append(node('p','You already claimed this silhouette. Replay is not a second mint.'),link('Return to the Archives',''));
-        return;
-      }
-      const source=node('a','Read the original Guitar article ↗');source.href=card.url;source.target='_blank';source.rel='noopener noreferrer';
-      const answer=input('Six notes, from lowest to highest');answer.placeholder='Six notes · low to high';
-      const claim=button('Unlock the cabinet',async()=>{
-        claim.disabled=true;
-        try {
-          const serial=await E.claimFoundry(answer.value);
-          if(serial){api.toast('Guitar Silhouette filed in My cards');render(main,api);}
-          else note('The lock did not open. Check the standard tuning, from the lowest string to the highest.');
-        } catch {note('Could not save this print. Try again.');}
-        finally {claim.disabled=false;}
-      });
-      board.append(node('p','A luthier left six tuning pegs in a locked cabinet. Find the standard six-string tuning, low to high, to claim the exclusive Guitar Silhouette Full Art.'),source,answer,claim);
-      answer.addEventListener('keydown',e=>{if(e.key==='Enter')claim.click();});
-      return;
-    }
+    if (key === 'foundry') return foundry(board, main, api, status);
     if (key === 'press') return window.WikiPress.draw(board,api);
     if (key === 'museum') return window.WikiMuseum.draw(board,api);
     if (key === 'trails') return window.WikiTrails.library(board,api);

@@ -83,7 +83,7 @@ window.WikiSpecialPrints = (() => {
       edition.group = group;
       return {edition, detail, subject: subjects[0]};
     });
-    series.set(group, specimens);
+    series.set(group, [...(series.get(group) || []), ...specimens]);
   }
   collection('Materials', [
     ['obsidian', 'Obsidian Glass', 'Glossy black volcanic glass with sharp, shell-shaped fractures.', ['Igneous rock', 'Lava', 'Stone Age', 'Aztecs', 'Maya civilization']],
@@ -115,13 +115,16 @@ window.WikiSpecialPrints = (() => {
     ['beacon', 'Lighthouse Beacon', 'A warm beam sweeps out from the lantern over a dark sea.', ['lighthouse', 'Lighthouse', 'Lighthouse of Alexandria', 'Augustin-Jean Fresnel', 'Beacon']],
     ['flipbook', 'Flipbook', 'A bouncing ink dot moves through hand-drawn poses on a stack of pages.', ['Flip book', 'Praxinoscope', 'thaumatrope', 'Chronophotography', 'Eadweard Muybridge', 'Zoopraxiscope', 'Stop motion']]
   ]);
-  collection('Die-cut curiosities', [
-    ['guitarcut','Guitar Silhouette','The Archives’ Foundry challenge awards a die-cut guitar once per collection. No pack can roll it.',['Guitar']],
-    ['applecut','Orchard Die-Cut','An apple-shaped red lacquer print with a leaf and gold embossing. Rare Full Art treatment.',['Apple']],
-    ['prismfoil','Prismatic Glaze','Shifting rainbow reflections in an iridescent ceramic glaze.',['Porcelain','Opal','opal','Iridescence','Stained glass']]
+  collection('Foundry', [
+    ['guitarcut','Guitar Silhouette','Solve The Lost Guitar in the Archives. One per collection, never in boosters.',['Guitar']],
+    ['applecut','Orchard Die-Cut','A lacquered apple with gold seeds. Try pulling Apple from The Orchard.',['Apple']],
+    ['prismfoil','Prismatic Glaze','Shifting rainbow reflections in an iridescent ceramic glaze.',['Porcelain','Opal','Iridescence','Stained glass']]
   ]);
   editions.get('guitarcut').challengeOnly=true;
-  // Mark eligibility after all previous FA numbers have been assigned.
+  includeMatchedCards(); // Preserve the numbering of all previously issued Full Art subjects.
+  collection('Foundry', [
+    ['maple','Curly Maple','A ripple of varnished wood on the violin family. Look for bowed strings in String Theory.',['Violin','Viola','Cello','Double bass']],
+  ]);
   includeMatchedCards();
   window.WikiEditions.full = [...full];
   window.WikiEditions.illustrators.push('cube');
@@ -137,7 +140,7 @@ window.WikiSpecialPrints = (() => {
   function edition(serial) {
     return typeof serial === 'string' && serial[20] === 'z' ? editions.get(serial.slice(21)) : undefined;
   }
-  return {pool, stamp, edition, series};
+  return {pool, stamp, edition, series, byKey: key => editions.get(key)};
 })();
 
 // Each face is a 3×3 tile grid in an isometric projection.

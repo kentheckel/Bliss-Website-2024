@@ -371,3 +371,63 @@
   border-left: 3px solid #b47839;
   font: 20px/1.35 var(--serif);
 }
+
+/* Archive workbench */
+.club .foundry {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  gap: clamp(18px, 3vw, 36px);
+  align-items: center;
+}
+.foundry-case {
+  display: grid;
+  place-items: center;
+  padding: 18px 0;
+  border: 5px solid #493018;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px #cfa269, inset 0 0 18px #0009;
+  background: radial-gradient(ellipse, #246650, #103e33 65%, #061f18);
+  filter: drop-shadow(0 4px 3px #36231228);
+}
+.foundry-case .weekly-foundry-preview { width: min(78%, 258px); filter: drop-shadow(3px 6px 6px #0008) }
+.foundry .ob-card-source { margin: 0; padding: 0; min-height: 0; border-radius: 0; text-underline-offset: .4cqw }
+.foundry-lock h2 { margin: 8px 0 }
+.foundry-lock p { margin: 0 0 12px }
+.foundry-lock :is(input, button) { margin: 0; min-width: 0 }
+.foundry-display, .foundry-notes { display: grid; gap: 5px; margin: 8px 0 }
+.foundry-display { grid-template-columns: minmax(0, 1fr) auto }
+.foundry-display input { text-align: center; font: bold 21px/1.1 var(--mono); letter-spacing: .35em; padding: 8px }
+.foundry-notes { grid-template-columns: repeat(7, 1fr) }
+.foundry-notes button {
+  padding: 0;
+  color: #392010;
+  font: bold 18px var(--serif);
+  border-color: #ad8351;
+  background: linear-gradient(#fff3ce, #efcc8d);
+  box-shadow: 0 2px #95572b;
+  touch-action: manipulation;
+}
+.foundry-notes button:active { translate: 0 2px; box-shadow: none }
+.foundry-unlock { width: 100% }
+.foundry-lock .dispatch { margin: 8px 0 0 }
+.foundry-lock summary { cursor: pointer; padding: 12px 0; font-weight: 600 }
+.foundry-lock details p { font: italic 18px/1.35 var(--serif) }
+.foundry-lock details u { font-weight: bold; text-underline-offset: 3px }
+@media (max-width: 720px) {
+  .club .foundry { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 0 }
+  .foundry-case { padding: 8px }
+  .foundry-case .weekly-foundry-preview { width: clamp(90px, 14vh, 150px) }
+  .foundry-lock h2 { font-size: 22px }
+  .club:has(.foundry) h1 { margin: 6px 0 14px }
+  .foundry-lock p { font-size: 15px }
+  .foundry-notes { gap: 3px }
+  .foundry-solved .weekly-foundry-preview { width: min(78%, 225px) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .foundry-solved .weekly-foundry-preview { animation: foundry-lift .48s ease-out }
+  @keyframes foundry-lift {
+    from { transform: scale(.84) rotate(-7deg) }
+    65% { transform: scale(1.03) rotate(2deg) }
+    to { transform: scale(1) }
+  }
+}

@@ -433,13 +433,13 @@
     }
   }
 
-  function campaignTransaction(update) {
+  function campaignTransaction(update, requireUnchanged = false) {
     sync();
     if (protectedSave) return false;
     const before = clone(state);
     try {
       const result = update(state, credit);
-      if (result !== false && persist()) return result;
+      if (result !== false && persist(false, requireUnchanged)) return result;
     } catch (error) {
       console.error('Unable to file the story reward.', error);
     }
@@ -907,6 +907,22 @@
   }
 
   const challengePacks=new Map();
+  async function redeemVisitor(start,guess) {
+    return withPocketLock(()=>campaignTransaction(s=>{
+      const day=exchange.day(), visit=window.OddMerch.visitor(day);
+      const pack=visit.picks[0], bag=s.pocket;
+      if(start!==visit.start||s.wallet.daily.day>day||s.story.visitorWeek>=start||
+        guess!==visit.answer||!pack||!shopEditions.includes(pack))return false;
+      const now=Date.now();
+      if(pocket.view(bag,now).full)return false;
+      pocket.settle(bag,now);
+      if(!bag.unlocked.includes(pack.id))bag.unlocked.push(pack.id);
+      bag.stock[pack.id]=(bag.stock[pack.id]||0)+1;
+      s.story.visitorWeek=start;
+      return pack.id;
+    },true));
+  }
+
   async function claimPress(issue,day,id) {
     return withPocketLock(()=>campaignTransaction(s=>{
       exchange.roll(s.wallet);
@@ -922,17 +938,24 @@
     }));
   }
 
+  function foundryTuned(answer) {
+    // Accept note names with optional separators. Accidentals change the tuning.
+    return typeof answer === 'string' && answer.replace(/[\s,./–—-]/g, '').toUpperCase() === 'EADGBE';
+  }
+
   async function claimFoundry(answer) {
-    if (typeof answer!=='string' || answer.replace(/[^a-z]/gi,'').toUpperCase()!=='EADGBE') return false;
-    return withPocketLock(()=>campaignTransaction((s,credit)=>{
-      if(s.story.foundryGuitar) return false;
-      const card=cards.find(c=>c.article==='Guitar');
-      if(!card || !fullArtIds.has(card.id))return false;
-      const serial=mintSerial()+'zguitarcut';
-      credit(card.id,'Full Art',mintGrade(),false,serial);
-      s.story.foundryGuitar=serial;
+    if (!foundryTuned(answer)) return false;
+    return withPocketLock(() => campaignTransaction((s, credit) => {
+      if (s.story.foundryGuitar) return false;
+      const card = byId.get('q6607');
+      if (card?.article !== 'Guitar' || !fullArtIds.has(card.id)) return false;
+      const serial = mintSerial() + 'zguitarcut';
+      credit(card.id, 'Full Art', mintGrade(), false, serial);
+      s.story.foundryGuitar = serial;
+      const club = s.story.club ??= {};
+      (club.issued ??= {})[serial] = Math.floor(Date.now() / 86400000);
       return serial;
-    }));
+    }, true));
   }
 
   function challengePack(goal){
@@ -979,11 +1002,26 @@
     return claim();
   }
 
-  function checkout(id, quantity, price, expectedPurchased) {
+  // One discounted single from the entire case. The free puzzle pack,
+  // reserved counter pick and box bundles each have their own terms.
+  function visitorOffer(id) {
+    const day=exchange.day(), visit=window.OddMerch.visitor(day);
+    if(state.wallet.daily.day>day || state.story.visitorDiscount>=visit.start)return null;
+    const pack=visit.picks.find(p=>p.id===id);
+    if(!pack)return null;
+    return {week:visit.start,price:Math.max(1,Math.round(exchange.buyPrice(pack)*.85))};
+  }
+  function checkout(id, quantity, price, expectedPurchased, offerWeek) {
     sync();
     const bag = state.pocket;
     const pack = packs.get(id);
     const now = Date.now();
+    if (offerWeek!==undefined) {
+      // A second tab or a weekly reset can invalidate an open checkout.
+      // Never fall back to a higher price without another purchase click.
+      const offer=visitorOffer(id);
+      if(quantity!==1||!offer||offer.week!==offerWeek||offer.price!==price)return false;
+    }
     if (protectedSave || (!pack.atlas && !bag.unlocked.includes(id)) ||
         (bag.purchased?.[id] || 0) !== expectedPurchased || state.wallet.cents < price ||
         bag.capacity - pocket.view(bag, now).total < quantity) return false;
@@ -992,6 +1030,7 @@
     if (!bag.unlocked.includes(id)) bag.unlocked.push(id);
     bag.stock[id] = (bag.stock[id] || 0) + quantity;
     (bag.purchased ??= {})[id] = expectedPurchased + quantity;
+    if(offerWeek!==undefined)state.story.visitorDiscount=offerWeek;
     state.wallet.cents -= price;
     if (persist(false, true)) return true;
     adopt(before);
@@ -1030,12 +1069,15 @@
   }
 
   let purchasePending = false;
-  async function buy(id, quantity = 1) {
-    const price = exchange.buyPrice(packs.get(id), quantity);
+  async function buy(id, quantity = 1, quote = null) {
+    const offerWeek=quote?.week;
+    const offer=quote ? visitorOffer(id) : null;
+    if(quote && (!offer || offer.week!==offerWeek || offer.price!==quote.price || quantity!==1))return false;
+    const price = offer ? offer.price : exchange.buyPrice(packs.get(id), quantity);
     if (packs.get(id)?.collectorBase || purchasePending || price === null) return false;
     sync();
     const expectedPurchased = state.pocket.purchased?.[id] || 0;
-    const action = () => checkout(id, quantity, price, expectedPurchased);
+    const action = () => checkout(id, quantity, price, expectedPurchased, offerWeek);
     purchasePending = true;
     try {
       return await withPocketLock(action);
@@ -1105,8 +1147,8 @@
     if (event.key === storageKey || event.key === null) sync();
   });
   window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
-    earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
-    claimPress,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
+    earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, foundryTuned, claimFoundry, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
+    claimPress,redeemVisitor,visitorOffer,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
 })();
 
 

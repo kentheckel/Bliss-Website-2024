@@ -85,6 +85,10 @@ test('Card sale receipts, read status and collection',async t=>{
       assert.match(await bell.getAttribute('aria-label'),/500 unread/);
       await bell.tap();
       await inbox.getByText('500 cards sold').waitFor();
+      const why=inbox.getByText('Why 115?');
+      await why.tap();
+      await inbox.getByText(/January 15, 2001/).waitFor();
+      await why.tap();
       assert.equal(await rows.count(),24);
       await inbox.getByText('$125.00 in total sales').waitFor();
       assert.equal(await button('Show more sales').count(),0);

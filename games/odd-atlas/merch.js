@@ -603,12 +603,43 @@
     for(const card of articles)include(pack,card);
   }
 
+  // A visitor carries a different case on Monday at 00:00 UTC. Every answer
+  // is a real article in the prize pack. A return visit brings a second clue.
+  const visits=[
+    ['The instrument case',['weekly-string-theory','atlas-7cbbd18005e96b19','portrait-3'],[
+      ['I have a keyboard, but I breathe through bellows. What am I?', 'Accordion','Piano','Synthesizer'],
+      ['I look like a giant violin. A jazz player might pluck me standing up.', 'Double bass','Harp','Cello']
+    ]],
+    ['The orchard cart',['weekly-orchard','atlas-aed0cacdaeef2fb1','atlas-082b26444a40433b'],[
+      ['Crack my crown open and you’ll find a crowd of ruby seeds.', 'Pomegranate','Cherry','Strawberry'],
+      ['One big pit, buttery green flesh. Mash me into guacamole.', 'Avocado','Pear','Mango']
+    ]],
+    ['The observatory van',['atlas-9e39fe9a65d47826','merch-stars-galaxies','merch-moonwalkers-and-crews'],[
+      ['My name sounds like a planet. I lifted Apollo crews toward the Moon.', 'Saturn V','Space Shuttle','Mir'],
+      ['I launched inside a shuttle. Astronauts fixed my blurry vision in orbit.', 'Hubble Space Telescope','Space station','Space capsule']
+    ]],
+    ['The midnight dive',['atlas-ae63a8ffc9603997','merch-reef-open-ocean','merch-coastal-waters'],[
+      ['My bite leaves round plugs missing from much larger animals. Who am I?', 'Cookiecutter shark','Lanternfish','Atolla jellyfish'],
+      ['I’m a dark valley in the Pacific. Challenger Deep is my lowest point.', 'Mariana Trench','Weddell Sea','Elephant Island']
+    ]]
+  ];
+  function visitor(day){
+    const start=day-(day+3)%7;
+    const issue=(start-Date.UTC(2026,11,28)/86400000)/7;
+    const wrap=(n,len)=>(n%len+len)%len;
+    const [title,ids,puzzles]=visits[wrap(issue,visits.length)];
+    const [clue,answer,...others]=puzzles[wrap(Math.floor(issue/visits.length),puzzles.length)];
+    const choices=others.slice();
+    choices.splice(wrap(issue+1,choices.length+1),0,answer);
+    return {start,title,clue,answer,choices,picks:ids.map(id=>allPacks.get(id))};
+  }
+
   function resolve(pack) {
     const stored = typeof pack === 'string' ? allPacks.get(pack) : allPacks.get(pack?.id);
     return editionFor.get(stored) || null;
   }
   window.OddMerch = {
-    editions, canonical:resolve,
+    editions, canonical:resolve, visitor,
     topic:pack => resolve(pack)?.merchTopic || '',
     members:pack => membersFor.get(resolve(pack)) || []
   };

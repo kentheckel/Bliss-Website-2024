@@ -126,6 +126,7 @@
     let renderId = 0, finishTimer = 0, assisted = null;
     let lastMark = 0;
     let browsing=false;
+    let texture = original;
 
     function listen(target, name, action) {
       target.addEventListener(name, action);
@@ -143,8 +144,10 @@
       if (w < 1 || h < 1) return;
       const packH = Math.min(h * .88, w * .76 / ratio), packW = packH * ratio;
       const px = (w - packW) / 2, py = (h - packH) / 2;
-      geometry = { w, h, packW, packH, px, py };
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      if (geometry?.w === w && geometry.h === h && geometry.dpr === dpr) return;
+      geometry = { w, h, packW, packH, px, py, dpr };
+      texture = original;
       canvas.width = Math.ceil(w * dpr);
       canvas.height = Math.ceil(h * dpr);
       stage.style.setProperty('--wrapper-width',packW+'px');
@@ -174,9 +177,25 @@
       return inner;
     }
 
+    // SVG wrappers otherwise replay their vector drawing commands for every
+    // strip segment. Rasterize only the active wrapper, at the canvas density.
+    function preparePrint() {
+      if (texture !== original || !/\.svg(?:$|[?#])/i.test(original.src)) return;
+      const { packW, packH, dpr } = geometry;
+      const surface = document.createElement('canvas');
+      surface.width = Math.ceil(packW * dpr);
+      surface.height = Math.ceil(packH * dpr);
+      const ink = surface.getContext('2d');
+      if (!ink) return;
+      ink.drawImage(original, 0, 0, surface.width, surface.height);
+      texture = surface;
+    }
     function showPrint() {
       const { packW: w, packH: h } = geometry;
-      ctx.drawImage(original, 0, 0, w, h);
+      // Already rasterized at native density. Don't blur the lettering twice.
+      ctx.imageSmoothingEnabled = texture === original;
+      ctx.drawImage(texture, 0, 0, w, h);
+      ctx.imageSmoothingEnabled = true;
     }
     function drawBody(points) {
       const { packW: w, packH: h } = geometry;
@@ -240,7 +259,11 @@
       }
       ctx.save();
       ctx.globalAlpha = 1 - away * away;
-      const slices = Math.max(1, Math.ceil(56 * progress));
+      // Keep each bend under ten CSS pixels. Trace the intermediate
+      // perforations so the loose foil still matches the newly exposed edge.
+      const slices = Math.max(1, Math.ceil(Math.min(48, w / 10) * progress));
+      const sourceW = texture.naturalWidth || texture.width, sourceH = texture.naturalHeight || texture.height;
+      const last = paths[edge].length - 1;
       for (let i = 0; i < slices; i++) {
         const lo = (direction === 'right' ? 0 : tip) + progress * i / slices;
         const hi = (direction === 'right' ? 0 : tip) + progress * (i + 1) / slices;
@@ -257,17 +280,53 @@
         ctx.moveTo(0, origin);
         ctx.lineTo(dw + .28, origin);
         ctx.lineTo(dw + .28, lineY(hi) * h);
+        for (let j = Math.ceil(hi * last) - 1; j > lo * last; j--) {
+          const [x,y] = paths[edge][j];
+          ctx.lineTo((x - lo) * w, y * h);
+        }
         ctx.lineTo(0, lineY(lo) * h);
         ctx.closePath();
         ctx.clip();
-        const cropY = Math.max(0, sy - 3), cropH = Math.min(h - cropY, sh + 6);
-        ctx.drawImage(original, lo * original.naturalWidth, cropY / h * original.naturalHeight,
-          Math.max(.01, (hi - lo) * original.naturalWidth), cropH / h * original.naturalHeight,
+        const padding = Math.ceil(.014 * h);
+        const cropY = Math.max(0, sy - padding), cropH = Math.min(h - cropY, sh + 2 * padding);
+        ctx.drawImage(texture, lo * sourceW, cropY / h * sourceH,
+          Math.max(.01, (hi - lo) * sourceW), cropH / h * sourceH,
           0, cropY, dw + .28, cropH);
         const reflection = Math.max(0, Math.cos((a.t - .64) * 9)) * lift;
         ctx.fillStyle = 'rgba(233,243,222,' + (.12 * reflection) + ')';
-        ctx.fillRect(0, sy - 3, dw + .28, sh + 6);
+        ctx.fillRect(0, cropY, dw + .28, cropH);
         ctx.restore();
+      }
+      ctx.restore();
+    }
+    // A narrow gleam follows the split. At release, tiny pieces of foil
+    // tumble from the last few perforations as the strip springs free.
+    function foilLight(away) {
+      const { packW: w, packH: h } = geometry;
+      const dx = direction === 'right' ? 1 : -1, dy = edge === 'top' ? -1 : 1;
+      const tip = dx > 0 ? progress : 1 - progress;
+      const x = tip * w, y = lineY(tip) * h;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, progress * 6) * (1 - away);
+      const glint = ctx.createRadialGradient(x, y, 0, x, y, 15);
+      glint.addColorStop(0, '#fffce2');
+      glint.addColorStop(.25, '#ffe39d88');
+      glint.addColorStop(1, '#ffdda100');
+      ctx.fillStyle = glint;
+      ctx.fillRect(x - 15, y - 15, 30, 30);
+      if (finishing) {
+        for (let i = 0; i < 9; i++) {
+          const origin = tip - dx * i * .033;
+          const spin = i * 2.4 + away * (4 + i * .4);
+          const vx = dx * (19 + Math.cos(i * 2.4) * 25);
+          const vy = dy * (24 + Math.sin(i * 2.4) * 19);
+          ctx.save();
+          ctx.translate(origin * w + vx * away, lineY(origin) * h + vy * away + 16 * away * away);
+          ctx.rotate(spin);
+          ctx.fillStyle = i % 2 ? '#ffdfa2' : '#d1ffef';
+          ctx.fillRect(-2.5, -1, 5, 2 * Math.cos(spin));
+          ctx.restore();
+        }
       }
       ctx.restore();
     }
@@ -291,7 +350,7 @@
     }
     function drawFrame(now) {
       renderId = 0;
-      if (retired) return;
+      if (retired || stage.classList.contains('ot-browsable')) return;
       if (assisted) {
         const t = unit((now - assisted.start) / assisted.duration);
         progress = lerp(assisted.from, 1, 1 - Math.pow(1 - t, 1.35));
@@ -302,6 +361,7 @@
         return;
       }
       const { w, h, px, py } = geometry;
+      preparePrint();
       original.classList.add('ot-drawn');
       ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
       ctx.clearRect(0, 0, w, h);
@@ -313,7 +373,10 @@
         drawBody(points);
         drawInterior(points);
         const away = finishing ? unit((now - finishTime) / (motion.matches ? 1 : 190)) : 0;
-        drawStrip(points, away);
+        if (away < 1) {
+          drawStrip(points, away);
+          if (!motion.matches) foilLight(away);
+        }
       }
       if (!finishing && !assisted && !progress) marks();
       ctx.restore();
@@ -334,6 +397,7 @@
       progress = 1;
       finishTime = performance.now();
       for (const button of choices) button.disabled = true;
+      cue('foilSnap');
       cue('rip');
       frame();
       finishTimer = setTimeout(() => {
@@ -409,6 +473,7 @@
         commit(step){
             index=(index+step+wrappers.length)%wrappers.length;
             const selected=wrapperAt(0);
+            texture = original;
             original.src='./'+selected.art;
             original.alt='Sealed '+selected.title+' foil pack';
             // Keep the incoming image in place. Only the far, invisible slot needs new art.

@@ -28,13 +28,15 @@ function inboxFor(data){
   const wanted=window.AtlasClub?.alerts(data)||[];
   return {sales,fresh,notices,unread,wanted};
 }
+// The US month and day of Wikipedia’s first edit, January 15, 2001.
+const badgeLimit=115;
 function updateBell(data){
   const bell=document.querySelector('#auction-bell');
   if(!bell)return;
   const {unread,wanted}=inboxFor(data);
   const count=unread+wanted.length;
-  bell.title='Notifications · 115 honors Wikipedia’s January 15 birthday';
-  bell.querySelector('span').textContent=count ? (count>115?'115+':String(count)) : '';
+  bell.title='Notifications · '+badgeLimit+' honors Wikipedia’s January 15 birthday';
+  bell.querySelector('span').textContent=count>badgeLimit ? badgeLimit+'+' : count ? String(count) : '';
   bell.setAttribute('aria-label','Notifications'+(unread?', '+unread+' unread':'')+
     (wanted.length?', '+wanted.length+' wishlist listings':''));
 }
@@ -1023,6 +1025,15 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        actions.append(count,btn('Mark all read',()=>confirmTrade('Mark alerts read','Clear the unread count.','seen',input)));
      }
      section.append(actions);
+     if(unread+wanted.length>badgeLimit){
+       const birthday=node('details',null,'mx-birthday');
+       const source=node('a','Wikipedia’s birthday ↗');
+       source.href='https://wikimediafoundation.org/wikipedia25/';
+       source.rel='noopener noreferrer';source.target='_blank';
+       birthday.append(node('summary','Why '+badgeLimit+'?'),
+         node('p','January 15, 2001 was the day Wikipedia launched. Take the slash out of 1/15 and you get the number on the bell. Only the badge stops counting.'),source);
+       section.append(birthday);
+     }
      // Keep bids and wishlist matches reachable even with thousands of receipts.
      if(sales.length){
        const tabs=node('div',null,'mx-sale-tabs');

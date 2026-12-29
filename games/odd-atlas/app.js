@@ -59,7 +59,7 @@
   account.insertAdjacentHTML('afterbegin',icon('profile',17));
   tray.append(quickMarket);
   const updateButton=document.createElement('button');
-  updateButton.type='button';updateButton.textContent='What’s new';updateButton.onclick=()=>openRelease();
+  updateButton.type='button';updateButton.innerHTML=icon('spark')+'What’s new';updateButton.onclick=()=>openRelease();
   tray.append(updateButton);
   for(const [button,label] of [[sound,'Game sound'],[settings,'Field guide']]){
     const row=document.createElement('label');row.htmlFor=button.id;row.textContent=label;row.prepend(button);tray.append(row);
@@ -136,7 +136,8 @@
   let lastCrinkle=-1;
   const paperSounds={
     crinkle:{duration:.048,frequency:3900,level:.055},
-    rip:{duration:.24,frequency:4600,level:.14},
+    rip:{duration:.24,frequency:4600,level:.12},
+    foilSnap:{duration:.066,frequency:1950,level:.21},
     flip:{duration:.083,frequency:2400,level:.10},
     draw:{duration:.20,frequency:1450,level:.09},
     slide:{duration:.11,frequency:1900,level:.07},
@@ -160,7 +161,12 @@
     band.frequency.setValueAtTime(frequency*(.92+Math.random()*.16),t);
     band.frequency.exponentialRampToValueAtTime(frequency*.48,t+duration);
     gain.gain.setValueAtTime(.0001,t);
-    gain.gain.exponentialRampToValueAtTime(level,t+.009);
+    gain.gain.exponentialRampToValueAtTime(level,t+(type==='foilSnap' ? .002 : .009));
+    if(type==='foilSnap') {
+      // The tension releases in a sharp pop followed by a quieter recoil.
+      gain.gain.exponentialRampToValueAtTime(.001,t+.015);
+      gain.gain.exponentialRampToValueAtTime(level*.48,t+.025);
+    }
     if(type==='rip') {
       for(let i=1;i<7;i++) {
         const beat=t+.012+i*.026;
@@ -661,36 +667,79 @@
       }
     });
   }
-  // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-28-foundry',title:'The Fanfare & Foundry update',date:'December 28, 2026',notes:[
-    ['Boosters','String Theory and The Orchard bring curated instruments and fruit to the shop.'],
-    ['Shop','A traveling merchant arrives with a different shelf every Monday (UTC).'],
-    ['Collectibles','Discover Orchard Die-Cut and Prismatic Glaze Full Art.'],
-    ['Archives','A luthier’s challenge hides an exclusive Guitar Silhouette print.'],
-    ['Game feel','A tactile filing sound, smoother timer updates, and less background activity.'],
-    ['Notifications','115+ honors Wikipedia’s birthday: January 15. The inbox still shows every sale.']
-  ]}];
+  // Newest first. Older issues stay readable from Menu → What’s new.
+  const releases=[{
+    id:'2026-12-28-jam-session',title:'Jam Session',date:'Dec 28, 2026',
+    lead:'The Orchard meets String Theory. Collect 27 cards for both kinds of jam.',
+    packs:['weekly-string-theory','weekly-orchard'],
+    features:[
+      ['binder','Explore Jam Session','Pin this free binder to My Sets.', 'deck:atlas:Arts & Music/Jam Session'],
+      ['shop','Visit the traveling merchant','Solve a riddle for a free pack. Get 15% off one single from the weekly case.', 'shop:traveler'],
+      ['story','The Lost Guitar','Six strings guard a one-of-a-kind shape. Try the tuning pegs in the Archives.', 'story/foundry'],
+      ['spark','Preview the new prints','Curly Maple, Orchard Die-Cut, Prismatic Glaze and Guitar Silhouette.', 'prints']
+    ],
+    notes:[
+      ['Pack opening','Watch the foil split along your swipe. Turn on Game sound for the snap. Opening a pack now takes fewer redraws.'],
+      ['Completed binders','Tap a card to inspect it. Swipe to turn the page. Card taps now reach the sleeve after a page turn.'],
+      ['The bell','115+ is a tiny birthday card. Wikipedia launched on 1/15/2001. Open the bell to see the full count.']
+    ]
+  },{
+    id:'2026-12-28-foundry',title:'The Fanfare & Foundry update',date:'Dec 28, 2026',
+    notes:[
+      ['Boosters','String Theory and The Orchard bring instruments and fruit to the shop. Each booster holds seven cards.'],
+      ['Shop','A traveling merchant brings a different shelf each Monday at midnight UTC.'],
+      ['Collectibles','Find an apple-shaped Full Art print or a shimmering Prismatic Glaze. The Lost Guitar in the Archives has an exclusive silhouette.'],
+      ['Filing','Hear the seal land when you file a pack. Timers pause their screen updates in the background.'],
+      ['Notifications','The bell now counts up to 115+. You can still scroll through every sale.']
+    ]
+  }];
+  const seenKey='wikitcg.release.seen';
   function openRelease(){
-    const dialog=document.createElement('dialog');
-    dialog.className='weekly-release guide-dlg';
+    if(document.querySelector('.weekly-release[open]'))return;
+    const dialog=document.createElement('dialog'), issue=releases[0];
+    dialog.className='weekly-release';
     dialog.setAttribute('aria-label','What’s new in WikiTCG');
-    const last=releases[0];
-    const inner=document.createElement('section');inner.className='weekly-release-inner';
-    const heading=document.createElement('h2');heading.textContent='What’s new';inner.append(heading);
-    for(const r of releases){
-      const date=document.createElement('small');date.textContent=r.date;
-      const title=document.createElement('h3');title.textContent=r.title;
-      inner.append(date,title);
-      for(const [label,copy] of r.notes){
-        const item=document.createElement('div');item.className='weekly-release-note';
-        const strong=document.createElement('strong');strong.textContent=label;
-        const line=document.createElement('p');line.textContent=copy;item.append(strong,line);inner.append(item);
-      }
-    }
-    const close=document.createElement('button');close.type='button';close.className='btn btn-light';close.textContent='Back to the game';close.onclick=()=>dialog.close();
-    inner.append(close);dialog.append(inner);
-    dialog.addEventListener('close',()=>{try{localStorage.setItem('wikitcg.release.seen',last.id);}catch{}dialog.remove();},{once:true});
-    document.body.append(dialog);dialog.showModal();close.focus();
+    dialog.setAttribute('closedby','any');
+    const notes=r=>r.notes.map(([name,copy])=>
+      `<p><strong>${escapeHTML(name)}</strong> ${escapeHTML(copy)}</p>`).join('');
+    const packs=(issue.packs||[]).map(id=>{
+      const pack=engine.gear.pack(id);
+      return pack ? `<button type="button" data-jump="shop:${escapeHTML(id)}"
+        aria-label="View ${escapeHTML(pack.title)} in shop"><img src="./${escapeHTML(pack.art)}" alt=""></button>` : '';
+    }).join('');
+    const features=(issue.features||[]).map(([mark,title,copy,route])=>
+      `<button type="button" data-jump="${escapeHTML(route)}">${icon(mark,21)}
+      <span><strong>${escapeHTML(title)}</strong> ${escapeHTML(copy)}</span><span aria-hidden="true">›</span></button>`).join('');
+    dialog.innerHTML=`
+      <header>${icon('spark',16)}<strong>What’s new</strong><small>${escapeHTML(issue.date)}</small>
+        <button type="button" aria-label="Close" autofocus data-dismiss>${icon('close')}</button></header>
+      <div class="release-cover">
+        <div><h2>${escapeHTML(issue.title)}</h2><p>${escapeHTML(issue.lead||'')}</p></div>
+        ${packs?'<div class="release-wrappers">'+packs+'</div>':''}
+      </div>
+      <div class="release-features">${features}</div>
+      <div class="release-notes">${notes(issue)}
+        ${releases.slice(1).map(r=>`<details><summary>${escapeHTML(r.title)}</summary>
+          <small>${escapeHTML(r.date)}</small>${notes(r)}</details>`).join('')}
+      </div>
+      <button type="button" data-dismiss class="release-back">Back to the game</button>`;
+    dialog.onclick=event=>{
+      const button=event.target.closest('button');
+      if(!button)return;
+      const target=button.dataset.jump;
+      dialog.close();
+      if(!target)return;
+      if(target.startsWith('shop:'))openShop(target.slice(5));
+      else if(target.startsWith('deck:'))navigate('decks/'+encodeURIComponent(target.slice(5)));
+      else if(target==='prints')window.WikiDeckGallery.fullArtGallery('Foundry');
+      else navigate(target);
+    };
+    dialog.addEventListener('close',()=>{
+      try{localStorage.setItem(seenKey,issue.id);}catch{}
+      dialog.remove();
+    },{once:true});
+    document.body.append(dialog);
+    dialog.showModal();
   }
   function openGuide(tab='') {
     const body=$('#guide-content');
@@ -874,9 +923,12 @@
     }
   });
   render();
-  // Do not cover a recovery screen, reward, or an active pack reveal.
-  if((state.packsOpened>0 || Object.keys(state.collection).length>0) && !['conflict','switched','error','offline'].includes(window.OddAccount.phase)){
-    try{if(localStorage.getItem('wikitcg.release.seen')!==releases[0].id && !document.querySelector('dialog[open]'))openRelease();}catch{}
+  // Only interrupt a normal visit to the pack room. Deep links, saved
+  // reveals, reward dialogs and account recovery take precedence.
+  if((!location.hash||location.hash==='#packs') && (state.packsOpened>0 || Object.keys(state.collection).length>0)
+      && !state.pending && !engine.opening && !engine.peekReward() && !document.querySelector('dialog[open]')
+      && !['conflict','switched','error','offline'].includes(window.OddAccount.phase)){
+    try{if(localStorage.getItem(seenKey)!==releases[0].id)openRelease();}catch{}
   }
   if('serviceWorker' in navigator && location.protocol==='https:') {
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
