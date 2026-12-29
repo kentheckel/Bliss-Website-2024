@@ -662,7 +662,9 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-28-my-cards',title:'Every copy in My Cards',date:'December 28, 2026',notes:[
+  const releases=[{id:'2026-12-29-binder-corners',title:'Spot binder cards before you sell',date:'December 29, 2026',notes:[
+    ['My Cards','Tap the book ribbon to see which binders use a card. A gold Last copy ribbon means at least one binder would lose its copy. A green ribbon means another print can fill the slot.']
+  ]},{id:'2026-12-28-my-cards',title:'Every copy in My Cards',date:'December 28, 2026',notes:[
     ['Collection','Switch from Stacks to All copies to lay out every print. Sort by market estimate or by how many you own.'],
     ['Card viewer','Swipe between copies, tap to flip, or hold and drag to turn a card in the light. Tap the grid to compare the whole stack.'],
     ['Prices','Compare the shop buyback with the market estimate. Open a print to see what the estimate is based on.']

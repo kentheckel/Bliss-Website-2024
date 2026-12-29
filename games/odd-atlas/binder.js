@@ -714,6 +714,63 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     return face;
   }
 
+  function binderMark(card,pockets,tile){
+    const existing=tile?.querySelector('.mc-bookmark');
+    if(!pockets?.length)return existing?.remove();
+    // A different print can cover one pocket but not another. Put any
+    // binder that would lose a card first, once per book.
+    const books=new Map();
+    for(const p of pockets){
+      if(!books.has(p.deck)||p.count<books.get(p.deck).count)books.set(p.deck,p);
+    }
+    const rows=[...books.values()].sort((a,b)=>Number(b.count===1)-Number(a.count===1)||
+      b.pinned-a.pinned||b.completed-a.completed||a.deck.title.localeCompare(b.deck.title));
+    const last=rows.filter(p=>p.count===1).length;
+    const number=n=>n+' binder'+(n===1?'':'s');
+    const label=last?'Last copy in '+number(last):'In '+number(rows.length)+' · Spare available';
+    const button=existing||el('button',tile?'mc-bookmark':'mc-book-link');
+    if(!existing){
+      button.type='button';
+      button.setAttribute('aria-haspopup','dialog');
+      const ribbon=el('span','');
+      ribbon.append(glyph('book'),document.createTextNode(''));
+      button.append(ribbon);
+      tile?.append(button);
+    }
+    button.classList.toggle('mc-last',!!last);
+    button.setAttribute('aria-label',card.title+' · '+label+'. Show binders');
+    button.firstChild.lastChild.textContent=tile?(last?'Last copy':'Binder'):label;
+    button.onclick=()=>{
+      const dialog=el('dialog','mc-books'),panel=el('section','');
+      dialog.setAttribute('aria-label',card.title+' · Binders');
+      const header=el('header',''),close=el('button','ob-close');
+      close.type='button';close.setAttribute('aria-label','Close binders');close.append(glyph('exit'));
+      header.append(el('h2','',card.title),close);
+      const message=last?'Without this copy, '+number(last)+' would have a gap.':
+        'Another copy can fill every binder shown here.';
+      const list=el('ul');
+      for(const {deck,count,completed,pinned} of rows){
+        const row=el('li'),name=el('div','',deck.title);
+        const status=[pinned&&'Pinned',completed&&'Completed',deck.campaign&&'Campaign'].filter(Boolean);
+        if(status.length)name.append(el('small','',status.join(' · ')));
+        row.append(name,el('strong',count===1?'mc-last':'',count===1?'Last copy':'Spare available'));
+        list.append(row);
+      }
+      panel.append(header,el('p',last?'mc-last':'',message),list);
+      dialog.append(panel);
+      close.onclick=()=>dialog.close();
+      dialog.onclick=e=>{if(e.target===dialog)dialog.close();};
+      window.addEventListener('hashchange',close.onclick,{once:true});
+      dialog.onclose=()=>{
+        window.removeEventListener('hashchange',close.onclick);
+        dialog.remove();
+      };
+      document.body.append(dialog);
+      dialog.showModal();
+    };
+    return button;
+  }
+
   const cardSortKey = (window.OddAccount?.storageKey || 'odd-atlas') + '.my-cards-sort';
   let cardSort = 'priceDown';
   const galleryRefresh = new WeakMap();
@@ -756,8 +813,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     bar.append(status,view);
     status.setAttribute('role','status');
     const batchSize=18;
-    let copies=[],groups=[];
+    let copies=[],groups=[],shelf;
     function readCollection(){
+      shelf=window.WikiBinderSales.coverage(api.state,{shelf:true});
       copies=[];
       for(const [id,holding] of Object.entries(api.state.collection)){
         const card=cardById(id);if(!card)continue;
@@ -864,7 +922,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       }
       tools.append(detail,starSlot);
       meta.append(count,name,slot,line,tools);
-      tile.append(fan,rarity,meta);show(first);return tile;
+      tile.append(fan,rarity,meta);
+      binderMark(card,shelf.get(card.id),tile);
+      show(first);return tile;
     }
     // The installed phone app scrolls #main. Browser tabs scroll the document.
     const scroller=getComputedStyle(container).overflowY==='auto'?container:window;
@@ -940,6 +1000,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
           return c.serial===was.serial && c.kind===was.kind && c.grade===was.grade && c.price===was.price && c.market===was.market;
         })){
           kept.set(old.id,item);
+          // A pin, completion or substitute can change without a new serial.
+          const card=current.prints[0].card;
+          binderMark(card,shelf.get(card.id),item);
           item.querySelector('.copy-star')?.dispatchEvent(new Event('printstar'));
         }
         else item.remove();
@@ -1382,6 +1445,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     });
     const sectionReading=el('section','ob-article-section');
     const pricing=el('div','ob-market-pricing');
+    const membership=!options.fromPack && binderMark(card,window.WikiBinderSales.coverage(api.state,{shelf:true}).get(id));
     const display = (copy,info) => {
       const {kind:finish,grade,serial}=copy;
       options.onSelect?.(copy);
@@ -1401,6 +1465,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const explain=el('p','mc-explain');
       const prices=window.WikiMarketHistory.prices(card,finish,serial,{grade,explain});
       info.replaceChildren(identity,prices);
+      if(membership)info.append(membership);
       if(!options.fromPack&&serial&&window.OddExchange.price(card,finish)){
         const list=el('button','mc-list','List this print');list.type='button';
         list.onclick=()=>{

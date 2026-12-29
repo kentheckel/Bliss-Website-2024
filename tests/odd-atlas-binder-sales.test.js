@@ -46,6 +46,48 @@ test('Unpinned, partially held and overlapping completed books are all named. In
   assert.ok(names(sales.plan([luna],{state:full})).includes('After Dark'));
 });
 
+test('My Cards adds pinned Atlas decks and keeps completed ones after unpinning',()=>{
+  const state=setup(), id='q762'; // Leonardo da Vinci has no original binder set.
+  const deck=decks.find(d=>!d.binder && d.cards.some(c=>c.id===id));
+  state.collection[id]={Standard:1};
+  const shelf=()=>sales.coverage(state,{shelf:true}).get(id);
+  assert.equal(shelf(),undefined);
+  state.pinnedSets=[deck.rewardKey];
+  const [pocket]=shelf();
+  assert.equal(pocket.deck,deck);
+  assert.equal(pocket.pinned,true);
+  assert.equal(pocket.completed,false);
+  assert.equal(pocket.count,1);
+  assert.equal(sales.coverage(state).has(id),false);
+  assert.equal(sales.plan([{subject:id,finish:'Standard'}],{state}).skipped,0);
+
+  state.wallet.deckHonors[deck.rewardKey]={cents:e.deckPrize(deck),seen:true};
+  assert.equal(shelf().length,1,'a pinned, completed deck has only one pocket here');
+  state.pinnedSets=[];
+  const [completed]=shelf();
+  assert.equal(completed.pinned,false);
+  assert.equal(completed.completed,true);
+  assert.equal(sales.plan([{subject:id,finish:'Standard'}],{state}).skipped,1);
+});
+
+test('My Cards counts each original, Atlas and campaign pocket using its own eligible prints',()=>{
+  const state=setup(), original=named('Desk Drawer'), atlas=named('The Midnight Collection');
+  const story=g.OACampaignCollection.rewardDecks[0];
+  state.pinnedSets=[original.id,atlas.rewardKey];
+  state.collection.pennyblack={Standard:1};
+  state.collection['oa-c03']={Archive:1}; // Story edition of Penny Black
+  const shelf=sales.coverage(state,{shelf:true});
+  const pocket=(id,deck)=>shelf.get(id).find(p=>p.deck===deck);
+  assert.equal(pocket('luna',named('After Dark')).pinned,false);
+  assert.equal(pocket('pennyblack',original).pinned,true);
+  assert.equal(pocket('pennyblack',original).count,1);
+  assert.equal(pocket('pennyblack',atlas).count,2);
+  assert.equal(pocket('oa-c03',atlas).count,2);
+  assert.equal(pocket('oa-c03',story).count,1);
+  assert.equal(pocket('oa-c03',story).completed,false);
+  assert.equal(sales.coverage(state).size,0,'incomplete binders stay outside sale protection');
+});
+
 test('All finishes count together. A bulk batch leaves the best print and respects the cap',()=>{
   const state=setup(named('After Dark'));
   state.collection.luna.Holographic=1;
