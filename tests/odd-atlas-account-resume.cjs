@@ -1,0 +1,165 @@
+// CHROMIUM_PATH=/path/to/chromium node --test tests/odd-atlas-account-resume.cjs
+// Two isolated browser stores. The only shared state is the in-memory revisioned save.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const path=require('node:path');
+const {existsSync}=require('node:fs');
+const root=path.resolve(__dirname,'../games/odd-atlas');
+const url='http://localhost/games/odd-atlas/';
+const start=Date.UTC(2026,11,29,17);
+const pack='[data-stock-pack="midnight"]';
+const saved=page=>page.waitForFunction(()=>OddAccount.phase==='saved'&&!OddAccount.paused);
+const balances=page=>page.evaluate(()=>[OddEngine.state.wallet.cents,JSON.parse(OddAccount.deviceSnapshot).wallet.cents]);
+const setCash=(page,cents)=>page.evaluate(n=>{OddEngine.state.wallet.cents=n;OddEngine.save();},cents);
+const foreground=(page,visible)=>page.evaluate(show=>{
+  Object.defineProperties(document,{hidden:{configurable:true,value:!show},
+    visibilityState:{configurable:true,value:show?'visible':'hidden'}});
+  document.dispatchEvent(new Event('visibilitychange'));
+},visible);
+
+async function devices(t){
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const cloud={owner:'collector',revision:0,snapshot:null},errors=[],network={};
+  async function open(width,height,control={}){
+    const page=await browser.newPage({viewport:{width,height},hasTouch:true,reducedMotion:'reduce',serviceWorkers:'block'});
+    page.on('pageerror',err=>errors.push(err.message));
+    page.setDefaultTimeout(8500);
+    await page.clock.setFixedTime(start);
+    await page.route('**/*',async route=>{
+      const req=route.request(),u=new URL(req.url());
+      if(u.origin!=='http://localhost')return route.abort();
+      if(u.pathname==='/api/odd-market'){
+        if(control.offline)return route.abort();
+        if(u.searchParams.get('op')==='save'){
+          if(req.method()==='GET'){
+            if(control.hold){control.started();await control.hold;}
+            return route.fulfill({json:cloud});
+          }
+          if(req.method()==='PUT'){
+            const body=req.postDataJSON();
+            if(body.owner!==cloud.owner||body.revision!==cloud.revision)return route.fulfill({status:409,json:{}});
+            cloud.snapshot=body.snapshot;
+            return route.fulfill({json:{revision:++cloud.revision}});
+          }
+        }
+        if(req.method()==='GET')return route.fulfill({json:{profile:'me',profiles:{},listings:[],sales:[],auctions:[],notices:[],proceeds:0}});
+        return route.abort();
+      }
+      if(!u.pathname.startsWith('/games/odd-atlas/'))return route.abort();
+      const file=path.resolve(root,u.pathname.slice('/games/odd-atlas/'.length)||'index.html');
+      if(!file.startsWith(root+path.sep)||!existsSync(file))return route.abort();
+      return route.fulfill({path:file});
+    });
+    await page.goto(url);
+    await page.locator('.shop-header').waitFor();
+    await saved(page);
+    return page;
+  }
+  const phone=await open(375,812);
+  await phone.evaluate(()=>{
+    const bag=OddEngine.state.pocket;
+    bag.mounts=[{id:'midnight',since:bag.since},null];
+    OddEngine.state.wallet.cents=1234;
+    OddEngine.save();
+  });
+  await saved(phone);
+  const pad=await open(768,1024,network);
+  assert.deepEqual(await balances(pad),[1234,1234]);
+  return {phone,pad,cloud,network,errors};
+}
+
+test('Foreground check precedes mounted refill and play, then fresh pack prints reach the phone',{timeout:40000},async t=>{
+  const {phone,pad,cloud,network,errors}=await devices(t);
+  await foreground(pad,false);
+  await setCash(phone,9876);
+  await saved(phone);
+  assert.equal(JSON.parse(cloud.snapshot).wallet.cents,9876);
+  const before=cloud.revision;
+  await foreground(phone,false);
+  await pad.clock.setFixedTime(start+61000);
+  const started=new Promise(resolve=>network.started=resolve);
+  let release;
+  network.hold=new Promise(resolve=>release=resolve);
+  try{
+    await foreground(pad,true);
+    await started;
+    assert.equal(await pad.evaluate(()=>OddAccount.paused),true);
+    // A physical tap must not open the wrapper while the stale account is visible.
+    const tile=pad.locator(pack);
+    await tile.scrollIntoViewIfNeeded();
+    const b=await tile.boundingBox();
+    await pad.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+    assert.equal(await pad.locator('#pack-dialog[open]').count(),0);
+    assert.equal(await pad.evaluate(()=>OddEngine.state.pocket.stock.midnight),3);
+    assert.deepEqual(await balances(pad),[1234,1234]);
+    assert.equal(cloud.revision,before);
+  } finally {release();delete network.hold;}
+  await pad.waitForFunction(()=>OddEngine.state.pocket.stock.midnight===4);
+  await saved(pad);
+  assert.deepEqual(await balances(pad),[9876,9876]);
+  assert.equal(await pad.locator('.mast-ledger button:last-child').innerText(),'$98.76 cash');
+  assert.equal(await pad.evaluate(()=>OddAccount.conflict),null);
+  assert.equal(JSON.parse(cloud.snapshot).pocket.stock.midnight,4);
+  await pad.locator(pack+'[data-stock="4"]').tap();
+  await pad.locator('#pack-dialog [data-open="top"]').tap();
+  await pad.waitForFunction(()=>OddEngine.state.packsOpened===1);
+  await saved(pad);
+  const pulls=await pad.evaluate(()=>OddEngine.opening.cards.map(({id,finish,serial})=>({id,finish,serial})));
+  assert.equal(pulls.length,7);
+  assert.equal(JSON.parse(cloud.snapshot).packsOpened,1);
+  await phone.clock.setFixedTime(start+61000);
+  await foreground(phone,true);
+  await phone.waitForFunction(()=>OddEngine.state.packsOpened===1);
+  await saved(phone);
+  assert.equal(await phone.evaluate(cards=>cards.every(c=>OddEngine.state.collection[c.id]?.serials[c.finish].includes(c.serial)),pulls),true);
+  assert.deepEqual(await balances(phone),[9876,9876]);
+  assert.equal(await phone.locator(pack).getAttribute('data-stock'),'3');
+  assert.equal(await phone.evaluate(()=>OddAccount.conflict),null);
+  await phone.locator('#account').tap();
+  await phone.getByText(/1 pack filed\./).waitFor();
+  assert.deepEqual(errors,[]);
+});
+
+test('Competing offline and online wallet edits preserve both copies and allow an offline device backup',{timeout:40000},async t=>{
+  const {phone,pad,cloud,network,errors}=await devices(t);
+  network.offline=true;
+  await pad.evaluate(()=>{
+    OddEngine.state.wallet.cents=2222;
+    OddEngine.state.collection.q219803={Standard:0,Holographic:0,'Full Art':1,
+      prints:{'Full Art':[123456]},serials:{'Full Art':['0123456789abcdef0123zwood']}};
+    OddEngine.save();
+  });
+  await pad.waitForFunction(()=>OddAccount.phase==='offline');
+  await foreground(pad,false);
+  await setCash(phone,3333);
+  await saved(phone);
+  const account={...cloud};
+  assert.equal(JSON.parse(account.snapshot).wallet.cents,3333);
+  const local=await pad.evaluate(()=>OddAccount.deviceSnapshot);
+  network.offline=false;
+  await foreground(pad,true);
+  await pad.waitForFunction(()=>OddAccount.phase==='conflict');
+  assert.deepEqual(await balances(pad),[2222,2222]);
+  assert.equal(await pad.evaluate(()=>OddAccount.conflict.snapshot),account.snapshot);
+  network.offline=true;
+  await pad.context().setOffline(true);
+  if(!await pad.locator('[data-account-panel]').isVisible())await pad.locator('#account').tap();
+  const panel=await pad.locator('[data-account-panel]').innerText();
+  assert.match(panel,/Account copy\s+0 cards · \$33\.33 cash/);
+  assert.match(panel,/This device\s+1 card · \$22\.22 cash/);
+  assert.match(panel,/1 unique to this copy — Plywood · Woodcut/);
+  const button=pad.getByRole('button',{name:'Download device save',exact:true});
+  if(!await button.isVisible())await pad.getByText('Optional backups and restore',{exact:true}).tap();
+  const [file]=await Promise.all([pad.waitForEvent('download'),button.tap()]);
+  const blocks=[];
+  for await(const chunk of await file.createReadStream())blocks.push(chunk);
+  const code=Buffer.concat(blocks).toString().trim();
+  assert.match(code,/^ODDATLAS\d+\./);
+  assert.equal(Buffer.from(code.split('.')[1],'base64url').toString(),local);
+  assert.equal(await pad.evaluate(()=>OddAccount.phase),'conflict');
+  assert.deepEqual(await balances(pad),[2222,2222]);
+  assert.deepEqual(cloud,account);
+  assert.deepEqual(errors,[]);
+});

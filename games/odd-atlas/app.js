@@ -220,6 +220,7 @@
     inspect:(id,finish)=>binder.inspect(id,api,finish), signal:chime, openPacks:()=>navigate('packs')
   };
   function showRewards() {
+    if(window.OddAccount.paused)return;
     return window.OddCelebration.showRewards(api,{after:()=>{if(!packDialog.open) render();}});
   }
   window.OddSelectPack=id=>{
@@ -404,7 +405,7 @@
   let openingRequest;
   let waitingWrapper=null;
   async function startPack(id, tear) {
-    if (openingRequest || engine.opening) return;
+    if (openingRequest || engine.opening || window.OddAccount.paused) return;
     if (engine.peekReward()) {
       if (waitingWrapper) drawPack();
       showRewards();
@@ -664,7 +665,11 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-29-binder-bounties',title:'The last card counts',date:'December 29, 2026',notes:[
+  const releases=[{id:'2026-12-29-account-sync',title:'One collection across devices',date:'December 29, 2026',notes:[
+    ['Switching devices','The game checks your account when you return. It waits for that check before opening packs, refilling mounts or spending cash.'],
+    ['Saving','Changes save automatically. If a connection drops, the game keeps your progress on this device and retries. Wait for Saved to account before switching devices.'],
+    ['Two different saves','If both copies have conflicting changes, play pauses. Check save shows both balances and lets you back up either copy.']
+  ]},{id:'2026-12-29-binder-bounties',title:'The last card counts',date:'December 29, 2026',notes:[
     ['Binder bounties','Big checklists and tough pulls now pay up to $200. If you already earned a smaller reward, the difference goes straight to your wallet.'],
     ['Pack openings','See the celebration when you reveal the card that fills the last slot. Filling a binder again brings back the animation without paying twice.'],
     ['Full Art','The colored footer on Woodcut and other Full Art prints now reaches both edges.']
@@ -762,7 +767,7 @@
         if(!/^ODDATLAS[1-8]\.[A-Za-z0-9_-]+$/.test(value))throw Error();
         code.value=value;message.textContent='Backup loaded for review. Nothing has been replaced.';
       }catch{message.textContent='Choose a WikiTCG backup TXT file. Your collection is unchanged.';}
-      finally{restore.disabled=false;file.value='';}
+      finally{restore.disabled=window.OddAccount.paused;file.value='';}
     };
     restore.onclick=()=>{
       const value=code.value.trim();
@@ -785,18 +790,51 @@
   function downloadSave(code,kind){
     const url=URL.createObjectURL(new Blob([code],{type:'text/plain'}));
     const a=document.createElement('a');a.href=url;a.download='WikiTCG-'+kind+'-'+new Date().toISOString().slice(0,10)+'.txt';
-    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    guideDialog.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+  const syncNotice=document.createElement('button');
+  syncNotice.type='button';syncNotice.className='sync-notice';syncNotice.hidden=true;
+  syncNotice.setAttribute('aria-live','polite');
+  syncNotice.onclick=()=>window.OddAccount.expired?location.assign('./player/'):openGuide('save');
+  document.querySelector('.mast').after(syncNotice);
+  // Include keyboard, swipe and synthetic clicks from open dialogs. Backups,
+  // help, sign-in and closing a sheet must remain reachable during recovery.
+  function protectProgress(event){
+    const a=window.OddAccount;
+    if(!a.paused || event.key==='Escape')return;
+    if(a.expired && event.target.closest?.('a[href^="./player/"]'))return;
+    const target=event.target;
+    if(target.closest?.('#account,#settings,.sync-notice,#backup,[data-close],.close-icon,.arcade-return,#guide-dialog:has([data-account-panel])'))return;
+    if(target.closest?.('dialog') && target.closest('button')?.getAttribute('aria-label')==='Close')return;
+    event.stopImmediatePropagation();
+    if(event.cancelable)event.preventDefault();
+    if(event.type==='click'||event.type==='keydown'){
+      if(!['guest','error','switched','offline','conflict'].includes(a.phase))toast('Checking your account…');
+      else openGuide('save');
+    }
+  }
+  for(const type of ['pointerdown','touchstart','click','keydown','submit']){
+    window.addEventListener(type,protectProgress,{capture:true,passive:false});
   }
   function accountPanel() {
     const a=window.OddAccount, target=document.querySelector('[data-account-panel]');
     const pill=$('#account'); pill.dataset.cloudPhase=a.phase;
-    pill.querySelector('span').textContent=['conflict','switched','error'].includes(a.phase)?'Check save':a.phase==='guest'?'Sign in':a.phase==='ready'?'Account connected':a.phase==='saved'?'Saved to account':a.phase==='offline'?'On device':'Saving…';
+    syncNotice.hidden=!a.paused || !['conflict','offline','switched','guest','error'].includes(a.phase);
+    syncNotice.textContent=a.expired?'Sign in again to continue your collection':a.phase==='conflict'?'Play paused · Compare saves':a.phase==='offline'?'Play paused · Reconnecting…':'Play paused · Check save';
+    balance.disabled=a.paused;
+    pill.querySelector('span').textContent=a.phase==='checking'?'Checking…':['conflict','switched','error'].includes(a.phase)?'Check save':a.phase==='guest'?'Sign in':a.phase==='ready'?'Account connected':a.phase==='saved'?'Saved to account':a.phase==='offline'?'On device':'Saving…';
     pill.setAttribute('aria-label',a.phase==='guest'?'Sign in':'Account and saves · '+pill.querySelector('span').textContent);
     if(!target) return;
+    $('#restore-code').disabled=a.paused;
     const line=document.createElement('p');line.textContent=a.message;target.replaceChildren(line);
     const extras=document.querySelector('[data-backup-actions]');extras?.replaceChildren();
     const button=(label,act)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-line';b.textContent=label;b.onclick=act;(extras && (label==='Download cloud backup'||label==='Copy alternate save code')?extras:target).append(b);return b;};
     if(a.signedIn){
+      if(!a.conflict){
+        const summary=document.createElement('p');
+        summary.textContent='This device · '+window.OddExchange.cash(state.wallet.cents)+' cash · '+state.packsOpened.toLocaleString()+' packs opened';
+        target.append(summary);
+      }
       if(Number.isInteger(a.cloudRevision)){const p=document.createElement('p');p.textContent='Server save #'+a.cloudRevision.toLocaleString()+(a.checkedAt?' · '+new Date(a.checkedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'');target.append(p);}
       if(!['conflict','switched','error','guest'].includes(a.phase))button('Sync now',()=>a.syncNow());
       if(a.cloudMounts && a.phase!=='conflict'){
@@ -814,16 +852,42 @@
     }
     if(a.phase==='conflict'){
       const other=JSON.parse(a.conflict.snapshot);
-      const summary=(label,save)=>{
+      // Compare exact copies, so a second version of the same subject does
+      // not hide a missing print. This comparison never mutates either save.
+      const serials=save=>new Set(Object.values(save.collection).flatMap(c=>Object.values(c.serials||{}).flat()));
+      const summary=(label,save,against)=>{
         const count=Object.values(save.collection||{}).reduce((n,c)=>n+['Standard','Holographic','Illustrator','Archive','Full Art'].reduce((m,k)=>m+(Number(c[k])||0),0),0);
         const ids=(save.pocket?.mounts||[{id:save.pocket?.equipped}]).filter(Boolean).map(m=>engine.gear.pack(m.id)?.title||m.id||'Empty');
-        const p=document.createElement('p');p.textContent=label+': '+count.toLocaleString()+' cards · '+save.packsOpened+' packs filed · '+(ids.join(', ')||'No mounts');target.append(p);
+        const p=document.createElement('p');
+        const heading=document.createElement('strong');heading.textContent=label;
+        p.append(heading,document.createElement('br'),count.toLocaleString()+(count===1?' card · ':' cards · ')+window.OddExchange.cash(save.wallet.cents)+' cash · '+save.packsOpened+' packs filed · '+(ids.join(', ')||'No mounts'));
+        const absent=[];
+        for(const [id,holding] of Object.entries(save.collection)){
+          for(const [finish,prints] of Object.entries(holding.serials||{})){
+            for(const serial of prints){
+              if(against.has(serial))continue;
+              const edition=window.WikiSpecialPrints.edition(serial)?.name;
+              absent.push({title:(byId.get(id)?.title||id)+' · '+(edition||finish),rank:edition?2:finish==='Full Art'?1:0});
+            }
+          }
+        }
+        if(absent.length){
+          absent.sort((a,b)=>b.rank-a.rank);
+          const examples=[...new Set(absent.map(print=>print.title))].slice(0,3).join(', ');
+          p.append(document.createElement('br'),absent.length.toLocaleString()+' unique to this copy — '+examples);
+        }
+        const bounties=Object.values(save.wallet.deckHonors||{}).reduce((n,h)=>n+h.cents,0);
+        p.append(document.createElement('br'),'Binder rewards earned · '+window.OddExchange.cash(bounties));
+        target.append(p);
       };
-      summary('Account copy',other);summary('This device',state);
+      summary('Account copy',other,serials(state));summary('This device',state,serials(other));
+      const warning=document.createElement('p');
+      warning.textContent='Choosing a copy replaces the other one. Download both backups first if each has progress you want to keep.';
+      target.append(warning);
       button('Use account copy',()=>{if(confirm('Replace the device collection with the account copy? The other copy will be kept as a recovery backup.'))a.choice(true);});
       const sameLedger=(state.wallet?.marketStamp||null)===(other.wallet?.marketStamp||null);
       if(sameLedger)button('Use this device copy',()=>{if(confirm('Replace the account collection with this device copy? The account copy will be kept as a recovery backup.'))a.choice(false);});
-      else {const p=document.createElement('p');p.textContent='Use the account copy to keep completed trades. The device copy will be backed up automatically.';target.append(p);}
+      else {const p=document.createElement('p');p.textContent='The trade histories differ. The account copy keeps settled trades. Replacing it from this device is blocked.';target.append(p);}
     } else if(a.phase==='guest'){
       const login=document.createElement('a');login.className='btn btn-light';login.href='./player/';login.textContent='Sign in';target.append(login);
       const register=document.createElement('a');register.className='btn btn-line';register.href='./player/?mode=register';register.textContent='Create a player account';target.append(register);
@@ -848,12 +912,15 @@
       try{await navigator.clipboard.writeText(code);$('#save-msg').textContent='Alternate save code copied.';}catch{box.focus();box.select();}
     });
   }
-  document.addEventListener('atlas:account',accountPanel);
+  document.addEventListener('atlas:account',()=>{
+    accountPanel();
+    if(window.OddAccount.phase==='saved' && !engine.opening && engine.peekReward() && !document.querySelector('dialog[open]'))queueMicrotask(showRewards);
+  });
   $('#account').onclick=()=>{if(window.OddAccount.phase==='guest') location.assign('./player/'); else openGuide('save');};
   accountPanel();
   let refilling=false;
   async function refreshMounts(){
-    if(refilling||document.hidden)return;
+    if(refilling||document.hidden||window.OddAccount.paused)return;
     refilling=true;
     try {
       await engine.gear.refill();

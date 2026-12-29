@@ -1,18 +1,23 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../games/odd-atlas/account.js'),'utf8');
 const key='odd-atlas.account.collector-test', owner='collector-test';
-const original={version:8,packsOpened:10,wallet:{cents:500,marketStamp:'existing-trade'},collection:{example:{Standard:1}},story:{},pocket:{equipped:'midnight',mounts:[{id:'midnight',since:100},{id:'transit',since:100}]}};
+const original={version:8,packsOpened:10,sound:false,wallet:{cents:500,marketStamp:'existing-trade'},collection:{example:{Standard:1}},story:{},pocket:{equipped:'midnight',mounts:[{id:'midnight',since:100},{id:'transit',since:100}]}};
 const raw=x=>JSON.stringify(x);
 function server(){
-  let revision=42,snapshot=raw(original);
+  let revision=42,snapshot=raw(original),hold;
   return {get revision(){return revision;},get snapshot(){return snapshot;},set snapshot(value){snapshot=value;revision++;},
+    // Commit the next write, but let the test control when the client hears back.
+    holdNextAck(){let release;hold=new Promise(resolve=>release=resolve);return release;},
     fetch:async(_,options)=>{
       const response=(status,data)=>({status,ok:status>=200&&status<300,headers:{get:()=> 'application/json'},json:async()=>data});
       if(options.method==='GET')return response(200,{owner,revision,snapshot});
       if(options.method==='PUT'){
         const data=JSON.parse(options.body);
         if(data.owner!==owner||data.revision!==revision||JSON.parse(data.snapshot).wallet.marketStamp!==JSON.parse(snapshot).wallet.marketStamp)return response(409,{error:'conflict'});
-        snapshot=data.snapshot;revision++;return response(200,{revision});
+        snapshot=data.snapshot;revision++;
+        const ack=response(200,{revision});
+        if(hold){const pending=hold;hold=null;await pending;}
+        return ack;
       }
       throw Error('Unexpected trade');
     }};
@@ -37,11 +42,83 @@ async function launch(srv,{disk=new Map(),normalizes=false}={}){
   ctx.window=ctx;vm.runInNewContext(source,ctx);
   await until(()=>ctx.OddAccount.phase!=='loading');
   await tick();
-  return {account:ctx.OddAccount,disk,calls,ctx,putFails:v=>failPut=v,
-    mount(id){const state=JSON.parse(disk.get(key));state.pocket.equipped=id;state.pocket.mounts[0]={id,since:200};disk.set(key,raw(state));ctx.OddEngine.state=state;ctx.OddAccount.changed();},
+  function edit(change){
+    const state=JSON.parse(disk.get(key));change(state);
+    disk.set(key,raw(state));ctx.OddEngine.state=state;ctx.OddAccount.changed();
+  }
+  return {account:ctx.OddAccount,disk,calls,ctx,edit,putFails:v=>failPut=v,
+    mount(id){edit(state=>{state.pocket.equipped=id;state.pocket.mounts[0]={id,since:200};});},
     focus(){doc.hidden=false;doc.visibilityState='visible';events.get('focus')?.();},
     close(){for(const t of timers)clearTimeout(t);},
     hide(){doc.hidden=true;doc.visibilityState='hidden';docEvents.get('visibilitychange')?.();}};
+}
+async function evictedSlot(){
+  const srv=server(), old=JSON.parse(srv.snapshot);
+  old.packsOpened=2000;
+  old.wallet.cents=12345;
+  srv.snapshot=raw(old);
+  const pad=await launch(srv);
+  await until(()=>Boolean(pad.disk.get(key+'.sync')));
+  pad.close();
+  pad.disk.delete(key);
+  const before=srv.revision,reopened=await launch(srv,{disk:pad.disk});
+  assert.equal(reopened.account.phase,'saved');
+  assert.deepEqual(JSON.parse(reopened.disk.get(key)),old);
+  assert.equal(srv.revision,before);
+  assert.deepEqual(reopened.calls,['GET']);
+  reopened.close();
+}
+async function focusDuringWrite(){
+  const srv=server(),pad=await launch(srv),release=srv.holdNextAck();
+  pad.mount('workshop');
+  await until(()=>JSON.parse(srv.snapshot).pocket.equipped==='workshop');
+  const newer=JSON.parse(srv.snapshot);
+  newer.wallet.cents+=10000;
+  newer.wallet.deckHonors={example:{cents:10000,seen:true}};
+  srv.snapshot=raw(newer);
+  const revision=srv.revision;
+  pad.focus();release();
+  // No poll timer runs in this harness. Focus must itself queue a fresh read.
+  await until(()=>pad.account.phase==='saved' && pad.account.cloudRevision===revision);
+  assert.ok(pad.calls.lastIndexOf('GET')>pad.calls.lastIndexOf('PUT'));
+  assert.deepEqual(JSON.parse(pad.disk.get(key)),newer);
+  assert.equal(srv.revision,revision);
+  pad.close();
+}
+async function independentEdits(){
+  const srv=server(),pad=await launch(srv),phone=await launch(srv);
+  pad.mount('workshop');
+  phone.edit(state=>{state.sound=true;});
+  await until(()=>pad.account.phase==='saved' && phone.account.phase==='saved' &&
+    JSON.parse(srv.snapshot).pocket.equipped==='workshop' && JSON.parse(srv.snapshot).sound);
+  pad.focus();phone.focus();
+  await until(()=>[pad,phone].every(d=>d.account.cloudRevision===srv.revision && d.account.phase==='saved'));
+  for(const device of [pad,phone]){
+    assert.deepEqual(JSON.parse(device.disk.get(key)),JSON.parse(srv.snapshot));
+    assert.equal(device.account.conflict,null);
+    device.close();
+  }
+  assert.deepEqual(JSON.parse(srv.snapshot).wallet,original.wallet);
+}
+async function restartAfterLostAck(){
+  const srv=server(),pad=await launch(srv);
+  await until(()=>Boolean(pad.disk.get(key+'.sync')));
+  srv.holdNextAck();
+  pad.mount('fieldnotes');
+  await until(()=>JSON.parse(srv.snapshot).pocket.equipped==='fieldnotes');
+  const committed=srv.revision;
+  // The same player changed the same field again. The first write was committed
+  // before the tab died, but its response never reached the device.
+  pad.mount('workshop');
+  const disk=new Map(pad.disk);
+  pad.close();
+  const reopened=await launch(srv,{disk});
+  await until(()=>reopened.account.phase==='saved');
+  assert.equal(JSON.parse(srv.snapshot).pocket.equipped,'workshop');
+  assert.deepEqual(JSON.parse(disk.get(key)),JSON.parse(srv.snapshot));
+  assert.equal(srv.revision,committed+1);
+  assert.equal(reopened.account.conflict,null);
+  reopened.close();
 }
 (async()=>{
   const srv=server();
@@ -81,6 +158,11 @@ async function launch(srv,{disk=new Map(),normalizes=false}={}){
   assert.equal(ipad.account.phase,'conflict');
   assert.equal(JSON.parse(ipad.disk.get(key)).pocket.mounts[0].id,'artsplay');
   assert.equal(JSON.parse(srv.snapshot).pocket.mounts[0].id,'nightsignals');
+  const contested=srv.snapshot,localCopy=ipad.disk.get(key);
+  ipad.focus();await tick();
+  assert.equal(ipad.account.phase,'conflict');
+  assert.equal(ipad.disk.get(key),localCopy);
+  assert.equal(srv.snapshot,contested);
   ipad.close();reopened.close();
   // A device can also be fully closed before a network upload succeeds.
   const srv2=server(),pad2=await launch(srv2);
@@ -92,5 +174,9 @@ async function launch(srv,{disk=new Map(),normalizes=false}={}){
   assert.equal(relaunched.account.phase,'saved');
   assert.equal(JSON.parse(srv2.snapshot).pocket.mounts[0].id,'fieldnotes');
   relaunched.close();
-  console.log('PASS: device-to-device mount sync, interrupted background upload recovery, resume synchronization, safe restart, simultaneous-edit protection');
+  await evictedSlot();
+  await focusDuringWrite();
+  await independentEdits();
+  await restartAfterLostAck();
+  console.log('PASS: mount sync, resume during upload, independent edits, interrupted writes and lost acknowledgements, competing mount protection');
 })().catch(e=>{console.error(e);process.exit(1)});
