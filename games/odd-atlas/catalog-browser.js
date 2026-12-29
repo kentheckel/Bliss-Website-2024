@@ -53,6 +53,17 @@
     for(const c of window.ODD_CARDS)binderSets.get(c.set)?.cards.push(c);
     deckList=[...binderSets.values()].filter(d=>d.cards.length).concat(world.decks);
     const byId=new Map(window.ODD_CARDS.map(card=>[card.id,card]));
+    // Each side of this record needs more than one wrapper. Stable IDs keep
+    // the checklist independent of display-name and translation changes.
+    const jam=[
+      // The kitchen • eight fruits, lemon, sugar, canning and preserves.
+      'q89','q196','q434','q13189','q13158','q12372598','q3733836','q13191','q500','q11002','q843389','q74048276',
+      // The stage • rhythm section, horns, a jazz club and its headliners.
+      'q6607','q5994','q80019','q11404','q9798','q8338','q8343','q8350','q8341',
+      'q1779','q104358','q1768','q103767','q93341','hermarylouwilliams'
+    ];
+    deckList.push({title:'Jam Session',shelf:'Arts & Music',cards:jam.map(id=>byId.get(id)),
+      description:'Start in The Orchard, take String Theory to the stage, then track down the jazz musicians and a recipe for preserves.'});
     world.decksById.clear();
     for(const deck of deckList){
       deck.rewardKey=deck.binder?'set:'+deck.id:'atlas:'+deck.shelf+'/'+deck.title;

@@ -303,7 +303,7 @@ test('gallery specimens can be pulled, stamped and restored on their named subje
   const snapshot = JSON.parse(JSON.stringify(game.OddEngine.state));
   const serial = '0123456789abcdef0123';
   const specimens = [...prints.series.values()].flat();
-  assert.equal(new Set(specimens.map(s => s.edition.key)).size, 27);
+  assert.equal(new Set(specimens.map(s => s.edition.key)).size, 28);
   for (const [index, {edition, subject}] of specimens.entries()) {
     const card = game.ODD_CARDS.find(c => c.id === subject || c.article === subject);
     assert.ok(drawable.has(card.id), subject);
@@ -963,4 +963,54 @@ test('the Foundry silhouette is a once-only, serial-stamped challenge reward',as
   assert.ok(E.applySnapshot(JSON.stringify(E.state)));
   assert.equal(E.state.story.foundryGuitar,serial);
   assert.equal(await E.claimFoundry('EADGBE'),false);
+});
+
+test('the Foundry records a single issue across tabs and rolls back a failed save', async () => {
+  const storage = new Map();
+  const first = open(storage), second = open(storage);
+  const E = first.OddEngine, key = 'q6607';
+  assert.equal(await E.claimFoundry('E# A D G B E'), false);
+  const write = first.localStorage.setItem;
+  first.localStorage.setItem = () => { throw Error('Storage unavailable'); };
+  assert.equal(await E.claimFoundry('E A D G B E'), false);
+  assert.equal(E.state.collection[key], undefined);
+  assert.equal(E.state.story.foundryGuitar, undefined);
+  first.localStorage.setItem = write;
+  const [serial, duplicate] = await Promise.all([E.claimFoundry('e-a-d-g-b-e'), second.OddEngine.claimFoundry('EADGBE')]);
+  assert.equal(duplicate, false);
+  assert.ok(Number.isInteger(E.state.story.club.issued[serial]));
+  assert.equal(second.OddEngine.state.story.foundryGuitar, serial);
+  assert.deepEqual([...second.OddEngine.state.collection[key].serials['Full Art']], [serial]);
+});
+
+test('Curly Maple is a Full Art finish for bowed strings without renumbering previous prints', () => {
+  const g = open(), P = g.WikiSpecialPrints;
+  const strings = ['Violin', 'Viola', 'Cello', 'Double bass'];
+  const ids = strings.map(name => g.ODD_CARDS.find(c => c.article === name).id);
+  assert.deepEqual([...g.WikiEditions.full.slice(-4)].sort(), ids.sort());
+  const instruments = g.OddEngine.poolFor('weekly-string-theory');
+  for (const card of instruments) {
+    assert.equal(P.pool(card).some(p => p.key === 'maple'), strings.includes(card.article));
+  }
+});
+
+test('Jam Session spans both new wrappers, jazz and preserving, then pays once through reload',()=>{
+  const storage=new Map(), game=open(storage), E=game.OddEngine;
+  const deck=game.OddCatalogBrowser.collectingDecks().find(d=>d.title==='Jam Session');
+  assert.equal(deck.cards.length,27);
+  for(const id of ['weekly-string-theory','weekly-orchard']){
+    assert.ok(deck.cards.filter(c=>E.pullChance(id,c.id)>0).length>=8);
+  }
+  assert.ok(deck.cards.some(c=>c.article==='Fruit preserves'));
+  const chase=deck.cards.find(c=>c.article==='Mary Lou Williams');
+  assert.equal(Math.max(...game.OddMerch.editions.map(p=>E.pullChance(p.id,chase.id)||0)),.009);
+  assert.ok(E.setPinned(deck.rewardKey,true));
+  for(const c of deck.cards)if(c!==chase)assert.ok(E.grant(c.id));
+  assert.equal(E.state.wallet.deckHonors[deck.rewardKey],undefined);
+  assert.ok(E.grant(chase.id));
+  assert.equal(E.state.wallet.deckHonors[deck.rewardKey].cents,5000);
+  const cents=E.state.wallet.cents, next=open(storage).OddEngine;
+  assert.ok(next.state.pinnedSets.includes(deck.rewardKey));
+  assert.ok(next.grant(chase.id));
+  assert.equal(next.state.wallet.cents,cents);
 });

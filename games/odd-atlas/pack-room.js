@@ -112,8 +112,19 @@
     dialog.querySelector('#guide-content').innerHTML = topBar('Pack pool') + `<section class="guide-inner shop-guide"><h2 id="guide-title">${esc(p.title)}</h2>
       <p>${pool.length} possible articles · 7 different cards per pack.</p>
       <div class="shop-pool-groups">${groupIds.map(id=>`<div><strong>${esc(id==='press-inserts'?group.title+' exclusive':nameOf(id))}</strong><span>${pool.filter(c=>c.set===id).length}</span></div>`).join('')}</div>
-      ${p.focusSet?`<p>Four subjects come from ${esc(nameOf(p.focusSet))}. Three come from the rest of this pool.</p>`:'<p>Each pack contains seven different subjects. Inspect a subject to see its pull chance.</p>'}
-      <details><summary>Show article names</summary><ul class="shop-checklist">${pool.map(c=>`<li><span>${esc(c.title)}</span><small>${engine.owned(c.id)?'In binder':c.packOnly?'Pack exclusive':esc(c.rarity)}</small></li>`).join('')}</ul></details></section>`;
+      ${p.focusSet?`<p>Four subjects come from ${esc(nameOf(p.focusSet))}. Three come from the rest of this pool.</p>`:''}
+      <details><summary>Articles &amp; pull chances</summary><p>Chance per pack, counting all finishes.</p><ul class="shop-checklist"></ul></details></section>`;
+    const details=dialog.querySelector('.shop-guide details');
+    details.ontoggle=()=>{
+      const list=details.querySelector('.shop-checklist');
+      if(!details.open||list.childElementCount)return;
+      const percent=new Intl.NumberFormat(undefined,{style:'percent',maximumSignificantDigits:3});
+      list.innerHTML=pool.map(c=>{
+        const chance=engine.pullChance(p.id,c.id);
+        const status=engine.owned(c.id)?'In binder':c.packOnly?'Pack exclusive':c.rarity;
+        return `<li><span>${esc(c.title)}<small>${esc(status)}</small></span><b>${percent.format(chance)}</b></li>`;
+      }).join('');
+    };
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
     if(!dialog.open)dialog.showModal();dialog.querySelector('[data-close]').focus({preventScroll:true});
   }
@@ -129,13 +140,13 @@
     const timer=root.querySelector('[data-mounted-time]');
     const hours=Math.floor(v.seconds/3600),minutes=Math.floor(v.seconds/60)%60;
     const time=(hours?hours+':':'')+(hours?String(minutes).padStart(2,'0'):minutes)+':'+String(v.seconds%60).padStart(2,'0');
+    const setText=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value;};
     for(const b of root.querySelectorAll('[data-mount-slot]')){
       const m=bag.mounts?.[Number(b.dataset.mountSlot)];if(!m){refresh?.();return;}
       const left=engine.gear.nowReady(m);
 
-      b.textContent=left?Math.floor(left/3600)+'h '+Math.floor(left/60)%60+'m '+left%60+'s':v.full?'Pocket full':'Refilling…';
+      setText(b,left?Math.floor(left/3600)+'h '+Math.floor(left/60)%60+'m '+left%60+'s':v.full?'Pocket full':'Refilling…');
     }
-    const setText=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value;};
     setText(timer,v.full?'Paused · shelf full':'Next pack in '+time);
     const clock=root.querySelector('[data-refill-clock]');setText(clock,bag.mounts&&!v.seconds?"Refilling…":time);
     const line=root.querySelector('[data-pocket-line]');

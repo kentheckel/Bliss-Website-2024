@@ -110,18 +110,93 @@
         <div class="upgrade-grid">${pocket}${rules}</div>
         <small>Display case · ${gear.caseSize(honors)} spaces${honors<9?' · Complete '+(3-honors%3)+' more '+(honors%3===2?'deck':'decks')+' for 3 extra spaces':''}</small></div>`;
     }
-    function traveler(){
-      const routes=[
-        ['The instrument case','String Theory','Music Around the World','Instruments'],
-        ['The orchard cart','The Orchard','Botanical Cabinet','Farms & Harvests'],
-        ['The observatory van','Stars & Galaxies','Spaceflight','Shape & Space'],
-        ['The cabinet on wheels','Coastal Waters','Mammal Cabinet','Fossil Cabinet']
-      ];
-      const first=Math.floor((Date.UTC(2026,11,28)/86400000+3)/7);
-      const week=Math.floor((Date.now()/86400000+3)/7)-first;
-      const [title,...names]=routes[((week%routes.length)+routes.length)%routes.length];
-      const picks=names.map(name=>editions.find(p=>p.title===name)).filter(Boolean);
-      return '<section class="travel-merchant" aria-label="Traveling merchant"><header><div><small>WEEKLY VISITOR · MONDAY UTC</small><h3>'+esc(title)+'</h3><p>A different collection of boosters every week. Regular shop prices.</p></div></header><div class="travel-wares">'+picks.map(p=>'<button type="button" data-product="'+esc(p.id)+'">'+wrap(p,'eager')+'<span><strong>'+esc(p.title)+'</strong><small>'+cash(exchange.buyPrice(p))+'</small></span></button>').join('')+'</div></section>';
+    let special=initialId==='traveler'?'visitor':'';
+    function singlePrice(pack,offer=engine.visitorOffer(pack.id)){
+      const regular=cash(exchange.buyPrice(pack));
+      return offer?`<s>${regular}</s> ${cash(offer.price)}`:regular;
+    }
+    function specials(){
+      const visit=merch.visitor(exchange.day()), prize=visit.picks[0];
+      const claimed=engine.state.story.visitorWeek>=visit.start;
+      const today=gear.pick(), held=gear.held(bag()), offer=held||today;
+      const dailyLabel=held?'Reserved pick':bag().counterDay===today.day?'Collected':'20% off';
+      return `<div class="shop-specials">
+        <button type="button" data-visit data-special="visitor" aria-expanded="${special==='visitor'}" aria-controls="visitor-case">
+          ${wrap(prize,'eager')}<span><small>Traveling merchant</small><strong>${claimed?'View the case':'Win a free pack'}</strong></span>
+        </button>
+        <button type="button" data-special="daily" aria-expanded="${special==='daily'}" aria-controls="daily-picks">
+          ${wrap(offer.pack,'eager')}<span><small>Daily pick</small><strong>${dailyLabel}</strong></span>
+        </button>
+      </div>
+      <section class="travel-merchant" aria-label="Traveling merchant" id="visitor-case" data-prize="${esc(prize.id)}" ${special==='visitor'?'':'hidden'}>
+        <header><small>TRAVELING MERCHANT · MONDAYS 00:00 UTC</small><h3>${esc(visit.title)}</h3></header>
+        <div class="visitor-ticket">
+        ${claimed?`<strong>✓ ${esc(prize.title)} claimed</strong>
+          <p>You’ve earned this week’s pack. Come back on Monday for another riddle.</p>
+          ${engine.stock().stock[prize.id]?`<button type="button" data-open-prize>Open ${esc(prize.title)}</button>`:''}`:
+          `<strong>${esc(visit.clue)}</strong>
+          <p>Win one free ${esc(prize.title)} booster this week. Guess as often as you like.</p>
+          <div class="visitor-answers" role="group" aria-label="Choose your answer">${visit.choices.map(choice=>`<button type="button" data-answer="${esc(choice)}" data-week="${visit.start}">${esc(choice)}</button>`).join('')}</div>`}
+        <div data-visitor-status role="status" tabindex="-1"></div></div>
+        <small>${engine.visitorOffer(prize.id)?'15% OFF ONE SINGLE FROM THIS CASE · ONCE A WEEK':'WEEKLY DISCOUNT USED · REGULAR PRICES'}</small>
+        <div class="travel-wares">${visit.picks.map(p=>`<button type="button" data-product="${esc(p.id)}">${wrap(p)}<span><strong>${esc(p.title)}</strong><small>${singlePrice(p)}</small></span></button>`).join('')}</div>
+        <a data-visitor-binder href="#decks/${encodeURIComponent('atlas:Arts & Music/Jam Session')}">Jam Session · Free binder →</a>
+      </section>
+      <div id="daily-picks" ${special==='daily'?'':'hidden'}>${daily()}</div>`;
+    }
+    function bindSpecials(){
+      const deals=body.querySelector('[data-deals]');
+      if(!deals)return;
+      bindChoices(deals);
+      const toggles=deals.querySelectorAll('[data-special]');
+      for(const trigger of toggles)trigger.onclick=()=>{
+        special=special===trigger.dataset.special?'':trigger.dataset.special;
+        for(const t of toggles){
+          const on=special===t.dataset.special;
+          t.setAttribute('aria-expanded',String(on));
+          deals.querySelector('#'+t.getAttribute('aria-controls')).hidden=!on;
+        }
+      };
+      deals.querySelector('[data-visitor-binder]').onclick=()=>dialog.close();
+      deals.querySelector('[data-open-prize]')?.addEventListener('click',()=>{
+        const id=deals.querySelector('[data-prize]').dataset.prize;
+        if(!engine.stock().stock[id]){browse();return;}
+        dialog.close();actions.openPack(id);
+      });
+      const status=deals.querySelector('[data-visitor-status]');
+      for(const button of deals.querySelectorAll('[data-answer]'))button.onclick=async()=>{
+        if(processing)return;
+        const week=Number(button.dataset.week);
+        const now=merch.visitor(exchange.day());
+        if(now.start!==week){browse();return;}
+        if(button.dataset.answer!==now.answer){
+          status.textContent='Try another answer. Your free pack is still here.';
+          button.disabled=true;
+          deals.querySelector('[data-answer]:enabled')?.focus({preventScroll:true});
+          return;
+        }
+        processing=true;
+        button.disabled=true;
+        let won=false;
+        try{
+          actions.prepareAudio();
+          won=await engine.redeemVisitor(week,button.dataset.answer);
+        }catch{won=false;}
+        finally{processing=false;}
+        if(won){actions.purchased(won,1);refresh();}
+        if(!dialog.open||!body.contains(button))return;
+        if(won||engine.state.story.visitorWeek>=week||merch.visitor(exchange.day()).start!==week){
+          scroll=dialog.scrollTop;
+          browse();
+          body.querySelector('[data-open-prize], [data-visit][aria-expanded=false]')?.focus({preventScroll:true});
+          return;
+        }
+        button.disabled=false;
+        status.textContent=engine.stock().full?
+          'Correct! Open a pack to make room, then return and answer again.':
+          'Your pack could not be saved. Check your save and try again.';
+        status.focus({preventScroll:true});
+      };
     }
     function daily(){
       const b=bag(),today=gear.pick(),held=gear.held(b);
@@ -200,7 +275,7 @@
         <span class="market-plate">${browseFormat===20?displayBox(pack):wrap(pack)}<span class="market-rate">${browseFormat===20?'Save 15%':esc(time(pack))+' refill'}</span></span>
         <span class="market-caption"><small>${esc(row.topic)}</small><strong>${esc(pack.title)}</strong>
         ${row.hits?'<b>'+row.hits+' missing from pins</b>':''}${evidence(pack)}<span>${row.available ? row.missing+' of '+row.pool.length+' uncollected' : 'Unlock at '+row.level+' subjects'}</span>
-        <b>${cash(exchange.buyPrice(pack,browseFormat))}${browseFormat===20?' / box':''}</b></span></button>`;
+        <b>${browseFormat===20?cash(exchange.buyPrice(pack,20))+' / box':singlePrice(pack)}</b></span></button>`;
     }
     function grid(){
       body.querySelector('[data-deals]').hidden=!!(topic||query.trim()||browseFormat!==1);
@@ -243,12 +318,12 @@
           <button type="button" data-store-market aria-label="Card Marketplace">Market</button>
         </div>
         <div data-gear-status role="status" tabindex="-1"></div>
-        ${upgrades?desk(rewards):`<div data-deals>${traveler()}${daily()}</div><div class="market-search">
+        ${upgrades?desk(rewards):`<div data-deals>${specials()}</div><div class="market-search">
           <input type="search" aria-label="Search the shop" data-search placeholder="Pack or subject">
           <select aria-label="Topic" data-topic><option value="">All topics</option>${topics.map(t=>'<option>'+esc(t)+'</option>').join('')}</select>
         </div><div data-listing></div>`}</section>`;
       launchDialog();
-      bindChoices(body.querySelector('[data-deals]')||document.createElement('div'));
+      bindSpecials();
       async function useGear(button,action,message){
         button.disabled=true;
         let ok=false;
@@ -295,7 +370,9 @@
       if(!pack||!map.has(pack.id)){browse();return;}
       const row=map.get(pack.id);
       if(!preserve)format=browseFormat;
-      const v=engine.stock(),free=bag().capacity-v.total,unit=exchange.buyPrice(pack),price=exchange.buyPrice(pack,format);
+      const v=engine.stock(),free=bag().capacity-v.total,unit=exchange.buyPrice(pack);
+      const offer=engine.visitorOffer(pack.id), quote=format===1?offer:null;
+      const price=quote?.price??exchange.buyPrice(pack,format);
       const box=exchange.buyPrice(pack,20);
       const locked=!row.available,needsMount=!pack.atlas&&!bag().unlocked.includes(pack.id);
       const blockers=[];
@@ -315,8 +392,9 @@
         <div class="market-mount"><span><strong>Free refill</strong>One pack every ${esc(time(pack))}</span><div class="mount-options">${mountPicker(pack,locked)}</div></div>
 
         </div></div><div class="market-checkout"><h3>Buy sealed packs</h3>
+        ${offer?'<p class="market-help">Traveling merchant · 15% off your first single from this week’s case. Boxes have separate pricing.</p>':''}
         <div class="market-formats" role="group" aria-label="Choose booster quantity">
-        <button type="button" data-qty="1" aria-pressed="${format===1}"><strong>Single booster</strong><span>7 cards</span><b>${cash(unit)}</b></button>
+        <button type="button" data-qty="1" aria-pressed="${format===1}"><strong>Single booster</strong><span>7 cards</span><b>${singlePrice(pack,offer)}</b></button>
         <button type="button" data-qty="20" aria-pressed="${format===20}"><strong>Booster box</strong><span>20 packs · 15% off</span><b><s>${cash(unit*20)}</s> ${cash(box)}</b></button></div>
         <div class="market-buy"><span>${free} / ${bag().capacity} pocket slots free</span><button type="button" data-buy="${pack.id}" ${blockers.length?'disabled':''}>Buy ${format===20?'box':'booster'} · ${cash(price)}</button></div>
         <p class="market-help">${esc(blockers.join(' ')||'Purchased packs go straight to your shelf.')}</p></div>
@@ -342,16 +420,16 @@
         processing=true;clicked.disabled=true;
         actions.prepareAudio();
         try{
-          const ok=await engine.buy(pack.id,count);
+          const ok=await engine.buy(pack.id,count,quote);
           if(ok)actions.purchased(pack.id,count);
           refresh();inventory();
-          if(dialog.open&&body.contains(clicked))product(pack.id,ok?count+' sealed '+(count===1?'pack':'packs')+' added to your shelf.':'Purchase could not be completed. Check game cash and pocket space.',true,ok);
+          if(dialog.open&&body.contains(clicked))product(pack.id,ok?count+' sealed '+(count===1?'pack':'packs')+' added to your shelf.':quote?'Purchase canceled. Check the current offer, balance and shelf space.':'Purchase could not be completed. Check game cash and pocket space.',true,ok);
         }catch{if(dialog.open&&body.contains(clicked))product(pack.id,'Could not confirm the purchase. Check your shelf before trying again.',true);}
         finally{processing=false;}
       };
       if(!preserve){dialog.scrollTop=0;const title=body.querySelector('#guide-title');title.tabIndex=-1;title.focus({preventScroll:true});}
     }
-    if(initialId){inventory();product(initialId);}else browse();
+    if(initialId&&initialId!=='traveler'){inventory();product(initialId);}else browse();
   }
   window.OddStore={open};
 })();

@@ -156,14 +156,54 @@ body:has(.collector-market-room[open]) .sale-row{background:#25332b;border:1px s
 .mount-entry+.mount-entry,.gear-row+.gear-row{border-top:1px solid #a89e7844}
 .mount-options,.gear-row>div{display:grid;gap:.35rem}
 [data-treatment="Collector Foil"] .ob-treatment{background:#18433d;color:#f9dca3;border:1px solid #e8c37b}
-.travel-merchant{margin:0 0 16px;padding:16px;background:linear-gradient(135deg,#39463a,#23352e);border:1px solid #71816e;border-radius:14px;color:#f6eedc}
-.travel-merchant header small{font:600 10px/1.2 var(--mono);letter-spacing:.1em;color:#f0c786}
-.travel-merchant h3{font:600 26px/1.1 Georgia,serif;color:#fff0d5;margin:5px 0}
-.market .travel-merchant p{font:400 12px/1.4 system-ui;color:#d5dfd2;margin:0 0 14px}
-.travel-wares{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.travel-wares button{display:flex;align-items:center;gap:9px;text-align:left;min-width:0;min-height:68px;background:#17251f;border:1px solid #81917e;border-radius:9px;color:#f3ebd8;padding:8px;cursor:pointer}
+/* Keep both special offers in reach without pushing the shop grid off-screen. */
+.shop-specials{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.market .shop-specials button{display:flex;gap:12px;align-items:center;border:1px solid transparent;border-radius:9px;padding:10px 14px;background:#e0ebdf;color:var(--pine);text-align:left;cursor:pointer}
+.market .shop-specials [data-visit]{background:linear-gradient(130deg,#3b4b3c,#18382f);color:#fff0d5}
+.market .shop-specials [aria-expanded=true]{box-shadow:inset 0 0 0 2px #c49147}
+.market .shop-specials button::after{content:'';width:7px;height:7px;margin-left:auto;flex:none;transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0}
+.market .shop-specials [aria-expanded=true]::after{transform:rotate(225deg)}
+.shop-specials img{width:35px;height:49px;flex:none}
+.shop-specials strong,.shop-specials small{display:block}
+.shop-specials strong{font:600 20px/1.12 var(--serif)}
+.shop-specials small{font:600 12px/1.4 system-ui}
+.shop-specials [data-visit] small{color:#f0c786}
+.travel-merchant{margin:10px 0 0;padding:16px;background:linear-gradient(135deg,#39463a,#23352e);border:1px solid #71816e;border-radius:12px;color:#f6eedc}
+.travel-merchant header small,.travel-merchant>small{font:600 10px/1.3 var(--mono);letter-spacing:.075em;color:#f0c786}
+.market .travel-merchant h3{font:500 26px/1.1 var(--serif);color:#fff0d5;margin:5px 0 12px}
+.visitor-ticket{padding:14px;margin-bottom:10px;background:#faf3df;color:#18382f;border-radius:7px}
+.visitor-ticket strong{font:600 19px/1.23 var(--serif)}
+.guide-dlg .market .visitor-ticket p{font:400 13px/1.4 system-ui;color:#3e5045;margin:5px 0 10px}
+.visitor-answers{display:flex;flex-wrap:wrap;gap:7px}
+.market .visitor-ticket button{font:600 14px/1.25 system-ui;background:var(--pine);border:0;border-radius:6px;color:white;min-height:44px;padding:9px 14px;cursor:pointer}
+.market .visitor-ticket button:disabled{opacity:1;background:#d4d4c6;color:#50584e;text-decoration:line-through;cursor:default}
+[data-visitor-status]:not(:empty){font:600 14px/1.3 system-ui;margin-top:10px;color:#7d371c}
+.travel-wares{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:7px}
+.market .travel-wares button{display:flex;align-items:center;gap:9px;text-align:left;min-width:0;min-height:68px;background:#17251f;border:1px solid #81917e;border-radius:9px;color:#f3ebd8;padding:8px;cursor:pointer}
+.market .travel-wares button:focus-visible{outline-color:#f0c786}
+.market [data-visitor-binder]{display:inline-flex;align-items:center;min-height:44px;margin-bottom:-8px;color:#ffdb9e;font:600 14px/1.3 system-ui;text-underline-offset:3px}
 .travel-wares img{width:38px;height:54px;object-fit:contain;flex:none}
 .travel-wares span{min-width:0;display:grid;gap:3px}
-.travel-wares strong{font-size:12px;line-height:1.2;overflow-wrap:anywhere}
-.travel-wares small{font-size:11px;color:#e2c588}
-@media(max-width:550px){.travel-wares{grid-template-columns:1fr}.travel-wares button{min-height:58px}.travel-wares img{height:40px;width:29px}}
+.travel-wares strong{font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+.travel-wares small{font-size:12px;color:#e2c588}
+@media(max-width:580px){
+  .shop-specials{gap:7px;margin-top:9px}
+  .market .shop-specials button{gap:6px;padding:10px}
+  .shop-specials img{width:25px;height:38px}
+  .shop-specials strong{font-size:16px}
+  .shop-specials small{font-size:11px}
+  .travel-merchant,.visitor-ticket{padding:11px}
+  .market .visitor-ticket button{flex:1;padding:8px 9px}
+  .travel-wares{grid-template-columns:1fr;gap:5px}
+  .market .travel-wares button{min-height:50px;padding:5px 10px}
+  .travel-wares span{display:flex;flex:1;align-items:center;justify-content:space-between;gap:8px}
+  .travel-wares img{height:40px;width:29px}
+}
+@media(max-width:460px){.shop-specials img{display:none}}
+@media(max-width:350px){
+  .market .shop-specials button{padding:9px 7px;gap:4px}
+  .shop-specials strong{font-size:15px}
+  .shop-specials small{font-size:10px}
+}
+.travel-wares small {flex:none;white-space:nowrap}
+.travel-wares s {color:#d1cdbe}
