@@ -108,7 +108,7 @@
     card, subjects: card.completesSet === 'midnight-index' ? baseCards : binderChecklists.get(card.completesSet) || []
   }));
   const collectingDecks = new Map([...catalogDecks, ...window.OACampaignCollection.rewardDecks].map(deck=>[deck.rewardKey,deck]));
-  const storyEditions = cards.filter(card=>card.canonicalId && card.canonicalId!==card.id);
+
   function deckPrize(deck) {
     if (deck.prizeCents !== undefined) return deck.prizeCents;
     if (deck.campaign) return 10000;
@@ -400,11 +400,19 @@
   }
 
   function persist(replace = false, requireUnchanged = false) {
+    const beforeFiles=state.story.binderFiles;
     checkSets();
     exchange.roll(state.wallet);
     exchange.payStories(state.wallet,state.story);
     if (protectedSave && !replace) return false;
-    const raw = JSON.stringify(state);
+    let raw = JSON.stringify(state);
+    // A nearly full legacy save may not fit the optional auto-file map.
+    // Preserve the old map and derive automatic slots until there is room.
+    if (raw.length > 3_000_000) {
+      if(beforeFiles===undefined)delete state.story.binderFiles;
+      else state.story.binderFiles=beforeFiles;
+      raw=JSON.stringify(state);
+    }
     if (raw.length > 3_000_000) {
       storageAvailable = false;
       return false;
@@ -452,16 +460,30 @@
     return persist();
   }
 
+  function filePrint(serial,deck,card,expected) {
+    sync();
+    if(protectedSave)return false;
+    const before=clone(state);
+    if(!window.WikiFiling.change(state,serial,deck,card,expected))return false;
+    if(!persist(false,true)){
+      adopt(before);
+      sync();
+      return false;
+    }
+    window.dispatchEvent?.(new Event('atlas:filing'));
+    return true;
+  }
+
   function setPinned(id, on) {
     if (!setIds.has(id) || typeof on !== 'boolean') return false;
     for (let attempt = 0; attempt < 2; attempt++) {
       sync();
       if (protectedSave) return false;
-      const before = state.pinnedSets;
-      if (before.includes(id) === on) return true;
-      state.pinnedSets = on ? [...before, id] : before.filter(key => key !== id);
+      if (state.pinnedSets.includes(id) === on) return true;
+      const before=clone(state);
+      state.pinnedSets = on ? [...state.pinnedSets, id] : state.pinnedSets.filter(key => key !== id);
       if (persist(false, true)) return true;
-      state.pinnedSets = before;
+      adopt(before);
     }
     return false;
   }
@@ -540,19 +562,22 @@
   }
 
   function checkSets() {
+    const filing=window.WikiFiling.index(state);
+    window.WikiFiling.write(state,filing);
     for (const { card, subjects } of masteries) {
-      if (subjects.length && subjects.every(subject => owned(subject.id))) award(card.id, 'mastery:' + card.completesSet);
+      // The Midnight Index is an article encyclopedia, not a physical book.
+      const deck=collectingDecks.get('set:'+card.completesSet);
+      if (subjects.length && (deck ? filing.count(deck)===subjects.length : subjects.every(subject => owned(subject.id))))
+        award(card.id, 'mastery:' + card.completesSet);
     }
     const honors = state.wallet.deckHonors ??= {};
-    const filedEditions = new Set(storyEditions.filter(card=>owned(card.id)).map(card=>card.canonicalId));
     for (const [key,deck] of collectingDecks) {
       const honor = honors[key];
       const prize = deckPrize(deck);
       if (honor && honor.cents >= prize) continue;
       if (!honor) {
         const historicSeal = deck.binder && state.rewards['mastery:'+deck.id];
-        const completed = historicSeal || (deck.campaign ? deck.isComplete(owned) :
-          deck.cards.every(card=>owned(card.id) || (!deck.binder && filedEditions.has(card.id))));
+        const completed = historicSeal || (deck.cards.length && filing.count(deck)===deck.cards.length);
         if (!completed) continue;
       }
       // The receipt is proof of completion, even after a card has been sold.
@@ -1049,18 +1074,14 @@
   function sell(policy,order) {
     sync();
     if(!['each','best'].includes(policy) || !Array.isArray(order)||!order.length)return 0;
-    // Buyback always keeps one print. Recheck the stricter exclusion after sync.
-    if(state.story.binderSalePolicy==='all'){
-      const covered=window.WikiBinderSales.coverage(state);
-      if(order.some(item=>covered.has(item.id)))return 0;
-    }
     const offers=new Map(exchange.offers(cards,state.collection,policy).map(row=>[row.id+'/'+row.finish,row]));
     let credit=0;const offersForSale=new Map();
     for(const item of order){
       const key=item.id+'/'+item.finish, row=offers.get(key);
       if(!row || row.count!==item.count || !Number.isSafeInteger(item.quantity) || item.quantity<1 || item.quantity>row.available)return 0;
-      const counts=state.collection[item.id],best=exchange.finishes.find(f=>counts[f]>0);
-      offersForSale.set(key,new Set(exchange.eligibleCopies(counts,item.finish,policy!=='best'||item.finish===best).slice(0,item.quantity).map(c=>c.serial)));
+      const chosen=row.copies.slice(0,item.quantity);
+      if(item.copies && chosen.some((c,i)=>c.serial!==item.copies[i]?.serial))return 0;
+      offersForSale.set(key,new Set(chosen.map(c=>c.serial)));
       offers.delete(key);credit+=row.unit*item.quantity;
     }
     if(protectedSave||!Number.isSafeInteger(state.wallet.cents+credit))return 0;
@@ -1104,7 +1125,7 @@
   window.addEventListener('storage', event => {
     if (event.key === storageKey || event.key === null) sync();
   });
-  window.OddEngine = { state, save, campaignTransaction, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
+  window.OddEngine = { state, save, campaignTransaction, filePrint, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     claimPress,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
 })();

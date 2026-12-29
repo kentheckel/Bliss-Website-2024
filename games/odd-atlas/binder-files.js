@@ -1,0 +1,145 @@
+// A pocket is identified by its checklist key and original subject. Its owner
+// is a single physical serial, including when a story printing is substituted.
+(() => {
+  'use strict';
+  const catalog=window.OddCatalogBrowser.collectingDecks();
+  const decks=[...catalog,...window.OACampaignCollection.rewardDecks];
+  const catalogOrder=new Map(decks.map((deck,i)=>[deck,i]));
+  const all=new Map(decks.map(deck=>[deck.rewardKey,deck]));
+  const alternatives=new Map(), eligible=new Map(), destinations=new Map();
+  for(const c of window.ODD_CARDS){
+    if(!c.canonicalId||c.canonicalId===c.id)continue;
+    if(!alternatives.has(c.canonicalId))alternatives.set(c.canonicalId,[]);
+    alternatives.get(c.canonicalId).push(c.id);
+  }
+  for(const deck of decks){
+    const slots=new Map();
+    eligible.set(deck.rewardKey,slots);
+    for(const card of deck.cards){
+      const ids=deck.binder||card.campaignFinish?[card.id]:deck.campaign?
+        window.OACampaignCollection.companionOptions(card).map(c=>c.id):
+        [card.id,...(alternatives.get(card.id)||[])];
+      slots.set(card.id,ids);
+      for(const id of ids){
+        if(!destinations.has(id))destinations.set(id,[]);
+        destinations.get(id).push({deck,card});
+      }
+    }
+  }
+  const subjects=(deck,card)=>eligible.get(deck?.rewardKey)?.get(card?.id)||[];
+  const targets=subject=>destinations.get(subject)||[];
+  const pinKey=d=>d.binder?d.id:d.rewardKey;
+  function index(state=window.OddEngine.state){
+    const bySerial=new Map(),byDeck=new Map(),prints=new Map(),stock=new Map();
+    const files=state.story.binderFiles;
+    const loose=new Set(Array.isArray(files?.loose)?files.loose:[]);
+    for(const [subject,c] of Object.entries(state.collection)){
+      if(!destinations.has(subject))continue;
+      const copies=[];
+      for(const finish of window.OddExchange.finishes){
+        const ids=c.serials?.[finish]||[];
+        for(let i=0;i<ids.length&&i<c[finish];i++){
+          const serial=ids[i];
+          if(!serial||prints.has(serial))continue;
+          const print={serial,subject,finish,grade:c.prints?.[finish]?.[i]};
+          prints.set(serial,print);
+          copies.push(print);
+        }
+      }
+      if(copies.length)stock.set(subject,copies);
+    }
+    const slot=(deck,card)=>byDeck.get(deck?.rewardKey)?.get(card?.id);
+    const count=deck=>byDeck.get(deck.rewardKey)?.size||0;
+    const candidates=(deck,card)=>subjects(deck,card).flatMap(id=>stock.get(id)||[]);
+    function put(deck,card,print){
+      let pages=byDeck.get(deck.rewardKey);
+      if(!pages)byDeck.set(deck.rewardKey,pages=new Map());
+      const entry={...print,deck,card};
+      pages.set(card.id,entry);
+      bySerial.set(print.serial,entry);
+    }
+
+    // Restore deliberate choices first. Import old cosmetic notebook choices
+    // only once. A missing, repeated or incompatible serial never fills a slot.
+    const saved=files?.books??state.story.sleeves;
+    if(saved&&typeof saved==='object')for(const [key,page] of Object.entries(saved)){
+      const deck=all.get(key);
+      if(!deck||!page||typeof page!=='object')continue;
+      for(const [id,serial] of Object.entries(page)){
+        const print=prints.get(serial);
+        if(!print||loose.has(serial)||bySerial.has(serial))continue;
+        const target=targets(print.subject).find(t=>t.deck===deck&&t.card.id===id)||
+          (!files&&id===print.subject&&targets(id).find(t=>t.deck===deck));
+        if(target&&!slot(deck,target.card))put(deck,target.card,print);
+      }
+    }
+
+    // Existing placements never move automatically. Fill only open pockets
+    // from unreserved stock, prioritizing past rewards and pinned projects.
+    const pins=new Map((state.pinnedSets||[]).map((id,i)=>[id,i]));
+    const honors=state.wallet.deckHonors||{};
+    const ranks=new Map();
+    for(const deck of decks){
+      const pinned=pins.get(pinKey(deck));
+      const past=honors[deck.rewardKey]||(deck.binder&&state.rewards['mastery:'+deck.id]);
+      if(past||pinned!=null||deck.campaign||deck.binder)
+        ranks.set(deck,past?0:pinned!=null?1+pinned:deck.campaign?1000:deck.second?1002:1001);
+    }
+    const ready=new Set();
+    for(const [subject,copies] of stock){
+      if(copies.some(p=>!bySerial.has(p.serial)&&!loose.has(p.serial)))
+        for(const t of targets(subject))if(ranks.has(t.deck)&&!slot(t.deck,t.card))ready.add(t);
+    }
+    // Tie-break independently of collection order, so a refresh on another
+    // device restores the same first choice even for a pre-serial save.
+    const ordered=[...ready].sort((a,b)=>ranks.get(a.deck)-ranks.get(b.deck)||
+      catalogOrder.get(a.deck)-catalogOrder.get(b.deck)||a.card.id.localeCompare(b.card.id,'en'));
+    for(const {deck,card} of ordered){
+      const match=candidates(deck,card).find(p=>!loose.has(p.serial)&&!bySerial.has(p.serial));
+      if(match)put(deck,card,match);
+    }
+    return {bySerial,byDeck,prints,count,targets,candidates,slot,loose};
+  }
+  function write(state,plan){
+    const books={};
+    for(const [key,page] of plan.byDeck){
+      if(!page.size)continue;
+      const stored=books[key]={};
+      for(const [id,p] of page)stored[id]=p.serial;
+    }
+    const loose=Array.from(plan.loose).filter(id=>plan.prints.has(id));
+    state.story.binderFiles={books,loose};
+  }
+  function change(state,serial,deck,card,expected){
+    const plan=index(state),p=plan.prints.get(serial),from=plan.bySerial.get(serial);
+    if(!p)return false;
+    const target=deck&&targets(p.subject).find(t=>t.deck.rewardKey===deck.rewardKey&&t.card.id===card?.id);
+    if(deck?!target:(!from||card))return false;
+    const to=target&&plan.slot(target.deck,target.card);
+    if(to?.serial===serial)return false;
+    if(expected&&(from?.deck.rewardKey!==expected.from?.deck.rewardKey||from?.card.id!==expected.from?.card.id||
+        to?.serial!==expected.to?.serial))return false;
+    if(from&&to&&!subjects(from.deck,from.card).includes(to.subject))return false;
+    const remove=a=>plan.byDeck.get(a.deck.rewardKey).delete(a.card.id);
+    function assign(print,destination){
+      if(!destination){plan.loose.add(print.serial);return;}
+      const key=destination.deck.rewardKey;
+      if(!plan.byDeck.has(key))plan.byDeck.set(key,new Map());
+      plan.byDeck.get(key).set(destination.card.id,print);
+      plan.loose.delete(print.serial);
+    }
+    if(from){
+      remove(from);
+      // An intentional gap must survive the next save, even if spares
+      // already exist. Future pulls can still fill this pocket.
+      if(!to)for(const copy of plan.candidates(from.deck,from.card)){
+        if(!plan.bySerial.has(copy.serial))plan.loose.add(copy.serial);
+      }
+    }
+    if(to){remove(to);assign(to,from);}
+    assign(p,target);
+    write(state,plan);
+    return true;
+  }
+  window.WikiFiling={subjects,index,write,change};
+})();

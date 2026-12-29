@@ -486,13 +486,13 @@
   function offerNextHunt(pack) {
     if (state.hunt && !engine.owned(state.hunt)) return;
     const atlas = window.OddWorldAtlas;
-    const ownedCampaignSubjects = new Set(cards.filter(card => card.campaignFinish && engine.owned(card.id)).map(card => card.canonicalId));
+    const filing=window.WikiFiling.index(state);
     const related = new Set(pack.cards.flatMap(pull => atlas.decksById.get(pull.id) || []));
     let best = null;
     for (const deck of atlas.decks) {
       if (!related.has(deck.title)) continue;
-      const missing = deck.cards.filter(card => !engine.owned(card.id) && !ownedCampaignSubjects.has(card.id));
-      const target = missing.find(card => atlas.sources.has(card.id));
+      const missing = deck.cards.filter(card => !filing.slot(deck,card));
+      const target = missing.find(card => atlas.sources.has(card.id)&&!engine.owned(card.id));
       if (!target) continue;
       const count = deck.cards.length - missing.length;
       const fraction = count / deck.cards.length;
@@ -538,7 +538,7 @@
       const tag = pull.isNew ? 'New' : pull.isNewFinish ? 'New finish' : '';
       return `<button type="button" class="summary-row" style="--oc-order:${index}" data-inspect="${pull.id}" data-treatment="${escapeHTML(treatment)}" data-finish="${escapeHTML(pull.finish)}" data-print-serial="${escapeHTML(pull.serial||'')}"><img src="${art(pull)}" alt=""><span class="oc-row-copy"><strong>${escapeHTML(card.title)}</strong><small>${escapeHTML(card.rarity)} · ${escapeHTML([edition(pull.finish),treatment].filter(Boolean).join(' · '))}${Number.isInteger(pull.condition)?' · '+(pull.condition/1e6).toFixed(6):''}</small></span>${tag ? `<span class="sum-new">${tag}</span>` : ''}</button>`;
     }).join('');
-    packBody.innerHTML = topBar(room.get(pack.packType).title) + `<div class="reveal-wrap oc-receipt"><div class="oc-receipt-head"><div class="oc-file-seal" aria-hidden="true">${icon('binder',25)}</div><div><h2 id="reveal-title" class="reveal-title">Filed in your binder</h2><p class="reveal-tip">${changes}</p></div></div>${threshold}
+    packBody.innerHTML = topBar(room.get(pack.packType).title) + `<div class="reveal-wrap oc-receipt"><div class="oc-receipt-head"><div class="oc-file-seal" aria-hidden="true">${icon('binder',25)}</div><div><h2 id="reveal-title" class="reveal-title">Added to My Cards</h2><p class="reveal-tip">${changes}</p></div></div>${threshold}
       <div class="summary-list">${rows}</div>
       <div class="reveal-actions"><button class="btn btn-line" data-viewbinder>View binder</button><button class="btn btn-light" data-another>${nextLabel}</button></div></div>`;
     const rowsByOrder=packBody.querySelectorAll('.summary-row');
@@ -662,7 +662,11 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-29-wiki-race',title:'The real Rabbit Hole',date:'December 29, 2026',notes:[
+  const releases=[{id:'2026-12-29-serials',title:'One print, one binder',date:'December 29, 2026',notes:[
+    ['My Cards','Gold means this exact copy is filed. Green means it’s loose. Tap the ribbon to choose a binder or swap prints.'],
+    ['Your collection','Existing notebook choices come first, then earned and pinned binders. Some slots may now be empty where one copy used to count twice. You keep every reward.'],
+    ['Trading','Filed prints stay out of sales and trades. Remove a print from its binder or swap in a spare to make it available.']
+  ]},{id:'2026-12-29-wiki-race',title:'The real Rabbit Hole',date:'December 29, 2026',notes:[
     ['Archives','Explore actual Wikipedia articles in the Rabbit Hole and daily race. Scroll, follow blue links, and track your click count, time and path.'],
     ['Race rules','No six-click cutoff; daily rewards still favor shorter paths. Failed loads and section jumps do not count.']
   ]},{id:'2026-12-29-binder-corners',title:'Spot binder cards before you sell',date:'December 29, 2026',notes:[
@@ -714,7 +718,7 @@
       <p>The Archives award exclusive foils. Night Inventory remains available under Original campaign. Completing any original set of six reveals another article. File all 36 original articles to finish the Midnight Index. Every article counts once, whichever finish you discover first.</p></details>
     <details ${tab==='save'?'open':''}><summary>Save or transfer your collection</summary><div data-account-panel></div>
       <p><strong>${engine.storageAvailable?'Device saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
-      <p>Opening a pack adds every card to your binder right away. Your account keeps your binder, sealed packs, decks, and story together. Open this address with the same account on another device.</p>
+      <p>Every print you pull goes to My Cards. Each can fill one binder slot. Pin a deck to auto-file available copies. Your account keeps your binder, sealed packs, decks, and story together. Open this address with the same account on another device.</p>
       <p>Signed-in progress syncs automatically.</p>
       <details><summary>Optional backups and restore</summary><div data-backup-actions></div><label for="save-file">Choose a WikiTCG backup (.txt)</label><input type="file" id="save-file" accept=".txt,text/plain">
       <label for="save-code">Save code</label><textarea id="save-code" class="save-area" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Create a code or paste a saved one"></textarea>
@@ -857,6 +861,9 @@
     queueMicrotask(()=>{
       if(!openingRequest && !engine.opening && engine.peekReward()) showRewards();
     });
+  });
+  window.addEventListener('atlas:filing',()=>{
+    if(location.hash!=='#binder/campaign' && ['binder','binder/my-cards','decks','packs'].includes(active))render();
   });
   window.addEventListener('atlas:trade',event=>{
     if(['buy','deliver','collectOffer','swap'].includes(event.detail?.action) && engine.peekReward()){

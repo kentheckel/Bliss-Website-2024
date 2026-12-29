@@ -18,7 +18,8 @@ function server(){
     }};
 }
 const tick=()=>new Promise(r=>setImmediate(r));
-const until=async fn=>{for(let i=0;i<100;i++){if(fn())return;await tick();}throw Error('timed out');};
+// Async storage fingerprints can finish later than 100 event-loop ticks on CI.
+const until=async fn=>{const deadline=Date.now()+3000;while(Date.now()<deadline){if(fn())return;await new Promise(resolve=>setTimeout(resolve,5));}throw Error('timed out');};
 async function launch(srv,{disk=new Map(),normalizes=false}={}){
   const calls=[],events=new Map(),docEvents=new Map(),timers=new Set();
   let failPut=false;
@@ -45,10 +46,16 @@ async function launch(srv,{disk=new Map(),normalizes=false}={}){
 (async()=>{
   const srv=server();
   const ipad=await launch(srv);
+  const files={books:{'set:atlas-topic-21':{q1615:'00000000000000000001'}},loose:['00000000000000000002']};
+  const state=JSON.parse(ipad.disk.get(key));
+  state.collection.q1615={Standard:2,prints:{Standard:[34,34]},serials:{Standard:['00000000000000000001','00000000000000000002']}};
+  state.story.binderFiles=files;
+  ipad.disk.set(key,raw(state));
   assert.equal(ipad.account.phase,'saved');ipad.mount('fieldnotes');
   assert.equal(await ipad.account.syncNow(),true);
   assert.equal(JSON.parse(srv.snapshot).pocket.mounts[0].id,'fieldnotes');
   const phone=await launch(srv);
+  assert.deepEqual(JSON.parse(phone.disk.get(key)).story.binderFiles,files);
   assert.equal(JSON.parse(phone.disk.get(key)).pocket.mounts[0].id,'fieldnotes');
   // Failure before a backgrounded iPad upload must keep its newer mount.
   ipad.mount('workshop');ipad.putFails(true);ipad.hide();

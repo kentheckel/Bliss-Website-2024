@@ -1,57 +1,30 @@
 (() => {
   'use strict';
-  // Index pockets by every qualifying subject. A story print can fill an Atlas
-  // pocket, but original binder sets require the actual subject.
-  let index;
-  function pockets() {
-    if (index) return index;
-    index = new Map();
-    const substitutes = new Map();
-    for (const card of window.ODD_CARDS) {
-      if (!card.canonicalId || card.id === card.canonicalId) continue;
-      if (!substitutes.has(card.canonicalId)) substitutes.set(card.canonicalId, []);
-      substitutes.get(card.canonicalId).push(card.id);
-    }
-    const campaign = window.OACampaignCollection;
-    for (const deck of [...window.OddCatalogBrowser.collectingDecks(), ...campaign.rewardDecks]) {
-      const slots = deck.cards.map(card => {
-        const ids = deck.binder || card.campaignFinish ? [card.id] :
-          deck.campaign ? campaign.companionOptions(card).map(c => c.id) :
-          [card.id, ...(substitutes.get(card.id) || [])];
-        return { card, ids };
-      });
-      const book = {deck, slots};
-      for (const slot of slots) for (const id of slot.ids) {
-        if (!index.has(id)) index.set(id, new Set());
-        index.get(id).add(book);
-      }
-    }
-    return index;
-  }
   function changes(pulls, api) {
-    // A tear credits the whole pack. Reconstruct the state at each flip so the
-    // counter never gives away the face-down cards still in the player's hand.
-    const order = new Map();
-    const touched = new Set();
-    pulls.forEach((pull,i) => {
-      if (!pull.isNew || order.has(pull.id) || !api.owned(pull.id)) return;
-      order.set(pull.id,i);
-      for (const book of pockets().get(pull.id) || []) touched.add(book);
+    // The whole pack is filed together. Only the serial in a pocket earns
+    // progress, including a duplicate that filled a different binder.
+    const filing=window.WikiFiling.index(api.state);
+    const order=new Map(), touched=new Set();
+    pulls.forEach(({id,serial},i)=>{
+      if(!serial || order.has(serial))return;
+      const print=filing.bySerial.get(serial);
+      if(!print || print.subject!==id)return;
+      order.set(serial,i);
+      touched.add(print.deck);
     });
     const rows = [], hints = pulls.map(()=>[]);
     const pins = new Set(api.state.pinnedSets);
-    for (const {deck,slots} of touched) {
+    for (const deck of touched) {
       const added = [], missing = [];
       let count = 0;
-      for (const {card,ids} of slots) {
-        let at = Infinity;
-        for (const id of ids) if (api.owned(id)) at = Math.min(at,order.get(id) ?? -1);
-        if (at === Infinity) missing.push(card);
-        else if (at === -1) count++;
-        else added.push(at);
+      for (const card of deck.cards) {
+        const print=filing.slot(deck,card);
+        if (!print) missing.push(card);
+        else if (order.has(print.serial)) added.push(order.get(print.serial));
+        else count++;
       }
       if (!added.length) continue;
-      const row = { deck, missing, gain:added.length, total:slots.length,
+      const row = { deck, missing, gain:added.length, total:deck.cards.length,
         pinned:pins.has(deck.binder ? deck.id : deck.rewardKey) };
       added.sort((a,b)=>a-b);
       for (const i of added) hints[i].push({...row,count:++count});
@@ -101,7 +74,7 @@
       line.classList.toggle('wp-last',last);
       line.onclick=()=>{
         leave();
-        if (last) window.OddCatalogBrowser.showCardRoutes(missing[0],api,window.OddSelectPack);
+        if (last) window.OddCatalogBrowser.showCardRoutes(missing[0],api,window.OddSelectPack,deck);
         else location.hash=deck.campaign?'#binder/campaign':
           deck.binder?'#binder/'+deck.id:'#decks/'+encodeURIComponent(deck.rewardKey);
       };

@@ -32,152 +32,116 @@ function setup(...books){
   return s;
 }
 
-test('Unpinned, partially held and overlapping completed books are all named. Incomplete books do not block sales',()=>{
+const twin={...luna,serial:'00000000000000000003'};
+function fixture(book=named('After Dark'),extras=[twin]){
+  const state=setup(book),c=state.collection.luna;
+  for(const {finish,grade,serial} of extras){
+    c[finish]++;
+    (c.prints[finish]??=[]).push(grade);
+    (c.serials[finish]??=[]).push(serial);
+  }
+  state.story.binderFiles={books:{[book.rewardKey]:{luna:luna.serial}},loose:extras.map(c=>c.serial)};
+  return state;
+}
+
+test('An assigned print is protected by one binder, even across overlapping checklists and old receipts',()=>{
   const state=setup(named('After Dark'),named('Natural History'));
   const result=sales.plan([luna],{state});
   assert.equal(result.skipped,1);
-  assert.deepEqual(names(result),['After Dark','Natural History']);
-  assert.equal(sales.plan([luna],{state:setup()}).skipped,0);
+  assert.equal(result.assigned,1);
+  assert.deepEqual(names(result),['After Dark']);
+  assert.equal(sales.plan([luna],{state:setup()}).skipped,1,'incomplete slots also lock their print');
   const legacy=setup();
   legacy.rewards['mastery:after-dark']={seen:true};
   assert.deepEqual(names(sales.plan([luna],{state:legacy})),['After Dark']);
-  const full=setup();
-  for(const c of named('After Dark').cards)full.collection[c.id]={Standard:1};
-  assert.ok(names(sales.plan([luna],{state:full})).includes('After Dark'));
+  const loose=fixture(named('After Dark'),[twin,holo]);
+  for(const mode of ['last','warn','all']){
+    loose.story.binderSalePolicy=mode;
+    const sale=sales.plan([luna,twin,holo],{state:loose});
+    assert.equal(sale.assigned,1);
+    assert.deepEqual(Array.from(sale.allowed),mode==='all'?[]:[twin,holo]);
+  }
 });
 
-test('My Cards adds pinned Atlas decks and keeps completed ones after unpinning',()=>{
-  const state=setup(), id='q762'; // Leonardo da Vinci has no original binder set.
-  const deck=decks.find(d=>!d.binder && d.cards.some(c=>c.id===id));
-  state.collection[id]={Standard:1};
-  const shelf=()=>sales.coverage(state,{shelf:true}).get(id);
-  assert.equal(shelf(),undefined);
+test('A pinned Atlas slot locks exactly the serial in its pocket and keeps it when unpinned',()=>{
+  const state=setup(),subject='q762';
+  const deck=decks.find(d=>!d.binder&&d.cards.some(c=>c.id===subject));
+  const copy={...twin,subject};
+  state.collection[subject]={Standard:1,Holographic:0,prints:{Standard:[copy.grade]},serials:{Standard:[copy.serial]}};
+  assert.equal(sales.plan([copy],{state}).skipped,0);
   state.pinnedSets=[deck.rewardKey];
-  const [pocket]=shelf();
-  assert.equal(pocket.deck,deck);
-  assert.equal(pocket.pinned,true);
-  assert.equal(pocket.completed,false);
-  assert.equal(pocket.count,1);
-  assert.equal(sales.coverage(state).has(id),false);
-  assert.equal(sales.plan([{subject:id,finish:'Standard'}],{state}).skipped,0);
-
-  state.wallet.deckHonors[deck.rewardKey]={cents:e.deckPrize(deck),seen:true};
-  assert.equal(shelf().length,1,'a pinned, completed deck has only one pocket here');
+  assert.deepEqual(names(sales.plan([copy],{state})),[deck.title]);
+  g.WikiFiling.write(state,g.WikiFiling.index(state));
   state.pinnedSets=[];
-  const [completed]=shelf();
-  assert.equal(completed.pinned,false);
-  assert.equal(completed.completed,true);
-  assert.equal(sales.plan([{subject:id,finish:'Standard'}],{state}).skipped,1);
+  assert.equal(sales.plan([copy],{state}).assigned,1);
 });
 
-test('My Cards counts each original, Atlas and campaign pocket using its own eligible prints',()=>{
-  const state=setup(), original=named('Desk Drawer'), atlas=named('The Midnight Collection');
-  const story=g.OACampaignCollection.rewardDecks[0];
-  state.pinnedSets=[original.id,atlas.rewardKey];
-  state.collection.pennyblack={Standard:1};
-  state.collection['oa-c03']={Archive:1}; // Story edition of Penny Black
-  const shelf=sales.coverage(state,{shelf:true});
-  const pocket=(id,deck)=>shelf.get(id).find(p=>p.deck===deck);
-  assert.equal(pocket('luna',named('After Dark')).pinned,false);
-  assert.equal(pocket('pennyblack',original).pinned,true);
-  assert.equal(pocket('pennyblack',original).count,1);
-  assert.equal(pocket('pennyblack',atlas).count,2);
-  assert.equal(pocket('oa-c03',atlas).count,2);
-  assert.equal(pocket('oa-c03',story).count,1);
-  assert.equal(pocket('oa-c03',story).completed,false);
-  assert.equal(sales.coverage(state).size,0,'incomplete binders stay outside sale protection');
-});
-
-test('All finishes count together. A bulk batch leaves the best print and respects the cap',()=>{
-  const state=setup(named('After Dark'));
-  state.collection.luna.Holographic=1;
-  const worn={...holo,grade:888888,serial:'00000000000000000003'};
-  state.collection.luna.Holographic++;
-  assert.equal(sales.plan([luna],{state}).affected.size,0);
-  const all=[holo,luna,worn], result=sales.plan(all,{state});
-  assert.equal(result.skipped,1);
-  assert.deepEqual(Array.from(result.allowed),[luna,worn]);
-  assert.equal(sales.plan([luna,worn],{state}).skipped,0);
-  state.story.binderSalePolicy='warn';
-  assert.equal(sales.plan(all,{state,limit:2}).risk,null);
-  assert.equal(sales.plan(all,{state}).allowed.length,3);
-  assert.deepEqual(names(sales.plan(all,{state})),['After Dark']);
-  state.story.binderSalePolicy='all';
-  assert.equal(sales.plan(all,{state}).skipped,3);
-});
-
-test('Story alternatives count for atlas checklists and ordinary campaign seats stay protected',()=>{
-  const alternate=g.ODD_CARDS.find(c=>c.canonicalId && c.id!==c.canonicalId &&
-    decks.some(d=>!d.binder&&d.cards.some(a=>a.id===c.canonicalId)));
-  const deck=decks.find(d=>!d.binder&&d.cards.some(c=>c.id===alternate.canonicalId));
-  const state=setup(deck), ordinary={subject:alternate.canonicalId,finish:'Standard'};
-  state.collection[ordinary.subject]={Standard:1};
-  assert.equal(sales.plan([ordinary],{state}).skipped,1);
-  state.collection[alternate.id]={Archive:1};
+test('Story alternatives can protect one Atlas or campaign pocket without locking a loose original',()=>{
+  const state=setup(),story=g.OACampaignCollection.rewardDecks[0],atlas=named('The Midnight Collection');
+  const ordinary={...twin,subject:'pennyblack'};
+  const archive={...holo,subject:'oa-c03',finish:'Archive'};
+  state.collection.pennyblack={Standard:1,prints:{Standard:[100]},serials:{Standard:[twin.serial]}};
+  state.collection['oa-c03']={Archive:1,prints:{Archive:[50]},serials:{Archive:[holo.serial]}};
+  state.story.binderFiles={books:{[atlas.rewardKey]:{pennyblack:archive.serial}},loose:[ordinary.serial]};
+  assert.deepEqual(names(sales.plan([archive],{state})),[atlas.title]);
   assert.equal(sales.plan([ordinary],{state}).skipped,0);
-  const story=g.OACampaignCollection.rewardDecks[0], companion=story.cards.find(c=>!c.campaignFinish);
-  const campaign=setup(story);
-  campaign.collection[companion.id]={Standard:1};
-  assert.deepEqual(names(sales.plan([{subject:companion.id}],{state:campaign})),[story.title]);
+  state.story.binderFiles.books={[story.rewardKey]:{'oa-c03':archive.serial}};
+  assert.deepEqual(names(sales.plan([archive],{state})),[story.title]);
 });
 
-test('Warn only requires acknowledgment of the same pockets after synchronization',()=>{
-  const state=setup(named('After Dark')), input={copies:[luna]};
-  const verify=(op,reviewed)=>sales.verify(op,input,reviewed,JSON.stringify(state));
-  for(const action of ['list','batchList','auction','fillOffer','bounty','bulk'])assert.throws(()=>verify(action),/protection changed/);
-  state.story.binderSalePolicy='warn';
-  assert.throws(()=>verify('list'),/review/i);
-  const {risk}=sales.plan([luna],{state});
-  assert.ok(risk);
-  verify('auction',{risk});
-  verify('batchList',{risk});
-  state.wallet.deckHonors[named('Natural History').rewardKey]={cents:20,seen:true};
-  assert.throws(()=>verify('auction',{risk}),/review/i);
-  state.story.binderSalePolicy='all';
-  assert.throws(()=>verify('list',{risk}),/review/i);
+test('A swap between identical copies invalidates all stale sale submissions',()=>{
+  const state=fixture(),input={copies:[twin]};
+  const verify=action=>sales.verify(action,input,{},JSON.stringify(state));
+  const routes=['list','auction','batchList','bulk','fillOffer','bounty'];
+  for(const action of routes)verify(action);
+  const book=named('After Dark');
+  assert.ok(g.WikiFiling.change(state,twin.serial,book,book.cards.find(c=>c.id==='luna')));
+  for(const action of routes)assert.throws(()=>verify(action),/protected/);
   for(const action of ['buy','cancel','deliver','claim','showcase'])verify(action);
-});
-
-test('An escrowed copy is counted once for a bounty or auction relist',()=>{
-  const state=setup(named('After Dark'));
-  const verify=()=>sales.verify('relist',{lot:'test'},{lot:luna},JSON.stringify(state));
-  verify();
+  input.copies=[luna];
+  for(const action of routes)verify(action);
   delete state.collection.luna;
-  assert.throws(verify,/review/i);
-  assert.throws(()=>sales.verify('bounty',{copies:[luna],listed:true},null,JSON.stringify(state)),/review/i);
-  assert.deepEqual(names(sales.plan([luna],{state,listed:true})),['After Dark']);
+  assert.throws(()=>verify('auction'),/changed/);
 });
 
-test('The saved exclusion blocks guest buyback of duplicates even with a stale quote',()=>{
-  const state=setup(named('After Dark')), c=state.collection.luna;
-  c.Standard=2;
-  c.prints.Standard.push(704);
-  c.serials.Standard.push('00000000000000000004');
+test('Already escrowed prints are distinct from the copy still in a binder',()=>{
+  const state=fixture(named('After Dark'),[]);
+  const relist=lot=>sales.verify('relist',{lot:'test'},{lot},JSON.stringify(state));
+  relist(twin);
+  sales.verify('bounty',{copies:[twin],listed:true},null,JSON.stringify(state));
+  assert.throws(()=>relist(luna),/protected/);
+  state.story.binderSalePolicy='all';
+  assert.throws(()=>relist(twin),/protected/);
+});
+
+test('Buyback retains the exact filed copy even after a swap between equal-grade prints',()=>{
+  const book=named('After Dark'),card=book.cards.find(c=>c.id==='luna');
+  const state=fixture(book);
   assert.ok(e.applySnapshot(JSON.stringify(state)));
-  const row=g.OddExchange.offers(g.ODD_CARDS,e.state.collection,'each').find(r=>r.id==='luna');
-  const order=[{...row,quantity:1}];
+  const order=()=>[{...g.OddExchange.offers(g.ODD_CARDS,e.state.collection,'each').find(r=>r.id==='luna'),quantity:1}];
+  const quote=order();
+  assert.equal(quote[0].copies[0].serial,twin.serial);
   assert.ok(e.campaignTransaction(s=>{s.story.binderSalePolicy='all';return true;}));
   assert.equal(sales.policy(e.parseSave(JSON.stringify(e.state))),'all');
-  assert.equal(e.sell('each',order),0);
-  assert.equal(e.state.collection.luna.Standard,2);
+  assert.equal(e.sell('each',quote),0);
   assert.ok(e.campaignTransaction(s=>{s.story.binderSalePolicy='last';return true;}));
-  assert.ok(e.sell('each',order)>0);
-  assert.equal(e.state.collection.luna.Standard,1);
+  assert.ok(e.filePrint(twin.serial,book,card));
+  assert.equal(e.sell('each',quote),0,'stale buyback should not silently substitute a different serial');
+  assert.equal(e.state.collection.luna.Standard,2);
+  assert.ok(e.sell('each',order())>0);
+  assert.deepEqual(Array.from(e.state.collection.luna.serials.Standard),[twin.serial]);
+  assert.equal(g.WikiFiling.index(e.state).slot(book,card).serial,twin.serial);
 });
 
-test('A full 5,000-print batch only warns about copies in this submission',()=>{
-  const state=setup(named('After Dark'));
-  const copies=Array.from({length:5001},(_,i)=>({...luna,grade:5000-i,serial:String(i+1).padStart(20,'0')}));
-  state.collection.luna.Standard=copies.length;
-  const plan=sales.plan(copies,{state,limit:5000});
+test('Bulk listing skips filed serials before applying the 5,000-print limit',()=>{
+  const extras=Array.from({length:5001},(_,i)=>({...luna,grade:i,serial:String(i+2).padStart(20,'0')}));
+  const state=fixture(named('After Dark'),extras);
+  const plan=sales.plan([luna,...extras],{state,limit:5000});
   assert.equal(plan.allowed.length,5000);
   assert.equal(plan.skipped,1);
-  assert.ok(plan.allowed.every(c=>c.grade>0));
-  sales.verify('batchList',{copies:plan.allowed},{risk:null},JSON.stringify(state));
-  state.story.binderSalePolicy='warn';
-  assert.equal(sales.plan(copies,{state,limit:5000}).risk,null);
-  state.collection.luna.Standard=5000;
-  assert.ok(sales.plan(copies.slice(0,5000),{state,limit:5000}).risk);
+  assert.ok(plan.allowed.every(c=>c.serial!==luna.serial));
+  sales.verify('batchList',{copies:plan.allowed},null,JSON.stringify(state));
+  assert.throws(()=>sales.verify('batchList',{copies:[...plan.allowed.slice(1),luna]},null,JSON.stringify(state)),/protected/);
 });
 
 test('Mastery uses individual prints, excludes traded origins and keeps claimed covers',async()=>{
@@ -190,8 +154,10 @@ test('Mastery uses individual prints, excludes traded origins and keeps claimed 
   assert.ok(pulled.cards.every(c=>e.state.story.myPackPrints.includes(c.serial)));
   e.dismissOpening();
   const s=JSON.parse(fresh);
+  s.pinnedSets=[deck.id];
+  let serial=0;
   for(const card of deck.cards) {
-    s.collection[card.id]={Standard:1,Holographic:0,prints:{Standard:[49999]},serials:{Standard:['p'+String(card.number).padStart(19,'0')]}};
+    s.collection[card.id]={Standard:1,Holographic:0,prints:{Standard:[49999]},serials:{Standard:['p'+String(++serial).padStart(19,'0')]}};
   }
   assert.equal(M.score(deck,s).find(r=>r.key==='first').missing.length,deck.cards.length);
   assert.equal(M.score(deck,s).find(r=>r.key==='pristine').missing.length,0);
@@ -211,4 +177,84 @@ test('Mastery uses individual prints, excludes traded origins and keeps claimed 
   assert.ok(scores.find(x=>x.key==='art').total<deck.cards.length);
   assert.ok(scores.find(x=>x.key==='master').missing.some(m=>m.label==='Amber'));
   assert.equal(scores.find(x=>x.key==='mono').missing.length>0,true);
+});
+
+test('Neil Armstrong needs two physical copies for Astronomy and Top 25, including after a reload',()=>{
+  assert.ok(e.applySnapshot(fresh));
+  const id='q1615', plan=()=>g.WikiFiling.index(e.state);
+  const [a,b]=plan().targets(id).filter(t=>t.deck.binder);
+  const at=t=>plan().slot(t.deck,t.card);
+  assert.equal(a.card.title,'Neil Armstrong');
+  assert.ok(e.grant(id));
+  const first=at(a);
+  assert.ok(first);
+  assert.equal(at(b),undefined);
+  assert.ok(e.grant(id));
+  const second=at(b);
+  assert.notEqual(second.serial,first.serial);
+  assert.ok(e.filePrint(first.serial,b.deck,b.card,{from:first,to:second}));
+  assert.ok(e.applySnapshot(JSON.stringify(e.state)));
+  assert.equal(at(a).serial,second.serial);
+  assert.equal(at(b).serial,first.serial);
+  assert.equal(e.filePrint(first.serial,null,null,{from:first,to:null}),false,'stale dialog');
+  assert.equal(e.filePrint(first.serial,a.deck,a.deck.cards.find(c=>c.id!==id)),false);
+  assert.ok(e.filePrint(first.serial,null,null));
+  assert.ok(e.applySnapshot(JSON.stringify(e.state)));
+  assert.equal(at(b),undefined);
+  assert.equal(at(a).serial,second.serial);
+  assert.ok(plan().loose.has(first.serial));
+  assert.ok(e.grant(id));
+  assert.ok(at(b));
+  assert.notEqual(at(b).serial,first.serial);
+  assert.ok(plan().loose.has(first.serial));
+});
+
+test('Old duplicate notebook selections import once and preserve prior rewards even with an empty pocket',()=>{
+  const a=named('After Dark'),b=named('Natural History');
+  const state=setup(a,b);
+  delete state.story.binderFiles;
+  state.story.sleeves={[b.rewardKey]:{luna:luna.serial},[a.rewardKey]:{luna:luna.serial}};
+  assert.ok(e.applySnapshot(JSON.stringify(state)));
+  const current=()=>g.WikiFiling.index(e.state);
+  assert.equal(current().count(a)+current().count(b),1);
+  assert.equal(current().bySerial.get(luna.serial).deck.rewardKey,b.rewardKey);
+  const cash=e.state.wallet.cents;
+  assert.ok(e.filePrint(luna.serial,a,a.cards.find(c=>c.id==='luna')));
+  assert.ok(e.applySnapshot(JSON.stringify(e.state)));
+  assert.equal(current().count(b),0);
+  assert.equal(current().count(a),1);
+  for(const deck of [a,b])assert.equal(e.state.wallet.deckHonors[deck.rewardKey].cents,e.deckPrize(deck));
+  assert.equal(e.state.wallet.cents,cash);
+});
+
+test('A failed swap leaves both previous locations intact',()=>{
+  const book=named('After Dark'),state=fixture(book);
+  assert.ok(e.applySnapshot(JSON.stringify(state)));
+  const set=g.localStorage.setItem;
+  try{
+    g.localStorage.setItem=()=>{throw Error('storage disabled');};
+    assert.equal(e.filePrint(twin.serial,book,book.cards.find(c=>c.id==='luna')),false);
+  }finally{g.localStorage.setItem=set;}
+  const plan=g.WikiFiling.index(e.state);
+  assert.equal(plan.bySerial.get(luna.serial).deck.rewardKey,book.rewardKey);
+  assert.ok(plan.loose.has(twin.serial));
+});
+
+test('Exchange checks the saved binder even for a client that sends a protected print directly',async()=>{
+  const {stripTypeScriptTypes}=await import('node:module');
+  const source=readFileSync(new URL('../supabase/functions/wikitcg-live-exchange/index.ts',import.meta.url),'utf8');
+  const code=source.slice(source.indexOf('function reject('),source.indexOf('function apply('));
+  const validate=vm.runInNewContext(stripTypeScriptTypes(code)+'\nvalidate',{
+    base:new Map([['luna',1]]),factors:{Standard:1},isPackAction:()=>false
+  });
+  const state=fixture();
+  const listed={...luna,ask:10},spare={...twin,ask:10};
+  for(const action of ['list','auction','bulk']){
+    assert.throws(()=>validate(state,action,{ask:10,copies:[listed]}),/remove this print/);
+  }
+  const batch=validate(state,'batchList',{copies:[listed,spare]});
+  assert.deepEqual(Array.from(batch.copies,c=>c.serial),[twin.serial]);
+  assert.equal(validate(state,'list',{ask:10,copies:[spare]}).copies[0].serial,twin.serial);
+  delete state.story.binderFiles;
+  assert.equal(validate(state,'list',{ask:10,copies:[listed]}).copies[0].serial,luna.serial);
 });

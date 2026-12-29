@@ -267,7 +267,10 @@
     if(newTab){a.target='_blank';a.rel='noopener noreferrer';}return a;
   }
   function artwork(card) {
-    const img=el('img','oc-art');img.src=card.image;img.alt='';img.decoding='async';img.draggable=false;return img;
+    const img=el('img','oc-art');img.alt='';img.decoding='async';img.draggable=false;
+    if(card.image)img.src=card.image;
+    else if(card.atlas)window.OddWorldAtlas.attachImage(img,card);
+    return img;
   }
   function cardFace(card,opts={}) {
     const face=el('div','ob-card oc-card'+(opts.compact?' oc-compact':''));
@@ -305,7 +308,7 @@
     const card=cards.get(id);
     if(!card || (!game().owned(id) && !approvedPreview(id,opts.campaignPack))) return false;
     if(!card.campaignFinish && !standardMetadata.has(id) && game().owned(id))
-      return window.OddBinder.inspect(id,api || game(),requestedFinish);
+      return window.OddBinder.inspect(id,api || game(),requestedFinish,opts);
     const dlg=el('dialog','oc-dialog');
     dlg.setAttribute('aria-label',card.title);
     const close=button('Close',()=>dlg.close());
@@ -317,7 +320,7 @@
     details.append(el('p','oc-label',card.campaignFinish?'Story Archive · '+finishName(card.campaignFinish):m?'Field companion':'Standard pack printing'),
       el('h2','',card.title),el('p','',card.desc));
     if(m && !card.campaignFinish) details.append(el('p','oc-note',m.views.toLocaleString('en-US')+' English Wikipedia views · November 2026 · '+tiers[m.tier-1][0]+'.'));
-    if(card.campaignFinish)details.append(el('p','oc-note',(card.campaignTrigger==='discovery'?'Found during':'Earned by completing')+' chapter '+card.campaignChapter+'. This protected printing remains in your binder.'));
+    if(card.campaignFinish)details.append(el('p','oc-note',(card.campaignTrigger==='discovery'?'Found during':'Earned by completing')+' chapter '+card.campaignChapter+'. This protected printing stays in your collection.'));
     const finish=card.campaignFinish?'Archive':requestedFinish||'Standard';
     details.append(window.WikiMarketHistory.prices(card,finish,shown?.serial||opts.serial));
     const grades=game().state.collection[id]?.prints?.[finish]||[];
@@ -358,9 +361,6 @@
   function companionPrint(card, owns=game().owned) {
     return companionOptions(card).find(c=>owns(c.id));
   }
-  function ownedCompanion(card, owns=game().owned) {
-    return !!companionPrint(card, owns);
-  }
   function deckSeats(i) {
     const [,clears,finds]=decks[i];
     const slots=clears.map(n=>prints.get(editionId(n,'clear'))).concat(finds.map(n=>prints.get(editionId(n,'discovery'))));
@@ -368,10 +368,10 @@
   }
   const rewardDecks=decks.map(([title],i)=>{
     const cards=deckSeats(i);
-    return {title,cards,campaign:true,rewardKey:'campaign:'+i,isComplete:owns=>cards.every(c=>c.campaignFinish?owns(c.id):ownedCompanion(c,owns))};
+    return {title,cards,campaign:true,rewardKey:'campaign:'+i,isComplete:()=>deckProgress(i)===cards.length};
   });
-  function deckProgress(i) {
-    const seats=deckSeats(i);return seats.filter(c=>c.campaignFinish?game().owned(c.id):ownedCompanion(c)).length;
+  function deckProgress(i,filing=window.WikiFiling.index(game().state)) {
+    return filing.count(rewardDecks[i]);
   }
   let activePackCleanup=null;
   function closePackView() {if(activePackCleanup){activePackCleanup();activePackCleanup=null;}}
@@ -384,7 +384,13 @@
     if(pack.filed){
       wrap.append(el('p','oc-note','Seven cards filed. The finale printing was already in your binder.'));
       const list=el('div','oc-list');
-      for(const pull of pack.cards){const c=cards.get(pull.id);list.append(button(c.title,()=>inspect(pull.id,game(),pull.finish)));}
+      pack.cards.forEach((pull,i)=>{
+        const card=cards.get(pull.id),serial=pullSerial(pack,i);
+        const held=game().state.collection[pull.id]?.serials?.[pull.finish]?.includes(serial);
+        const item=button(card.title+(held?'':' · No longer held'),()=>window.OddBinder.inspect(pull.id,game(),pull.finish,{serial,condition:pull.condition}));
+        item.disabled=!held;
+        list.append(item);
+      });
       wrap.append(list);host.replaceChildren(wrap);return;
     }
     const note=el('p','oc-note', 'Your finale printing is already filed. The other six cards file together after the final reveal.');
@@ -408,12 +414,16 @@
         onFile:()=>{if(filePack(act))renderPack(host,act);}});
     }
   }
-  function render(host) {
+  function render(host,api=game()) {
     closePackView();
     const state=game().state,main=el('section','oc-collection'),header=el('header','oc-heading');
+    const filing=window.WikiFiling.index(state);
+    const expanded=[...host.querySelectorAll('.oc-deck')].map(group=>group.open);
     header.append(link('← Collection binder','#binder'),el('h1','','Story collection'));
-    const progress=decks.map((_,i)=>deckProgress(i)), complete=progress.filter((n,i)=>n===rewardDecks[i].cards.length).length;
-    header.append(el('p','oc-subtitle',complete+' of 6 decks complete'));
+    const progress=decks.map((_,i)=>deckProgress(i,filing));
+    const earned=rewardDecks.map((deck,i)=>!!state.wallet.deckHonors?.[deck.rewardKey] || progress[i]===deck.cards.length);
+    const complete=earned.filter(Boolean).length;
+    header.append(el('p','oc-subtitle',complete+' of 6 decks completed'));
     main.append(header);
     const shelf=el('div','oc-shelf');
     for(let a=1;a<=3;a++){
@@ -423,7 +433,7 @@
     if(shelf.children.length)main.append(shelf);
     if(complete===6){
       const unlocked=el('aside','oc-title-display');
-      unlocked.append(el('strong','','Night Staff'),el('p','','All six campaign decks are complete.'));
+      unlocked.append(el('strong','','Night Staff'),el('p','','You’ve completed all six campaign decks.'));
       const choice=state.story.niStaffDisplay!=='night';
       unlocked.dataset.display=choice?'day':'night';
       unlocked.append(button('Display '+(choice?'night':'day')+' side',()=>{
@@ -434,17 +444,25 @@
     const sections=el('div','oc-decks');
     decks.forEach(([name],i)=>{
       const act=(i>>1)+1;
-      const opened=act===1 || !!state.story['niCleared'+(12*(act-1))] || !!getPack(act) || progress[i]>0;
-      const group=el('details','oc-deck');if(opened && i===0)group.open=true;
+      const deck=rewardDecks[i];
+      const opened=act===1 || !!state.story['niCleared'+(12*(act-1))] || !!getPack(act) || progress[i]>0 || earned[i];
+      const group=el('details','oc-deck');group.open=expanded[i]??(opened && i===0);
       const summary=el('summary','');
       summary.append(el('span','oc-label','Act '+act),el('strong','',opened?name:'Sealed deck'),el('span','oc-counter',progress[i]+' / '+rewardDecks[i].cards.length));
       group.append(summary,el('p','oc-deck-prize',game().deckRewardLabel(rewardDecks[i])));
       const seats=el('div','oc-seats');
-      for(const c of deckSeats(i)){
-        const held=c.campaignFinish?game().owned(c.id):ownedCompanion(c);
-        if(held){
-          const seat=button('',()=>inspect(c.id,game(),c.campaignFinish?'Archive':'Standard'),'oc-seat acquired');
-          seat.append(artwork(c),el('span','',c.title));seats.append(seat);
+      for(const c of deck.cards){
+        const print=filing.slot(deck,c);
+        if(print){
+          const {subject,finish,serial,grade}=print;
+          const seat=button('',()=>window.OddBinder.inspect(subject,api,finish,{serial,condition:grade}),'oc-seat acquired');
+          seat.dataset.serial=serial;
+          seat.append(artwork(cards.get(subject)),el('span','',c.title),el('small','',cards.get(subject).campaignFinish||finish));
+          seats.append(seat);
+        }else if(filing.candidates(deck,c).length){
+          const seat=button('',()=>window.WikiFilingDialog.open({deck,card:c}),'oc-seat unopened');
+          seat.append(el('span','',c.title),el('strong','','File a copy'));
+          seats.append(seat);
         }else{
           const canRevisit=c.campaignTrigger==='discovery' && state.story['niCleared'+c.campaignChapter];
           const label=c.campaignFinish?(c.campaignTrigger==='discovery'?'Story discovery':'Chapter reward'):'Act pack companion';
@@ -457,6 +475,10 @@
     main.append(sections,link('Continue story mode','#story/campaign'));
     host.replaceChildren(main);
   }
+  window.addEventListener('atlas:filing',()=>{
+    const host=document.querySelector('.oc-collection .oc-decks')?.closest('.oc-collection')?.parentElement;
+    if(host)render(host);
+  });
   window.addEventListener('hashchange',()=>{if(location.hash!==binderRoute)closePackView();});
   window.OACampaignCollection={chapterRoute,creditLine,subjectKey,companionPrint,companionOptions,grant,getReward,getPack,advancePack,filePack,render,renderPack,inspect,cardFace,subjectCount,deckProgress,rewardDecks,
     // These do not expose the title of any unrevealed print in the player-facing UI.

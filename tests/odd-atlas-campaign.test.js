@@ -73,12 +73,16 @@ test('collecting deck prizes survive restores, acknowledgements and overlapping 
   const cards=new Set(deck.cards.map(c=>c.id));
   const related=subset.find(d=>d!==deck && d.cards.some(c=>cards.has(c.id)));
   const shared=related.cards.find(c=>cards.has(c.id)).id;
+  for(const d of [deck,related])assert.ok(E.setPinned(d.rewardKey,true));
   const starter=JSON.parse(JSON.stringify(E.state));
   for(const c of [...deck.cards,...related.cards])if(c.id!==shared)E.grant(c.id,'Standard');
   const before=E.state.wallet.cents;
   assert.equal(E.state.wallet.deckHonors[deck.rewardKey],undefined);
   assert.equal(E.state.wallet.deckHonors[related.rewardKey],undefined);
   const prior=new Set(Object.keys(E.state.wallet.deckHonors));
+  E.grant(shared,'Standard');
+  assert.ok(E.state.wallet.deckHonors[deck.rewardKey]);
+  assert.equal(E.state.wallet.deckHonors[related.rewardKey],undefined,'A single physical print cannot finish both binders');
   E.grant(shared,'Standard');
   const earned=Object.entries(E.state.wallet.deckHonors).filter(([key])=>!prior.has(key));
   for(const d of [deck,related])assert.equal(E.state.wallet.deckHonors[d.rewardKey].cents,E.deckPrize(d));
@@ -393,6 +397,7 @@ test('Cabinet decks have real cross-pack checklists and pay the displayed reward
     if(deck.wrappers.length>1)assert.ok(!retail.some(pool=>deck.cards.every(card=>pool.has(card.id))),deck.title);
   }
   const deck=decks.find(d=>d.title==='Light the Lamp');
+  engine.setPinned(deck.rewardKey,true);
   for(const card of deck.cards.slice(0,-1))assert.ok(engine.grant(card.id));
   assert.ok(!engine.state.wallet.deckHonors[deck.rewardKey]);
   const before=engine.state.wallet.cents;
@@ -598,6 +603,7 @@ test('all seven pack surprises survive save reload and retain source and serial'
 test('a purchased last binder card pays once and its ceremony survives reopening',()=>{
   const storage=new Map(),game=open(storage),engine=game.OddEngine;
   const deck=game.OddCatalogBrowser.collectingDecks().find(d=>d.binder&&d.cards.length>1);
+  engine.setPinned(deck.id,true);
   for(const card of deck.cards.slice(0,-1))engine.grant(card.id);
   const snapshot=JSON.parse(JSON.stringify(engine.state));
   const holding=structuredClone(snapshot.collection[deck.cards[0].id]);
@@ -632,7 +638,7 @@ test('Second printings keep the original checklists, pins, receipts and rewards 
   assert.equal(e.state.wallet.deckHonors[second.rewardKey],undefined);
   const saved=e.parseSave(JSON.stringify(e.state));
   assert.deepEqual([...saved.pinnedSets],[first.id,second.id]);
-  for(const c of second.cards)if(!e.owned(c.id))e.grant(c.id);
+  for(const c of second.cards)if(!g.WikiFiling.index(e.state).slot(second,c))e.grant(c.id);
   assert.equal(e.state.wallet.deckHonors[second.rewardKey].cents,5000);
   const cash=e.state.wallet.cents;
   assert.ok(e.applySnapshot(JSON.stringify(e.state)));
@@ -642,9 +648,9 @@ test('Second printings keep the original checklists, pins, receipts and rewards 
 test('Pack progress uses real pockets, ignores duplicates and does not spoil later cards',()=>{
   const g=open(),e=g.OddEngine,progress=g.WikiPackProgress;
   const deck=g.OddCatalogBrowser.collectingDecks().find(d=>d.id==='after-dark');
-  const pulls=deck.cards.map(c=>({id:c.id,isNew:true}));
-  for(const c of deck.cards)e.grant(c.id);
   e.setPinned(deck.id,true);
+  for(const c of deck.cards)e.grant(c.id);
+  const pulls=deck.cards.map(c=>({id:c.id,isNew:true,serial:e.state.collection[c.id].serials.Standard[0]}));
   const {rows,hints}=progress.changes([...pulls,{id:'luna',isNew:false}],e);
   assert.equal(hints[5].find(x=>x.deck===deck).count,6);
   assert.equal(hints[5].find(x=>x.deck===deck).total,20);
@@ -654,6 +660,10 @@ test('Pack progress uses real pockets, ignores duplicates and does not spoil lat
   assert.equal(hints[0][0].deck,deck);
   assert.equal(progress.changes([{id:'luna',isNew:false}],e).rows.length,0);
   assert.equal(progress.changes([pulls[0],pulls[0]],e).rows.find(x=>x.deck===deck).gain,1);
+  e.grant('luna');
+  const extra=progress.changes([{id:'luna',isNew:false,serial:e.state.collection.luna.serials.Standard[1]}],e);
+  assert.equal(extra.rows.length,1);
+  assert.notEqual(extra.rows[0].deck,deck);
 });
 
 test('Rabbit Holes retain clues and earned spreads without consuming cards or paying cash',()=>{

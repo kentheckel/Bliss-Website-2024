@@ -26,7 +26,7 @@
        busy=true;b.disabled=true;status.textContent='Checking both sides…';
        try{
          await OddAccount.trade('swap',input);
-         await refresh(input.verb==='collect'?'Card added to your binder.':'Trade updated.');
+         await refresh(input.verb==='collect'?'Card added to your collection.':'Trade updated.');
        }catch(error){status.textContent=error.message;b.after(node('p',error.message,'wt-error'));b.disabled=false;}
        finally{busy=false;}
      });
@@ -71,7 +71,7 @@
      if(!Array.isArray(data.swaps)){desk.append(node('p','Trades are unavailable in this market.'));return;}
      for(const p of data.pickups){
        const box=node('article',null,'wt-offer');
-       box.append(node('h3','Ready to collect'));cards(box,[p]);box.append(action('Add to binder',{verb:'collect',serial:p.serial}));desk.append(box);
+       box.append(node('h3','Ready to collect'));cards(box,[p]);box.append(action('Add to collection',{verb:'collect',serial:p.serial}));desk.append(box);
      }
      for(const o of data.swaps){
        const box=node('article',null,'wt-offer'),one=o.prints.filter(c=>c.serial===o.wanted),many=o.prints.filter(c=>o.give.includes(c.serial));
@@ -83,9 +83,9 @@
        }else box.append(action('Withdraw offer',{verb:'withdraw',id:o.id}));
        desk.append(box);
      }
-     const pins=new Set(OddEngine.state.pinnedSets),missing=new Set();
+     const pins=new Set(OddEngine.state.pinnedSets),missing=new Set(),files=window.WikiFiling.index(OddEngine.state);
      for(const d of OddCatalogBrowser.collectingDecks())if(pins.has(d.binder?d.id:d.rewardKey))
-       for(const c of d.cards)if(!OddEngine.owned(c.id))missing.add(c.id);
+       for(const c of d.cards)if(!files.slot(d,c))missing.add(c.id);
      const picks=new Map();
      for(const c of data.listings)if(!c.mine&&missing.has(c.subject)&&!picks.has(c.subject))picks.set(c.subject,c);
      desk.append(node('h3',picks.size?'Missing from your pinned binders':'Start a trade'),

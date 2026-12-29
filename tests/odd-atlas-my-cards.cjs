@@ -62,6 +62,9 @@ async function openCollection(page,standalone,tenCopies=false){
         prints:{Standard:[55,55,1000,5000,72000,265000,390000,580000,810000],Holographic:[12200]},
         serials:{Standard:Array.from({length:9},serial),Holographic:[serial()]}};
     }
+    // These are loose sale fixtures except the dedicated ten-copy stack.
+    OddEngine.state.story.binderFiles={books:{},loose:Object.entries(OddEngine.state.collection)
+      .filter(([id])=>id!=='luna').flatMap(([,c])=>Object.values(c.serials).flat())};
     OddEngine.save();
     location.hash='binder/my-cards';
   },tenCopies);
@@ -253,7 +256,8 @@ test('My cards exposes every physical copy and trades the one selected in the vi
       const picks=dialog.locator('.mc-sheet .mc-pick');
       await picks.first().waitFor();
       assert.equal(await picks.count(),10);
-      const target=serials.findIndex(id=>id!==original&&id!==swiped&&holdings.Standard.includes(id));
+      const filed=await picks.evaluateAll(nodes=>nodes.map(n=>n.classList.contains('is-filed')));
+      const target=serials.findIndex((id,i)=>id!==original&&id!==swiped&&holdings.Standard.includes(id)&&!filed[i]);
       await picks.nth(target).tap();
       await picks.first().waitFor({state:'hidden'});
       assert.equal(await serial(),serials[target]);
@@ -343,63 +347,51 @@ test('All copies, live market sort, and the ice print use one physical serial',a
   assert.deepEqual(errors,[]);
 });
 
-test('Binder ribbons show the last eligible print across filters and refresh on the same tile',async t=>{
+test('Each ribbon follows its own serial through a binder swap, removal and refiling',async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,serviceWorkers:'block'});
-  page.setDefaultTimeout(6500);
+  page.setDefaultTimeout(8500);
   const trades=await openCollection(page,true,true);
-  const search=page.locator('.copy-controls input');
-  await search.fill('Luna Moth');
+  await page.locator('.copy-controls input').fill('Luna Moth');
+  const stack=page.locator('.gallery-subject'), ribbon=stack.locator('.mc-bookmark');
+  const assignment=()=>page.evaluate(()=>Object.fromEntries([...WikiFiling.index(OddEngine.state).bySerial]
+    .filter(([,p])=>p.subject==='luna').map(([id,p])=>[id,p.deck.title])));
+  const before=await assignment();
+  assert.equal(Object.keys(before).length,7);
+  const first=await ribbon.getAttribute('data-serial');
+  assert.equal(await stack.locator('.mc-home').innerText(),before[first]);
+  await stack.getByRole('button',{name:/Next copy/}).tap();
+  const second=await ribbon.getAttribute('data-serial');
+  assert.notEqual(second,first);
+  assert.equal(await stack.locator('.mc-home').innerText(),before[second]);
+  await ribbon.tap();
+  const dialog=page.locator('.fd-dialog[open]');
+  await dialog.locator('.fd-copy[data-serial="'+first+'"]').tap();
+  await dialog.locator('.fd-apply').tap();
+  const after=await assignment();
+  assert.deepEqual(after,{...before,[first]:before[second],[second]:before[first]});
+  assert.equal(await stack.locator('.mc-home').innerText(),before[first]);
+  await stack.locator('.gallery-fan').tap();
+  const viewer=page.locator('.mc-viewer'),link=viewer.locator('.mc-book-link');
+  assert.equal(await link.getAttribute('data-serial'),second);
+  assert.equal(await viewer.locator('.mc-list').count(),0);
+  await link.tap();
+  await dialog.locator('.fd-remove').tap();
+  await dialog.locator('.fd-apply').tap();
+  assert.equal((await assignment())[second],undefined);
+  assert.match(await link.innerText(),/Loose/);
+  assert.equal(await viewer.locator('.mc-list').count(),1);
+  await viewer.locator('.ob-close').tap();
   await page.getByRole('button',{name:'All copies',exact:true}).tap();
-  const ribbon=page.locator('.mc-bookmark'),books=page.locator('.mc-books[open]');
   assert.equal(await ribbon.count(),10);
-  await page.getByLabel('Edition',{exact:true}).selectOption('Holographic');
-  assert.equal(await ribbon.count(),1);
-  assert.equal(await ribbon.innerText(),'Binder');
-  await ribbon.tap();
-  assert.match(await books.innerText(),/After Dark/);
-  assert.equal(await books.locator('li.mc-last,li .mc-last').count(),0);
-  await books.getByRole('button',{name:'Close binders'}).tap();
-
-  // A sync removes the nine hidden Standard copies. The remaining edition
-  // must visibly warn before opening the listing flow.
-  await page.evaluate(()=>{
-    const s=OddEngine.state, c=s.collection.luna;
-    c.Standard=0;c.prints.Standard=[];c.serials.Standard=[];
-    s.pinnedSets=['after-dark'];
-    OddBinder.render(document.querySelector('#main'),OddEngine);
-  });
-  assert.equal(await ribbon.innerText(),'Last copy');
-  await ribbon.tap();
-  assert.match(await books.locator('li').first().innerText(),/After Dark\s+Pinned\s+Last copy/);
-  await page.keyboard.press('Escape');
-  await page.locator('.gallery-fan').tap();
-  const detail=page.locator('.mc-book-link.mc-last');
-  assert.match(await detail.innerText(),/Last copy in \d+ binders/);
-  await detail.tap();
-  await books.getByRole('button',{name:'Close binders'}).tap();
-  assert.equal(await page.locator('.mc-viewer[open]').count(),1);
-  await page.keyboard.press('Escape');
-
-  // No new serial or price. A pin alone should add and remove a badge.
-  await page.getByLabel('Edition',{exact:true}).selectOption('');
-  await page.evaluate(()=>{
-    OddEngine.state.collection.q762={Standard:1,prints:{Standard:[250]},serials:{Standard:['99999999999999999999']}};
-    OddBinder.render(document.querySelector('#main'),OddEngine);
-  });
-  await search.fill('Leonardo da Vinci');
-  const tile=page.locator('.gallery-subject').filter({has:page.locator('[data-subject=q762]')});
-  assert.equal(await tile.count(),1);
-  assert.equal(await tile.locator('.mc-bookmark').count(),0);
-  const pin=on=>page.evaluate(on=>{
-    const d=OddCatalogBrowser.collectingDecks().find(d=>!d.binder && d.cards.some(c=>c.id==='q762'));
-    OddEngine.state.pinnedSets=on?[d.rewardKey]:[];
-    OddBinder.render(document.querySelector('#main'),OddEngine);
-  },on);
-  await pin(true);
-  assert.equal(await tile.locator('.mc-bookmark').innerText(),'Last copy');
-  await pin(false);
-  assert.equal(await tile.locator('.mc-bookmark').count(),0);
+  assert.equal(await page.locator('.mc-bookmark.mc-filed').count(),6);
+  const loose=page.locator('.mc-bookmark[data-serial="'+second+'"]');
+  assert.equal(await loose.innerText(),'Loose');
+  await loose.tap();
+  await dialog.locator('.fd-target').filter({hasText:before[first]}).first().tap();
+  await dialog.locator('.fd-apply').tap();
+  assert.deepEqual(await assignment(),after);
+  assert.equal(await loose.innerText(),'Filed');
   assert.deepEqual(trades,[]);
 });

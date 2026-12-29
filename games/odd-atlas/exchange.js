@@ -30,24 +30,26 @@
     }
     return earned-(bestEarned<bestShop?1:0);
   }
-  function eligibleCopies(counts,finish,protectBest) {
+  function eligibleCopies(counts,finish,protectBest,filed=window.WikiFiling.index(window.OddEngine.state).bySerial) {
     const grades=counts.prints?.[finish]||[], ids=counts.serials?.[finish]||[];
     const earned=grades.length-(counts.purchased?.[finish]||0);
     const count=saleQuantity(counts,finish,protectBest);
-    // Lock the best copy first, then filter the eligible serials for the sale.
+    // If two best grades tie, keep a filed or starred one when possible.
+    const locked=copy=>filed.has(copy.serial)||window.WikiFavorites.protected(copy.serial);
     return grades.slice(0,earned).map((grade,i)=>({grade,serial:ids[i]}))
-      .sort((a,b)=>b.grade-a.grade).slice(0,count)
-      .filter(copy=>!window.WikiFavorites.protected(copy.serial));
+      .sort((a,b)=>b.grade-a.grade||Number(locked(a))-Number(locked(b))).slice(0,count)
+      .filter(copy=>copy.serial&&!locked(copy));
   }
-  function offers(cards,collection,policy) {
+  function offers(cards,collection,policy,guard=window.WikiBinderSales.locks()) {
     const rows=[];
     for(const card of cards) {
-      const counts=collection[card.id];if(!counts)continue;
+      const counts=collection[card.id];if(!counts||guard.excluded.has(card.id))continue;
       const best=finishes.find(f=>counts[f]>0);
       for(const finish of finishes){
         const unit=price(card,finish) ? (window.WikiMarket?.unit(card,finish) || buyback(price(card,finish))) : 0, count=counts[finish]||0;
-        const available=count && unit ? eligibleCopies(counts,finish,policy!=='best' || finish===best).length : 0;
-        if(unit && available>0)rows.push({id:card.id,card,finish,count,unit,available});
+        if(!count||!unit)continue;
+        const copies=eligibleCopies(counts,finish,policy!=='best' || finish===best,guard.filed);
+        if(copies.length)rows.push({id:card.id,card,finish,count,unit,available:copies.length,copies});
       }
     }
     return rows.sort((a,b)=>b.unit-a.unit || a.card.title.localeCompare(b.card.title));

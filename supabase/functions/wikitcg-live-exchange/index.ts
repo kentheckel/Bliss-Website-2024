@@ -70,11 +70,23 @@ function validate(save,action,input){
  const refs=input.copies;if(!Array.isArray(refs)||!refs.length||refs.length>5000||(action==='list'&&refs.length!==1))reject('Select up to 5,000 eligible copies per sale.');
  if(action==='list'&&(!Number.isInteger(input.ask)||input.ask<1||input.ask>10000000))reject('Enter a price between 0.01 and 100,000 game dollars.');
  const seen=new Set(),groups=new Map(),copies=[];
+ // Check the account revision itself, including sales from older clients.
+ // Each card entry in a binder stores the exact serial occupying its slot.
+ const filed=new Set<string>();
+ for(const book of Object.values<any>(save.story?.binderFiles?.books||{})){
+   if(book && typeof book==='object')for(const serial of Object.values(book)){
+     if(typeof serial==='string')filed.add(serial);
+   }
+ }
  for(const r of refs){
    const c=save.collection?.[r.subject],f=r.finish,rate=base.get(r.subject)*(factors[f]||0);
    if(!rate||!c||!Object.hasOwn(factors,f)||typeof r.serial!=='string'||seen.has(r.serial)){
      if(action==='batchList')continue;
      reject('One of these copies is unavailable.');
+   }
+   if(filed.has(r.serial)){
+     if(action==='batchList')continue;
+     reject('Swap or remove this print from its binder before selling.');
    }
    if(save.story?.excludePrintStars!==false&&save.story?.printStars?.[r.serial]===true){
      if(action==='batchList')continue;
