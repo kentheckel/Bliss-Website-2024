@@ -678,7 +678,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const middle=el('span','hunt-card-info');
       middle.append(el('small','',status),el('strong','',card.title),el('span','hunt-card-link',cta+' →'));
       cardback.append(cover,el('span','ob-back-number','№ '+serial(card)),middle);
-      const find=()=>finder.showCardRoutes(card,api,window.OddSelectPack,deck);
+      const find=()=>finder.showCardRoutes(card,api,window.WikiOpenShop,deck);
       cardback.onclick=candidates.length?()=>window.WikiFilingDialog.open({deck,card}):find;
       slot.append(cardback);
       if(candidates.length){
@@ -1378,7 +1378,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         link.onclick=event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();window.WikiOpenShop(best.pack.id);};
         line.append(link);
       }
-      const all=el('button','btn btn-line',finder.routeLabel(last));all.type='button';all.onclick=()=>finder.showCardRoutes(last,api,window.OddSelectPack,selected.deck);line.append(all);heroCopy.append(line);
+      const all=el('button','btn btn-line',finder.routeLabel(last));all.type='button';all.onclick=()=>finder.showCardRoutes(last,api,window.WikiOpenShop,selected.deck);line.append(all);heroCopy.append(line);
     }
     hero.append(heroCopy);
     const stats=el('details','binder-stats');stats.append(el('summary','','Album & edition totals'),album,editions);

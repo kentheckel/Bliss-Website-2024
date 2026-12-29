@@ -99,12 +99,7 @@
       mountSlot,
       prepareAudio,
       purchased(packId,quantity) { rememberWrapper(packId); chime(quantity===20?'box':'checkout'); },
-      openPack(packId) {
-        rememberWrapper(packId);
-        if(location.hash!=='#packs')history.pushState(history.state,'','#packs');
-        render();
-        startPack(packId);
-      }
+      openPack:packId=>selectPack(packId,{preview:true})
     });
   }
   window.WikiOpenShop=openShop;
@@ -223,12 +218,20 @@
     if(window.OddAccount.paused)return;
     return window.OddCelebration.showRewards(api,{after:()=>{if(!packDialog.open) render();}});
   }
-  window.OddSelectPack=id=>{
+  function selectPack(id,{preview=false}={}) {
+    // A hashchange closes both dialogs. Stay on the current page for shop
+    // details, or finish moving to the pack room before showing a seal.
+    if(!(engine.stock().stock[id]>0))return openShop(engine.gear.pack(id)?.collectorBase||id);
     rememberWrapper(id);
+    if(preview){
+      if(location.hash!=='#packs')history.pushState(history.state,'','#packs');
+      render();
+      return startPack(id);
+    }
     if(location.hash==='#packs'||!location.hash)home();
     else navigate('packs');
-    if(!(engine.stock().stock[id]>0))openShop(id);
-  };
+  }
+  window.OddSelectPack=selectPack;
   function navigate(name) {
     if(location.hash===`#${name}`) render();
     else location.hash=name;

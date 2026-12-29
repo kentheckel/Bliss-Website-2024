@@ -311,7 +311,7 @@
         <p><strong>${row.missing} of ${row.pool.length}</strong> missing from your binder</p>
         <p class="market-samples">${pack.focusSet ? esc("Four cards from "+window.ODD_SETS.find(s=>s.id===pack.focusSet).title+" per booster.") : evidence(pack)||esc(row.samples.join(" · "))}</p>
         <button type="button" class="market-text" data-store-pool>View possible pulls</button>
-        ${(v.stock[pack.id]||0)>0?'<button type="button" class="btn btn-line" data-held-pack>Go to sealed packs · '+v.stock[pack.id]+' owned</button>':''}
+        ${(v.stock[pack.id]||0)>0?'<button type="button" class="btn btn-line" data-held-pack>View sealed pack · '+v.stock[pack.id]+' owned</button>':''}
         <div class="market-mount"><span><strong>Free refill</strong>One pack every ${esc(time(pack))}</span><div class="mount-options">${mountPicker(pack,locked)}</div></div>
 
         </div></div><div class="market-checkout"><h3>Buy sealed packs</h3>
@@ -329,7 +329,7 @@
         openPurchase.scrollIntoView({block:'nearest'});
       }
       body.querySelector('[data-back]').onclick=()=>browse(pack.id);
-      body.querySelector('[data-held-pack]')?.addEventListener('click',()=>{dialog.close();window.OddSelectPack(pack.id);});
+      body.querySelector('[data-held-pack]')?.addEventListener('click',()=>{dialog.close();actions.openPack(pack.id);});
       body.querySelector('[data-store-pool]').onclick=()=>{
         const top=dialog.scrollTop;window.OddPackRoom.openPool(pack,dialog,topBar);dialog.scrollTop=0;
         const back=body.querySelector('[data-close]');back.textContent='← Back to pack';back.className='btn btn-line';back.setAttribute('aria-label','Back to pack');back.onclick=()=>{product(pack.id,'',true);dialog.scrollTop=top;body.querySelector('[data-store-pool]').focus({preventScroll:true});};
