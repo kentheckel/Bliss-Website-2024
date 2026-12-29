@@ -61,6 +61,7 @@ window.AtlasClub = (() => {
     const page = node('section', null, 'club'),
       board = node('section', null, 'cabinet');
     main.replaceChildren(page);
+    if (key === 'race' || key === '3') page.classList.add('club-race');
     main.onclick = null;
     const title =
       entry?.[0] ||
@@ -87,9 +88,9 @@ window.AtlasClub = (() => {
     const note = (text) => (status.textContent = text);
     const period = key === 'weekly' ? week() : day();
     const token = entry ? 'case' + key : key + period;
-    function win(cents = 500) {
+    function win(cents = 500, raceSummary = null) {
       if (!entry && period !== (key === 'weekly' ? week() : day()))
-        return note('The challenge has changed. Reopen it to play.');
+        { note('The challenge has changed. Reopen it to play.'); return false; }
       const ok = save((a, s, credit) => {
         const wins = (a.wins ??= {});
         if (wins[token]) return false;
@@ -101,11 +102,16 @@ window.AtlasClub = (() => {
         wins[token] = true;
         s.wallet.cents += cents;
       });
-      if (!ok && !done(token)) return note('Could not save. Try again.');
+      if (!ok && !done(token)) { note('Could not save. Try again.'); return false; }
       board.replaceChildren(
         node('small', entry ? 'CASE CLOSED' : 'CHALLENGE COMPLETE'),
         node('h2', ok ? money(cents) + ' earned' : 'Already collected'),
       );
+      if (raceSummary) {
+        board.append(node('p', raceSummary.clicks + (raceSummary.clicks === 1 ? ' click' : ' clicks') + ' · ' + raceSummary.time, 'race-result'),
+          node('p', raceSummary.trail.join(' → '), 'race-result-path'),
+          button('Race again', () => render(main, api)));
+      }
       if (entry)
         board.append(
           image(entry[1]),
@@ -582,11 +588,88 @@ window.AtlasClub = (() => {
     stage.append(grid, left, right, button('Reset', reset), count);
     reset();
   }
+  // MediaWiki's parse API gives us the current article HTML and its real outgoing
+  // links. Render a restricted copy, never execute markup from a remote page.
+  const wikiOrigin = 'https://en.wikipedia.org';
+  const wikiTitle = (title) => String(title || '').replaceAll('_', ' ').trim().normalize('NFC');
+  const wikiUrl = (title) => wikiOrigin + '/wiki/' + encodeURIComponent(wikiTitle(title).replaceAll(' ', '_'));
+  const wikiTags = new Set('div span p h1 h2 h3 h4 h5 h6 b strong i em small sup sub s del ins u abbr blockquote cite q code pre br hr ul ol li dl dt dd table caption colgroup col thead tbody tfoot tr th td figure figcaption img a details summary'.split(' '));
+  const wikiSkip = new Set('script style link meta iframe object embed form input textarea button select template svg math audio video noscript'.split(' '));
+  const wikiClasses = new Set('infobox infobox-above infobox-header infobox-image infobox-caption infobox-label infobox-data wikitable thumb thumbinner thumbimage thumbcaption tright tleft floatright floatleft hatnote gallery gallerybox gallerytext mw-heading reference references reflist navbox navbox-title navbox-group navbox-list mw-file-element toc'.split(' '));
+  function articleContent(parse) {
+    const source = document.createElement('template');
+    source.innerHTML = typeof parse.text === 'string' ? parse.text : parse.text?.['*'] || '';
+    if (!source.content.textContent.trim()) throw new Error('Article is empty');
+    const allowed = new Map((parse.links || []).filter(l => l.ns === 0 && l.exists !== false && 'exists' in l)
+      .map(l => [wikiTitle(l.title || l['*']), wikiTitle(l.title || l['*'])]));
+    const current = wikiTitle(parse.title), content = node('div', null, 'race-article-content');
+    const anchors = new Map();
+    const safeUrl = (raw) => {
+      try { return new URL(raw, wikiUrl(current)); } catch { return null; }
+    };
+    function copy(original, parent) {
+      if (original.nodeType === Node.TEXT_NODE) {
+        parent.append(document.createTextNode(original.nodeValue));
+        return;
+      }
+      if (original.nodeType !== Node.ELEMENT_NODE) return;
+      const tag = original.localName;
+      if (wikiSkip.has(tag) || original.hidden || /(?:^|;)\s*display\s*:\s*none\b/i.test(original.getAttribute('style') || '') ||
+          original.classList.contains('mw-editsection') || original.classList.contains('metadata') ||
+          original.classList.contains('shortdescription')) return;
+      if (!wikiTags.has(tag)) {
+        for (const child of original.childNodes) copy(child, parent);
+        return;
+      }
+      let el = document.createElement(tag);
+      if (tag === 'a') {
+        const raw = original.getAttribute('href') || '', url = raw ? safeUrl(raw) : null;
+        let destination = '';
+        if (url?.origin === wikiOrigin && url.pathname.startsWith('/wiki/') && !url.search) {
+          try { destination = wikiTitle(decodeURIComponent(url.pathname.slice(6))); } catch {}
+        }
+        if (url?.hash && (raw.startsWith('#') || destination === current)) {
+          el.href = url.hash;
+          el.dataset.wikiSection = url.hash.slice(1);
+        } else if (allowed.has(destination) && destination !== current) {
+          el.href = wikiUrl(allowed.get(destination));
+          el.dataset.wikiArticle = allowed.get(destination);
+        } else el = document.createElement('span');
+      }
+      if (tag === 'img') {
+        const raw = original.getAttribute('src'), url = raw ? safeUrl(raw) : null;
+        if (!url || url.protocol !== 'https:' ||
+            !['upload.wikimedia.org', 'thumb.wikimedia.org'].includes(url.hostname)) return;
+        el.src = url.href;
+        el.alt = original.getAttribute('alt') || '';
+        el.loading = 'lazy';
+        el.decoding = 'async';
+        el.referrerPolicy = 'no-referrer';
+        for (const attr of ['width', 'height']) {
+          const value = Number(original.getAttribute(attr));
+          if (value > 0 && value <= 4096) el.setAttribute(attr, String(value));
+        }
+      }
+      const classes = [...original.classList].filter(c => wikiClasses.has(c));
+      if (classes.length) el.className = classes.join(' ');
+      if (original.id && !anchors.has(original.id)) anchors.set(original.id, el);
+      for (const attr of ['colspan', 'rowspan', 'span', 'start']) {
+        const value = Number(original.getAttribute(attr));
+        if (value > 0 && value <= 1000) el.setAttribute(attr, String(value));
+      }
+      const title = original.getAttribute('title');
+      if (title) el.title = title;
+      parent.append(el);
+      for (const child of original.childNodes) copy(child, el);
+    }
+    for (const child of source.content.childNodes) copy(child, content);
+    return { content, anchors };
+  }
   function race(stage, note, win, seed) {
     const routes = [
       ['Luna moth', 'Charles Darwin'],
       ['Ice hockey', 'Pacific Ocean'],
-      ['Rubik’s Cube', 'Germany'],
+      ["Rubik's Cube", 'Germany'],
       ['Moon', 'Leonardo da Vinci'],
       ['Coffee', 'Silk Road'],
       ['Jazz', 'Atlantic Ocean'],
@@ -596,64 +679,132 @@ window.AtlasClub = (() => {
       ['Bee', 'Sunflower'],
       ['Bicycle', 'Paris'],
     ];
-    const [start, target] = routes[seed % routes.length],
-      trail = [];
-    const path = node('p'),
-      panel = node('div'),
-      retry = button('Restart', () => {
-        trail.length = 0;
-        visit(start);
+    const [start, goal] = seed ? routes[seed % routes.length] : ['Banana', 'Jet ski'];
+    let target = goal, targetId = null, trail = [], anchors = new Map(), started = 0, finished = 0;
+    let turn = 0, busy = false, controller, timer;
+    const hud = node('div', null, 'race-hud'), heading = node('h2', start + ' → ' + goal);
+    const count = node('strong', '0 clicks', 'race-clicks');
+    const clock = node('span', '0:00', 'race-clock');
+    const trailView = node('p', start, 'race-trail');
+    const metrics = node('div', null, 'race-metrics');
+    const frame = node('div', null, 'race-frame'), address = node('div', '', 'race-address');
+    const panel = node('div', null, 'race-article');
+    panel.setAttribute('role', 'region');
+    panel.setAttribute('aria-label', 'Wikipedia article');
+    panel.tabIndex = 0;
+    const feedback = node('div', null, 'race-feedback');
+    feedback.setAttribute('role', 'status');
+    const restart = button('Restart race', reset);
+    metrics.append(count, clock, restart);
+    hud.append(heading, metrics, trailView);
+    frame.append(address, feedback, panel);
+    stage.classList.add('wiki-race');
+    stage.append(hud, node('p', 'Scroll the article and follow its blue links to the target. Every new article is one click. No search bar; take as many clicks as you need.', 'race-rules'), frame);
+    const attribution = node('p', 'Wikipedia contributors · ', 'race-attribution');
+    const sourceLink = node('a', 'Source article'); sourceLink.href = wikiUrl(start);
+    sourceLink.target = '_blank'; sourceLink.rel = 'noopener noreferrer';
+    const license = node('a', 'CC BY-SA 4.0'); license.href = 'https://creativecommons.org/licenses/by-sa/4.0/';
+    license.target = '_blank'; license.rel = 'noopener noreferrer';
+    attribution.append(sourceLink, ' · Text: ', license, ' · Image licenses on source article.');
+    stage.append(attribution);
+    const elapsed = () => started ? Math.max(0, Math.floor(((finished || Date.now()) - started) / 1000)) : 0;
+    const timeText = () => Math.floor(elapsed()/60) + ':' + String(elapsed()%60).padStart(2, '0');
+    function updateClock() { clock.textContent = timeText(); }
+    function paint() {
+      const clicks = Math.max(0, trail.length - 1);
+      count.textContent = clicks + (clicks === 1 ? ' click' : ' clicks');
+      trailView.textContent = trail.length ? trail.join(' → ') : start;
+      trailView.scrollLeft = trailView.scrollWidth;
+      updateClock();
+    }
+    async function request(params, signal) {
+      const url = wikiOrigin + '/w/api.php?' + new URLSearchParams({
+        origin: '*', format: 'json', formatversion: '2', redirects: '1', ...params
       });
-    stage.append(
-      node('h2', start + ' → ' + target),
-      node('p', 'Reach the target in six links. Fewer hops earn more. Search only the links on the current page.'),
-      path,
-      panel,
-      retry,
-    );
-    let turn = 0;
-    async function visit(title) {
-      const request = ++turn;
-      panel.textContent = 'Opening Wikipedia…';
-      try {
-        const url =
-          'https://en.wikipedia.org/w/api.php?origin=*&action=parse&format=json&redirects=1&prop=links&page=' +
-          encodeURIComponent(title.replaceAll('’', "'"));
-        const { parse } = await (await fetch(url, { signal: AbortSignal.timeout(12000) })).json();
-        if (turn !== request || !stage.isConnected) return;
-        const links = parse.links.filter((l) => l.ns === 0 && 'exists' in l).map((l) => l['*']);
-        trail.push(parse.title);
-        path.textContent = trail.length - 1 + ' / 6 · ' + trail.join(' → ');
-        if (parse.title === target) return win(seed ? 1400 - 150 * (trail.length - 1) : 500);
-        if (trail.length > 6) {
-          panel.textContent = 'Out of links. Try a different path.';
-          return;
-        }
-        const search = input('Filter ' + links.length + ' links', 'search'),
-          list = node('div', null, 'jump-list'),
-          read = node('a', 'Read ' + parse.title + ' ↗');
-        read.href = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(parse.title);
-        read.target = '_blank';
-        read.rel = 'noopener';
-        const show = () =>
-          list.replaceChildren(
-            ...links
-              .filter((t) => t.toLowerCase().includes(search.value.toLowerCase()))
-              .map((t) => button(t, () => visit(t))),
-          );
-        panel.replaceChildren(read, search, list);
-        search.oninput = show;
-        show();
-        note('');
-      } catch {
-        if (turn === request)
-          panel.replaceChildren(
-            node('p', 'Wikipedia is unavailable. Your route is still here.'),
-            button('Retry', () => visit(title)),
-          );
+      const response = await fetch(url, {signal, credentials: 'omit'});
+      if (!response.ok) throw new Error('Wikipedia unavailable');
+      const result = await response.json();
+      if (result.error) throw new Error('Wikipedia article unavailable');
+      return result;
+    }
+    function complete() {
+      finished ||= Date.now(); updateClock(); clearInterval(timer);
+      const hops = trail.length - 1;
+      const summary = { trail: [...trail], clicks: hops, time: timeText() };
+      // Preserve the old one-off Archive foil and the daily reward, with the
+      // old six-hop reward floor rather than an artificial six-hop game over.
+      const cents = seed ? Math.max(500, 1400 - 150*hops) : 500;
+      if (win(cents, summary) === false) {
+        feedback.replaceChildren(node('span', 'Target reached! Your reward has not been saved yet. '), button('Retry reward', complete));
       }
     }
-    visit(start);
+    async function visit(title, initializing = false) {
+      if (busy || finished || !stage.isConnected) return;
+      const id = ++turn;
+      busy = true; panel.setAttribute('aria-busy', 'true');
+      const requestController = new AbortController();
+      controller = requestController;
+      const timeout = setTimeout(() => requestController.abort(), 18000);
+      feedback.textContent = 'Opening ' + title + '…';
+      try {
+        if (initializing) {
+          const { query } = await request({ action: 'query', titles: goal }, requestController.signal);
+          if (id !== turn || !stage.isConnected) return;
+          const page = query?.pages?.find(p => p.ns === 0 && !p.missing);
+          if (!page) throw new Error('Target unavailable');
+          target = wikiTitle(page.title); targetId = page.pageid;
+          heading.textContent = start + ' → ' + target;
+        }
+        const { parse } = await request({ action: 'parse', prop: 'text|links', page: title }, requestController.signal);
+        if (id !== turn || !stage.isConnected) return;
+        if (!parse?.title) throw new Error('Article unavailable');
+        const canonical = wikiTitle(parse.title);
+        const rendered = articleContent(parse);
+        if (!trail.length || canonical !== trail.at(-1)) trail.push(canonical);
+        if (!started) {
+          started = Date.now();
+          clearInterval(timer);
+          timer = setInterval(() => { if (!stage.isConnected) clearInterval(timer); else updateClock(); }, 1000);
+        }
+        anchors = rendered.anchors;
+        const articleTitle = node('h3', canonical, 'race-article-title');
+        panel.replaceChildren(articleTitle, rendered.content);
+        address.textContent = wikiUrl(canonical);
+        sourceLink.href = wikiUrl(canonical);
+        panel.scrollTop = 0;
+        feedback.replaceChildren();
+        paint();
+        note('');
+        if ((targetId != null && parse.pageid === targetId) || canonical === target) complete();
+      } catch {
+        if (id === turn && stage.isConnected) {
+          feedback.replaceChildren(node('span', 'Could not open ' + title + '. No click was counted. '),
+            button('Retry article', () => visit(title, initializing)));
+        }
+      } finally {
+        clearTimeout(timeout);
+        if (id === turn) { busy = false; panel.removeAttribute('aria-busy'); }
+      }
+    }
+    function reset() {
+      ++turn; controller?.abort(); clearInterval(timer);
+      busy = false; finished = 0; started = 0; trail = []; target = goal; targetId = null;
+      anchors = new Map(); panel.replaceChildren(); panel.scrollTop = 0; address.textContent = wikiUrl(start); sourceLink.href = wikiUrl(start);
+      paint(); visit(start, true);
+    }
+    panel.addEventListener('click', event => {
+      const link = event.target.closest('a');
+      if (!link || !panel.contains(link)) return;
+      event.preventDefault();
+      if (busy || finished) return;
+      if (link.dataset.wikiSection) {
+        let section = link.dataset.wikiSection;
+        try { section = decodeURIComponent(section); } catch {}
+        anchors.get(section)?.scrollIntoView({block: 'start'});
+      } else if (link.dataset.wikiArticle) visit(link.dataset.wikiArticle);
+    });
+    panel.addEventListener('auxclick', event => { if (event.target.closest('a')) event.preventDefault(); });
+    reset();
   }
   const owned = () =>
     Object.keys(E.state.collection).filter(

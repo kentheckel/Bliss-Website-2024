@@ -371,3 +371,63 @@
   border-left: 3px solid #b47839;
   font: 20px/1.35 var(--serif);
 }
+
+/* The Archives race uses a real article reader, not a menu of destinations. */
+.wiki-race { min-width: 0; }
+.race-hud { border: 1px solid #c8c9b8; background: #e9eadc; border-radius: 10px; padding: 12px; }
+.club .race-hud h2 { font: 650 clamp(20px, 4.4vw, 30px)/1.15 var(--serif); letter-spacing: -.02em; margin: 0 0 6px; }
+.race-metrics { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.race-clicks { font-size: 21px; font-variant-numeric: tabular-nums; }
+.race-clock { font: 600 15px var(--mono); color: #486052; }
+.club .race-metrics button { margin: 0 0 0 auto; font-size: 13px; padding: 8px 11px; background: #f8f4e8; color: #173e33; }
+.race-trail { margin: 8px 0 0; white-space: nowrap; overflow-x: auto; font-size: 13px; color: #486052; scrollbar-width: thin; }
+.race-rules { font-size: 14px; margin: 11px 2px; }
+.race-frame { border: 1px solid #a2a9b1; border-radius: 10px; overflow: hidden; background: #fff; color: #202122; }
+.race-address { background: #f0f2f3; border-bottom: 1px solid #c8ccd1; color: #54595d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 9px 12px; font: 12px/1.3 var(--mono); }
+.race-feedback:not(:empty) { background: #fef6e7; color: #5e451c; padding: 8px 12px; border-bottom: 1px solid #dcd8cb; font-size: 14px; }
+.race-feedback button { margin: 4px !important; }
+.race-article { height: clamp(340px, 65vh, 820px); height: clamp(340px, 65dvh, 820px); overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: clamp(14px, 3vw, 28px); font: 16px/1.65 system-ui, sans-serif; color: #202122; background: #fff; }
+.race-article[aria-busy=true] { cursor: progress; }
+.club .race-article-title { font: normal clamp(28px, 6vw, 37px)/1.2 Georgia, serif; letter-spacing: 0; border-bottom: 1px solid #a2a9b1; padding-bottom: 9px; margin: 0 0 14px; color: #202122; }
+.race-article-content { display: flow-root; overflow-wrap: anywhere; }
+.race-article-content p { margin: .5em 0 1em; }
+.club .race-article a { display: inline; margin: 0; padding: 0; min-height: 0; border: 0; border-radius: 0; background: transparent; font: inherit; color: #0645ad; text-decoration: none; text-underline-offset: 2px; }
+.club .race-article a:hover, .club .race-article a:focus-visible { text-decoration: underline; }
+.club .race-article-content :is(h1,h2,h3,h4,h5,h6) { color: #202122; font: normal 24px/1.25 Georgia, serif; margin: 1.15em 0 .5em; letter-spacing: 0; }
+.club .race-article-content :is(h1,h2) { border-bottom: 1px solid #a2a9b1; padding-bottom: .25em; }
+.club .race-article-content :is(h3,h4,h5,h6) { font: 650 18px/1.3 system-ui; }
+.club .race-article-content small { display: inline; font: .86em/1.5 system-ui; letter-spacing: 0; }
+.race-article-content ul, .race-article-content ol { padding-left: 1.45em; margin: .5em 0 1em; }
+.race-article-content img { max-width: 100%; height: auto; object-fit: contain; vertical-align: middle; }
+.race-article-content figure, .race-article-content .thumb { margin: .5em 0 1em; padding: 5px; background: #f8f9fa; border: 1px solid #c8ccd1; }
+.race-article-content figure figcaption, .race-article-content .thumbcaption { font-size: .82em; line-height: 1.45; }
+.race-article-content table { border-collapse: collapse; max-width: 100%; font-size: .87em; margin: 0 0 1em; }
+.race-article-content th, .race-article-content td { padding: .4em; border: 1px solid #a2a9b1; vertical-align: top; text-align: left; }
+.race-article-content th { background: #eaecf0; }
+.race-article-content table.infobox { float: right; width: min(42%, 280px); margin: 0 0 1em 1em; background: #f8f9fa; }
+.race-article-content .infobox-above, .race-article-content .infobox-header, .race-article-content .infobox-image { text-align: center; }
+.race-article-content .tright, .race-article-content .floatright { max-width: 45%; float: right; margin-left: 1em; clear: right; }
+.race-article-content .tleft, .race-article-content .floatleft { max-width: 45%; float: left; margin-right: 1em; clear: left; }
+.race-article-content .hatnote { color: #54595d; font-style: italic; margin-bottom: .5em; }
+.race-article-content .reference, .race-article-content .references { font-size: .75em; }
+.race-article-content .gallery { display: flex; flex-wrap: wrap; list-style: none; gap: 8px; padding: 0; }
+.race-article-content .gallerybox { max-width: 100%; background: #f8f9fa; padding: 5px; }
+.race-article-content pre { max-width: 100%; overflow: auto; white-space: pre-wrap; }
+.race-attribution { font-size: 12px; color: #486052; margin: 6px 0 0; }
+.club .race-attribution a { display: inline; padding: 0; min-height: 0; margin: 0; font: inherit; }
+.race-result { font: 650 22px/1.4 var(--mono); }
+.race-result-path { color: #486052; }
+@media (max-width: 560px) {
+  .race-article { padding: 14px; font-size: 16px; }
+  .race-article-content table.infobox { float: none; width: 100%; margin: 0 0 1em; }
+  .race-article-content .tright, .race-article-content .tleft, .race-article-content .floatright, .race-article-content .floatleft { float: none; max-width: 100%; margin: .6em 0; }
+  .race-article-content table:not(.infobox) { display: block; overflow-x: auto; max-width: 100%; }
+}
+.club.club-race > h1 { font-size: clamp(23px, 4vw, 34px); margin: 4px 0 10px; }
+.club-race .cabinet { padding: 3px 0 8px; }
+.club-race .stage { margin-top: 5px; }
+@media (max-width: 560px) {
+  .club-race .race-hud { padding: 9px; }
+  .club-race .race-rules { font-size: 13px; margin-block: 7px; }
+  .club-race .race-article { height: clamp(360px, 68dvh, 820px); }
+}

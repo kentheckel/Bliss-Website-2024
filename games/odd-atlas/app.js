@@ -662,7 +662,10 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-29-binder-corners',title:'Spot binder cards before you sell',date:'December 29, 2026',notes:[
+  const releases=[{id:'2026-12-29-wiki-race',title:'The real Rabbit Hole',date:'December 29, 2026',notes:[
+    ['Archives','Explore actual Wikipedia articles in the Rabbit Hole and daily race. Scroll, follow blue links, and track your click count, time and path.'],
+    ['Race rules','No six-click cutoff; daily rewards still favor shorter paths. Failed loads and section jumps do not count.']
+  ]},{id:'2026-12-29-binder-corners',title:'Spot binder cards before you sell',date:'December 29, 2026',notes:[
     ['My Cards','Tap the book ribbon to see which binders use a card. A gold Last copy ribbon means at least one binder would lose its copy. A green ribbon means another print can fill the slot.']
   ]},{id:'2026-12-28-my-cards',title:'Every copy in My Cards',date:'December 28, 2026',notes:[
     ['Collection','Switch from Stacks to All copies to lay out every print. Sort by market estimate or by how many you own.'],

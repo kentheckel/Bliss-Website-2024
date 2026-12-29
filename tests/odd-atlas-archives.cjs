@@ -60,10 +60,15 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
         const request = route.request(),
           u = new URL(request.url());
         if (u.host === 'en.wikipedia.org') {
+          if (u.searchParams.get('action') === 'query') {
+            return route.fulfill({ json: { query: { pages: [{ns: 0, pageid: 999, title: u.searchParams.get('titles')}] } } });
+          }
           const title = u.searchParams.get('page');
-          const routeMap = { 'Luna moth': 'Animal', Animal: 'Evolution', Evolution: 'Charles Darwin' };
-          const links = routeMap[title] ? [{ '*': routeMap[title], ns: 0, exists: '' }] : [];
-          return route.fulfill({ json: { parse: { title, links } } });
+          const routeMap = { Banana: 'Fruit', Fruit: 'Water', Water: 'Jet ski' };
+          const next = routeMap[title] || 'Animal';
+          const links = [{title: next, ns: 0, exists: true}];
+          const text = '<p>Read this article about ' + title + '. Follow <a href="/wiki/' + next.replaceAll(' ', '_') + '">' + next + '</a> to continue.</p>';
+          return route.fulfill({ json: { parse: { title, links, text } } });
         }
         if (u.host !== 'localhost') return route.abort();
         if (u.pathname === '/api/odd-market') {
@@ -116,9 +121,9 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await byText('Transmit');
       await win();
       await go(3);
-      for (const topic of ['Animal', 'Evolution', 'Charles Darwin']) {
+      for (const topic of ['Fruit', 'Water', 'Jet ski']) {
         await page
-          .locator('.jump-list button')
+          .locator('.race-article a')
           .filter({ hasText: new RegExp('^' + topic + '$') })
           .first()
           .click();
@@ -201,7 +206,7 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await go('weekly');
       assert.ok(await page.locator('.case-weekly button').first().isDisabled());
       await go('race');
-      await page.waitForSelector('.jump-list');
+      await page.waitForSelector('.race-article a');
       await checkWidth();
       assert.deepEqual(errors, []);
     });
