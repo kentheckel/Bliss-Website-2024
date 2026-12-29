@@ -369,6 +369,8 @@
 .ob-card[data-press=guitarcut] {
   --stock:#a76032;--paper:#fff4ce;--ink:#32200e;
   --texture:repeating-linear-gradient(91deg,#e5b37325 0 .5cqw,#5d230c34 .6cqw .9cqw,transparent 1cqw 2.1cqw),linear-gradient(145deg,#452511,#ce8950 47%,#653616);
+}
+.ob-card[data-press=guitarcut],.wi-mirror[data-cut=guitarcut] {
   clip-path:polygon(39% 0,61% 0,65% 9%,57% 13%,57% 37%,73% 33%,84% 37%,84% 48%,77% 56%,90% 63%,97% 77%,94% 90%,81% 98%,50% 100%,19% 98%,6% 90%,3% 77%,10% 63%,23% 56%,16% 48%,16% 37%,27% 33%,43% 37%,43% 13%,35% 9%);
 }
 .ob-card[data-press=guitarcut] .ob-print {border-radius:0}
@@ -385,6 +387,8 @@
 .ob-card[data-press=guitarcut] .ob-float {display:none}
 .ob-card[data-press=applecut] {
   --stock:#830c25;--paper:#fff0d9;--texture:radial-gradient(ellipse at 30% 38%,#ffbb6b88,transparent 45%),linear-gradient(148deg,#b8223c,#7d0a22 58%,#3b0818);
+}
+.ob-card[data-press=applecut],.wi-mirror[data-cut=applecut] {
   clip-path:polygon(48% 16%,55% 4%,74% 1%,71% 9%,61% 15%,53% 17%,67% 17%,83% 24%,94% 38%,98% 55%,91% 73%,78% 90%,63% 98%,50% 94%,36% 98%,21% 90%,9% 73%,2% 55%,6% 38%,17% 24%,33% 17%);
 }
 .ob-card[data-press=applecut] .ob-print::before{content:'';position:absolute;top:0;left:49%;width:26%;height:18%;background:linear-gradient(35deg,#3f661c,#b8cf65);border-radius:90% 5% 90% 10%}

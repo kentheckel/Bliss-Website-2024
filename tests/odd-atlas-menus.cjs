@@ -106,7 +106,9 @@ test('WikiTCG menus work with a local account and market', async t=>{
       assert.equal(await page.locator('button[data-mount-slot]').count(),0);
       await click('.mast-shop');
       await checkWidth();
-      assert.ok((await page.locator('.market-tile').first().boundingBox()).y < height/2);
+      // A traveling merchant may now be the first purchasable shelf.
+      const firstPack=page.locator('.travel-wares [data-product], .market-tile').first();
+      assert.ok((await firstPack.boundingBox()).y < height/2);
       await click('[data-show-gear]');
       await checkWidth();
       assert.equal(await page.locator('.upgrade-grid progress').count(),3);
@@ -125,6 +127,7 @@ test('WikiTCG menus work with a local account and market', async t=>{
       assert.equal(await page.evaluate(()=>OddEngine.state.wallet.cents),151225);
       await click('[data-aisle="20"]');
       assert.equal(await page.locator('.daily-offer').isVisible(),false);
+      assert.ok((await page.locator('.market-tile').first().boundingBox()).y < height/2);
       await click('.market-tile');
       assert.equal(await page.getAttribute('[data-qty="20"]','aria-pressed'),'true');
       await checkWidth();

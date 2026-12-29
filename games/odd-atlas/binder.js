@@ -691,6 +691,29 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     return slot;
   }
 
+  const gradeLabel=c=>Number.isInteger(c.grade)?(c.grade/1e6).toFixed(6):'Ungraded';
+  function editionLabel(c){
+    const finish=c.card.campaignFinish||c.kind;
+    const stamped=finish==='Full Art'&&window.WikiSpecialPrints.edition(c.serial);
+    const style=stamped?.name||(finish==='Full Art'&&c.card.featurePrint)||window.WikiPrintTreatment(c.card.id,finish,c.grade,c.serial);
+    return [finishNames[finish]||finish,style].filter(Boolean).join(' · ');
+  }
+
+  function printsOf(card,holding){
+    const prints=[];
+    for(const kind of Object.keys(finishNames)){
+      for(let i=0;i<holding[kind];i++)prints.push({card,kind,grade:holding.prints?.[kind]?.[i],serial:holding.serials?.[kind]?.[i]});
+    }
+    return prints;
+  }
+
+  function miniPrint(copy){
+    const face=cardFace(copy.card.id,copy.kind,{interactive:false,compact:true,condition:copy.grade,serial:copy.serial});
+    face.inert=true;
+    face.setAttribute('aria-hidden','true');
+    return face;
+  }
+
   const cardSortKey = (window.OddAccount?.storageKey || 'odd-atlas') + '.my-cards-sort';
   let cardSort = 'priceDown';
   const galleryRefresh = new WeakMap();
@@ -714,37 +737,45 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       controls.append(select);return select;
     }
     const finish=picker('Edition',[['','All editions'],...Object.entries(finishNames),['section','Article sections']]);
-    const sort=picker('Sort by',[['low','Lowest float'],['high','Highest float'],['priceDown','Highest sell price'],['priceUp','Lowest sell price'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
-    const status=el('p'),list=el('div','print-gallery');
+    const sort=picker('Sort by',[['low','Lowest float'],['high','Highest float'],['market','Highest market est.'],['priceDown','Highest buyback'],['priceUp','Lowest buyback'],['copies','Most copies'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
+    const status=el('p'),list=el('div','print-gallery'),bar=el('div','mc-bar');
+    const view=el('div','mc-views'),viewKey=cardSortKey+'-view';
+    view.setAttribute('role','group');view.setAttribute('aria-label','Display cards');
+    let spread=false;
+    try { spread=localStorage.getItem(viewKey)==='all'; } catch {}
+    for(const [label,all] of [['Stacks',false],['All copies',true]]){
+      const mode=el('button','',label);mode.type='button';
+      mode.onclick=()=>{
+        if(spread===all)return;
+        spread=all;
+        try { localStorage.setItem(viewKey,spread?'all':'stacks'); } catch {}
+        update();
+      };
+      view.append(mode);
+    }
+    bar.append(status,view);
     status.setAttribute('role','status');
     const batchSize=18;
     let copies=[],groups=[];
     function readCollection(){
       copies=[];
-      const ex=window.OddExchange;
       for(const [id,holding] of Object.entries(api.state.collection)){
         const card=cardById(id);if(!card)continue;
         const tier=card.atlas?.tier||({Common:1,Uncommon:4,Rare:7,Mythic:10}[card.rarity]||0);
-        for(const kind of Object.keys(finishNames)){
-          if(!holding[kind])continue;
-          const catalog=ex.price(card,kind);
-          const price=catalog?(window.WikiMarket?.unit(card,kind)||ex.buyback(catalog)):0;
-          for(let i=0;i<holding[kind];i++)copies.push({card,kind,tier,price,grade:holding.prints?.[kind]?.[i],serial:holding.serials?.[kind]?.[i]});
+        const owned=printsOf(card,holding);
+        for(const copy of owned){
+          copy.tier=tier;
+          copy.total=owned.length;
+          copy.price=window.WikiMarket.unit(card,copy.kind);
+          copies.push(copy);
         }
       }
     }
-    const gradeLabel=c=>Number.isInteger(c.grade)?(c.grade/1e6).toFixed(6):'Ungraded';
-    function editionLabel(c){
-      const finish=c.card.campaignFinish||c.kind;
-      const style=(finish==='Full Art'&&c.card.featurePrint)||window.WikiPrintTreatment(c.card.id,finish,c.grade,c.serial);
-      return [finishNames[finish]||finish,style].filter(Boolean).join(' · ');
-    }
-    function tile({prints:group,editionCopies}){
+    function tile({prints:group,editionCopies,allPrints=group}){
       const first=group[0],card=first.card;
       const tile=el('article','gallery-subject'),fan=el('button','gallery-fan');
       fan.type='button';
-      const variants=new Map();
-      for(const c of group){const label=editionLabel(c);if(!variants.has(label))variants.set(label,c);}
+      const variants=new Set(group.map(editionLabel));
       const meta=el('div','gallery-meta'),name=el('h2','',card.title),line=el('div','gallery-stats');
       let position=0;
       const pager=el('div','print-pager'),previous=el('button','','‹'),nextCopy=el('button','','›'),caption=el('span');
@@ -754,48 +785,86 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       }
       caption.setAttribute('aria-live','polite');pager.append(previous,caption,nextCopy);
       const tools=el('div','gallery-tools'),starSlot=el('span','gallery-star-slot');
-      const detail=el('button','gallery-detail','View card ↗');detail.type='button';
+      const detail=el('button','gallery-detail',group.length>1?'View all '+group.length:'Inspect');detail.type='button';
+      const rarity=el('span','mc-rarity',card.rarity);
+      const slot=el('div','mc-caption');
+      if(group.length===1)tile.classList.add('mc-solo');
+      const leaves=new Map();
+      // Keep the physical copy as the key. Two Standard prints can even have
+      // the same float, but must remain independently visible and selectable.
+      for(const c of group){
+        const leaf=el('span','gallery-leaf');
+        leaf.dataset.edge=c.kind;
+        leaves.set(c,leaf);
+      }
       function show(copy){
-        const label=editionLabel(copy);caption.textContent=(position+1)+'/'+group.length+' · '+label+' · '+gradeLabel(copy);
-        // Give other finishes a place behind the front print before repeating a finish.
-        const kinds=new Set([copy.kind]),backs=[],alternates=[];
-        for(const [variant,c] of variants){
-          if(variant===label)continue;
-          (kinds.has(c.kind)?alternates:backs).push(c);
-          kinds.add(c.kind);
+        const label=editionLabel(copy);
+        caption.replaceChildren(el('b','',label),el('small','',(position+1)+'/'+group.length+' · '+gradeLabel(copy)));
+        // Fan outwards from the selected copy, alternating sides. Put other
+        // treatments near the front while retaining all the duplicates.
+        const seen=new Set([label]),unique=[],extras=[];
+        for(const other of group){
+          if(other===copy)continue;
+          const key=editionLabel(other);
+          (seen.has(key)?extras:unique).push(other);
+          seen.add(key);
         }
-        const prints=backs.concat(alternates).slice(0,3).reverse();
-        prints.push(copy);fan.replaceChildren();
-        prints.forEach((c,i)=>{
-          const n=prints.length,pos=n===1?0:i/(n-1)-.5;
-          const leaf=el('span','gallery-leaf');
-          leaf.style.setProperty('--spread',String(pos));leaf.style.setProperty('--lift',String(Math.abs(pos)));
-          const face=cardFace(c.card.id,c.kind,{interactive:false,compact:true,condition:c.grade,serial:c.serial});
-          face.inert=true;face.setAttribute('aria-hidden','true');leaf.append(face);fan.append(leaf);
-        });
+        const order=[copy,...unique,...extras],half=Math.floor(group.length/2);
+        const fragment=document.createDocumentFragment();
+        for(let i=order.length-1;i>=0;i--){
+          const c=order[i],leaf=leaves.get(c);
+          const offset=half?(i%2?-1:1)*Math.ceil(i/2)/half:0;
+          leaf.style.setProperty('--spread',String(offset));
+          leaf.style.setProperty('--lift',String(Math.abs(offset)));
+          // Only a sliver of the edge is visible on very dense stacks.
+          // Keep one lightweight leaf per copy, with fully rendered faces
+          // in All copies and the print viewer.
+          if(i<20&&!leaf.firstChild)leaf.append(miniPrint(c));
+          if(i>=20&&leaf.firstChild)leaf.replaceChildren();
+          fragment.append(leaf);
+        }
+        fan.replaceChildren(fragment);
+        tile.style.setProperty('--rarity-ink',leaves.get(copy).firstChild.style.getPropertyValue('--ob-rarity')||'#bca971');
         fan.setAttribute('aria-label','View '+card.title+', '+label+', '+gradeLabel(copy));
-        fan.onclick=detail.onclick=()=>{
+        fan.onclick=detail.onclick=event=>{
           const index=Array.prototype.indexOf.call(list.children,tile);
           const top=tile.getBoundingClientRect().top;
-          inspect(card.id,api,copy.kind,{serial:copy.serial,condition:copy.grade,onListed(message){
-            if(!page.isConnected)return;
-            // The last matching print can disappear or move the subject down the sort.
-            const slot=list.children[Math.min(index,list.children.length-1)];
-            (slot?.querySelector('.gallery-fan')||search).focus({preventScroll:true});
-            if(slot)scroller.scrollBy({top:slot.getBoundingClientRect().top-top,behavior:'instant'});
-            api.toast(message);
-          }});
+          let selected=copy;
+          inspect(card.id,api,copy.kind,{serial:copy.serial,condition:copy.grade,prints:allPrints,
+            compare:event.currentTarget===detail && group.length>1,
+            onSelect(c){selected=c;},
+            onDismiss(){
+              if(!tile.isConnected)return;
+              const i=group.indexOf(selected);
+              if(i!==-1&&i!==position){position=i;show(selected);}
+            },
+            onListed(message){
+              if(!page.isConnected)return;
+              // The last matching print can disappear or move the subject down the sort.
+              const slot=list.children[Math.min(index,list.children.length-1)];
+              (slot?.querySelector('.gallery-fan')||search).focus({preventScroll:true});
+              if(slot)scroller.scrollBy({top:slot.getBoundingClientRect().top-top,behavior:'instant'});
+              api.toast(message);
+            }
+          });
         };
-        line.replaceChildren(card.rarity,window.WikiMarketHistory.prices(card,copy.kind,copy.serial));
+        line.replaceChildren(window.WikiMarketHistory.prices(card,copy.kind,copy.serial,{grade:copy.grade,compact:true}));
         starSlot.replaceChildren();if(copy.serial)starSlot.append(window.WikiFavorites.star(copy.serial,card.title+' '+gradeLabel(copy)));
       }
 
       const editionCount=variants.size+' '+(variants.size===1?'edition':'editions');
       const matchCount=editionCopies+' '+(finishNames[finish.value]||(editionCopies===1?'article section':'article sections'));
       const count=el('span','gallery-count',(finish.value?matchCount:editionCount)+' · '+group.length+' '+(group.length===1?'copy':'copies')+(finish.value?' total':''));
-      tools.append(detail,starSlot);meta.append(count,name,line);
-      if(group.length>1)meta.append(pager);else meta.append(el('p','gallery-single',editionLabel(first)+' · '+gradeLabel(first)));
-      meta.append(tools);tile.append(fan,meta);show(first);return tile;
+      if(spread)count.textContent=first.total===1?'Single copy':first.total+' copies owned';
+      if(group.length>1)slot.append(pager);
+      else {
+        const single=el('p','gallery-single');
+        single.append(el('b','',editionLabel(first)),el('small','',gradeLabel(first)));
+        slot.append(single);
+      }
+      tools.append(detail,starSlot);
+      meta.append(count,name,slot,line,tools);
+      tile.append(fan,rarity,meta);show(first);return tile;
     }
     // The installed phone app scrolls #main. Browser tabs scroll the document.
     const scroller=getComputedStyle(container).overflowY==='auto'?container:window;
@@ -813,7 +882,15 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     function update(preserve=false){
       const q=search.value.trim().toLowerCase();
       const order=sort.value,edition=finish.value;
+      view.firstChild.setAttribute('aria-pressed',String(!spread));
+      view.lastChild.setAttribute('aria-pressed',String(spread));
+      if(order==='market'){
+        const data=window.WikiMarket.cachedBook();
+        for(const c of copies)if(c.market==null)c.market=window.WikiCollectionValue.estimate(c.card,c.kind,c.grade,c.serial,data)?.center||0;
+      }
       const compare=(a,b)=>{
+        if(order==='market'&&a.market!==b.market)return b.market-a.market;
+        if(order==='copies'&&a.total!==b.total)return b.total-a.total;
         if(order==='title'&&a.card.title!==b.card.title)return a.card.title.localeCompare(b.card.title);
         if(order.startsWith('price')&&a.price!==b.price)return (order==='priceDown'?-1:1)*(a.price-b.price);
         if(order.startsWith('rare')&&a.tier!==b.tier)return (order==='rareDown'?-1:1)*(a.tier-b.tier);
@@ -839,7 +916,13 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const previous=groups;
       groups=[...bySubject.values()].filter(group=>group.prints.length);
       for(const group of groups){
+        group.matched=group.prints.length;
         group.prints=group.prints.sort(compare).concat(group.others.sort(compare));
+      }
+      if(spread){
+        groups=groups.flatMap(g=>g.prints.slice(0,g.matched).map((c,i)=>({
+          id:c.serial||g.id+'/'+i,prints:[c],allPrints:g.prints,editionCopies:1
+        })));
       }
       groups.sort((a,b)=>compare(a.prints[0],b.prints[0]));
       status.textContent=matches?matches.toLocaleString()+(q||edition?' matching ':' owned ')+(matches===1?'copy':'copies'):q?'No cards match your search.':copies.length?'No cards in this edition yet.':'Open a pack to add your first cards.';
@@ -851,9 +934,10 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const kept=new Map();
       Array.from(list.children).forEach((item,i)=>{
         const old=previous[i],current=visible.get(old.id);
-        if(current && current.prints.length===old.prints.length && current.prints.every((c,j)=>{
-          const was=old.prints[j];
-          return c.serial===was.serial && c.kind===was.kind && c.grade===was.grade && c.price===was.price;
+        const oldPrints=old.allPrints||old.prints,newPrints=current?.allPrints||current?.prints;
+        if(current && newPrints.length===oldPrints.length && newPrints.every((c,j)=>{
+          const was=oldPrints[j];
+          return c.serial===was.serial && c.kind===was.kind && c.grade===was.grade && c.price===was.price && c.market===was.market;
         })){
           kept.set(old.id,item);
           item.querySelector('.copy-star')?.dispatchEvent(new Event('printstar'));
@@ -886,7 +970,14 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       window.addEventListener('hashchange',()=>scroller.removeEventListener('scroll',nearEnd),{once:true});
     }
     galleryRefresh.set(page,()=>{readCollection();update(true);});
-    page.append(top,controls,status,list);container.replaceChildren(page);readCollection();update();
+    page.append(top,controls,bar,list);container.replaceChildren(page);readCollection();update();
+    // Sorting by live values needs the same snapshot as the visible labels.
+    function onMarket(){
+      if(!page.isConnected){window.removeEventListener('atlas:market',onMarket);return;}
+      if(sort.value==='market'||sort.value.startsWith('price')){readCollection();update(true);}
+    }
+    window.addEventListener('atlas:market',onMarket);
+    window.addEventListener('hashchange',()=>window.removeEventListener('atlas:market',onMarket),{once:true});
   }
 
   function wearLabel(grade){
@@ -1254,7 +1345,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const card = cardById(id);
     const canRead = () => owned(api, id);
     if (!card || !canRead()) return;
-    if (card.campaignFinish || card.campaignCompanion) return window.OACampaignCollection.inspect(id,api,requestedFinish,options);
+    if (!options.prints && (card.campaignFinish || card.campaignCompanion)) return window.OACampaignCollection.inspect(id,api,requestedFinish,options);
     if (dismissActive) dismissActive();
     const copies = holdings(api, id);
     const returnFocus = document.activeElement;
@@ -1270,20 +1361,19 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     close.setAttribute('aria-label', 'Close card details');
     close.append(glyph('exit'));
 
-    const holder = el('div', 'ob-inspector-face');
-    let finish = copies[requestedFinish] > 0 ? requestedFinish : finishFor(api, id);
     const credit = el('div', 'ob-art-credit');
-    const faceFrame = el('div', 'ob-face-frame');
-    const zoom = el('button', 'ob-zoom', 'Enlarge card');
-    zoom.type = 'button';
-    zoom.setAttribute('aria-expanded', 'false');
-    zoom.onclick = () => {
-      const expanded = panel.classList.toggle('is-art-expanded');
-      zoom.setAttribute('aria-expanded', String(expanded));
-      zoom.textContent = expanded ? 'Reduce card' : 'Enlarge card';
-    };
-    holder.append(faceFrame, zoom, credit);
-    faceFrame.addEventListener('atlas:art-loaded',event=>{
+    const prints=options.prints||printsOf(card,copies);
+    const initial=copies[requestedFinish]>0?requestedFinish:finishFor(api,id);
+    let start=options.serial?prints.findIndex(c=>c.serial===options.serial):-1;
+    if(start<0){
+      const candidates=prints.filter(c=>c.kind===initial);
+      const best=candidates.find(c=>c.grade===options.condition)||candidates.sort((a,b)=>a.grade-b.grade)[0];
+      start=Math.max(0,prints.indexOf(best));
+    }
+    panel.classList.add('mc-panel');
+    dialog.classList.add('mc-viewer');
+    panel.addEventListener('atlas:art-loaded',event=>{
+      if(!event.target.closest('.ob-face-frame') || event.target.closest('.mc-exiting'))return;
       const data=event.detail;
       const source=el('a','',data.credit);source.href=data.url;source.target='_blank';source.rel='noopener noreferrer';
       const terms=el(data.licenseUrl?'a':'span','',data.license);
@@ -1292,11 +1382,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     });
     const sectionReading=el('section','ob-article-section');
     const pricing=el('div','ob-market-pricing');
-    const display = () => {
-      const values=copies.prints?.[finish]||[];
-      const which=copies.serials?.[finish]?.indexOf(options.serial)??-1;
-      const grade=which>=0?values[which]:values.reduce((best,n)=>Math.min(n,best),Infinity);
-      const serial=copies.serials?.[finish]?.[which>=0?which:values.indexOf(grade)];
+    const display = (copy,info) => {
+      const {kind:finish,grade,serial}=copy;
+      options.onSelect?.(copy);
       const section=wikiSectionPrints[id];
       sectionReading.replaceChildren();sectionReading.hidden=true;
       if(section && [section.edition,'Article View'].includes(window.WikiPrintTreatment(id,finish,grade,serial))){
@@ -1305,15 +1393,34 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         const license=el('a','','CC BY-SA 4.0');license.href='https://creativecommons.org/licenses/by-sa/4.0/';
         sectionReading.append(el('h3','',section.edition),el('p','',section.text),link,' · ',license);sectionReading.hidden=false;
       }
-      faceFrame.replaceChildren(cardFace(id,finish,{condition:grade,serial}));
-      pricing.replaceChildren(window.WikiMarketHistory.prices(card,finish,serial),window.AtlasClub.record(card,finish,serial,grade));
+      const identity=el('div','mc-identity'),label=el('div','mc-edition');
+      label.setAttribute('aria-live','polite');
+      label.append(el('strong','',editionLabel(copy)),el('span','',[wearLabel(grade),gradeLabel(copy)].filter(Boolean).join(' · ')));
+      identity.append(label);
+      if(serial)identity.append(window.WikiFavorites.star(serial,'this copy'));
+      const explain=el('p','mc-explain');
+      const prices=window.WikiMarketHistory.prices(card,finish,serial,{grade,explain});
+      info.replaceChildren(identity,prices);
+      if(!options.fromPack&&serial&&window.OddExchange.price(card,finish)){
+        const list=el('button','mc-list','List this print');list.type='button';
+        list.onclick=()=>{
+          dismiss();
+          window.WikiMarket.listPrint({subject:id,finish,grade,serial},options.onListed);
+        };
+        info.append(list);
+      }
+      const breakdown=el('details','mc-breakdown');
+      breakdown.append(el('summary','','How this estimate works'),explain);
+      pricing.replaceChildren();
+      if(window.OddExchange.price(card,finish))pricing.append(breakdown);
+      pricing.append(window.AtlasClub.record(card,finish,serial,grade));
+      window.WikiMarket.rankList(pricing,copies.prints?.[finish],id,finish);
       if(card.source==='catalog')credit.textContent=(finish==='Illustrator'||(finish==='Full Art'&&illustratorIds.has(id)))?'Original AI illustration · Studio series':'Atlas index print';
       else if (id === 'cube' && finish === 'Illustrator') credit.textContent='Original isometric illustration';
       else credit.textContent = finish === 'Full Art' ? (window.WikiEditions.authoredFull.includes(id) ? 'Full Art · Original AI-illustrated collector’s print' : 'Full Art · Original article illustration') : finish === 'Illustrator' ? 'AI-illustrated alternate art' : 'Original illustration';
+      return cardFace(id,finish,{condition:grade,serial,interactive:false});
     };
-    display();
     const details = el('div', 'ob-details');
-    if(card.source==='catalog'){credit.classList.add('atlas-source-credit');details.append(credit);}
     const head = el('header', 'ob-article-head');
     const set = sets().find(item => item.id === card.set);
     const setLabel = el('div', 'ob-detail-set', (set?.title || 'WikiTCG') + ' · № ' + serial(card));
@@ -1322,7 +1429,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     title.id = 'ob-inspector-heading';
     const note = window.ODD_ARTICLE_NOTES?.[id];
     head.append(setLabel, title);
-    if (note?.kind) head.append(el('p', 'ob-kind', note.kind));
+    if (note?.kind) details.append(el('p', 'ob-kind', note.kind));
     const lead=el('p','ob-detail-desc',card.desc||card.atlas?.category||'');
     window.WikiTrails.attach(details,id,api);
     details.append(pricing);
@@ -1381,52 +1488,15 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       }
       details.append(stat);
     }
-    const visibleFinishes = Object.keys(finishNames).filter(type => copies[type] > 0);
-    const tray = el('div', 'ob-finish-tray');
-    const ownership = el('div', 'ob-ownership');
-    const updateOwnership = () => {
-      const inBinder = copies[finish] || 0;
-      const prints=copies.prints?.[finish]||[];
-      const best=prints.length?prints.reduce((a,b)=>Math.min(a,b)):null;
-      const which=copies.serials?.[finish]?.indexOf(options.serial)??-1;
-      const condition=which>=0?prints[which]:best;
-      const conditionLabel=condition==null?'':' · '+(which>=0?'Print condition ':'Best condition ')+(condition/1000000).toFixed(6);
-      ownership.textContent = inBinder + (inBinder === 1 ? ' copy' : ' copies') + ' in your binder';
-      ownership.textContent+=conditionLabel+(wearLabel(condition)?' · '+wearLabel(condition):'');
-      const shownSerial=copies.serials?.[finish]?.[which>=0?which:prints.indexOf(best)];
-      if(shownSerial)ownership.append(window.WikiFavorites.star(shownSerial,'this copy'));
-      if(!options.fromPack&&shownSerial&&window.OddExchange.price(card,finish)){
-        const list=el('button','btn btn-line','List this print');list.type='button';
-        list.onclick=()=>{dismiss();window.WikiMarket.listPrint({subject:id,finish,grade:condition,serial:shownSerial},options.onListed);};
-        ownership.append(list);
-      }
-      window.WikiMarket.rankList(ownership,prints,id,finish);
-    };
-    updateOwnership();
-    if (visibleFinishes.length > 1) {
-      tray.append(el('div', 'ob-detail-label', 'Printings'));
-      const controls = el('div', 'ob-finish-choices');
-      controls.setAttribute('role', 'group');
-      controls.setAttribute('aria-label', 'Select a printing');
-      for (const kind of visibleFinishes) {
-        const b = el('button', '', finishNames[kind]);
-        b.type = 'button';
-        b.setAttribute('aria-pressed', String(kind === finish));
-        b.onclick = () => {
-          finish = kind;
-          display();
-          updateOwnership();
-          for (const button of controls.children) button.setAttribute('aria-pressed', String(button === b));
-        };
-        controls.append(b);
-      }
-      tray.append(controls);
-    } else {
-      tray.append(el('span', 'ob-detail-label', 'Printing'), el('div', 'ob-one-finish', finishNames[finish]));
+    if(card.campaignFinish){
+      const scene=el('a','ob-wiki','Revisit chapter '+card.campaignChapter);
+      scene.href=window.OACampaignCollection.chapterRoute(card.campaignChapter);
+      scene.onclick=()=>dismiss();
+      details.append(el('p','ob-kind','Earned in chapter '+card.campaignChapter+'. This protected printing stays in your binder.'),scene);
     }
-    tray.append(ownership);
-    details.append(tray);
-    panel.append(close, head, holder, details);
+    const storyCredit=(card.campaignFinish||card.campaignCompanion)&&window.OACampaignCollection.creditLine(card);
+    details.append(storyCredit||credit);
+    const viewer=window.WikiPrintViewer.mount({dialog,panel,close,head,details,prints,start,miniPrint,editionLabel,gradeLabel,render:display});
     dialog.append(panel);
     document.body.append(dialog);
     const previousOverflow = document.body.style.overflow;
@@ -1435,7 +1505,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     function dismiss() {
       if (closed) return;
       closed = true;
-      const cardRect = options.onDismiss ? faceFrame.getBoundingClientRect() : undefined;
+      const cardRect = options.onDismiss && !options.prints ? viewer.frame.getBoundingClientRect() : undefined;
+      viewer.destroy();
       dialog.removeEventListener('close', dismiss);
       window.removeEventListener('storage', closeOnSaveChange);
       if (dialog.open && typeof dialog.close === 'function') dialog.close();
@@ -1450,9 +1521,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     }
     // Another window can file a pack or replace its save while this reader is open.
     function closeOnSaveChange(event) {
-      if (event.key !== 'odd-atlas.collection.v1' && event.key !== null) return;
+      if (event.key !== 'odd-atlas.collection.v1' && event.key !== window.OddAccount?.storageKey && event.key !== null) return;
       const updated = holdings(api, id);
-      if (!canRead() || Object.keys(finishNames).some(type => (updated[type] || 0) !== (copies[type] || 0))) dismiss();
+      if (!canRead() || countCopies(updated)!==prints.length || prints.some(c=>c.serial&&!updated.serials?.[c.kind]?.includes(c.serial))) dismiss();
     }
     window.addEventListener('storage', closeOnSaveChange);
     dismissActive = dismiss;
@@ -1463,7 +1534,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     dialog.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); dismiss(); return; }
       if (event.key !== 'Tab') return;
-      const items = Array.from(dialog.querySelectorAll('button:not([disabled]), a[href]'));
+      const items = Array.from(dialog.querySelectorAll('button:not([disabled]), a[href], summary')).filter(e=>!e.closest('[inert]')&&e.getClientRects().length);
       const first = items[0];
       const last = items[items.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
@@ -1472,6 +1543,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
     close.focus({ preventScroll: true });
+    if(options.compare)viewer.compare();
+    else viewer.center();
     return dismiss;
   }
 

@@ -2,6 +2,10 @@
   'use strict';
   const money = cents => window.OddExchange.cash(cents);
   const salesByBook = new WeakMap();
+  const livePrices = new WeakMap();
+  window.addEventListener('atlas:market',event=>{
+    for(const row of document.querySelectorAll('.mc-prices'))livePrices.get(row)?.(event.detail);
+  });
   let subjectKeys;
   function subjectKey(id) {
     if (!subjectKeys) subjectKeys = new Map(window.ODD_CARDS.map(c => [c.id,window.OACampaignCollection.subjectKey(c)]));
@@ -143,7 +147,7 @@
     }
     load();
   }
-  function prices(card, finish, serial) {
+  function prices(card, finish, serial, copy) {
     const row = el('div', null, 'mh-prices');
     const offer = el('span'), rate = el('strong', '…');
     offer.title = 'Shop buyback rate for eligible extra copies in this finish';
@@ -151,19 +155,50 @@
     const trigger = el('button'), last = el('strong', '…');
     trigger.type = 'button'; trigger.setAttribute('aria-haspopup','dialog');
     trigger.setAttribute('aria-label', 'Last sold and sales history for '+card.title);
-    trigger.append(el('small', 'Last sold ↗'), last);
+    trigger.append(el('small', copy ? 'Last sold ↗︎' : 'Last sold ↗'), last);
+    row.append(offer,trigger);
+    // The last sale may be for a different edition. Only the estimate uses
+    // this exact finish, treatment and condition.
+    const quote = copy && el('span', null, 'mc-market');
+    const amount = el('strong'), source = el('small',null,'mc-basis');
+    if (copy) {
+      row.classList.add('mc-prices');
+      quote.append(el('small','Market est.'),amount,source);
+      row.insertBefore(quote,offer);
+      if (copy.compact) {
+        trigger.replaceChildren(...quote.childNodes);
+        trigger.classList.add('mc-market');
+        trigger.setAttribute('aria-label', 'Market estimate and sales history for '+card.title);
+        quote.replaceWith(trigger);
+      }
+    }
     function show(data) {
       const value = window.WikiMarket.unit(card,finish);
       rate.textContent = value ? money(value) : 'No buyback';
-      const sales = salesFor(data,card.id), sale = sales[0];
-      last.textContent = sale ? money(sale.price) : 'No sales yet';
-      trigger.title = sale ? edition(sale)+' · '+(sale.sold_at ? moment.format(timestamp(sale)) : 'Date unavailable') : 'View sales across all editions';
+      if (copy) {
+        const guide = window.WikiCollectionValue.estimate(card,finish,copy.grade,serial,data);
+        const market = copy.compact ? trigger : quote;
+        amount.textContent = guide ? money(guide.center) : 'Protected';
+        source.textContent = !guide ? 'Off market' : guide.source === 'sales'
+          ? guide.count+' sale'+(guide.count===1?'':'s')+' · 30d' : guide.source === 'ask' ? 'Catalog + ask' : 'Catalog';
+        market.title = guide?.basis || 'This printing cannot be traded.';
+        if (copy.explain) copy.explain.textContent = guide
+          ? money(guide.low)+' – '+money(guide.high)+' · '+guide.basis : market.title;
+      }
+      if (!Array.isArray(data?.sales)) {last.textContent = 'Unavailable';return;}
+      const sale = salesFor(data,card.id)[0];
+      last.textContent = sale ? money(sale.price) : copy ? 'No sales' : 'No sales yet';
+      const detail = sale ? edition(sale)+' · '+(sale.sold_at ? moment.format(timestamp(sale)) : 'Date unavailable') : 'View sales across all editions';
+      if (!copy?.compact) trigger.title = detail;
     }
     trigger.onclick = () => history(card,serial,trigger,show);
+    if (copy) {
+      livePrices.set(row,show);
+      show(window.WikiMarket.cachedBook());
+    }
     window.WikiMarket.book(true).then(show).catch(() => {
       rate.textContent = 'Unavailable'; last.textContent = 'Unavailable';
     });
-    row.append(offer,trigger);
     return row;
   }
   window.WikiMarketHistory = {prices};

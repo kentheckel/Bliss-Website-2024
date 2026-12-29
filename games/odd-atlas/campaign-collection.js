@@ -458,7 +458,7 @@
     host.replaceChildren(main);
   }
   window.addEventListener('hashchange',()=>{if(location.hash!==binderRoute)closePackView();});
-  window.OACampaignCollection={subjectKey,companionPrint,companionOptions,grant,getReward,getPack,advancePack,filePack,render,renderPack,inspect,cardFace,subjectCount,deckProgress,rewardDecks,
+  window.OACampaignCollection={chapterRoute,creditLine,subjectKey,companionPrint,companionOptions,grant,getReward,getPack,advancePack,filePack,render,renderPack,inspect,cardFace,subjectCount,deckProgress,rewardDecks,
     // These do not expose the title of any unrevealed print in the player-facing UI.
     hasPrint:id=>prints.has(id),closePackView};
 })();

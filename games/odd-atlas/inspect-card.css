@@ -1,0 +1,116 @@
+/* Only the active print receives depth, specular light and an engraved reverse. */
+.wi-model {
+  position:relative; width:100%; aspect-ratio:5/7; container-type:inline-size;
+  user-select:none; -webkit-user-select:none;
+  --wi-half:.55cqw;
+  --wi-plane:var(--wi-half);
+  --wi-tint:#e2d7ba;
+  --wi-rim:linear-gradient(to bottom,#fff8,var(--wi-tint) 18%,#0006 49%,#fff5 75%,#0004);
+}
+.wi-body {
+  position:absolute; inset:0;
+  -webkit-transform-style:preserve-3d; transform-style:preserve-3d;
+}
+.wi-body > * { -webkit-backface-visibility:hidden; backface-visibility:hidden; }
+.wi-body > .ob-card, .wi-reverse, .wi-frost, .wi-mirror, .wi-fallback {
+  position:absolute; inset:0; width:100%; height:100%;
+  border-radius:5% / 3.57%;
+}
+.wi-model .ob-card[data-press] .ob-print-kind { color:var(--paper); }
+.wi-body > .ob-card {
+  transform:translateZ(var(--wi-plane));
+  transition:none; box-shadow:inset 0 0 0 .35cqw #fffa,inset 0 0 0 .7cqw #1213135c;
+}
+.wi-reverse { transform:rotateY(180deg) translateZ(var(--wi-plane)); }
+.wi-mirror, .wi-mirror > * { transform:scaleX(-1); }
+.wi-mirror .os-back { box-sizing:border-box; box-shadow:inset 0 0 0 .35cqw #ccc4ab88; }
+.wi-fallback { display:grid; place-items:center; background:#202622; color:#e4ce9d; font:9cqw Georgia,serif; }
+.wi-stamp, .wi-condition {
+  position:absolute; width:100%; top:25.3%; transform:translateY(-50%);
+  text-align:center; color:inherit; font:500 2.55cqw/1 var(--ob-mono,monospace); letter-spacing:.13em;
+}
+.wi-condition { top:74.7%; }
+.wi-edge {
+  position:absolute; height:calc(2 * var(--wi-half)); pointer-events:none;
+  background:var(--wi-rim),var(--wi-tint);
+}
+
+/* The same light position drives the card art's foil and the varnish above it. */
+.wi-light {
+  position:absolute; inset:0; z-index:6; border-radius:inherit; pointer-events:none;
+  background:
+    radial-gradient(ellipse at var(--ob-gx) var(--ob-gy),#fff6,transparent 48%),
+    linear-gradient(115deg,transparent 42%,#fff7 48%,#fff1 50%,#fff5 51%,transparent 59%)
+      calc(100% - var(--ob-gx)) center / 250% 100%;
+  opacity:.34;
+}
+.wi-model[data-lustre=matte] .wi-light {opacity:.16}
+.wi-model[data-lustre=foil] { --wi-tint:#b4dde3; }
+.wi-model[data-lustre=foil] .wi-light {
+  background:
+    radial-gradient(ellipse at var(--ob-gx) var(--ob-gy),#fffb,transparent 36%),
+    repeating-linear-gradient(117deg,#f8af8b,#fff9af 6%,#7bffc8 12%,#8ddfff 18%,#aa9aff 24%,#ffa7ce 30%,#f8af8b 36%)
+      var(--ob-gx) var(--ob-gy) / 250% 180%;
+  mask-image:radial-gradient(ellipse at var(--ob-gx) var(--ob-gy),#000 5%,#0002 72%);
+  opacity:.58; mix-blend-mode:screen;
+}
+.wi-model[data-lustre=gold] { --wi-tint:#e9bc57; }
+.wi-model[data-lustre=gold] .wi-light {
+  background:linear-gradient(117deg,transparent 32%,#e3ae4780 43%,#fffdd3 48%,#ebbe4d 51%,#fffcdb 52%,transparent 65%)
+    calc(100% - var(--ob-gx)) center / 230% 100%;
+  box-shadow:inset 0 0 0 .85cqw #fee19c;
+}
+.wi-model:is([data-stock=stone],[data-stock=shale],[data-stock=sand],[data-stock=claytablet]) {
+  --wi-half:3.7cqw; --wi-tint:#9e8978;
+  --wi-rim:repeating-linear-gradient(171deg,#362a254a 0 .4cqw,transparent .7cqw 1.2cqw,#fff3 2cqw);
+}
+.wi-model[data-stock=wood] {
+  --wi-half:2.6cqw; --wi-tint:#ae7344;
+  --wi-rim:repeating-radial-gradient(ellipse at 20% -600%,#371b0866 0 .35cqw,transparent .5cqw 1.3cqw,#fee5b24d 1.6cqw);
+}
+.wi-model[data-stock=metal] { --wi-half:1.8cqw; --wi-tint:#9cabb8; }
+.wi-model[data-stock=jade] { --wi-half:3.5cqw; --wi-tint:#409c82; }
+.wi-model[data-stock=obsidian] { --wi-half:3cqw; --wi-tint:#242538; }
+.wi-model[data-stock=amber] { --wi-half:3.5cqw; --wi-tint:#d18a27; }
+.wi-model:is([data-stock=diamond],[data-stock=clear],[data-stock=glass]) { --wi-half:2.7cqw; --wi-tint:#aacddc; }
+
+/* Suspend the printed sheet between two independently moving planes of ice.
+   The changing distance between the art and the surface gives real parallax. */
+.wi-model[data-stock=ice] {
+  --wi-half:7.5cqw; --wi-plane:.35cqw; --wi-tint:#70b7d9aa;
+  --wi-rim:
+    linear-gradient(to bottom,#efffff 0%,#7fcce899 12%,#e9ffff6b 39%,#08557880 50%,#c7ecf999 69%,#83bddd88 89%,#f5ffff 100%),
+    repeating-conic-gradient(from 14deg at 48% 100%,#e8ffff8a 0 9deg,#2984b189 10deg 20deg,#9cdbf553 21deg 32deg);
+}
+.wi-model[data-stock=ice] .wi-edge {
+  -webkit-backface-visibility:visible; backface-visibility:visible;
+  box-shadow:inset 0 0 .8cqw #edffff;
+}
+.wi-model[data-stock=ice] .os-back {
+  background:radial-gradient(ellipse at 25% 15%,#4e9dbc,transparent 72%),#16425c;
+  border-color:#d3fcff; color:#c7f9ff;
+}
+.wi-frost {
+  transform:translateZ(var(--wi-half)); pointer-events:none;
+  background:
+    radial-gradient(ellipse at var(--ob-gx) var(--ob-gy),#f6ffff59,transparent 43%),
+    linear-gradient(114deg,transparent 31%,#ffffff24 44%,#fff9 44.3%,transparent 45%,#ffffff45 48%,transparent 57%)
+      calc(100% - var(--ob-gx)) center / 220% 100%,
+    linear-gradient(136deg,#efffff88,transparent 17% 80%,#b6f4ff55);
+  box-shadow:
+    inset 0 0 0 .6cqw #f4ffffe6,inset 0 0 0 1.3cqw #79d7ebbb,
+    inset 1.6cqw 1.6cqw 2cqw #f3ffffdb,inset -1.6cqw -2.3cqw 2cqw #3e8dad9c,
+    inset 0 0 9cqw #dfffff;
+}
+.wi-far { transform:rotateY(180deg) translateZ(var(--wi-half)); }
+.wi-frost::before {
+  content:""; position:absolute; inset:0; border-radius:inherit;
+  background:
+    radial-gradient(circle at 94% 22%,#fff3 .6cqw,#ffff 1cqw,transparent 1.2cqw),
+    radial-gradient(circle at 92% 26%,#fff8 .37cqw,transparent .58cqw),
+    radial-gradient(circle at 95% 28%,#fffc .27cqw,transparent .45cqw),
+    radial-gradient(circle at 5% 77%,#fff4 .45cqw,#ffff .75cqw,transparent .97cqw),
+    radial-gradient(circle at 8% 71%,#fffa .28cqw,transparent .46cqw),
+    repeating-conic-gradient(from 56deg at 5% 94%,transparent 0 12deg,#deffff88 13deg,transparent 15deg 24deg);
+  mask-image:linear-gradient(90deg,#000 4%,transparent 20% 83%,#000 97%);
+}
