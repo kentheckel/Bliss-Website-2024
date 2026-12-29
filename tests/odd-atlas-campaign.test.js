@@ -105,21 +105,21 @@ test('collecting deck prizes survive restores, acknowledgements and overlapping 
 
 test('deck rewards scale with size and top up an old receipt exactly once after a sale',()=>{
   const game=open(), E=game.OddEngine;
-  for(const [size,cents] of [[6,2500],[11,2500],[12,5000],[35,5000],[36,10000],[74,10000],[75,20000]]){
+  for(const [size,cents] of [[6,2500],[11,2500],[12,5000],[35,5000],[36,10000],[49,10000],[50,15000],[74,15000],[75,20000]]){
     assert.equal(E.deckPrize({cards:Array(size)}),cents);
   }
   for(const deck of game.OACampaignCollection.rewardDecks)assert.equal(E.deckPrize(deck),10000);
   const deck=game.OddCatalogBrowser.collectingDecks().find(d=>d.binder && d.title==='After Dark');
-  assert.match(E.deckRewardLabel(deck),/^Complete for \$25/);
+  assert.match(E.deckRewardLabel(deck),/^Complete for \$50/);
   const saved=JSON.parse(JSON.stringify(E.state));
   saved.wallet.cents=50;
   saved.wallet.deckHonors={[deck.rewardKey]:{cents:100,seen:true}};
   assert.ok(E.applySnapshot(JSON.stringify(saved)));
-  assert.equal(E.state.wallet.cents,2450);
+  assert.equal(E.state.wallet.cents,4950);
   assert.ok(E.state.wallet.deckHonors[deck.rewardKey].seen);
-  assert.match(E.deckRewardLabel(deck),/^Earned \$25/);
+  assert.match(E.deckRewardLabel(deck),/^Earned \$50/);
   assert.ok(E.applySnapshot(JSON.stringify(E.state)));
-  assert.equal(E.state.wallet.cents,2450);
+  assert.equal(E.state.wallet.cents,4950);
 });
 
 test('legacy queues leave unopened stock available and a purchased pack credits its original prints once',async()=>{
@@ -392,22 +392,24 @@ test('Cabinet decks have real cross-pack checklists and pay the displayed reward
   for(const deck of decks) {
     assert.ok(!game.OddMerch.editions.some(p=>p.title===deck.title));
     assert.equal(deck.cards.length,new Set(deck.cards).size);
-    assert.equal(engine.deckPrize(deck),deck.prizeCents);
+    assert.ok(engine.deckPrize(deck)>=deck.prizeCents);
     assert.ok(deck.cards.every(card=>retail.some(pool=>pool.has(card.id))));
     if(deck.wrappers.length>1)assert.ok(!retail.some(pool=>deck.cards.every(card=>pool.has(card.id))),deck.title);
   }
   const deck=decks.find(d=>d.title==='Light the Lamp');
+  assert.equal(engine.deckPrize(deck),5000);
+  assert.match(engine.deckRewardLabel(deck),/^Complete for \$50/);
   engine.setPinned(deck.rewardKey,true);
   for(const card of deck.cards.slice(0,-1))assert.ok(engine.grant(card.id));
   assert.ok(!engine.state.wallet.deckHonors[deck.rewardKey]);
   const before=engine.state.wallet.cents;
   assert.ok(engine.grant(deck.cards.at(-1).id));
-  assert.equal(engine.state.wallet.cents-before,deck.prizeCents);
-  assert.equal(engine.state.wallet.deckHonors[deck.rewardKey].cents,deck.prizeCents);
+  assert.equal(engine.state.wallet.cents-before,5000);
+  assert.equal(engine.state.wallet.deckHonors[deck.rewardKey].cents,5000);
   assert.equal(engine.peekReward().deck.rewardKey,deck.rewardKey);
   assert.ok(engine.dismissReward(engine.peekReward().key));
   engine.save();
-  assert.equal(engine.parseSave(JSON.stringify(engine.state)).wallet.cents,before+deck.prizeCents);
+  assert.equal(engine.parseSave(JSON.stringify(engine.state)).wallet.cents,before+5000);
 });
 
 test('The Weird Desk keeps six illustrated pools and its all-six-wrapper finale',async()=>{
@@ -433,7 +435,7 @@ test('The Weird Desk keeps six illustrated pools and its all-six-wrapper finale'
   for(const d of decks){
     assert.equal(new Set(d.cards).size,d.cards.length);
     assert.ok(d.cards.every(c=>game.OddMerch.editions.some(p=>engine.pullChance(p.id,c.id)>0)));
-    assert.equal(engine.deckPrize(d),d.prizeCents);
+    assert.ok(engine.deckPrize(d)>=d.prizeCents);
   }
   const finale=decks.find(d=>d.title==='Please Delete the Group Chat');
   assert.equal(finale.wrappers.length,6);
@@ -634,7 +636,7 @@ test('Second printings keep the original checklists, pins, receipts and rewards 
     assert.ok(g.OddMerch.editions.some(p=>e.pullChance(p.id,c.id)>0),c.title);
   e.setPinned(first.id,true);e.setPinned(second.id,true);
   for(const c of first.cards)e.grant(c.id);
-  assert.equal(e.state.wallet.deckHonors[first.rewardKey].cents,2500);
+  assert.equal(e.state.wallet.deckHonors[first.rewardKey].cents,5000);
   assert.equal(e.state.wallet.deckHonors[second.rewardKey],undefined);
   const saved=e.parseSave(JSON.stringify(e.state));
   assert.deepEqual([...saved.pinnedSets],[first.id,second.id]);
@@ -973,4 +975,86 @@ test('the Foundry silhouette is a once-only, serial-stamped challenge reward',as
   assert.ok(E.applySnapshot(JSON.stringify(E.state)));
   assert.equal(E.state.story.foundryGuitar,serial);
   assert.equal(await E.claimFoundry('EADGBE'),false);
+});
+
+test('Bounties use current pockets and the best retail odds, with no cuts to published rewards',()=>{
+  const g=open(), e=g.OddEngine, decks=g.OddCatalogBrowser.collectingDecks();
+  const odds=new Map();
+  for(const pack of g.OddMerch.editions){
+    for(const card of e.poolFor(pack.id)){
+      const chance=e.pullChance(pack.id,card.id);
+      odds.set(card.id,Math.max(odds.get(card.id)||0,chance));
+    }
+  }
+  let raised=0;
+  for(const deck of decks){
+    const size=deck.originalSize;
+    const previous=deck.prizeCents ?? (size<12?2500:size<36?5000:size<75?10000:20000);
+    const amount=e.deckPrize(deck);
+    assert.ok(amount>=previous && amount<=20000,deck.title);
+    if(amount>previous) raised++;
+    const actual=deck.cards.map(c=>odds.get(c.id)).filter(p=>p>0 && p<.01).length;
+    assert.equal(e.deckDifficulty(deck).underOne,actual,deck.title);
+    if(actual>=3)assert.ok(amount>=10000,deck.title);
+    if(actual>=10)assert.equal(amount,20000,deck.title);
+  }
+  assert.ok(raised>0);
+  const named=title=>decks.find(d=>d.title===title);
+  assert.equal(e.deckPrize(named('One More Turn')),5000);
+  assert.equal(e.deckPrize(named('Natural History')),15000);
+  assert.equal(e.deckPrize(named('Marsupials & Monotremes')),20000);
+  assert.equal(e.deckPrize(named('Please Delete the Group Chat')),12500);
+  assert.equal(e.deckPrize({cards:named('After Dark').cards,originalSize:6}),5000);
+  assert.equal(e.deckPrize({cards:Array(20).fill({id:'unavailable'})}),5000);
+});
+
+test('Old bounties receive the difference once. Filling a gap brings back only the ceremony',()=>{
+  const storage=new Map(),g=open(storage),e=g.OddEngine;
+  const deck=g.OddCatalogBrowser.collectingDecks().find(d=>d.id==='natural-history');
+  const key=deck.rewardKey;
+  const snapshot=JSON.parse(JSON.stringify(e.state));
+  snapshot.pinnedSets=[deck.id];
+  snapshot.wallet.cents=789;
+  snapshot.wallet.deckHonors={[key]:{cents:2500,seen:true,booster:true}};
+  assert.ok(e.applySnapshot(JSON.stringify(snapshot)));
+  assert.equal(e.state.wallet.cents,13289);
+  assert.equal(e.state.wallet.deckHonors[key].booster,true);
+  assert.equal(e.peekReward(),null);
+  for(const c of deck.cards)assert.ok(e.grant(c.id));
+  const ready=e.peekReward();
+  assert.ok(ready.refilled);
+  assert.equal(ready.cents,0);
+  assert.equal(ready.deck.rewardKey,key);
+  assert.equal(e.state.wallet.cents,13289);
+  const again=open(storage).OddEngine;
+  assert.equal(again.peekReward().key,ready.key);
+  assert.equal(again.dismissReward(ready.key,r=>r.deck?.rewardKey!==key),false);
+  assert.ok(again.dismissReward(ready.key,r=>r.deck?.rewardKey===key));
+  assert.ok(again.save());
+  assert.equal(again.peekReward(r=>r.deck?.rewardKey===key),null);
+  assert.equal(again.state.wallet.cents,13289);
+  assert.equal(again.state.wallet.deckHonors[key].booster,true);
+});
+
+test('A full-to-full swap cannot replay a ceremony, but an empty pocket can be filled again',()=>{
+  const g=open(),e=g.OddEngine;
+  const deck=g.OddCatalogBrowser.collectingDecks().find(d=>d.id==='after-dark');
+  assert.ok(e.setPinned(deck.id,true));
+  for(const c of deck.cards)e.grant(c.id);
+  const reward=e.peekReward(),total=e.state.wallet.cents;
+  assert.equal(reward.deck.rewardKey,deck.rewardKey);
+  assert.ok(e.dismissReward(reward.key));
+  const card=deck.cards[0];
+  e.grant(card.id);
+  const spare=e.state.collection[card.id].serials.Standard.at(-1);
+  assert.ok(e.filePrint(spare,deck,card));
+  assert.equal(e.peekReward(),null);
+  assert.ok(e.filePrint(spare,null,null));
+  assert.equal(e.peekReward(),null);
+  assert.ok(e.filePrint(spare,deck,card));
+  assert.equal(e.peekReward().refilled,true);
+  assert.ok(e.dismissReward(e.peekReward().key));
+  assert.ok(e.applySnapshot(JSON.stringify(e.state)));
+  assert.equal(e.peekReward(),null);
+  assert.equal(e.state.wallet.cents,total);
 });

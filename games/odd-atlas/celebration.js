@@ -15,7 +15,15 @@
   let deferred;
   let restoringHistory = false;
   let pullToast;
-  const seenPulls = new Map();
+  // Tearing commits all seven prints. Only celebrate the slots the player
+  // has actually uncovered until the pack closes, even on a duplicate pull.
+  const completed = new WeakMap();
+  function visibleReward(engine) {
+    const pack=engine.opening;
+    if (!pack) return engine.peekReward();
+    const revealed=completed.get(pack);
+    return revealed?.size ? engine.peekReward(r=>revealed.has(r.deck?.rewardKey)) : null;
+  }
 
   function particles(surface, size) {
     if (reduced() || !surface) return;
@@ -40,30 +48,28 @@
     window.setTimeout(() => layer.remove(), big ? 2700 : 1500);
   }
 
-  function newPull({ pull, pack, api, anchor }) {
-    if (!pull?.isNew || !pack?.faceUp || !anchor?.isConnected) return;
-    const current = pack.cards[pack.index];
-    if (current?.id !== pull.id || current.finish !== pull.finish) return;
-    const card = cards().find(item => item.id === pull.id);
-    const set = sets().find(item => item.id === card?.set);
-    if (!set) return;
-    let seen = seenPulls.get(pack.ticket);
-    if (!seen) {
-      seen = new Set();
-      seenPulls.set(pack.ticket, seen);
-      if (seenPulls.size > 12) seenPulls.delete(seenPulls.keys().next().value);
-    }
-    if (seen.has(pack.index)) return;
-    seen.add(pack.index);
-    const members = cards().filter(item => item.set === set.id);
-    const unseen = new Set(pack.cards.slice(pack.index + 1).filter(item => item.isNew).map(item => item.id));
-    const count = members.filter(item => api.owned(item.id) && !unseen.has(item.id)).length;
+  function newPull({ pull, pack, api, anchor, progress }) {
+    if (!pack?.faceUp || !anchor?.isConnected || pack.cards[pack.index]?.serial !== pull?.serial) return;
     const room = anchor.closest('.os-room') || anchor.querySelector('.os-room') || anchor;
-    const strip = room.querySelector('.os-hint');
     pullToast?.();
+    if (!progress) {
+      if (pull.isNew) particles(room.querySelector('.os-stage') || room, 'pull');
+      return;
+    }
+    const {deck,count,total}=progress;
+    if (count===total) {
+      if (!completed.has(pack)) completed.set(pack,new Map());
+      completed.get(pack).set(deck.rewardKey,pull.id);
+      // Let the finishing face land before the seal appears. A fast exit
+      // drains the saved queue via the pack close handler instead.
+      window.setTimeout(()=>{
+        if (window.OddEngine.opening===pack) api.showRewards();
+      },700);
+    }
+    const strip = room.querySelector('.os-hint');
     const prior = strip?.textContent;
-    const label = el('span', 'oc-pull-count', count + ' of ' + members.length + ' · ' + set.title);
-    label.style.setProperty('--oc-collected', (count / members.length * 100) + '%');
+    const label = el('span', 'oc-pull-count', prior || window.WikiPackProgress.hint([progress]));
+    label.style.setProperty('--oc-collected', (count / total * 100) + '%');
     label.setAttribute('role', 'status');
     if (strip) strip.replaceChildren(label);
     else { label.classList.add('oc-pull-floating'); room.append(label); }
@@ -156,23 +162,20 @@
     window.setTimeout(restored, 700);
   }
 
-  function otherModal(engine) {
-    return Array.from(document.querySelectorAll('dialog[open]')).some(dialog =>
-      dialog.id !== 'pack-dialog' || Boolean(engine.opening)
-    );
-  }
-
   function showRewards(api, { after, overMarket=false } = {}) {
     const engine = window.OddEngine;
     if (!engine?.peekReward || !api || active) return Boolean(active);
-    const reward = engine.peekReward();
+    const reward = visibleReward(engine);
     if (!reward) return false;
     const card = reward.id ? cards().find(item => item.id === reward.id) : null;
     if (reward.id && (!card || !api.owned(card.id))) return false;
-    const cashOnly = !card && Boolean(reward.deck);
+    const cashOnly = !card && Boolean(reward.deck) && !reward.refilled;
     const prize = reward.cents ? '$'+(reward.cents/100) : '';
     const marketOpen = overMarket && !engine.opening && document.querySelector('.collector-market-room[open], .atlas-browser[open]');
-    if (restoringHistory || (!marketOpen && otherModal(engine))) { deferred = { api, after, overMarket }; return false; }
+    if (document.hidden || restoringHistory || (!marketOpen && document.querySelector('dialog[open]:not(#pack-dialog)'))) {
+      deferred = { api, after, overMarket };
+      return false;
+    }
     deferred = undefined;
     const mastery = Boolean(reward.deck) || card?.source === 'mastery';
     const grand = card?.completesSet === 'midnight-index';
@@ -187,24 +190,31 @@
     dialog.setAttribute('aria-labelledby', 'oc-heading');
     const close = el('button', 'oc-close', '×');
     close.type = 'button';
-    close.setAttribute('aria-label', 'Close and file in binder');
+    close.setAttribute('aria-label', reward.refilled ? 'Close binder celebration' : 'Close and file in binder');
     const center = el('div', 'oc-center');
     const heading = el('header', 'oc-heading');
-    const kicker = el('p', 'oc-kicker', grand ? 'Album complete' : mastery ? 'Deck completed' : 'Story reward');
+    const kicker = el('p', 'oc-kicker', grand ? 'Album complete' : reward.refilled ? 'Binder refilled' : mastery ? 'Binder complete' : 'Story reward');
     const title = el('h2', 'oc-title', mastery && origin ? origin.title : 'From the archive');
     title.id = 'oc-heading';
     heading.append(kicker, title);
-    if (mastery && goal) heading.append(el('p', 'oc-total', members.length + ' of ' + goal + ' articles collected'), setStrip(montage.slice(0,6)));
-    if(reward.deck && window.OddEngine.gear.qualifies(reward.deck))heading.append(el('p','oc-payout','Collector’s Edition booster earned · Collect in the Booster Shop'));
+    const lastId=completed.get(engine.opening)?.get(reward.deck?.rewardKey);
+    const last=lastId && cards().find(c=>c.id===lastId);
+    if (mastery && goal) {
+      const photos=last ? [...montage.filter(c=>c.id!==last.id).slice(0,5),last] : montage.slice(0,6);
+      heading.append(el('p', 'oc-total', members.length + ' of ' + goal + (last ? ' · Finished with '+last.title : ' articles collected')), setStrip(photos));
+    }
+    if(reward.refilled)heading.append(el('p','oc-total','All slots filled again. You already earned this binder’s rewards.'));
+    else if(reward.deck && window.OddEngine.gear.qualifies(reward.deck))heading.append(el('p','oc-payout','Collector’s Edition booster earned · Collect in the Booster Shop'));
     if (prize) heading.append(el('p','oc-payout','+'+prize+' game cash added to your wallet'));
     const plinth = el('div', 'oc-plinth');
     const stage = el('div', 'oc-stage');
     const surface = el('button', 'oc-surface-hit');
     surface.type = 'button';
-    surface.setAttribute('aria-label', cashOnly ? 'Reveal deck reward' : 'Turn your reward card face up');
+    surface.setAttribute('aria-label', reward.refilled ? 'Continue' : cashOnly ? 'Reveal deck reward' : 'Turn your reward card face up');
     const folded = el('span', 'oc-turner');
     const reverse = el('span', 'oc-side oc-reverse');
     const back = rewardBack(mastery);
+    if(reward.refilled)back.querySelector('.oc-back-name').textContent='Full again';
     reverse.append(back);
     const obverse = el('span', 'oc-side oc-obverse');
     folded.append(reverse, obverse);
@@ -214,7 +224,7 @@
     const read = el('button', 'oc-minor', 'Read entry');
     read.type = 'button';
     read.hidden = true;
-    const primary = el('button', 'oc-main', cashOnly ? 'Reveal reward' : 'Turn card');
+    const primary = el('button', 'oc-main', reward.refilled ? 'Continue' : cashOnly ? 'Reveal reward' : 'Turn card');
     primary.type = 'button';
     actions.append(read, primary);
     const live = el('span', 'oc-sr');
@@ -236,6 +246,7 @@
     }
     function reveal() {
       if (filing || retired) return;
+      if (reward.refilled) { file(); return; }
       if (flipped) { if (cashOnly) file(); else openArticle(); return; }
       flipped = true;
       if (cashOnly) {
@@ -283,7 +294,7 @@
       }
       // Holdings were granted by the engine before the seal appeared. Only
       // acknowledge this exact pending ceremony, once its exit reaches the binder.
-      engine.dismissReward(reward.key);
+      engine.dismissReward(reward.key,r=>r.key===reward.key);
       retire();
       if (target?.nav?.isConnected && !reduced()) {
         target.nav.animate?.([{ filter:'brightness(1)' }, { filter:'brightness(1.55)' }, { filter:'brightness(1)' }], { duration: 460 });
@@ -294,7 +305,7 @@
         deferred = undefined;
         showRewards(next.api, next);
       };
-      if (engine.peekReward()) follow();
+      if (visibleReward(engine)) follow();
       else releaseHistory(follow);
     }
 
@@ -353,10 +364,10 @@
     }
     function checkOtherWindow(event) {
       if (event.key !== (window.OddAccount?.storageKey || 'odd-atlas.collection.v1') && event.key !== null) return;
-      if (engine.peekReward()?.key === reward.key) return;
+      if (engine.peekReward(r=>r.key===reward.key)) return;
       retire();
       const next = () => { after?.(); showRewards(api, { after }); };
-      if (engine.peekReward()) next();
+      if (visibleReward(engine)) next();
       else releaseHistory(next);
     }
     window.addEventListener('popstate', backNavigation);
@@ -394,8 +405,10 @@
     deferred = { api: active.api, after: active.after };
     active.retire();
   });
-  window.addEventListener('pageshow', () => {
-    if (deferred) showRewards(deferred.api, { after: deferred.after });
-  });
+  function resume() {
+    if (!document.hidden && deferred) showRewards(deferred.api, deferred);
+  }
+  window.addEventListener('pageshow',resume);
+  document.addEventListener('visibilitychange',resume);
   window.OddCelebration = { showRewards, newPull };
 })();

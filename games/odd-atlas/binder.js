@@ -1089,6 +1089,22 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     face.style.clipPath='polygon('+outline.join(',')+')';
   }
 
+  function prizeLine(deck) {
+    const engine=window.OddEngine;
+    const [amount,...extras]=engine.deckRewardParts(deck);
+    const line=el('p','deck-prize binder-bounty');
+    const label=el('strong','',amount);
+    label.prepend(glyph('special-collections'));
+    line.append(label);
+    if (extras.length) line.append(el('span','','+ '+extras.join(' + ')));
+    const {underOne,underTwo}=engine.deckDifficulty(deck);
+    const limit=underOne>=3 || underTwo<10 ? 1 : 2;
+    const count=limit===1 ? underOne : underTwo;
+    if (count) line.append(el('small','binder-odds',count+(count===1?' card':' cards')+
+      ' below '+limit+'% per pack at best'));
+    return line;
+  }
+
   function render(container, api) {
     if(location.hash==='#binder/my-cards')return myCards(container,api);
     const filing=window.WikiFiling.index(api.state);
@@ -1344,7 +1360,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const progress=el('progress','');progress.max=group.length||1;progress.value=acquired;progress.setAttribute('aria-label',set.title+' collected');
     heroCopy.append(el('span','binder-eyebrow','Selected set'),el('h2','',set.title),el('p','',acquired+' of '+group.length+' collected'),progress);
     const rewardDeck=selected.deck || binderDecks.get(set.id);
-    if(rewardDeck)heroCopy.append(el('p','deck-prize',window.OddEngine.deckRewardLabel(rewardDeck)));
+    if(rewardDeck)heroCopy.append(prizeLine(rewardDeck));
     if(books.includes(rewardDeck))heroCopy.append(readButton(rewardDeck,api));
     if(group.length-acquired===1){
       const last=group.find(c=>!filed(c)),finder=window.OddCatalogBrowser,options=finder.routeOptions([last],api);
@@ -1631,7 +1647,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const shortcuts=el('div','deck-shortcuts');shortcuts.append(view);
     if(hasBook(deck,api) || (count && count===group.length))shortcuts.prepend(readButton(deck,api));
     if(deck.groups){const notes=el('button','deck-link','Explore checklist');notes.onclick=()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'decks',deck.rewardKey);shortcuts.append(notes);}
-    titles.append(el('h1','',deck.title),el('p','',count+' of '+group.length+' collected'),progress,el('p','deck-prize',window.OddEngine.deckRewardLabel(deck)));
+    titles.append(el('h1','',deck.title),el('p','',count+' of '+group.length+' collected'),progress,prizeLine(deck));
     const grid=el('div','ob-grid'),more=el('button','btn btn-line','Show more pockets');
     const filters=el('select','deck-filter');filters.setAttribute('aria-label','Cards to show');
     for(const [key,label] of [['All','All cards'],['Missing','Missing cards'],['Collected','Collected cards']]){

@@ -26,9 +26,10 @@
       <button type="button" data-fan-step="1" aria-label="Next pack type">→</button></div></div>`;
   }
   function description(current){
-    const pool = engine.poolFor(current.id);
-    const missing = current.focusSet ? pool.filter(c=>c.set===current.focusSet&&!engine.owned(c.id)).length : 0;
-    const chase = !current.focusSet?'':missing===0?'Every article in this set is filed.':missing===1?'One article left in this set.':missing+' articles left in this set.';
+    // A focused booster covers only part of its binder's full checklist.
+    const deck = current.focusSet && window.OddCatalogBrowser.collectingDecks().find(d=>d.binder && d.id===current.focusSet);
+    const filled = deck && window.WikiFiling.index(engine.state).count(deck);
+    const chase = !deck?'':deck.title+' · '+filled+' of '+deck.cards.length+' slots filled'+(filled===deck.cards.length?' ✓':'');
     return `<h2>${esc(current.title)}</h2><p>${esc(current.focusSet?'Four pulls from '+nameOf(current.focusSet)+'. Three more from its expanded pool.':current.description)}</p>${chase?`<p class="shop-progress">${esc(chase)}</p>`:''}`;
   }
   function shelf(current, icon) {
@@ -113,7 +114,7 @@
       <p>${pool.length} possible articles · 7 different cards per pack.</p>
       <div class="shop-pool-groups">${groupIds.map(id=>`<div><strong>${esc(id==='press-inserts'?group.title+' exclusive':nameOf(id))}</strong><span>${pool.filter(c=>c.set===id).length}</span></div>`).join('')}</div>
       ${p.focusSet?`<p>Four subjects come from ${esc(nameOf(p.focusSet))}. Three come from the rest of this pool.</p>`:'<p>Each pack contains seven different subjects. Inspect a subject to see its pull chance.</p>'}
-      <details><summary>Show article names</summary><ul class="shop-checklist">${pool.map(c=>`<li><span>${esc(c.title)}</span><small>${engine.owned(c.id)?'In binder':c.packOnly?'Pack exclusive':esc(c.rarity)}</small></li>`).join('')}</ul></details></section>`;
+      <details><summary>Show article names</summary><ul class="shop-checklist">${pool.map(c=>`<li><span>${esc(c.title)}</span><small>${engine.owned(c.id)?'In My Cards':c.packOnly?'Pack exclusive':esc(c.rarity)}</small></li>`).join('')}</ul></details></section>`;
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
     if(!dialog.open)dialog.showModal();dialog.querySelector('[data-close]').focus({preventScroll:true});
   }
