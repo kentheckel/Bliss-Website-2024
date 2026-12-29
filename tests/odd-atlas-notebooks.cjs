@@ -55,9 +55,12 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
   const pick = id=>page.locator('.nb-pick[data-notebook="'+id+'"]');
   const close = ()=>page.locator('.nb-header .nb-close').click();
   const waitAt = n=>page.waitForFunction(n=>document.querySelector('.nb-pages:not([inert]) .nb-page')?.dataset.page===String(n),n);
+  const afterPaint = ()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   const checkSize = async (width,height,leaves)=>{
     await page.setViewportSize({width,height});
     await page.waitForFunction(n=>document.querySelectorAll('.nb-page').length===n,leaves);
+    // Rotation can retain both leaves while the container-sized sleeves are still reflowing.
+    await afterPaint();
     const ok = await page.evaluate(()=>{
       const rect=document.querySelector('.nb-book').getBoundingClientRect();
       return rect.x>=0 && rect.y>=0 && rect.right<=innerWidth && rect.bottom<=innerHeight &&
@@ -104,6 +107,8 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
   assert.equal(await page.locator('.ob-inspector').count(),0);
   await swipe(55,300,true);
   await waitAt(0);
+  // Finish painting the last swipe before starting the next touch gesture.
+  await afterPaint();
   await page.getByRole('button',{name:'Cover',exact:true}).tap();
   await page.getByRole('button',{name:'Blueprint'}).tap();
   assert.equal(await page.locator('.nb-reader').getAttribute('data-binding'),'plan');

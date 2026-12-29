@@ -1,6 +1,7 @@
 :root {
   color-scheme: dark;
   --paper: #f5f3ed; --ink: #101113; --muted: #b4b4b6; --secondary: #9b9ca2;
+  --nav-surface: #121a18;
   --sep: #343538; --surface: #191a1c; --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   --serif: "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; font-synthesis: none;
@@ -208,10 +209,33 @@ body:has(dialog[open]) { overflow:hidden; }
 .saved-decks { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-block:12px; }
 .saved-decks h2 { flex-basis:100%; margin:0; }
 .saved-decks button { white-space:normal; text-align:left; }
-@media (display-mode: standalone) and (max-width: 750px) {
-  html { height:100%; overflow:hidden; }
-  body { display:flex; flex-direction:column; height:100%; height:100dvh; min-height:0; overflow:hidden; }
-  body > .mast, body > #mobile-nav { flex:none; }
-  body > #main { flex:1 1 0; width:100%; min-height:0; overflow-y:auto; overscroll-behavior-y:contain; padding-bottom:24px; }
-  body > #mobile-nav { position:relative; inset:auto; background:#18191b; }
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  @media (max-width:750px), (any-pointer:coarse) {
+    /* At launch iOS can report 100dvh one status bar short. Use the full
+       height on both roots, capped for installs that exclude the status bar. */
+    html, body {
+      height:100vh; min-height:0; max-height:calc(100dvh + env(safe-area-inset-top, 0px));
+      overflow:hidden;
+    }
+    :root { background:var(--nav-surface); overscroll-behavior-y:none; }
+    body { display:flex; flex-direction:column; }
+    body > .mast, body > .sync-notice, body > #mobile-nav { flex:none; }
+    body > .mast { position:sticky; top:0; z-index:12; }
+    body > #main { flex:1 1 0; width:100%; min-height:0; overflow-y:auto; overscroll-behavior-y:contain; }
+    body > #mobile-nav { position:relative; inset:auto; }
+  }
+  @media (max-width:750px) {
+    /* The tab bar already includes the home gesture inset. */
+    body > #main { padding-bottom:24px; }
+  }
+  @media (min-width:480px) and (any-pointer:coarse) {
+    /* Older Home Screen installs let the system fade extend below the inset. */
+    body > .mast { padding-top:calc(env(safe-area-inset-top, 0px) + min(12px, env(safe-area-inset-top, 0px))); }
+  }
+  @media (min-width:751px) and (max-width:950px) and (any-pointer:coarse) {
+    /* A rotated phone uses the tablet navigation next to the cutout. */
+    body > .mast .mast-in { padding-inline:max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
+    body > .mast .mast-ledger { padding-inline:max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+    body > #main { padding-inline:max(28px, env(safe-area-inset-left)) max(28px, env(safe-area-inset-right)); }
+  }
 }

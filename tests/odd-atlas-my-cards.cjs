@@ -41,7 +41,7 @@ async function openCollection(page,standalone,tenCopies=false){
     if(!file.startsWith(game+path.sep)||!existsSync(file))return route.abort();
     // Exercise the home-screen app's actual #main scroll container in a normal test tab.
     if(standalone&&file.endsWith('/base.css'))return route.fulfill({contentType:'text/css',
-      body:readFileSync(file,'utf8').replaceAll('(display-mode: standalone) and ','')});
+      body:readFileSync(file,'utf8').replaceAll('(display-mode: standalone)','(display-mode: browser)')});
     return route.fulfill({path:file});
   });
   await page.goto(url);
