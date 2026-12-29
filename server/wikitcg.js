@@ -55,6 +55,12 @@ export async function exchange(req, res, save, env) {
     });
     if (!result.headers.get('content-type')?.includes('application/json')) throw Error('Exchange unavailable');
     const data=await result.json();
+    // Avoid transferring the whole collection to a phone on an idle check.
+    // Authentication and the authoritative revision check still run upstream.
+    if(save && read && result.ok && data?.owner && typeof data.snapshot==='string' &&
+       Number.isSafeInteger(data.revision) && req.headers['x-wiki-revision']===String(data.revision)){
+      return res.status(200).json({owner:data.owner,revision:data.revision,unchanged:true});
+    }
     if(data?.remote)data.remote=translateSnapshot(data.remote,false);
     return res.status(result.status).json(translateSnapshot(data,false));
   } catch { return res.status(503).json({error:'Exchange temporarily unavailable. Your binder stays on this device.'}); }

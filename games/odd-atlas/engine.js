@@ -431,6 +431,13 @@
   }
 
   function persist(replace = false, requireUnchanged = false) {
+    // A timer or an already-open sheet can fire after a tab loses its
+    // connection. Refuse the change at the same boundary as a failed write.
+    if(!replace && window.OddAccount?.paused){
+      const stored=parseSave(lastRaw);
+      if(stored)adopt(stored);
+      return false;
+    }
     const beforeFiles=state.story.binderFiles;
     checkSets();
     exchange.roll(state.wallet);
@@ -943,7 +950,7 @@
   }
 
   function importSave(code) {
-    if (typeof code !== 'string') return false;
+    if (window.OddAccount?.paused || typeof code !== 'string') return false;
     if (code.length > 4_100_000) return false;
     const compact = code.trim().replace(/\s/g, '');
     const prefix = supportedPrefixes.find(candidate => compact.startsWith(candidate));
@@ -1178,6 +1185,7 @@
   });
   window.OddEngine = { state, save, campaignTransaction, filePrint, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckDifficulty, deckRewardParts, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
+    honorValue:key=>collectingDecks.has(key)?deckPrize(collectingDecks.get(key)):undefined,
     claimPress,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
 })();
 

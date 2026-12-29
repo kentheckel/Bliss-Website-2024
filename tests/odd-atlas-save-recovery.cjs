@@ -23,6 +23,12 @@ async function launch({storage=true,reads=[],tradeStatus=409}={}){
  assert.equal((await good.account.cloudBackup()).snapshot,good.original);
  assert.equal(good.account.deviceSnapshot,good.original);
  assert.ok(good.calls.every(c=>c[1]==='GET'));
+ const expired=await launch({reads:[{status:401,data:{}}]});
+ assert.equal(expired.account.signedIn,false);
+ assert.equal(expired.account.paused,true);
+ assert.equal(expired.account.phase,'guest');
+ assert.equal(expired.account.deviceSnapshot,null);
+ assert.equal(expired.values.get('odd-atlas.account.collector-test'),expired.original);
  const blocked=await launch({storage:false});
  assert.equal(blocked.account.phase,'error');
  assert.equal((await blocked.account.cloudBackup()).snapshot,blocked.original);
