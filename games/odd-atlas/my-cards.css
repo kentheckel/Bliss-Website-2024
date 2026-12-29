@@ -115,6 +115,17 @@
 .mc-prices.mh-prices strong {font:600 15px/1.2 system-ui;font-variant-numeric:tabular-nums}
 .mc-prices.mh-prices .mc-market strong {text-decoration:none;color:#a6efc6}
 .mc-prices.mh-prices .mc-basis {font:500 10px/1.3 system-ui;color:#a2b8af}
+/* Both Decks and My Sets use narrow pockets even on a wide screen. */
+.ob-pocket > .mc-prices {display:grid;grid-template-columns:minmax(0,1fr);margin-top:0}
+.ob-pocket > .mc-prices > :is(span,button) {
+  display:flex;flex-wrap:wrap;align-items:baseline;align-content:center;gap:2px 6px;
+  padding:6px 0;min-height:0;
+}
+.ob-pocket > .mc-prices strong {margin-left:auto;font-size:13px;white-space:nowrap}
+.ob-pocket > .mc-prices .mc-basis {flex-basis:100%}
+.ob-pocket > .mc-prices > button {
+  min-height:44px;border-left:0;border-top:1px solid #c7ddcb2e;
+}
 .gallery-stats .mc-market small:first-child::after {content:" ↗";color:#9cd0b2}
 .gallery-stats .mc-market:hover strong {text-decoration:underline}
 .gallery-tools {margin-top:2px}
