@@ -667,11 +667,16 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       cardback.type='button';
       const finder=window.OddCatalogBrowser, candidates=filing.candidates(deck,card);
       const available=candidates.some(c=>!filing.bySerial.has(c.serial));
-      const cta=available?'File a copy':candidates.length?'Move a copy':finder.routeLabel(card);
-      cardback.setAttribute('aria-label',card.title+' · '+cta);
+      const protectedOnly=candidates.length&&!available&&candidates.every(c=>{
+        const {deck:home}=filing.bySerial.get(c.serial);
+        return filing.count(home)===home.cards.length;
+      });
+      const status=available?'Loose copy':protectedOnly?'In full binder':candidates.length?'Filed elsewhere':'Missing';
+      const cta=protectedOnly?'Review copies':available?'File a copy':candidates.length?'Move a copy':finder.routeLabel(card);
+      cardback.setAttribute('aria-label',card.title+' · '+status+' · '+cta);
       const cover=window.WikiDeckGallery.cover(card,card.title,card.atlas?.shelf||'WikiTCG');
       const middle=el('span','hunt-card-info');
-      middle.append(el('small','',available?'Loose copy':candidates.length?'Filed elsewhere':'Missing'),el('strong','',card.title),el('span','hunt-card-link',cta+' →'));
+      middle.append(el('small','',status),el('strong','',card.title),el('span','hunt-card-link',cta+' →'));
       cardback.append(cover,el('span','ob-back-number','№ '+serial(card)),middle);
       const find=()=>finder.showCardRoutes(card,api,window.OddSelectPack,deck);
       cardback.onclick=candidates.length?()=>window.WikiFilingDialog.open({deck,card}):find;
@@ -713,7 +718,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const existing=tile?.querySelector('.mc-bookmark');
     if(!serial || !filing.prints.has(serial))return existing?.remove();
     const button=existing||el('button',tile?'mc-bookmark':'mc-book-link');
-    const location=assignment?.deck.title||'Loose in My Cards';
+    const complete=assignment&&filing.count(assignment.deck)===assignment.deck.cards.length;
+    const location=assignment?assignment.deck.title+(complete?' · Complete':''):'Loose in My Cards';
     const action=assignment?'Change copy':'File in binder';
     button.type='button';
     button.classList.toggle('mc-filed',!!assignment);
@@ -722,7 +728,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     button.setAttribute('aria-label',card.title+' · '+location+' · '+action);
     button.title=location+' · '+action;
     const ribbon=el('span');
-    ribbon.append(glyph('book'),tile?(assignment?'Filed':'Loose'):location);
+    ribbon.append(glyph('book'),tile?(complete?'Complete':assignment?'Filed':'Loose'):location);
     button.replaceChildren(ribbon);
     if(!tile)button.append(el('b','',action));
     button.onclick=()=>window.WikiFilingDialog.open({serial});

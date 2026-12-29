@@ -119,6 +119,10 @@
     if(to?.serial===serial)return false;
     if(expected&&(from?.deck.rewardKey!==expected.from?.deck.rewardKey||from?.card.id!==expected.from?.card.id||
         to?.serial!==expected.to?.serial))return false;
+    // A different pocket can change the reviewed counts or finish the
+    // source binder while the picker is open on another device.
+    if(expected?.fromCount!=null&&(!from||plan.count(from.deck)!==expected.fromCount))return false;
+    if(expected?.toCount!=null&&(!target||plan.count(target.deck)!==expected.toCount))return false;
     if(from&&to&&!subjects(from.deck,from.card).includes(to.subject))return false;
     const remove=a=>plan.byDeck.get(a.deck.rewardKey).delete(a.card.id);
     function assign(print,destination){

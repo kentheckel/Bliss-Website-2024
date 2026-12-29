@@ -97,7 +97,8 @@
     function updateFiling(plan){
       choices.forEach((b,i)=>{
         const owner=plan.bySerial.get(prints[i].serial);
-        const where=owner?.deck.title||'Loose';
+        const complete=owner&&plan.count(owner.deck)===owner.deck.cards.length;
+        const where=owner?(complete?'✓ Complete · ':'')+owner.deck.title:'Loose';
         b.classList.toggle('is-filed',!!owner);
         b.querySelector('.mc-owner').textContent=where;
         b.title=(i+1)+' / '+n+' · '+editionLabel(prints[i])+' · '+gradeLabel(prints[i])+' · '+where;

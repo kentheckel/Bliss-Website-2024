@@ -209,6 +209,41 @@ test('Neil Armstrong needs two physical copies for Astronomy and Top 25, includi
   assert.ok(plan().loose.has(first.serial));
 });
 
+for(const side of ['source','destination']){
+  test('A synced '+side+' change invalidates a move even when both reviewed pockets are unchanged',()=>{
+    const a=named('After Dark'),b=named('Natural History'),card=b.cards.find(c=>c.id==='luna');
+    const state=setup();
+    state.pinnedSets=[a.id,b.id];
+    const missing=a.cards.find(c=>c.id!=='luna');
+    for(const {id} of a.cards){
+      if(id!=='luna'&&id!==missing.id)state.collection[id]={Standard:1,Holographic:0};
+    }
+    assert.ok(e.applySnapshot(JSON.stringify(state)));
+    const review=()=>{
+      const plan=g.WikiFiling.index(e.state);
+      return {from:plan.bySerial.get(luna.serial),to:plan.slot(b,card),fromCount:plan.count(a),toCount:plan.count(b)};
+    };
+    const before=review();
+    assert.equal(before.fromCount,a.cards.length-1);
+    assert.equal(before.toCount,0);
+
+    const synced=JSON.parse(JSON.stringify(e.state));
+    const added=side==='source'?missing:b.cards.find(c=>c.id!=='luna');
+    synced.collection[added.id]={Standard:1,Holographic:0};
+    assert.ok(e.applySnapshot(JSON.stringify(synced)));
+    const current=review();
+    assert.equal(current.from.deck.rewardKey,before.from.deck.rewardKey);
+    assert.equal(current.from.card.id,before.from.card.id);
+    assert.equal(current.to,before.to);
+    assert.equal(current.fromCount,before.fromCount+Number(side==='source'));
+    assert.equal(current.toCount,before.toCount+Number(side==='destination'));
+    assert.equal(e.filePrint(luna.serial,b,card,before),false);
+    assert.deepEqual(review(),current);
+    assert.ok(e.filePrint(luna.serial,b,card,current),'a fresh review allows the intentional move');
+    assert.equal(review().to.serial,luna.serial);
+  });
+}
+
 test('Old duplicate notebook selections import once and preserve prior rewards even with an empty pocket',()=>{
   const a=named('After Dark'),b=named('Natural History');
   const state=setup(a,b);
