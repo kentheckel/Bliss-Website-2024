@@ -8,7 +8,7 @@
 :is(.guide-dlg,.copy-page,#main) [hidden] {display:none}
 :where(summary,select,input):focus-visible {outline:2px solid var(--gilt);outline-offset:3px}
 :where(button,select,summary) {touch-action:manipulation}
-.mast {background:#121a18;border-color:var(--edge)}
+.mast {background:var(--nav-surface);border-color:var(--edge)}
 .mast .mast-in {min-height:68px}
 .mast .brand-star {color:var(--gilt)}
 .mast .mast-shop,#auction-bell,.game-menu>summary {
@@ -49,7 +49,7 @@
 .mast-ledger button:last-child:before {content:'';width:10px;height:10px;border:1px solid var(--gilt);border-radius:100%;box-shadow:inset 0 0 0 2px #192921;background:var(--gilt)}
 .mast-ledger a:before {content:'';width:8px;height:11px;border:1px solid;border-radius:2px;box-shadow:-2px 2px #819488}
 :is(.desktop-nav,.mobile-nav) .nav-link[aria-current=page] {color:var(--gilt);background:#23332c}
-body>#mobile-nav {background:#121a18;border-color:var(--edge)}
+body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
 .mast-actions :is(button,summary):hover,.mast-more[open]>summary {background:#2c3934}
 .game-menu {position:relative}
 .game-menu>summary:after,.cw-act>summary:after {
