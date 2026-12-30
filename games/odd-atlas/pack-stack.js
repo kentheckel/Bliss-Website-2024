@@ -57,6 +57,8 @@
     let pack = options.pack;
     if (!pack?.cards?.length) return () => {};
     const root = el('section', 'os-room');
+    if(pack.event==='God Pack')root.classList.add('wkshop-god');
+    if(pack.event==='Misprint')root.classList.add('wkshop-misprint');
     const titleLine = el('div', 'os-status-line');
     const title = el('h3', 'os-title');
     const count = el('span', 'os-count');
@@ -253,7 +255,7 @@
       const last = remaining === 1;
       const step = viewedIndex + 1;
       count.hidden = !drawing;
-      count.textContent = drawing ? pack.cards.length + ' cards' : '';
+      count.textContent = pack.event==='God Pack'?'7 / 7 hits':drawing ? pack.cards.length + ' cards' : '';
       title.textContent = pack.event ? pack.event : drawing ? 'Draw the stack' : pack.faceUp ? 'Card ' + step + ' of ' + pack.cards.length : 'Turn the deck';
       const pull=pack.cards[viewedIndex];
       const serial=pack.faceUp && pull.serial;

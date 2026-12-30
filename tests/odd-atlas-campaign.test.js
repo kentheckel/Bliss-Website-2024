@@ -370,9 +370,10 @@ test('Cabinet wrappers keep their illustrated draw pools from the shelf through 
     assert.equal(new Set(pack.articles).size,pack.articles.length);
     assert.ok(pack.articles.length>=25);
     assert.equal(game.OddExchange.buyPrice(pack,20),17*pack.cost);
-    assert.ok(engine.equip(pack.id));
+    assert.ok(await engine.equip(pack.id));
     const stock=engine.state.pocket;
-    stock.since=Date.now()-pack.seconds*1000;
+    stock.mounts[0].since=Date.now()-pack.seconds*1000;
+    assert.ok(await engine.gear.refill());
     const draw=await engine.deal(pack.id);
     assert.equal(draw.packType,pack.id);
     assert.equal(new Set(draw.cards.map(c=>c.id)).size,7);
@@ -423,8 +424,9 @@ test('The Weird Desk keeps six illustrated pools and its all-six-wrapper finale'
     assert.ok(pack.articles.length>=20);
     const art=readFileSync(new URL('../games/odd-atlas/'+pack.art,import.meta.url),'utf8');
     assert.ok(art.includes('data:image/jpeg;base64,'));
-    assert.ok(engine.equip(pack.id));
-    engine.state.pocket.since=Date.now()-pack.seconds*1000;
+    assert.ok(await engine.equip(pack.id));
+    engine.state.pocket.mounts[0].since=Date.now()-pack.seconds*1000;
+    assert.ok(await engine.gear.refill());
     const draw=await engine.deal(pack.id);
     assert.equal(new Set(draw.cards.map(c=>c.id)).size,7);
     assert.ok(draw.cards.every(c=>pack.articles.some(a=>a.id===c.id)));
@@ -476,8 +478,11 @@ test('each collecting checklist needs at least twenty unique cards and three ret
 
 test('collector mounts preserve accrued stock, pay once, and auto-fill available pocket space after reopening',async()=>{
   const storage=new Map(),game=open(storage),e=game.OddEngine,g=e.gear;
-  e.state.packsOpened=25;e.state.wallet.cents=10000;
-  e.state.pocket.since=Date.now()-125000;e.save();
+  e.state.packsOpened=300;e.state.wallet.cents=22500;
+  e.state.pocket.stock={};e.state.pocket.mounts[0].since=Date.now()-185000;e.save();
+  assert.equal(await g.unlock('second'),false);
+  for(const d of game.OddCatalogBrowser.collectingDecks().slice(0,5))e.state.wallet.deckHonors[d.rewardKey]={cents:e.deckPrize(d),seen:true};
+  e.save();
   const stock=e.stock().total;
   assert.equal(await g.unlock('second'),true);
   assert.equal(e.stock().total,stock);
@@ -548,6 +553,7 @@ test('two mounted timers auto-credit in due order, persist, and keep partial int
   const ids=['midnight','transit'], b=e.state.pocket;
   const intervals=ids.map(id=>(game.ODD_PACKS.find(p=>p.id===id).seconds||60)*1000);
   b.capacity=25;
+  Object.assign(b.workshop,{machines:['press','press'],trays:[[],[]],limits:[13,12]});
   b.mounts=ids.map((id,i)=>({id,since:now-intervals[i]*2-5000}));
   const before={...b.stock};e.save();
   assert.ok(await e.gear.refill());
@@ -558,30 +564,27 @@ test('two mounted timers auto-credit in due order, persist, and keep partial int
   assert.deepEqual({...restored.state.pocket.stock},{...b.stock});
 });
 
-test('weekly specialty mount carries its final pack across a theme change and a full pocket',async()=>{
-  const game=open(),e=game.OddEngine,g=e.gear;let now=Date.UTC(2026,11,12,12);
-  game.clock=()=>now;vm.runInContext('Date.now=clock',game);
-  e.state.packsOpened=200;e.state.wallet.cents=100000;e.state.pocket.since=now;
-  const keys=game.OddCatalogBrowser.collectingDecks().slice(0,5);
-  for(const d of keys)e.state.wallet.deckHonors[d.rewardKey]={cents:e.deckPrize(d),seen:true};
-  e.save();assert.ok(await g.unlock('second'));assert.ok(await g.unlock('third'));
-  const p=game.OddMerch.editions.find(p=>p.merchTopic===g.theme()&&p.id!==e.state.pocket.equipped);
-  const wrong=game.OddMerch.editions.find(p=>p.merchTopic!==g.theme());
-  assert.equal(await e.equip(wrong.id,2),false);assert.ok(await e.equip(p.id,2));
-  now+=7*86400000;
-  assert.notEqual(g.theme(),p.merchTopic);
-  const bag=e.state.pocket,extra=bag.capacity-e.stock().total;
-  bag.stock.midnight+=extra;bag.mounts[0].since=now;e.save();assert.equal(await g.refill(),false);
-  e.state.pocket.stock.midnight--;e.save();assert.ok(await g.refill());assert.equal(e.state.pocket.mounts[2],null);
+test('third slot requires 50 distinct honors, 3000 opens and $1500 and retains old rights',async()=>{
+  const game=open(),e=game.OddEngine,g=e.gear;
+  e.state.packsOpened=2999;e.state.wallet.cents=165000;
+  const keys=game.OddCatalogBrowser.collectingDecks().slice(0,50);
+  for(const d of keys.slice(0,49))e.state.wallet.deckHonors[d.rewardKey]={cents:e.deckPrize(d),seen:true};
+  e.save();assert.ok(await g.unlock('second'));assert.equal(await g.unlock('third'),false);
+  const d=keys[49];
+  e.state.wallet.deckHonors[d.rewardKey]={cents:e.deckPrize(d),seen:true};
+  e.save();assert.equal(await g.unlock('third'),false);
+  e.state.packsOpened=3000;e.save();assert.ok(await g.unlock('third'));
+  assert.equal(e.state.wallet.cents,0);assert.equal(await g.unlock('third'),false);
+  assert.equal(e.state.pocket.mounts.length,3);
 });
 test('all seven pack surprises survive save reload and retain source and serial',async()=>{
   const g=open(),e=g.OddEngine;
-  const code=read('engine.js').replace('const roll=Math.floor(Math.random()*1000);','const roll=window.forcedEvent;');
+  const code=read('engine.js').replace('const ticket=Math.floor(Math.random()*100000);','const ticket=window.forcedEvent;');
   vm.runInContext(code,g);
   const engine=g.OddEngine;
   const names=['God Pack','Time Capsule','Misprint','Double Exposure','Golden Ticket','Factory Fresh','Lost Shipment'];
   for(const [i,name] of names.entries()){
-    g.forcedEvent=i;
+    g.forcedEvent=i*100;
     engine.state.packsOpened=i+1;
     engine.state.pocket.stock={midnight:1};
     engine.save();
@@ -592,7 +595,7 @@ test('all seven pack surprises survive save reload and retain source and serial'
     for(const c of pack.cards){
       assert.ok(restored.collection[c.id].serials[c.finish].includes(c.serial));
       assert.equal(engine.origin(c.serial).pack,engine.gear.pack('midnight').title);
-      if(i===0)assert.equal(c.finish,'Holographic');
+      if(i===0)assert.notEqual(c.finish,'Standard');
       if(i===5)assert.ok(c.condition<1000);
     }
     if(i===2)assert.ok(pack.cards[0].serial.endsWith('zmisprint'));
@@ -698,7 +701,7 @@ test('Rabbit Holes retain clues and earned spreads without consuming cards or pa
 
 test('portrait boosters, collector foils and all surprise events stay on their approved lists',async()=>{
   const g=open();
-  const code=read('engine.js').replace('const roll=Math.floor(Math.random()*1000);','const roll=window.forcedEvent;');
+  const code=read('engine.js').replace('const ticket=Math.floor(Math.random()*100000);','const ticket=window.forcedEvent;');
   vm.runInContext(code,g);
   const engine=g.OddEngine, shelves=g.OddCatalogBrowser.collectingDecks();
   const art=new Set();
@@ -919,7 +922,7 @@ test('portrait boosters, collector foils and all surprise events stay on their a
     art.add(pack.art);
     for(let i=0;i<8;i++){
       const id=i===7?'ce-'+pack.id:pack.id;
-      g.forcedEvent=i;
+      g.forcedEvent=i*100;
       engine.state.packsOpened++;
       const bag=engine.state.pocket;
       if(!bag.unlocked.includes(id))bag.unlocked.push(id);
@@ -1176,4 +1179,98 @@ test('An unseen archive seal with an already-paid binder displays the existing c
   assert.ok(e.dismissReward(reward.key));
   assert.equal(e.state.wallet.cents,total);
   assert.equal(e.peekReward(r=>r.deck?.rewardKey===deck.rewardKey),null);
+});
+
+test('Workshop migrates every former tier without losing packs, purchases or active clocks',async()=>{
+  const game=open(),e=game.OddEngine;
+  const old=JSON.parse(JSON.stringify(e.state));
+  old.version=8;
+  const b=old.pocket;
+  delete b.workshop;
+  b.mounts.push({id:'transit',since:100},null);
+  b.purchased={midnight:2};
+  for(const [i,size] of [10,15,25,50,100,250,500,1000].entries()){
+    b.capacity=size;b.stock={midnight:size};
+    const save=e.parseSave(JSON.stringify(old)),p=save.pocket;
+    assert.equal(p.capacity,[5,8,10,15,18,20,22,25][i]);
+    assert.equal(p.mounts.length,3);
+    assert.equal(p.mounts[1].since,100);
+    assert.equal(p.stock.midnight,size);
+    assert.equal(p.purchased.midnight,2);
+    assert.ok(e.parseSave(JSON.stringify(save)));
+  }
+  delete b.mounts;
+  assert.equal(e.parseSave(JSON.stringify(old)).pocket.mounts.length,1);
+  e.state.wallet.cents=500000;e.state.packsOpened=14999;e.save();
+  while(await e.upgrade()){}
+  assert.equal(e.state.pocket.capacity,22);
+  e.state.packsOpened++;e.save();assert.ok(await e.upgrade());
+  assert.equal(e.state.pocket.capacity,25);
+  assert.equal(await e.upgrade(),false);
+});
+
+test('Paid boxes do not block free refills and never acquire the machine bonus',async()=>{
+  const storage=new Map(),game=open(storage),e=game.OddEngine;
+  e.state.wallet.cents=100000;e.state.packsOpened=500;e.save();
+  assert.ok(await e.gear.build('foil',0));assert.equal(await e.gear.build('foil',0),false);
+  assert.ok(await e.gear.install(0,'foil','midnight'));
+  e.state.pocket.mounts[0].since=1;
+  assert.ok(await e.gear.refill());
+  assert.ok(e.stock().full);
+  assert.ok(await e.buy('midnight',20));
+  const restored=open(storage).OddEngine;
+  assert.equal(restored.stock().paid,20);
+  assert.equal(restored.stock().used,5);
+  assert.equal(restored.stock().total,25);
+  const draw=await restored.deal('midnight');
+  assert.equal(draw.purchased,false);
+  assert.equal(restored.state.pocket.workshop.trays[0].length,0);
+  assert.equal(restored.stock().paid,20);
+  assert.ok(await restored.gear.allocate([0]));
+  assert.equal(await restored.gear.refill(),false);
+  assert.equal(await restored.gear.allocate([6]),false);
+  assert.ok(restored.parseSave(JSON.stringify(restored.state)));
+});
+
+test('Machine output, mastery, research targets and fuel respect tray limits',async()=>{
+  const game=open(),e=game.OddEngine,g=e.gear;
+  e.state.wallet.cents=1000000;e.state.packsOpened=5000;e.save();
+  vm.runInContext(read('binder.js'),game);
+  const matches=g.research('set:after-dark');
+  assert.ok(matches.length);
+  for(const k of ['press','time','foil','travel','observatory','research','foundry']){
+    if(k!=='press')assert.ok(await g.build(k,0),k);
+    assert.ok(await g.install(0,k,'midnight','set:after-dark'));
+    const b=e.state.pocket;
+    b.stock={};b.workshop.trays=[[]];
+    if(k==='foundry'){
+      assert.equal(await g.refill(),false);
+      e.campaignTransaction((s,credit)=>{for(let j=0;j<160;j++)credit('luna','Standard');return true;});
+      const originalCount=e.state.collection.luna.Standard;
+      const rows=g.candidates();assert.equal(rows.length,10);
+      const ids=rows.map(r=>r.serial);
+      e.state.story.printStars={[ids[0]]:true};e.save();
+      assert.equal(await g.recycle(ids),false);
+      const safe=g.candidates().map(r=>r.serial);
+      assert.ok(!safe.includes(ids[0]));
+      assert.ok(await g.recycle(safe));
+      assert.equal(e.state.collection.luna.Standard,originalCount-10);
+      assert.equal(await g.recycle(safe),false);
+    }
+    e.state.pocket.mounts[0].since=Date.now()-g.interval(e.state.pocket,0)-1;
+    e.save();assert.ok(await g.refill(),k);
+    const w=e.state.pocket.workshop;
+    assert.equal(w.xp[k],1);
+    assert.equal(w.trays[0].length,1);
+    const item=w.trays[0][0];
+    assert.equal(item.kind,k);assert.ok(g.pack(item.id));
+    if(k==='research')assert.ok(matches.slice(0,4).some(p=>p.id===item.id));
+    if(k==='foundry')assert.equal(w.fuel,0);
+    assert.ok(e.parseSave(JSON.stringify(e.state)));
+    const draw=await e.deal(item.id);
+    assert.equal(draw.cards.length,7);
+    if(k==='observatory')assert.ok(draw.cards.some(c=>c.finish!=='Standard'));
+    if(k==='travel')assert.ok(w.stamps[item.id]);
+    e.dismissOpening();
+  }
 });

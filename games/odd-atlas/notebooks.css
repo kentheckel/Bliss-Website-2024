@@ -59,26 +59,8 @@
   --stock:linear-gradient(135deg,#9859a20d 25%,transparent 25% 75%,#9859a20d 75%) center/17px 17px;
 }
 
-.nb-entry {
-  display:flex;align-items:center;gap:16px;text-decoration:none;margin:0 0 18px;
-  padding:13px 18px;border:1px solid #8b765280;border-radius:12px;color:#faecd2;
-  background:linear-gradient(95deg,#342c24 1%,#292822f2 50%,#252d29cf),url('./assets/chart.svg') right 48% / 410px auto;
-}
-.nb-entry:hover {border-color:var(--gilt)}
-.nb-entry strong {font:500 23px/1.08 var(--serif);letter-spacing:-.6px}
-.nb-entry small {display:block;color:#d0c6b2;font:13px/1.4 system-ui;margin-top:3px}
-.nb-entry-arrow {margin-left:auto;color:var(--gilt);font:25px var(--serif)}
-.nb-stack {display:flex;gap:2px;align-items:flex-end;padding-right:5px;border-bottom:3px double #ab8151}
-.nb-stack i {
-  border-radius:2px 2px 0 0;border-block:3px double var(--foil);font:10px/2 var(--serif);
-  background:linear-gradient(90deg,#fff3,transparent 40%,#0005),var(--cloth);color:var(--foil);height:43px;width:13px;text-align:center;
-}
-.nb-stack i:nth-child(2) {height:37px}
-.nb-stack i:last-child {transform:rotate(-10deg);transform-origin:top left;height:40px}
 .nb-shelf {max-width:1060px;margin:auto}
 .nb-shelf-head {display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:24px}
-.nb-return {display:inline-flex;align-items:center;font:600 15px system-ui;color:var(--gilt);min-height:44px;text-decoration:none}
-.nb-shelf-head h1 {font:400 clamp(34px,5vw,54px)/1.04 var(--serif);margin:0;letter-spacing:-.045em}
 .nb-shelf-head input {font:16px system-ui;padding:10px 14px;line-height:1.4;width:min(100%,300px);border:1px solid #645c50;border-radius:9px;background:#211f1b}
 .nb-racks {
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:hidden;
@@ -168,9 +150,6 @@
 @media (max-width:580px) {
   .nb-racks {grid-template-columns:repeat(2,minmax(0,1fr))}
   .nb-shelf-head {margin-bottom:18px;gap:13px}
-  .nb-entry {gap:11px;padding:11px 12px;margin-bottom:14px}
-  .nb-entry strong {font-size:20px}
-  .nb-entry small {font-size:12px}
   .nb-pick {width:83%}
 }
 

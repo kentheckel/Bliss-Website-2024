@@ -19,7 +19,7 @@ if(process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='wi
   const exe=await chromium.executablePath();
   const env={PATH:process.env.PATH,HOME:'/tmp',TMPDIR:'/tmp',LD_LIBRARY_PATH:process.env.LD_LIBRARY_PATH,
     FONTCONFIG_PATH:process.env.FONTCONFIG_PATH,LANG:'en_US.UTF-8',CHROMIUM_PATH:exe};
-  const tests=['shop','merchant','menus','purchases','finder','sale-alerts','weekly-release','night','night-books','night-bounties','night-packs'].map(name=>'tests/odd-atlas-'+name+'.cjs');
+  const tests=['shop','merchant','menus','purchases','finder','sale-alerts','weekly-release','night','night-books','night-bounties','night-packs','binders','notebooks','workshop'].map(name=>'tests/odd-atlas-'+name+'.cjs');
   const browserTests=spawnSync(process.execPath,['--test','--test-concurrency=2',...tests,'tests/wikitcg-edition-market.test.js'],{env,stdio:'inherit',timeout:230000});
   console.log('SHOP_TEST_END',browserTests.status,browserTests.signal);
   if(browserTests.status!==0)process.exitCode=1;

@@ -100,6 +100,8 @@ test('WikiTCG menus work with a local account and market', async t=>{
       };
       await page.evaluate(()=>{
         const s=OddEngine.state;
+        s.pocket.stock.midnight=2;
+        Object.assign(s.pocket.workshop,{machines:['press','press'],trays:[[],[]],limits:[3,2]});
         s.pocket.mounts=[{id:s.pocket.equipped,since:Date.now()-61000},null];
         window.refillBaseline=OddEngine.stock().total;
         OddSelectPack(Object.keys(OddEngine.stock().stock).find(id=>OddEngine.stock().stock[id]));
@@ -141,7 +143,8 @@ test('WikiTCG menus work with a local account and market', async t=>{
       await page.evaluate(()=>{
         OddEngine.state.wallet.deckHonors={};
         OddEngine.state.packsOpened=0;
-        delete OddEngine.state.pocket.mounts;
+        OddEngine.state.pocket.mounts.pop();
+        Object.assign(OddEngine.state.pocket.workshop,{machines:['press'],trays:[OddEngine.state.pocket.workshop.trays[0]],limits:[5]});
       });
       await click('[data-store-market]');
       await page.waitForSelector('.mx-cover');

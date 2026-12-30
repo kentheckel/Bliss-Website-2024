@@ -60,7 +60,7 @@ async function devices(t){
   const phone=await open(375,812);
   await phone.evaluate(()=>{
     const bag=OddEngine.state.pocket;
-    bag.mounts=[{id:'midnight',since:bag.since},null];
+    bag.mounts=[{id:'midnight',since:bag.since}];
     OddEngine.state.wallet.cents=1234;
     OddEngine.save();
   });
