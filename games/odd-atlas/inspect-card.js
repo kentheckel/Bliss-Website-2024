@@ -47,6 +47,11 @@
     const reverse = layer('reverse'), mirror = layer('mirror');
     const back = window.OddStack?.back?.(finish) || layer('fallback');
     if (back.classList.contains('wi-fallback')) back.textContent = 'WikiTCG';
+    if(press==='wrongback'){
+      const earth=face.dataset.subject==='q405';
+      back.className='nr-wrong';back.dataset.planet=earth?'earth':'moon';
+      back.replaceChildren(Object.assign(document.createElement('strong'),{textContent:earth?'Earth':'Moon'}));
+    }
     reverse.setAttribute('aria-hidden','true');
     if (serial) {
       const stamp = layer('stamp');
@@ -93,6 +98,8 @@
       const gy = clamp(y ?? 25 - 94 * lift, 0, 100);
       body.style.setProperty('--ob-gx', gx.toFixed(1) + '%');
       body.style.setProperty('--ob-gy', gy.toFixed(1) + '%');
+      if(press==='splinter'||press==='invisible')
+        body.style.setProperty('--nr-tilt', Math.min(1,Math.hypot(turn,lift)*3.8).toFixed(2));
       const sideName = Math.cos(angle * Math.PI / 180) < 0 ? 'back' : 'front';
       if (element.dataset.side !== sideName) element.dataset.side = sideName;
     }

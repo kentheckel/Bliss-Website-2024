@@ -201,6 +201,7 @@
       }
     } catch { /* Audio is optional, including when Safari suspends its context. */ }
   }
+  window.addEventListener('atlas:night-bell',()=>chime('page'));
   function syncSound() {
     for (const sound of document.querySelectorAll('#sound,[data-sound]')) {
       sound.innerHTML=icon(state.sound?'sound':'mute');
@@ -680,7 +681,11 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-30-merchant-matches',title:'Bring your binder to the shop',date:'December 30, 2026',
+  const releases=[{id:'2026-12-30-red-link',title:'A strange classified ad',date:'December 30, 2026',
+    action:'Visit the traveling merchant',visit:()=>openShop(),notes:[
+    ['The Atlas Gazette','Someone is looking for damaged goods. Check the classifieds or the small print on a booster receipt.'],
+    ['After hours','A collector who finds the night clerk can return using a red bookmark. Bring your game cash. The first letter is free.']
+  ]},{id:'2026-12-30-merchant-matches',title:'Bring your binder to the shop',date:'December 30, 2026',
     action:'Visit the traveling merchant',visit:()=>openShop(),notes:[
     ['Shop → Boosters','Compare the weekly shelf with your pins or a featured binder. Tap a pack to see matches and odds per booster.'],
     ['Daily finds','Open Within budget for up to three packs you can afford with uncollected subjects. Picks rotate at midnight UTC. Regular prices apply.'],

@@ -26,6 +26,7 @@
     const message=el('p','Checking the latest two complete days of English Wikipedia readership…');
     page.append(el('small','WIKITCG   /   ENGLISH EDITION'),el('h2','The Atlas Gazette'),message);
     board.replaceChildren(page);
+    if(window.WikiNight)board.append(window.WikiNight.classified());
     let issue;
     try{
       const r=await fetch('/api/odd-market?op=press',{signal:AbortSignal.timeout(20000)});

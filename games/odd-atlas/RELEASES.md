@@ -1,5 +1,10 @@
 # Odd Atlas release log
 
+## 2026-12-30 · A strange classified ad
+
+Look for the night clerk in the Atlas Gazette classifieds or read a booster receipt. Finding the door unlocks a permanent bookmark at the traveling merchant. The clerk leaves a free letter and sells three rotating prints each UTC day for game cash. Turn a Wrong Back over, tilt Invisible Ink into the light and watch The Splinter peel. The secret editions are optional for ordinary collections.
+
+
 ## 2026-12-30 · Merchant matches
 
 Shop → Boosters compares the weekly visitor and Within budget · Daily finds with pinned or featured binders. Each tile counts distinct subjects with a possible missing print. Open a pack to see the binder, required finish and odds per booster. Owned eligible copies are excluded even when filed elsewhere. Special finish estimates precede bonus foils and surprise events. Comparing is free and temporary. Prices, draws, rewards, balances and save formats are unchanged.

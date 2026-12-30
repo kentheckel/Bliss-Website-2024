@@ -408,7 +408,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const illustrator = finish === 'Illustrator' && illustratorIds.has(id);
     const holographic = finish === 'Holographic';
     const archive = finish === 'Archive' && (legacyArchiveIds.has(id) || exclusive(card));
-    const fullArt = finish === 'Full Art' && fullArtIds.includes(id);
+    const night=window.WikiSpecialPrints.edition(opts.serial)?.night;
+    const fullArt = finish === 'Full Art' && (night || fullArtIds.includes(id));
     const editionKey = fullArt ? 'Full Art' : illustrator ? 'Illustrator' : archive ? 'Archive' : holographic ? 'Holographic' : 'Standard';
     const set = sets().find(item => item.id === card.set);
     const name = set?.title || 'WikiTCG';
@@ -424,7 +425,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const band = el('div', 'ob-band');
     const family = el('span', 'ob-family', name);
     family.prepend(glyph(card.set));
-    const printNumber = fullArt ? 'FA.' + String(fullArtIds.indexOf(id) + 1).padStart(2, '0') + ' / ' : '';
+    const printNumber = night ? 'RL / ' : fullArt ? 'FA.' + String(fullArtIds.indexOf(id) + 1).padStart(2, '0') + ' / ' : '';
     band.append(family, el('span', 'ob-card-serial', printNumber + '№ ' + serial(card)));
     const art = el('div', 'ob-art');
     const img = el('img', 'ob-illustration');
@@ -570,6 +571,23 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     print.append(band, art, body, bottom);
     face.append(print);
     applyWear(face,id,opts.condition);
+    if(night){
+      const key=special.key;
+      face.dataset.night=key;
+      if(key==='splinter')art.append(el('span','nr-veneer','Bring something frozen.'));
+      if(key==='struck'){
+        const echo=img.cloneNode();echo.alt='';echo.className='nr-echo';art.append(echo);
+        img.addEventListener('load',()=>{if(img.src && echo.src!==img.src)echo.src=img.src;});
+      }
+      if(key==='half'){
+        const left=opts.serial[19]==='1';
+        const seam=[[50,0],[46,17],[52,24],[47,42],[55,57],[49,64],[54,73],[47,91],[50,100]];
+        const side=left?0:100;
+        face.style.clipPath='polygon('+[[side,0],...seam,[side,100]].map(([x,y])=>x+'% '+y+'%').join(',')+')';
+        face.style.maskImage=face.style.webkitMaskImage='none';
+      }
+      if(key==='restored')art.append(el('span','nr-initials',opts.serial.slice(17,19).toUpperCase()+' · '+opts.serial[19]+'/2'));
+    }
     if (opts.interactive !== false) addTilt(face);
     return face;
   }
