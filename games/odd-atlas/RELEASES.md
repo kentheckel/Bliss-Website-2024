@@ -1,9 +1,17 @@
 # Odd Atlas release log
 
+## 2026-12-30 · One home for binders
+
+Binders replaces the separate Binder and Decks destinations. My Binders lists only pinned sets, including full ones. Discover searches every original, second printing, Atlas and edition checklist by binder, card or finish. Choose Unpinned only to narrow the results. Pinning is free. Completed opens the notebook shelf. The Full Art gallery and custom binders are in Tools.
+
+The same checklist handles the Pack Room, My Binders, Discover and legacy deck links. Both pinning and auto-filing use the existing save system. No new currency, unlock or migration is required.
+
+- Run `node --test tests/odd-atlas-binders.cjs tests/odd-atlas-notebooks.cjs tests/odd-atlas-finder.cjs tests/odd-atlas-purchases.cjs` with Playwright Chromium for the two entry points, pins, card finder, notebooks and return from checkout.
+- For rollback, revert the UI change together and assign a fresh offline edition.
+
 ## 2026-12-30 · A strange classified ad
 
 Look for the night clerk in the Atlas Gazette classifieds or read a booster receipt. Finding the door unlocks a permanent bookmark at the traveling merchant. The clerk leaves a free letter and sells three rotating prints each UTC day for game cash. Turn a Wrong Back over, tilt Invisible Ink into the light and watch The Splinter peel. The secret editions are optional for ordinary collections.
-
 
 ## 2026-12-30 · Merchant matches
 

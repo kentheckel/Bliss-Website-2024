@@ -24,11 +24,11 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
   });
 
   await page.goto(url+'#binder');
-  await page.locator('.nb-entry').tap();
+  await page.locator('.binder-tabs a[href="#binder/completed"]').tap();
   await page.locator('.nb-empty a').waitFor();
   assert.equal(await page.locator('.nb-pick').count(),0);
-  await page.locator('.nb-return').tap();
-  await page.locator('.nb-entry').waitFor();
+  await page.locator('.binder-tabs a[href="#binder"]').tap();
+  await page.locator('.binder-tabs a[href="#binder/completed"]').waitFor();
 
   const data = await page.evaluate(()=>{
     const decks=OddCatalogBrowser.collectingDecks(),s=OddEngine.state;
@@ -37,7 +37,6 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
       const finish=c.id==='luna'?'Illustrator':'Standard';
       s.collection[c.id]={[finish]:1,prints:{[finish]:[++n*200]},serials:{[finish]:[String(n).padStart(20,'0')]}};
     }
-    s.pinnedSets=[decks[0].id];OddEngine.save();
     const atlas=decks.find(d=>!d.binder && d.cards.length>30);
     const huge=decks.reduce((a,b)=>a.cards.length>b.cards.length?a:b);
     for(const d of [...decks.slice(1,6),atlas,huge,OACampaignCollection.rewardDecks[0]]) {
@@ -55,12 +54,9 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
   const pick = id=>page.locator('.nb-pick[data-notebook="'+id+'"]');
   const close = ()=>page.locator('.nb-header .nb-close').click();
   const waitAt = n=>page.waitForFunction(n=>document.querySelector('.nb-pages:not([inert]) .nb-page')?.dataset.page===String(n),n);
-  const afterPaint = ()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   const checkSize = async (width,height,leaves)=>{
     await page.setViewportSize({width,height});
     await page.waitForFunction(n=>document.querySelectorAll('.nb-page').length===n,leaves);
-    // Rotation can retain both leaves while the container-sized sleeves are still reflowing.
-    await afterPaint();
     const ok = await page.evaluate(()=>{
       const rect=document.querySelector('.nb-book').getBoundingClientRect();
       return rect.x>=0 && rect.y>=0 && rect.right<=innerWidth && rect.bottom<=innerHeight &&
@@ -72,7 +68,7 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
     });
     assert.ok(ok,'Notebook and sleeves fit at '+width);
   };
-  await page.locator('.nb-entry').tap();
+  await page.locator('.binder-tabs a[href="#binder/completed"]').tap();
   await pick(data.atlas).waitFor();
   assert.equal(await page.locator('.nb-pick').count(),data.honors);
   assert.equal(await page.locator('.nb-reader').count(),0);
@@ -107,9 +103,7 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
   assert.equal(await page.locator('.ob-inspector').count(),0);
   await swipe(55,300,true);
   await waitAt(0);
-  // Finish painting the last swipe before starting the next touch gesture.
-  await afterPaint();
-  await page.getByRole('button',{name:'Cover',exact:true}).tap();
+  await page.locator('.nb-change').tap();
   await page.getByRole('button',{name:'Blueprint'}).tap();
   assert.equal(await page.locator('.nb-reader').getAttribute('data-binding'),'plan');
   await page.locator('.nb-jump').selectOption('3');

@@ -268,6 +268,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
   const finishNames = { Standard: 'Standard', Holographic: 'Holographic', Illustrator: 'Illustrator Edition', Archive: 'Archive Edition', 'Full Art': 'Full Art' };
   const rarityColors = { Common: '#808a92', Uncommon: '#498b65', Rare: '#477fc4', Mythic: '#9567be', Exclusive: '#ad925d' };
   const glyphs = {
+    compass: '<circle cx="12" cy="12" r="9.5"/><path d="m16.5 7.5-2.6 6.4-6.4 2.6 2.6-6.4z"/>',
     archive: '<path d="M5.5 7.5 12 4.2l6.5 3.3v8.9L12 20l-6.5-3.6z"/><path d="m5.7 8.2 6.3 3.3 6.3-3.3M12 11.5v7.9M8.7 6l6.7 3.5"/>',
     book: '<path d="M3.5 5.8c3.4-.8 6.2-.1 8.5 1.6 2.3-1.7 5.1-2.4 8.5-1.6v13c-3.3-.8-6.1-.1-8.5 1.6-2.4-1.7-5.2-2.4-8.5-1.6z"/><path d="M12 7.4v13"/>',
     'after-dark': '<path d="m12 2 1.6 6.3L20 10l-6.4 1.7L12 18l-1.7-6.3L4 10l6.3-1.7z"/><path d="m19 15 .7 2.4L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.6z"/>',
@@ -592,20 +593,6 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     return face;
   }
 
-  let activeSet;
-  let filter = 'all';
-  let completedOpen = false;
-  let requestedSet = false;
-  const setSorts = new Map([
-    ['closest','Closest to done'], ['percent','Highest % complete'],
-    ['reward','Highest completion reward'], ['value','Highest set value'], ['name','Name A–Z']
-  ]);
-  const sortKey = (window.OddAccount?.storageKey || 'odd-atlas') + '.other-set-sort';
-  let otherSetSort = 'closest';
-  try {
-    const saved = localStorage.getItem(sortKey);
-    if (setSorts.has(saved)) otherSetSort = saved;
-  } catch {}
   const originalSets=new Map(window.OddCatalogBrowser.collectingDecks()
     .filter(deck=>deck.binder).map(deck=>[deck.id,deck]));
 
@@ -645,41 +632,15 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       (pins.get(b.set.id) || 0) - (pins.get(a.set.id) || 0) || Number(b.amount > 0) - Number(a.amount > 0));
   }
 
-  function setTab({set, deck, group, amount, pinned}, selected, onClick) {
-    const button = el('button', 'ob-set-tab' + (selected ? ' is-current' : ''));
-    button.type = 'button';
-    button.setAttribute('aria-pressed', String(selected));
-    button.dataset.obSet = set.id;
-    const count = el('span', 'ob-set-count', (pinned ? 'Pinned · ' : '') + amount + ' / ' + group.length);
-    const subject=group.find(c=>c.image&&!c.source)||group[0];
-    if(deck.edition)button.append(window.WikiDeckGallery.editionCover(deck));
-    else if(subject)button.append(window.WikiDeckGallery.cover(subject,set.title,subject.atlas?.shelf||'WikiTCG'));
-    button.append(el('span', 'ob-tab-label', set.title), count);
-    const progress=el('progress','');progress.max=group.length||1;progress.value=amount;progress.setAttribute('aria-label',set.title+' collected');button.append(progress);
-    button.onclick = onClick;
-    return button;
-  }
-
   // The account update rebuilds the whole binder while the market is still
   // open. Keep the logical pocket, not a reference to its old button.
   function findForBinder(source,card,api,deck) {
     const main=source.closest('.ob-binder').parentElement;
-    const hash=location.hash, key=deck.binder?deck.id:deck.rewardKey;
+    const hash=location.hash;
     const slot=source.closest('[data-pocket]');
     const position=slot ? [...slot.parentElement.children].indexOf(slot) : -1;
-    const choice=main.querySelector('.deck-filter')?.value;
-    const edition=main.querySelector('[aria-label="Required edition"]')?.value;
     function returnToBinder(){
       if(location.hash!==hash || !main.isConnected)return;
-      if(choice){
-        const finish=main.querySelector('[aria-label="Required edition"]');
-        if(edition && finish && finish.value!==edition){finish.value=edition;finish.onchange();}
-        const picker=main.querySelector('.deck-filter');
-        if(picker && picker.value!==choice){picker.value=choice;picker.onchange();}
-      }else if(main.querySelector('[data-set-pin]')?.dataset.setPin!==key){
-        // A newly completed set otherwise yields to the next recommendation.
-        activeSet=key;requestedSet=true;render(main,api);
-      }
       const grid=main.querySelector('.ob-grid');
       if(grid && position>=0){
         const more=grid.nextElementSibling;
@@ -808,7 +769,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const refresh=galleryRefresh.get(container.firstElementChild);
     if(refresh)return refresh();
     const page=el('section','copy-page'),top=el('header','copy-head');
-    const back=el('a','btn btn-line','My sets');back.href='#binder';
+    const back=el('a','btn btn-line','My Binders');back.href='#binder';
     const sell=el('button','btn btn-line','Sell cards');sell.type='button';
     sell.onclick=()=>window.OddCounter.open('sale',()=>{if(location.hash==='#binder/my-cards')myCards(container,api);});
     const actions=el('div','gallery-nav');actions.append(back,sell);
@@ -1184,181 +1145,77 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     return line;
   }
 
-  function render(container, api) {
+  function libraryHeader(api,container,section){
+    const top=el('div','ob-binder-heading');
+    const label=el('h1','ob-page-title','Binders');
+    const tools=el('div','binder-tools');
+    const my=el('a','btn btn-line','My cards');my.href='#binder/my-cards';
+    const extra=el('details','binder-more game-menu'),sheet=el('div','menu-sheet');
+    function tool(name,action){
+      const b=el('button','btn btn-line',name);b.type='button';b.onclick=action;sheet.append(b);
+    }
+    tool('Full Art gallery',window.WikiDeckGallery.fullArtGallery);
+    tool('Custom binders',()=>window.OddDecks.open(api));
+    tool('Article index',()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'index'));
+    tool('Sell cards',()=>window.OddCounter.open('sale',()=>{
+      if(top.isConnected)render(container,api);
+    }));
+    const story=el('a','btn btn-line','Story collection');story.href='#binder/campaign';sheet.append(story);
+    extra.append(el('summary','','Tools'),sheet);
+    tools.append(my,extra);top.append(label,tools);
+    const tabs=el('nav','binder-tabs');
+    tabs.setAttribute('aria-label','Binder shelves');
+    for(const [route,text,icon] of [['','My Binders','book'],['discover','Discover','compass'],['completed','Completed','special-collections']]){
+      const link=el('a','',text);link.href=route?'#binder/'+route:'#binder';
+      link.prepend(glyph(icon));
+      if(route===section)link.setAttribute('aria-current','page');
+      tabs.append(link);
+    }
+    return [top,tabs];
+  }
+
+  function render(container,api){
     if(location.hash==='#binder/my-cards')return myCards(container,api);
+    const [,route='',item]=location.hash.split('/');
+    const discover=route==='discover',completed=route==='completed';
+    const id=discover?item:route;
+    const gallery=window.WikiDeckGallery;
+    const deck=id&&!completed&&window.OddCatalogBrowser.collectingDecks().find(d=>
+      encodeURIComponent(gallery.keyOf(d))===id || encodeURIComponent(d.rewardKey)===id);
+    const section=discover?'discover':completed?'completed':'';
     const filing=window.WikiFiling.index(api.state);
-    const books = completedBooks(api,filing);
-    if(location.hash==='#binder/completed') {
-      window.WikiNotebooks.shelf(container,books,deck=>openBook(deck,api));
-      return;
+    const book=el('section','ob-binder binder-library');
+    book.append(...libraryHeader(api,container,section));
+    const panel=el('div','binder-panel');
+    book.append(panel);
+    if(deck){
+      // Keep filters and loaded rows across a trade, save refresh or pin on this same page.
+      const previous=container.querySelector('.binder-detail');
+      const view=previous?.dataset.route===location.hash?previous.view:{filter:'all',finish:'',limit:30};
+      renderDeck(panel,api,deck,filing,view,discover);
+    }else if(completed){
+      window.WikiNotebooks.shelf(panel,completedBooks(api,filing),deck=>openBook(deck,api));
+    }else{
+      gallery.render(panel,api,filing,discover);
+      if(!discover&&window.WikiNight?.entered()&&window.WikiNightBooks){
+        const link=el('button','nr-bookmark','Night binders');
+        link.type='button';link.onclick=()=>window.WikiNightBooks.open();book.append(link);
+      }
+      if(!discover)book.append(albumStats(api));
     }
-    const rows = setProgress(api,filing);
-    if (!rows.length) { container.replaceChildren(el('p', 'ob-no-cards', 'No sets available yet.')); return; }
-    const complete = rows.filter(item => item.complete);
-    const current = rows.find(item => item.set.id === activeSet);
-    const revealSelection = requestedSet;
-    if (revealSelection && current?.complete) completedOpen = true;
-    requestedSet = false;
-    const recommended = rows.find(row=>row.pinned && !row.complete) ||
-      rows.find(row=>row.set.second && !row.complete) || rows[0];
-    const selected = current && (!current.complete || completedOpen) ? current : recommended;
-    const {set, group, amount:acquired} = selected;
-    activeSet = set.id;
-    const totalOwned = window.OACampaignCollection.subjectCount(cards(),api.owned);
-    const subjectTotal = window.OACampaignCollection.subjectCount(cards());
-    const book = el('section', 'ob-binder');
-    book.setAttribute('aria-label', 'Collection binder');
-
-    const top = el('div', 'ob-binder-heading');
-    const label = el('h1', 'ob-page-title', 'Binder');
-    const total = el('div', 'ob-binder-total');
-    total.append(el('b', '', String(totalOwned)), el('span', '', ' / ' + subjectTotal), el('small', '', 'Collected'));
-    const decks = el('button','btn btn-line','Custom decks');
-    decks.type='button'; decks.onclick=()=>window.OddDecks.open(api);
-    const tools=el('div','binder-tools');const sell=el('button','btn btn-line','Sell cards');sell.type='button';sell.onclick=()=>window.OddCounter.open('sale',()=>{if(location.hash==='#binder')render(container,api);});
-    const index=el('button','btn btn-line','Article index');index.type='button';
-    index.onclick=()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'index');
-    const campaignLink=el('a','btn btn-line','Story collection');
-    campaignLink.href='#binder/campaign';
-    const my=el('a','btn btn-light','My cards');my.href='#binder/my-cards';tools.prepend(my);
-    const extra=el('details','binder-more game-menu'),moreLabel=el('summary','','Tools');
-    const sheet=el('div','menu-sheet');
-    sheet.append(index,decks,sell,campaignLink);
-    extra.append(moreLabel,sheet);
-    tools.append(extra);top.append(label,total,tools);
-
-    const previousTabScroll = container.querySelector('.ob-other-sets')?.scrollLeft || 0;
-    const pins = el('div', 'ob-set-tabs ob-pin-grid');
-    pins.setAttribute('role', 'group');
-    pins.setAttribute('aria-label', 'Pinned sets');
-    const tabs = el('div', 'ob-set-tabs');
-    tabs.classList.add('ob-other-sets');
-    tabs.setAttribute('role', 'group');
-    tabs.setAttribute('aria-label', 'Choose a set');
-    const finishedTabs = el('div', 'ob-set-tabs');
-    const finished = el('details', 'completed-set-list');
-    const summary = el('summary', '', 'Currently filled sets (' + complete.length + ')');
-    summary.dataset.setCompleted = '';
-    finished.open = completedOpen;
-    finished.append(summary, finishedTabs);
-    const binderDecks = new Map(window.OddCatalogBrowser.collectingDecks().filter(deck => deck.binder).map(deck => [deck.id,deck]));
-    const otherSets = [];
-    const seconds=el('div','ob-set-tabs ob-second-shelf');
-    for (const item of rows) {
-      const tab = setTab(item, item.set.id === set.id, () => {
-        activeSet = item.set.id;
-        filter = 'all';
-        render(container, api);
-        container.querySelector('[data-ob-set="' + CSS.escape(item.set.id) + '"]')?.focus({ preventScroll: true });
+    const prior=container.querySelector('.binder-detail');
+    container.replaceChildren(book);
+    if(prior && !deck && !completed && prior.dataset.shelf===section){
+      const tile=panel.querySelector('[data-ob-set="'+CSS.escape(prior.dataset.key)+'"] .binder-open');
+      if(tile)requestAnimationFrame(()=>{
+        if(!tile.isConnected)return;
+        tile.scrollIntoView({block:'nearest',behavior:'instant'});
+        tile.focus({preventScroll:true});
       });
-      if (item.set.second && !item.complete && !item.pinned) {
-        seconds.append(tab);
-        continue;
-      }
-      if (item.complete || item.pinned) {
-        (item.complete ? finishedTabs : pins).append(tab);
-        continue;
-      }
-      const deck = binderDecks.get(item.set.id);
-      const paid = deck && api.state.wallet.deckHonors?.[deck.rewardKey]?.cents;
-      const reward = deck ? Math.max(0, window.OddEngine.deckPrize(deck) - (paid || 0)) : 0;
-      const value = item.group.reduce((sum, card) => sum +
-        (exclusive(card) || card.campaignFinish ? 0 : window.OddExchange.price(card,'Standard')), 0);
-      const metric = el('span','ob-sort-metric');
-      tab.append(metric);
-      otherSets.push({tab,metric,title:item.set.title,missing:item.group.length-item.amount,
-        percent:item.amount / (item.group.length || 1),reward,value,paid});
     }
+  }
 
-    function orderOtherSets() {
-      otherSets.sort((a,b) => {
-        if (otherSetSort === 'name') return a.title.localeCompare(b.title);
-        const primary = otherSetSort === 'closest' ? 0 : b[otherSetSort] - a[otherSetSort];
-        return primary || a.missing-b.missing || b.percent-a.percent || a.title.localeCompare(b.title);
-      });
-      for (const item of otherSets) {
-        const cash = window.OddExchange.cash;
-        let label = item.missing + (item.missing === 1 ? ' card left' : ' cards left');
-        if (otherSetSort === 'percent') label = Math.floor(item.percent * 100) + '% complete';
-        if (otherSetSort === 'reward') label = item.paid && !item.reward ? 'Reward collected' : cash(item.reward) + ' reward';
-        if (otherSetSort === 'value') label = cash(item.value) + ' set value';
-        item.metric.textContent = label;
-      }
-      tabs.replaceChildren(...otherSets.map(item => item.tab));
-      tabs.scrollLeft = 0;
-    }
-
-    const page = el('section', 'ob-sheet');
-    page.setAttribute('aria-label', set.title);
-    const rail = el('div', 'ob-rail');
-    rail.setAttribute('aria-hidden', 'true');
-    rail.append(el('i'), el('i'), el('i'));
-    const sheetHead = el('div', 'ob-sheet-head');
-    const titles = el('div', 'ob-sheet-titles');
-    const heading = el('div', 'ob-set-heading');
-    heading.append(el('h2', '', set.title));
-    if (acquired === group.length && group.length) heading.append(el('span', 'ob-mastered', 'Complete'));
-    const pin = el('button', 'set-pin', selected.pinned ? 'Unpin from My Sets' : 'Pin to My Sets');
-    pin.type = 'button';
-    pin.dataset.setPin = set.id;
-    pin.setAttribute('aria-pressed', String(selected.pinned));
-    pin.onclick = () => {
-      if (!window.OddEngine.setPinned(set.id, !selected.pinned)) { api.toast?.('This pin could not be saved.'); return; }
-      render(container, api);
-      container.querySelector('[data-set-pin]')?.focus({preventScroll:true});
-    };
-    heading.append(pin);
-    titles.append(heading);
-    if (set.description) titles.append(el('p', '', set.description));
-    const filters = el('div', 'ob-filters');
-    filters.setAttribute('role', 'group');
-    filters.setAttribute('aria-label', 'Show pockets');
-    for (const [key, text] of [['all', 'All'], ['missing','Missing'], ['owned', 'Collected'], ['starred','★ Favorites']]) {
-      const btn = el('button', key === filter ? 'is-current' : '', text);
-      btn.type = 'button';
-      btn.dataset.obFilter = key;
-      btn.setAttribute('aria-pressed', String(key === filter));
-      btn.onclick = () => {
-        filter = key;
-        render(container, api);
-        container.querySelector('[data-ob-filter="' + key + '"]')?.focus({ preventScroll: true });
-      };
-      filters.append(btn);
-    }
-    sheetHead.append(titles, filters);
-    page.append(rail, sheetHead);
-    const filed=c=>filing.slot(selected.deck,c);
-    const visible=filter==='missing'?group.filter(c=>!filed(c)):filter==='owned'?group.filter(filed):
-      filter==='starred'?group.filter(c=>filed(c)&&window.WikiFavorites.has(filed(c).serial)):group;
-    if (visible.length) {
-      const grid = el('div', 'ob-grid');
-      let shown=0;
-      const more=el('button','btn btn-line','Show more pockets');more.type='button';
-      function nextPage() {
-        for(const card of visible.slice(shown,shown+30))grid.append(pocket(card,api,selected.deck,filing));
-        shown+=30;more.hidden=shown>=visible.length;
-      }
-      more.onclick=nextPage;nextPage();
-      page.append(grid,more);
-    } else {
-      const empty = el('div', 'ob-no-cards');
-      empty.append(glyph('book'), el('p', '', filter==='missing'?'Every card in this set is filed.':filter==='starred'?'No favorites in this set yet.':'Your first ' + set.title + ' card will appear here.'));
-      const button = el('button', '', 'Show all pockets');
-      button.type = 'button';
-      button.onclick = () => {
-        filter = 'all';
-        render(container, api);
-        container.querySelector('[data-ob-filter="all"]')?.focus({ preventScroll: true });
-      };
-      empty.append(button);
-      page.append(empty);
-    }
-    const foot = el('div', 'ob-sheet-footer');
-    const pips = el('span', 'ob-page-dots');
-    pips.setAttribute('aria-hidden', 'true');
-    if(group.length<=60)group.forEach(c => pips.append(el('i', filed(c) ? 'is-filled' : '')));
-    foot.append(pips, el('span', '', acquired + ' of ' + group.length + ' collected'));
-    page.append(foot);
+  function albumStats(api){
     const core = cards().filter(item => !item.source && !item.packOnly);
     const indexed = core.filter(item => owned(api, item.id)).length;
     const album = el('div', 'ob-index-meter');
@@ -1378,96 +1235,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       value.append(el('span', '', kind + ' editions'), el('b', '', count + '/' + (eligible.size || eligible.length)));
       editions.append(value);
     }
-    const setNavigator = el('div', 'ob-set-navigator');
-    const setCaption = el('div', 'ob-set-caption');
-    setCaption.append(el('h2', '', 'My sets'));
-    const jump=el('select','');jump.setAttribute('aria-label','Jump to binder set');
-    for(const row of rows)jump.append(new Option(row.set.title,row.set.id));
-    jump.value=set.id;jump.onchange=()=>{selectSet(jump.value);render(container,api);container.querySelector('.ob-set-caption select')?.focus({preventScroll:true});};
-    setCaption.append(jump);
-    const pinHead=el('div','ob-pin-head');
-    const browse=el('a','','Browse decks');browse.href='#decks';
-    pinHead.append(el('h3','','Pinned sets ('+pins.childElementCount+')'),browse);
-    setNavigator.append(setCaption,pinHead);
-    if(pins.childElementCount)setNavigator.append(pins);
-    else setNavigator.append(el('p','sets-empty','Pin a deck to follow it here and in the Pack Room.'));
-    if (seconds.childElementCount) {
-      const shelf=el('details','ob-second');
-      const label=el('summary','','Second printings');
-      label.append(el('small','',seconds.childElementCount+' new checklists'));
-      shelf.open=!!set.second || !!container.querySelector('.ob-second[open]');
-      shelf.append(label,el('p','','Fresh themes and separate rewards. Your original books stay on the shelf.'),seconds);
-      setNavigator.append(shelf);
-    }
-    if (otherSets.length) {
-      const heading = el('div','ob-other-head');
-      const label = el('label','ob-sort-label','Sort by');
-      const sort = el('select','');
-      sort.setAttribute('aria-label','Sort other binder sets');
-      for (const [value,name] of setSorts) sort.add(new Option(name,value));
-      sort.value = otherSetSort;
-      const hint = el('p','ob-value-hint','Set value adds the catalog prices of one Standard copy of each card.');
-      hint.hidden = otherSetSort !== 'value';
-      sort.onchange = () => {
-        otherSetSort = sort.value;
-        try { localStorage.setItem(sortKey,otherSetSort); } catch {}
-        hint.hidden = otherSetSort !== 'value';
-        orderOtherSets();
-      };
-      orderOtherSets();
-      label.append(sort);
-      heading.append(el('h3','ob-other-title','Other binder sets'),label);
-      setNavigator.append(heading,hint,tabs);
-    }
-    if (complete.length) setNavigator.append(finished);
-    page.hidden = selected.complete && !completedOpen;
-    finished.ontoggle = () => {
-      if (!finished.isConnected) return;
-      completedOpen = finished.open;
-      if (selected.complete) {
-        if (!finished.open && rows.length > complete.length) {
-          activeSet = rows[0].set.id;
-          render(container,api);
-          container.querySelector('[data-set-completed]')?.focus({preventScroll:true});
-        } else page.hidden = !finished.open;
-      }
-    };
-    const hero=el('div','binder-cover');
-    const heroCard=group.find(c=>c.image&&!c.source)||group[0];
-    if(selected.deck.edition)hero.append(window.WikiDeckGallery.editionCover(selected.deck));
-    else if(heroCard)hero.append(window.WikiDeckGallery.cover(heroCard,set.title,heroCard.atlas?.shelf||'WikiTCG'));
-    const heroCopy=el('div','binder-cover-copy');
-    const progress=el('progress','');progress.max=group.length||1;progress.value=acquired;progress.setAttribute('aria-label',set.title+' collected');
-    heroCopy.append(el('span','binder-eyebrow','Selected set'),el('h2','',set.title),el('p','',acquired+' of '+group.length+' collected'),progress);
-    const rewardDeck=selected.deck || binderDecks.get(set.id);
-    if(rewardDeck)heroCopy.append(prizeLine(rewardDeck));
-    if(books.includes(rewardDeck))heroCopy.append(readButton(rewardDeck,api));
-    if(group.length-acquired===1){
-      const last=group.find(c=>!filed(c)),finder=window.OddCatalogBrowser;
-      heroCopy.append(el('strong','binder-last','Last card · '+[last.title,last.editionLabel].filter(Boolean).join(' · ')));
-      const line=el('div','binder-hunt-links');
-      const find=el('button','btn btn-light',finder.routeLabel(last)+' →');
-      find.type='button';
-      find.onclick=()=>findForBinder(find,last,api,selected.deck);
-      line.append(find);
-      heroCopy.append(line);
-    }
-    hero.append(heroCopy);
-    const stats=el('details','binder-stats');stats.append(el('summary','','Album & edition totals'),album,editions);
-    book.append(top,window.WikiDeckGallery.editionDoor(filing),window.WikiNotebooks.entry(books));
-    if(window.WikiNight?.entered()&&window.WikiNightBooks){
-      const link=el('button','nr-bookmark','Night binders');
-      link.type='button';link.onclick=()=>window.WikiNightBooks.open();book.append(link);
-    }
-    book.append(setNavigator,hero,page,stats);
-    container.replaceChildren(book);
-    tabs.scrollLeft = previousTabScroll;
-    if (revealSelection && tabs.querySelector('.is-current') && tabs.scrollWidth > tabs.clientWidth) {
-      const current = tabs.querySelector('.is-current').getBoundingClientRect();
-      const view = tabs.getBoundingClientRect();
-      if (current.right > view.right) tabs.scrollLeft += current.right - view.right + 6;
-      else if (current.left < view.left) tabs.scrollLeft -= view.left - current.left + 6;
-    }
+    const stats=el('details','binder-stats');
+    stats.append(el('summary','','Album & edition totals'),album,editions);
+    return stats;
   }
 
   let dismissActive;
@@ -1707,96 +1477,131 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     return dismiss;
   }
 
-  function selectSet(id) {
-    if (!sets().some(set => set.id === id) && !window.OddEngine.state.pinnedSets.includes(id)) return false;
-    activeSet = id;
-    requestedSet = true;
-    filter = 'all';
-    return true;
-  }
-
-  function renderDeck(container,api,deck){
-    const book=el('section','ob-binder'), page=el('section','ob-sheet'), head=el('div','ob-sheet-head');
-    book.classList.add('deck-spread');
-    const back=el('a','deck-back',deck.edition?'‹  Edition binders':'‹  Decks');
-    back.href=deck.edition?'#decks/editions':'#decks';
-    const filing=window.WikiFiling.index(api.state);
-    const group=deck.cards,count=filing.count(deck),key=deck.binder?deck.id:deck.rewardKey;
-    const titles=el('div','ob-sheet-titles'), save=el('button','btn btn-line'), view=el('a','btn btn-line','Open in My Sets');
-    view.href='#binder/'+encodeURIComponent(key);save.type='button';
-    function savedState(){
-      const pinned=api.state.pinnedSets.includes(key);
-      save.textContent=pinned?'Unpin from My Sets':'Pin to My Sets';save.setAttribute('aria-pressed',String(pinned));view.hidden=!pinned;
-    }
-    save.onclick=()=>{
-      const on=!api.state.pinnedSets.includes(key);
-      if(!window.OddEngine.setPinned(key,on)){api.toast?.('Could not save this change.');return;}
-      if(on)selectSet(key);
-      api.toast?.(deck.title+(on?' pinned to My Sets.':' unpinned.'));
-      renderDeck(container,api,deck);
+  function renderDeck(panel,api,deck,filing,view,discover){
+    const {keyOf,jacket}=window.WikiDeckGallery;
+    const key=keyOf(deck),group=deck.cards,acquired=filing.count(deck);
+    const filed=card=>filing.slot(deck,card);
+    const pinned=api.state.pinnedSets.includes(key);
+    const name=discover?'Discover':'My Binders';
+    panel.classList.add('binder-detail');
+    Object.assign(panel.dataset,{key,route:location.hash,shelf:discover?'discover':''});
+    panel.view=view;
+    const back=el('a','binder-back','‹ '+name);
+    back.href=discover?'#binder/discover':'#binder';
+    const pin=el('button','set-pin',pinned?'Unpin':'Pin to My Binders');
+    pin.type='button';pin.dataset.setPin=key;pin.setAttribute('aria-pressed',String(pinned));
+    pin.onclick=()=>{
+      if(!window.OddEngine.setPinned(key,!pinned)){api.toast('Could not save this change.');return;}
+      api.toast(deck.title+(pinned?' unpinned.':' pinned to My Binders.'));
+      const main=panel.closest('#main');
+      render(main,api);main.querySelector('[data-set-pin]')?.focus({preventScroll:true});
     };
-    savedState();
-    const progress=el('progress','deck-progress');progress.max=group.length||1;progress.value=count;progress.setAttribute('aria-label','Deck completion');
-    const shortcuts=el('div','deck-shortcuts');shortcuts.append(view);
-    if(hasBook(deck,api) || (count && count===group.length))shortcuts.prepend(readButton(deck,api));
-    if(deck.groups){const notes=el('button','deck-link','Explore checklist');notes.onclick=()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'decks',deck.rewardKey);shortcuts.append(notes);}
-    titles.append(el('h1','',deck.title),el('p','',count+' of '+group.length+' collected'),progress,prizeLine(deck));
-    const grid=el('div','ob-grid'),more=el('button','btn btn-line','Show more pockets');
-    const filters=el('select','deck-filter');filters.setAttribute('aria-label','Cards to show');
-    for(const [key,label] of [['All','All cards'],['Missing','Missing cards'],['Collected','Collected cards']]){
-      const option=el('option','',label);option.value=key;filters.append(option);
+    const toolbar=el('div','binder-actions');toolbar.append(back,pin);
+    const hero=el('div','binder-cover'),copy=el('div','binder-cover-copy');
+    const progress=el('progress');progress.max=group.length;progress.value=acquired;
+    progress.setAttribute('aria-label',deck.title+' collected');
+    const status=acquired===group.length?'Complete':pinned?'Pinned':deck.shelf;
+    copy.append(el('span','binder-eyebrow',status),el('h2','',deck.title),
+      el('p','',acquired+' of '+group.length+' collected'),progress,prizeLine(deck));
+    if(hasBook(deck,api)||acquired===group.length)copy.append(readButton(deck,api));
+    if(group.length-acquired===1){
+      const last=group.find(card=>!filed(card));
+      copy.append(el('strong','binder-last','Last card · '+[last.title,last.editionLabel].filter(Boolean).join(' · ')));
+      const line=el('div','binder-hunt-links');
+      const find=el('button','btn btn-light',window.OddCatalogBrowser.routeLabel(last)+' →');
+      find.type='button';find.onclick=()=>findForBinder(find,last,api,deck);
+      line.append(find);copy.append(line);
     }
-    const toolbar=el('div','deck-toolbar');toolbar.append(save,filters);
-    const finish=el('select','deck-filter');
+    hero.append(jacket(deck),copy);
+    const page=el('section','ob-sheet'),rail=el('div','ob-rail');
+    page.setAttribute('aria-label',deck.title);
+    rail.setAttribute('aria-hidden','true');rail.append(el('i'),el('i'),el('i'));
+    const description=deck.description||(deck.binder&&sets().find(s=>s.id===key)?.description);
+    if(description)copy.append(el('p','binder-info',description));
+    if(deck.groups){
+      const notes=el('button','deck-link','Explore checklist');
+      notes.type='button';notes.onclick=()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'decks',deck.rewardKey);
+      copy.append(notes);
+    }
+    const filters=el('div','ob-filters');
+    filters.setAttribute('role','group');filters.setAttribute('aria-label','Show pockets');
+    const head=el('div','ob-sheet-head');head.append(filters);
+    for(const [id,text] of [['all','All'],['missing','Missing'],['owned','Collected'],['starred','★ Favorites']]){
+      const btn=el('button','',text);btn.type='button';btn.dataset.obFilter=id;
+      btn.onclick=()=>{view.filter=id;view.limit=30;show();};
+      filters.append(btn);
+    }
     if(deck.edition){
       const names=new Set(group.flatMap(card=>card.editionKeys));
-      finish.setAttribute('aria-label','Required edition');
-      finish.add(new Option('All finishes',''));
-      for(const key of names)finish.add(new Option(window.WikiSpecialPrints.byKey(key).name,key));
-      if(names.size>1)shortcuts.prepend(finish);
-    }
-    let visible=group,shown=0;
-    function next(){for(const c of visible.slice(shown,shown+30))grid.append(pocket(c,api,deck,filing));shown+=30;more.hidden=shown>=visible.length;}
-    more.onclick=next;
-    function show(choice){
-      visible=group.filter(c=>(!finish.value||c.editionKeys.includes(finish.value))&&
-        (choice==='All'||(choice==='Collected')===Boolean(filing.slot(deck,c))));
-      shown=0;grid.replaceChildren();filters.value=choice;next();
-      if(!visible.length)grid.append(el('p','ob-no-cards',choice==='Missing'?
-        (finish.value?'All pockets for this finish are filled.':'Deck complete.'):'No collected cards yet.'));
-    }
-    finish.onchange=()=>show(filters.value);
-    filters.onchange=()=>show(filters.value);
-    head.append(titles);page.append(head,toolbar,shortcuts);
-    if (deck.description) titles.append(el('p','',deck.description));
-    if (deck.edition) {
-      book.dataset.edition=deck.id;
-      const cube=group.find(c=>c.id==='cube');
-      if(cube&&!filing.slot(deck,cube))titles.append(el('p','cube-tip',
-        'Cube bonus · Half of all special Cube rolls target your latest pin with an empty Cube pocket.'));
-    }
-    {
-      const routes=el('section','cabinet-routes'), list=el('div','cabinet-route-list');
-      const held=new Set(filing.byDeck.get(deck.rewardKey)?.keys());
-      routes.append(el('h3','','Where to open'),list);
-      const missingCards=deck.cards.filter(card=>!held.has(card.id));
-      const offers=window.OddCatalogBrowser.routeOptions(missingCards.length?missingCards:deck.cards,api);
-      const remaining=new Set((missingCards.length?missingCards:deck.cards).map(card=>card.id));
-      for (const {pack} of offers) {
-        const pool=new Set(window.OddEngine.poolFor(pack.id).map(card=>card.id));
-        const slots=deck.cards.filter(card=>pool.has(card.id));
-        if(!slots.some(card=>remaining.has(card.id)))continue;
-        for(const card of slots)remaining.delete(card.id);
-        const missing=slots.filter(card=>!held.has(card.id)).length;
-        const button=el('button'), art=el('img'), label=el('span','',pack.title);
-        button.type='button'; art.src=pack.art; art.alt=''; art.loading='lazy';
-        label.append(el('small','',missing ? missing+' missing · '+window.OddExchange.cash(pack.cost) : 'Filed all '+slots.length));
-        button.append(art,label);button.onclick=()=>window.WikiOpenShop(pack.id);list.append(button);
+      if(names.size>1){
+        const finish=el('select','deck-filter');finish.setAttribute('aria-label','Required edition');
+        finish.add(new Option('All finishes',''));
+        for(const id of names)finish.add(new Option(window.WikiSpecialPrints.byKey(id).name,id));
+        finish.value=view.finish;
+        finish.onchange=()=>{view.finish=finish.value;view.limit=30;show();};
+        head.append(finish);
       }
-      page.append(routes);
+      const cube=group.find(c=>c.id==='cube');
+      if(cube&&!filed(cube))copy.append(el('p','cube-tip','Cube bonus · Half of all special Cube rolls target your latest pin with an empty Cube pocket.'));
     }
-    page.append(grid,more);book.append(back,page);container.replaceChildren(book);show('All');
+    const routes=el('details','cabinet-routes');
+    routes.append(el('summary','','Where to open'));
+    routes.ontoggle=()=>{
+      if(routes.open&&!routes.querySelector('.cabinet-route-list'))showPacks(routes,deck,filing,api);
+    };
+    const grid=el('div','ob-grid'),more=el('button','btn btn-line','Show more pockets');
+    const empty=el('div','ob-no-cards'),message=el('p'),reset=el('button','','Show all pockets');
+    reset.type='button';reset.onclick=()=>{
+      view.finish='';const finish=head.querySelector('select');if(finish)finish.value='';
+      filters.firstElementChild.click();filters.firstElementChild.focus();
+    };
+    empty.append(glyph('book'),message,reset);
+    let visible,shown;
+    function append(){
+      for(const card of visible.slice(shown,view.limit))grid.append(pocket(card,api,deck,filing));
+      shown=grid.childElementCount;more.hidden=shown>=visible.length;
+    }
+    more.type='button';more.onclick=()=>{view.limit+=30;append();};
+    function show(){
+      for(const btn of filters.children){
+        const active=btn.dataset.obFilter===view.filter;
+        btn.setAttribute('aria-pressed',String(active));btn.classList.toggle('is-current',active);
+      }
+      visible=group.filter(card=>{
+        if(view.finish&&!card.editionKeys.includes(view.finish))return false;
+        const print=filed(card);
+        if(view.filter==='missing')return !print;
+        if(view.filter==='owned')return !!print;
+        if(view.filter==='starred')return print&&window.WikiFavorites.has(print.serial);
+        return true;
+      });
+      grid.replaceChildren();shown=0;append();
+      empty.hidden=visible.length>0;
+      message.textContent=view.filter==='missing'?(view.finish?'Every pocket for this finish is filled.':'Every card is filed.'):
+        view.filter==='starred'?'No favorites here yet.':'No matching cards filed yet.';
+    }
+    page.append(rail,head,grid,more,empty);
+    panel.append(toolbar,hero,routes,page);
+    show();
   }
-  window.OddBinder = { applyWear, renderDeck, render, inspect, cardFace, selectSet, setProgress, completedBooks, editionLabel };
-})();
 
+  function showPacks(routes,deck,filing,api){
+    const list=el('div','cabinet-route-list');
+    const missing=deck.cards.filter(card=>!filing.slot(deck,card));
+    const cards=missing.length?missing:deck.cards;
+    const remaining=new Set(cards.map(c=>c.id));
+    for(const {pack} of window.OddCatalogBrowser.routeOptions(cards,api)){
+      const slots=cards.filter(card=>window.OddEngine.editionChance(pack.id,card)>0);
+      if(!slots.some(card=>remaining.has(card.id)))continue;
+      for(const card of slots)remaining.delete(card.id);
+      const button=el('button'),art=el('img'),label=el('span','',pack.title);
+      button.type='button';art.src=pack.art;art.alt='';art.loading='lazy';
+      label.append(el('small','',slots.length+(missing.length?' missing':' filed')+' · '+window.OddExchange.cash(pack.cost)));
+      button.append(art,label);button.onclick=()=>window.WikiOpenShop(pack.id);list.append(button);
+      if(!remaining.size)break;
+    }
+    if(!list.childElementCount)list.append(el('p','','Open a pocket to see where to find that card.'));
+    routes.append(list);
+  }
+  window.OddBinder = { applyWear, render, inspect, cardFace, setProgress, completedBooks, editionLabel };
+})();
