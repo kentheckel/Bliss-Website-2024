@@ -66,7 +66,7 @@ async function setup(page,{rejectFirst=true}={}){
     location.hash='binder/after-dark';
     return OddEngine.deckPrize(deck);
   });
-  return {attempts,refresh,prize};
+  return {attempts,refresh,prize,remote};
 }
 
 test('A confirmed purchase returns directly to its binder',async t=>{
@@ -79,7 +79,7 @@ test('A confirmed purchase returns directly to its binder',async t=>{
     const errors=[];
     page.on('pageerror',err=>errors.push(err.message));
     page.setDefaultTimeout(8000);
-    const {attempts,refresh,prize}=await setup(page);
+    const {attempts,refresh,prize,remote}=await setup(page);
     const market=page.locator('.collector-market-room[open]');
     const finder=page.locator('.atlas-browser[open]');
     const title=page.locator('.binder-cover-copy h2');
@@ -136,6 +136,13 @@ test('A confirmed purchase returns directly to its binder',async t=>{
     const ceremony=page.locator('.oc-ceremony[open]');
     await ceremony.waitFor();
     assert.equal(await ceremony.locator('.oc-title').innerText(),'After Dark');
+    assert.equal(await ceremony.locator('.oc-cash-amount').innerText(),'+$'+prize/100+' game cash added to your wallet');
+    const expectedBalance=1750+prize;
+    assert.equal(await ceremony.locator('.oc-wallet-balance').innerText(),'Wallet balance · $'+(expectedBalance/100).toFixed(2));
+    await page.waitForFunction(()=>document.querySelector('.oc-wallet-status')?.textContent==='Reward saved to your account');
+    const confirmed=JSON.parse(remote.snapshot);
+    assert.equal(confirmed.wallet.cents,expectedBalance);
+    assert.equal(confirmed.wallet.deckHonors['set:after-dark'].cents,prize);
     await ceremony.locator('.oc-close').tap();
     await page.waitForFunction(()=>!history.state?.oddAtlasReward&&!document.querySelector('dialog[open]'));
     assert.equal(await title.innerText(),'After Dark');
@@ -143,6 +150,11 @@ test('A confirmed purchase returns directly to its binder',async t=>{
     assert.equal(files.luna,luna);
     assert.equal(files.aurora,aurora);
     assert.equal(await wallet(),1750+prize);
+    await page.waitForFunction(()=>OddAccount.phase==='saved');
+    await page.reload();
+    await page.waitForFunction(()=>window.OddAccount?.phase==='saved' && window.OddEngine);
+    assert.equal(await wallet(),expectedBalance);
+    assert.equal(await page.locator('.oc-ceremony[open]').count(),0);
     assert.deepEqual(attempts,[luna,luna,aurora]);
     assert.deepEqual(errors,[]);
   });

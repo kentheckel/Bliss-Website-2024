@@ -1007,6 +1007,7 @@
   });
   window.addEventListener('storage',e=>{
     if(e.key===window.OddAccount.storageKey||e.key===null){
+      updateLedger(); // A cross-tab reward updates cash even with a dialog open.
       if(packDialog.open && waitingWrapper && !engine.stock().stock[waitingWrapper.packType]) {
         const id=nextPackId();
         if(id) startPack(id); else hidePack();

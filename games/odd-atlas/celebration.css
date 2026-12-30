@@ -182,3 +182,14 @@ dialog.oc-ceremony.oc-mastery[open] {position:fixed;inset:0;margin:0;width:100vw
   .oc-mastery .oc-title {font-size:clamp(2.8rem,5vw,5.2rem);line-height:1.02}
   .oc-mastery .oc-kicker {font-size:1.06rem}
 }
+
+/* A compact, readable receipt stays in view on phone as well as tablet. */
+.oc-wallet-receipt { display:grid; gap:3px; width:min(100%,390px); padding:9px 12px; border:1px solid #bda57580; border-radius:9px; background:#25271f; }
+.oc-wallet-receipt p { margin:0; }
+.oc-cash-amount { color:#f5d98e; font:750 clamp(1rem,4vw,1.35rem)/1.2 system-ui,sans-serif; }
+.oc-wallet-balance { color:#f1eee4; font:600 .88rem/1.25 system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+.oc-wallet-status { color:#c2c8b6; font:500 .75rem/1.25 system-ui,sans-serif; }
+@media(max-width:759px) and (orientation:portrait) {
+  .oc-mastery .oc-stage { --oc-width:min(59vw, max(105px,calc((100dvh - 388px) * .7)), 292px); }
+  .oc-mastery .oc-heading { gap:6px; }
+}

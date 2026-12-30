@@ -100,6 +100,29 @@ async function independentEdits(){
   }
   assert.deepEqual(JSON.parse(srv.snapshot).wallet,original.wallet);
 }
+async function binderRewardReceipt(){
+  const srv=server(),pad=await launch(srv),phone=await launch(srv);
+  const key='set:after-dark',cents=5000,release=srv.holdNextAck();
+  assert.equal(pad.account.binderRewardSaved(key,cents),false);
+  pad.edit(s=>{
+    s.wallet.cents+=cents;
+    s.wallet.deckHonors={[key]:{cents,seen:false}};
+  });
+  await until(()=>JSON.parse(srv.snapshot).wallet.deckHonors?.[key]?.cents===cents);
+  // A delayed response must not show a synced receipt until confirmed.
+  assert.equal(pad.account.binderRewardSaved(key,cents),false);
+  release();
+  await until(()=>pad.account.binderRewardSaved(key,cents));
+  assert.equal(pad.account.binderRewardSaved(key,cents+1),false);
+  phone.focus();
+  await until(()=>phone.account.binderRewardSaved(key,cents));
+  assert.equal(phone.ctx.OddEngine.state.wallet.cents,original.wallet.cents+cents);
+  // Spending the credit doesn't invalidate the enduring completion receipt.
+  phone.edit(s=>{s.wallet.cents-=100;});
+  await until(()=>phone.account.phase==='saved');
+  assert.ok(phone.account.binderRewardSaved(key,cents));
+  pad.close();phone.close();
+}
 async function restartAfterLostAck(){
   const srv=server(),pad=await launch(srv);
   await until(()=>Boolean(pad.disk.get(key+'.sync')));
@@ -178,5 +201,6 @@ async function restartAfterLostAck(){
   await focusDuringWrite();
   await independentEdits();
   await restartAfterLostAck();
+  await binderRewardReceipt();
   console.log('PASS: mount sync, resume during upload, independent edits, interrupted writes and lost acknowledgements, competing mount protection');
 })().catch(e=>{console.error(e);process.exit(1)});

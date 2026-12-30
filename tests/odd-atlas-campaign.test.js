@@ -1136,3 +1136,44 @@ test('Cube targeting follows the newest unfilled pin, without changing subject o
   assert.equal(chance(wood),focused);
   assert.equal(E.pullChance(pack,'cube'),raw);
 });
+
+test('A failed completion write never leaves a paid receipt or announces a reward',()=>{
+  const storage=new Map(),g=open(storage),e=g.OddEngine;
+  const deck=g.OddCatalogBrowser.collectingDecks().find(d=>d.id==='after-dark');
+  assert.ok(e.setPinned(deck.id,true));
+  for(const card of deck.cards.slice(0,-1))assert.ok(e.grant(card.id));
+  const before=e.state.wallet.cents, last=deck.cards.at(-1);
+  const original=g.localStorage.setItem;
+  g.localStorage.setItem=()=>{throw Error('device storage full');};
+  assert.equal(e.grant(last.id),false);
+  assert.equal(e.state.wallet.cents,before);
+  assert.equal(e.state.wallet.deckHonors[deck.rewardKey],undefined);
+  assert.equal(e.peekReward(),null);
+  g.localStorage.setItem=original;
+  assert.ok(e.grant(last.id));
+  const reward=e.peekReward(r=>r.deck?.rewardKey===deck.rewardKey);
+  assert.equal(reward.cents,e.deckPrize(deck));
+  assert.equal(reward.paidCents,e.deckPrize(deck));
+  assert.equal(e.state.wallet.cents,before+reward.cents);
+  const restored=open(storage).OddEngine;
+  assert.equal(restored.state.wallet.cents,e.state.wallet.cents);
+  assert.equal(restored.peekReward(r=>r.deck?.rewardKey===deck.rewardKey).cents,reward.cents);
+});
+test('An unseen archive seal with an already-paid binder displays the existing cash receipt',()=>{
+  const g=open(),e=g.OddEngine;
+  const deck=g.OddCatalogBrowser.collectingDecks().find(d=>d.id==='after-dark');
+  assert.ok(e.setPinned(deck.id,true));
+  for(const c of deck.cards)assert.ok(e.grant(c.id));
+  const seal=e.state.rewards['mastery:'+deck.id];
+  assert.ok(seal && !seal.seen);
+  e.state.wallet.deckHonors[deck.rewardKey].seen=true;
+  assert.ok(e.save());
+  const total=e.state.wallet.cents;
+  const reward=e.peekReward(r=>r.deck?.rewardKey===deck.rewardKey);
+  assert.equal(reward.previouslyPaid,true);
+  assert.equal(reward.cents,0);
+  assert.equal(reward.paidCents,e.deckPrize(deck));
+  assert.ok(e.dismissReward(reward.key));
+  assert.equal(e.state.wallet.cents,total);
+  assert.equal(e.peekReward(r=>r.deck?.rewardKey===deck.rewardKey),null);
+});

@@ -505,7 +505,13 @@
     noteCloud(remote.revision,remote.snapshot);
     return {snapshot:remote.snapshot,revision:remote.revision};
   }
-  window.OddAccount={trade,cloudBackup,syncNow,get paused(){return paused();},get expired(){return expired;},get checkedAt(){return checkedAt;},get cloudMounts(){return cloudMounts?.slice()||null;},get cloudRevision(){return cloudRevision;},get deviceSnapshot(){return read(key);},get storageKey(){return key;},get phase(){return phase;}, get message(){return message;},
+  // The cloud must contain the actual bounty receipt before we say it synced.
+  // A stale wallet balance is not proof; the player may have spent their cash.
+  function binderRewardSaved(key,cents){
+    const mark=parse(accepted.snapshot)?.wallet?.deckHonors?.[key];
+    return Boolean(mark && mark.cents>=cents);
+  }
+  window.OddAccount={trade,cloudBackup,syncNow,binderRewardSaved,get paused(){return paused();},get expired(){return expired;},get checkedAt(){return checkedAt;},get cloudMounts(){return cloudMounts?.slice()||null;},get cloudRevision(){return cloudRevision;},get deviceSnapshot(){return read(key);},get storageKey(){return key;},get phase(){return phase;}, get message(){return message;},
     get conflict(){return conflict;}, get recovery(){return read(key+'.recovery');}, changed:schedule,choice, retry:syncNow, signingOut(){enabled=false;timer=undefined;clearRetry();remove(lastOwner);}, get hasPassword(){return hasPassword;}, get signedIn(){return Boolean(owner);}};
   start().catch(()=>{const target=document.querySelector('#main');target.replaceChildren();const p=document.createElement('p');
     p.textContent='The game could not finish opening.'; const b=document.createElement('button'); b.type='button'; b.className='btn btn-light'; b.textContent='Try again'; b.onclick=()=>location.reload();target.append(p,b);});

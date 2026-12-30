@@ -102,6 +102,8 @@ test('Pack celebrations follow the specific print, even before the wrapper is fi
     const popup=page.locator('.oc-ceremony[open]');
     await popup.waitFor();
     assert.match(await popup.locator('.oc-payout').innerText(),/\+\$200/);
+    assert.equal(await popup.locator('.oc-wallet-balance').innerText(),'Wallet balance · $'+((cash+20000)/100).toFixed(2));
+    assert.equal(await popup.locator('.oc-wallet-status').innerText(),'Saved on this device');
     await popup.locator('.oc-main').tap();
     assert.equal(await popup.locator('.oc-cash-seal .oc-back-name').innerText(),'+$200');
     await popup.locator('.oc-main').tap();
@@ -172,6 +174,8 @@ test('Pack celebrations follow the specific print, even before the wrapper is fi
       await popup.waitFor();
       assert.match(await popup.locator('.oc-kicker').textContent(),/refilled/);
       assert.equal(await popup.locator('.oc-payout').count(),0);
+      assert.equal(await popup.locator('.oc-cash-amount').innerText(),'$'+expected.night/100+' previously credited');
+      assert.equal(await popup.locator('.oc-wallet-balance').innerText(),'Wallet balance · $'+(balance/100).toFixed(2));
       assert.equal(await popup.locator('.oc-main').textContent(),'Continue');
       await popup.locator('.oc-main').tap();
       await page.waitForFunction(()=>!document.querySelector('.oc-ceremony'));

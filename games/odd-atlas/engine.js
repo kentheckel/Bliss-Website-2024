@@ -560,10 +560,10 @@
 
   function grant(id, treatment = 'Standard') {
     if (!byId.has(id) || !isFinish(id, treatment)) return false;
-    sync();
-    credit(id, treatment);
-    persist();
-    return true;
+    return campaignTransaction(()=>{
+      credit(id, treatment);
+      return true;
+    });
   }
 
   function stock() { sync(); return pocket.view(state.pocket); }
@@ -633,31 +633,43 @@
 
   function earnReward(id, key) {
     if (!validRewardKey(key) || !archiveIds.has(id) || byId.get(id)?.source === 'mastery') return false;
-    sync();
-    if (!award(id, key)) return false;
-    persist();
-    return true;
+    return campaignTransaction(()=>award(id,key));
   }
 
   function peekReward(matches) {
     sync();
+    // Never announce a bounty from a failed device write. Wallet and honor
+    // must have been committed together before a celebration can appear.
+    if (!storageAvailable) return null;
     for (const [key,honor] of Object.entries(state.wallet.deckHonors || {})) {
       const deck=collectingDecks.get(key);
       if (!deck) continue;
+      const sealKey='mastery:'+deck.id;
+      const seal=deck.binder && state.rewards[sealKey];
       if (honor.seen) {
         if (honor.refill==='ready') {
-          const refill={key:'refill:'+key,deck,cents:0,refilled:true};
+          const refill={key:'refill:'+key,deck,cents:0,paidCents:honor.cents,refilled:true};
+          if(seal && !seal.seen){refill.key=sealKey;refill.id=seal.id;}
           if (!matches || matches(refill)) return refill;
+          continue;
+        }
+        // An old save can have an unseen Archive seal but an acknowledged
+        // cash receipt. Link it to that receipt rather than implying a new payout.
+        if(seal && !seal.seen){
+          const archive={key:sealKey,id:seal.id,deck,cents:0,paidCents:honor.cents,previouslyPaid:true};
+          if(!matches || matches(archive))return archive;
         }
         continue;
       }
-      const sealKey='mastery:'+deck.id;
-      const seal=deck.binder && state.rewards[sealKey];
-      const reward=seal && !seal.seen ? {key:sealKey,id:seal.id,deck,cents:honor.cents} :
-        {key:'honor:'+key,deck,cents:honor.cents};
+      const reward=seal && !seal.seen ? {key:sealKey,id:seal.id,deck,cents:honor.cents,paidCents:honor.cents} :
+        {key:'honor:'+key,deck,cents:honor.cents,paidCents:honor.cents};
       if (!matches || matches(reward)) return reward;
     }
     for (const [key,reward] of Object.entries(state.rewards)) {
+      // A binder's Archive seal belongs to its cash receipt above. A filter
+      // cannot turn that same reward into an unrelated, cashless ceremony.
+      if(key.startsWith('mastery:') && state.wallet.deckHonors?.['set:'+key.slice(8)] &&
+         collectingDecks.has('set:'+key.slice(8)))continue;
       const item={key,id:reward.id};
       if (!reward.seen && byId.has(reward.id) && (!matches || matches(item))) return item;
     }

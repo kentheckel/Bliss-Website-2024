@@ -170,7 +170,8 @@
     const card = reward.id ? cards().find(item => item.id === reward.id) : null;
     if (reward.id && (!card || !api.owned(card.id))) return false;
     const cashOnly = !card && Boolean(reward.deck) && !reward.refilled;
-    const prize = reward.cents ? '$'+(reward.cents/100) : '';
+    const amount = cents => '$'+(cents/100).toLocaleString('en-US',{maximumFractionDigits:2});
+    const prize = reward.cents ? amount(reward.cents) : '';
     const marketOpen = overMarket && !engine.opening && document.querySelector('.collector-market-room[open], .atlas-browser[open]');
     if (document.hidden || restoringHistory || (!marketOpen && document.querySelector('dialog[open]:not(#pack-dialog)'))) {
       deferred = { api, after, overMarket };
@@ -203,9 +204,29 @@
       const photos=last ? [...montage.filter(c=>c.id!==last.id).slice(0,5),last] : montage.slice(0,6);
       heading.append(el('p', 'oc-total', members.length + ' of ' + goal + (last ? ' · Finished with '+last.title : ' articles collected')), setStrip(photos));
     }
-    if(reward.refilled)heading.append(el('p','oc-total','All slots filled again. You already earned this binder’s rewards.'));
-    else if(reward.deck && window.OddEngine.gear.qualifies(reward.deck))heading.append(el('p','oc-payout','Collector’s Edition booster earned · Collect in the Booster Shop'));
-    if (prize) heading.append(el('p','oc-payout','+'+prize+' game cash added to your wallet'));
+    if(reward.refilled)heading.append(el('p','oc-total','All slots filled again. Binder cash is awarded once.'));
+    if(reward.deck && !reward.refilled && !reward.previouslyPaid && engine.gear.qualifies(reward.deck))heading.append(el('p','oc-payout','Collector’s Edition booster earned · Collect in the Booster Shop'));
+    // A receipt is shown for every binder ceremony, even if its cash was
+    // already collected. Keep the new award separate from the live balance.
+    let refreshPayout;
+    if(reward.deck){
+      const receipt=el('div','oc-wallet-receipt');
+      const value=el('p',(prize?'oc-payout ':'')+'oc-cash-amount',prize ? '+'+prize+' game cash added to your wallet' : amount(reward.paidCents)+' previously credited');
+      const balance=el('p','oc-wallet-balance');
+      const status=el('p','oc-wallet-status');
+      status.setAttribute('role','status');
+      refreshPayout=()=>{
+        balance.textContent='Wallet balance · '+window.OddExchange.cash(engine.state.wallet.cents);
+        const account=window.OddAccount;
+        status.textContent=!account?.signedIn?'Saved on this device':
+          account.binderRewardSaved(reward.deck.rewardKey,reward.paidCents)?'Reward saved to your account':
+            account.phase==='conflict'?'Reward on this device · resolve save conflict':
+              'Reward saved on this device · account sync pending';
+      };
+      refreshPayout();
+      receipt.append(value,balance,status);
+      heading.append(receipt);
+    }
     const plinth = el('div', 'oc-plinth');
     const stage = el('div', 'oc-stage');
     const surface = el('button', 'oc-surface-hit');
@@ -236,6 +257,10 @@
     let timer;
     const session = { key: reward.key, retire, api, after };
     active = session;
+    if(refreshPayout){
+      window.addEventListener('atlas:ledger',refreshPayout);
+      document.addEventListener('atlas:account',refreshPayout);
+    }
 
     function openArticle() {
       if (!flipped || filing || retired || reader) return;
@@ -274,6 +299,10 @@
       if (reader) { const dismiss = reader; reader = null; dismiss(); }
       window.removeEventListener('popstate', backNavigation);
       window.removeEventListener('storage', checkOtherWindow);
+      if(refreshPayout){
+        window.removeEventListener('atlas:ledger',refreshPayout);
+        document.removeEventListener('atlas:account',refreshPayout);
+      }
       dialog.removeEventListener('close', nativeClose);
       if (dialog.open && dialog.close) dialog.close();
       dialog.remove();
