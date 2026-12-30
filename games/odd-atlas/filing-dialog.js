@@ -25,6 +25,10 @@
     const print=serial?files.prints.get(serial):files.slot(deck,card);
     if(serial&&!print)return false;
     const source=print && files.bySerial.get(print.serial);
+    if(source?.deck.night){
+      if(source.deck.half){window.WikiNight.open('club');return true;}
+      return window.WikiNightBooks.openPrint(serial);
+    }
     const pocket=source||(!print && {deck,card});
     const subject=print?cards.get(print.subject):card;
     const pins=new Set(state.pinnedSets);
