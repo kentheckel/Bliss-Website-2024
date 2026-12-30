@@ -58,12 +58,13 @@ function fixture(name='Ada',trust=1){
     }};
   }
   let desk,notice;
+  const reactions=[];
   const elements=()=>[...body.walk()],find=predicate=>elements().find(predicate);
   function refresh(){
     const red=s.story.redLink;
     desk.render({body,state:s,red,trust:red.trust,rank:[1,5,12,24].filter(n=>red.trust>=n).length,
       card:copy=>Object.assign(new Element('span'),{copy}),inspect(){},
-      cash:g.OddExchange.cash,refresh,notice:msg=>{notice=msg;},
+      cash:g.OddExchange.cash,refresh,notice:msg=>{notice=msg;},react:deal=>reactions.push(deal),
       mint:(id,f,key)=>crypto.randomUUID().replaceAll('-','').slice(0,20)+'z'+key,
       transact:fn=>e.campaignTransaction((state,credit)=>fn(state,state.story.redLink,credit)&&!!e.parseSave(JSON.stringify(state)),true)
     });
@@ -92,7 +93,7 @@ function fixture(name='Ada',trust=1){
       return true;
     });
   }
-  return {s,e,g,peer,partner,refresh,button,tap,has,enroll,find,bid,issue,clock,stock,notice:()=>notice};
+  return {s,e,g,peer,partner,refresh,button,tap,has,enroll,find,bid,issue,clock,stock,reactions,notice:()=>notice};
 }
 test('Solo issues survive reload, credit once, count real scans and preserve old issues',()=>{
   const a=fixture();
@@ -165,10 +166,14 @@ test('The auction validates balance, rolls UTC issues, settles once and never ch
   const bid=a.button(/^Submit sealed/);
   a.s.wallet.cents=10;a.e.save();bid.onclick();
   assert.equal(a.peer.copies().length,0);
+  assert.equal(a.reactions.length,0,'neither outbid nor missing funds buys a print');
   a.s.wallet.cents=5000;a.e.save();a.refresh();a.bid('25.00');
   const ok=a.button(/^Submit sealed/);ok.onclick();ok.onclick();
   const sale=a.s.story.redLink.club.bids['2027-01'];
   assert.ok(sale.won&&sale.paid>0&&sale.paid<=2500);
+  assert.equal(a.reactions.length,1);
+  const deal=a.reactions[0];
+  assert.deepEqual([deal.kind,deal.subject,deal.key,deal.cost],['auction',sale.subject,'hammer',sale.paid]);
   assert.equal(a.s.wallet.cents,5000-sale.paid);
   assert.equal(a.peer.copies().length,1);
   assert.match(a.peer.copies()[0].serial,/zhammer$/);

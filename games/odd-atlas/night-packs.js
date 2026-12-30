@@ -221,6 +221,7 @@
         receipt(lot,saved);
         ctx.notice(isNew?'New design · +1 trust':'Seven prints filed');
         showWrapper(lot,saved,false);
+        ctx.react?.({kind:'pack',id:lot.id,title:lot.name,cost:lot.price,first:isNew});
       },'np-buy');
       buy.disabled=short>0;
       host.append(buy,note('Tear the wrapper and reveal seven cards. Your prints are saved at checkout, even if you close the pack.'));

@@ -87,6 +87,29 @@ dialog.nr-room {
 .nr-line{font:italic clamp(18px,1.7vw,26px)/1.22 var(--serif);text-wrap:pretty}
 .nr-away .nr-painting{filter:brightness(.42) saturate(.6)}
 .nr-away .nr-glow,.nr-away .nr-glasses{display:none}
+/* Keep the moving part registered to the printed illustration at every
+   breakpoint, including in the smaller portrait on a receipt. */
+.nr-painting .nr-owl {
+  position:absolute;top:0;left:31.1161%;width:50.5073%;height:auto;
+  pointer-events:none;
+}
+.nr-room .nr-response {
+  display:flex;align-items:center;isolation:isolate;overflow:hidden;gap:clamp(10px,2vw,20px);
+  max-width:660px;margin:0 auto clamp(16px,3vh,32px);padding-right:clamp(12px,3vw,28px);
+  border:1px solid #cea86b70;border-radius:7px;box-shadow:0 5px 14px #0005,inset 0 0 0 3px #17130f;
+  background:radial-gradient(ellipse at 20% 30%,#46311c,transparent 68%),linear-gradient(165deg,#212b23,#101813);
+}
+.nr-portrait {
+  position:relative;flex:0 0 32%;aspect-ratio:1.19;overflow:hidden;
+  mask-image:linear-gradient(90deg,#000 85%,transparent);
+}
+.nr-portrait .nr-painting {
+  width:217%;right:auto;top:0;left:-74%;transform:none;mask-image:none;
+}
+.nr-response .nr-words{min-width:0;display:grid;gap:5px;text-align:left;padding-block:14px;overflow-wrap:anywhere}
+.nr-response .nr-line{font-size:clamp(16px,3.8vw,23px);line-height:1.23}
+.nr-response .nr-speaker{font-size:clamp(9px,2.4vw,11px)}
+@media(prefers-reduced-motion:reduce){.nr-owl{display:none}}
 .nr-dust{position:absolute;z-index:-1;inset:0;pointer-events:none;overflow:hidden}
 .nr-dust i{position:absolute;width:3px;aspect-ratio:1;border-radius:50%;background:#ffde99;box-shadow:0 0 6px 2px #ffd47788;opacity:0}
 .nr-dust i:nth-child(1){left:7%;top:46%}
@@ -460,6 +483,7 @@ dialog.nr-room {
   .nr-room[data-page="home"] .nr-body[data-arrival=first]:after{left:auto;right:0;transform-origin:right;--swing:95deg}
   .nr-room .nr-body[data-arrival=forward],.nr-entry,.np-cabinet .np-row,.nk-books .nk-offer,.nr-lot{animation:nr-seat .24s ease-out backwards}
   .nr-wanted{animation:nr-seal .29s ease-out backwards}
+  .nr-response{animation:nr-seat .28s ease-out backwards}
   .nr-room .nr-body[data-arrival=first] .nr-shelf{animation:nr-lift .4s ease-out var(--nr-a) backwards}
   .nr-room .nr-body[data-arrival=first] .nr-letter{animation:nr-tilt-letter .44s .25s ease-out backwards}
   .nr-eye{transform-origin:72px 20px;animation:nr-blink 7s infinite}

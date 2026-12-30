@@ -304,6 +304,7 @@
       const ok=purchase(ctx,book);
       ctx.refresh();
       ctx.notice(ok?book.title+' added · +1 trust':'Purchase not saved. Check your balance or reopen the book.');
+      if(ok)ctx.react?.({kind:'binder',id:book.id,title:book.title,cost:book.price,bound:book.bound?.length||0});
     },'primary');
     buy.disabled=!canBuy;
     const details=el('div','preview');

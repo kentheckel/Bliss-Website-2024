@@ -33,7 +33,10 @@ function guest(){
     if(name==='binder-sales.js')break;
   }
   g.WikiInspectCard.open=(list,copy)=>{preview=copy;};
-  load('night.js');load('night-bounties.js');
+  load('night.js');
+  const reactions=[],register=g.WikiNight.register;
+  g.WikiNight.register=(id,page)=>register(id,{...page,render:ctx=>page.render({...ctx,react:deal=>reactions.push(deal)})});
+  load('night-bounties.js');
   const engine=g.OddEngine,s=engine.state;
   s.story.redLink={found:true,trust:0};
   const find=fn=>[...body.walk()].filter(fn);
@@ -59,7 +62,7 @@ function guest(){
     const button=offer(id);assert.ok(!button.disabled,button.textContent);button.onclick();
     return find(n=>n.tag==='button' && /^Trade /.test(n.textContent))[0];
   }
-  return {g,s,engine,issue,offer,review,find,rows:()=>find(n=>n.className==='nr-copy'),
+  return {g,s,engine,issue,offer,review,find,reactions,rows:()=>find(n=>n.className==='nr-copy'),
     preview:()=>preview,next:()=>{clock+=604800000;}};
 }
 
@@ -86,17 +89,21 @@ test('last copy, assigned, favorite and below-threshold copies stay protected',(
 });
 
 test('exact reviewed serial, float, purchased tail and first-owner tracking survive a single redemption',()=>{
-  const {s,issue,offer,review,rows,preview,engine}=guest();
+  const {s,issue,offer,review,rows,preview,engine,reactions}=guest();
   const [earned,bought,spare]=issue([wood,899999],[wood,960001,{purchased:true}],[wood,900000,{purchased:true}]);
   const submit=review('wood');
   assert.equal(rows().length,1);
   assert.ok(rows()[0].textContent.includes('0.960001'));
   assert.ok(rows()[0].textContent.includes(bought.slice(0,12).toUpperCase()));
   rows()[0].onclick();assert.equal(preview().serial,bought);
+  assert.equal(reactions.length,0);
   submit.onclick();
   const gift=preview().serial;
   assert.ok(gift.endsWith('zsplinter'));
   submit.onclick();
+  assert.equal(reactions.length,1);
+  const deal=reactions[0];
+  assert.deepEqual([deal.kind,deal.id,deal.grade,deal.finish,deal.count,deal.key],['trade','wood',960001,'Standard',1,'splinter']);
   const c=s.collection[wood];
   assert.equal(c.Standard,2);
   assert.deepEqual([...c.serials.Standard],[earned,spare]);
@@ -111,7 +118,7 @@ test('exact reviewed serial, float, purchased tail and first-owner tracking surv
 });
 
 test('a changed selection, changed grade, rollover or failed save cancels the entire trade',()=>{
-  const {g,s,issue,review,engine,next}=guest();
+  const {g,s,issue,review,engine,next,reactions}=guest();
   const [a]=issue([wood,990000],[wood,940000],[wood,100000]);
   const stale=review('wood');
   s.story.printStars={[a]:true};engine.save();
@@ -123,6 +130,7 @@ test('a changed selection, changed grade, rollover or failed save cancels the en
   const failed=review('wood');
   g.localStorage.setItem=()=>{throw Error('Disk full');};
   failed.onclick();
+  assert.equal(reactions.length,0);
   assert.equal(s.story.redLink.trust,0);
   assert.equal(s.story.redLink.bounties,undefined);
   assert.equal(s.collection[wood].Standard,3);
@@ -130,7 +138,7 @@ test('a changed selection, changed grade, rollover or failed save cancels the en
 });
 
 test('47 matching commons are traded only with a 48th held back, preserving the best copy',()=>{
-  const {s,issue,offer,review,rows}=guest();
+  const {g,s,issue,offer,review,rows,reactions}=guest();
   const [best]=issue(...Array.from({length:47},(_,i)=>['paperclip',i*10000]));
   assert.match(offer('stack').textContent,/^46 \/ 47/);
   issue(['paperclip',900000]);
@@ -139,6 +147,10 @@ test('47 matching commons are traded only with a 48th held back, preserving the 
   submit.onclick();
   assert.deepEqual([...s.collection.paperclip.serials.Standard],[best]);
   assert.ok(s.collection.q159964.serials['Full Art'][0].endsWith('zstruck'));
+  const title=id=>g.ODD_CARDS.find(c=>c.id===id).title;
+  assert.equal(reactions.length,1);
+  const deal=reactions[0];
+  assert.deepEqual([deal.id,deal.count,deal.given,deal.title],['stack',47,title('paperclip'),title('q159964')]);
   assert.equal(s.story.redLink.trust,4);
 });
 

@@ -42,7 +42,10 @@ function guest(disk=new Map()){
   }
   g.OddBinder={cardFace(subject,finish,opts){return Object.assign(new Element('card'),{subject,finish,...opts});}};
   g.WikiInspectCard={open:(copies,copy)=>{inspected={copy,copies};}};
-  for(const file of ['night.js','night-clues.js','night-packs.js'])vm.runInContext(read(file),g,{filename:file});
+  vm.runInContext(read('night.js'),g,{filename:'night.js'});
+  const reactions=[],register=g.WikiNight.register;
+  g.WikiNight.register=(id,page)=>register(id,{...page,render:ctx=>page.render({...ctx,react:deal=>reactions.push(deal)})});
+  for(const file of ['night-clues.js','night-packs.js'])vm.runInContext(read(file),g,{filename:file});
   const engine=g.OddEngine,state=engine.state;
   if(!state.story.redLink){
     state.story.redLink={found:true,trust:1};
@@ -56,11 +59,11 @@ function guest(disk=new Map()){
     const row=find(e=>e.dataset.lot===id)[0];
     assert.ok(row,'Missing lot '+id);row.onclick();
   };
-  return {g,disk,state,engine,all,find,pick,open:()=>g.WikiNight.open('packs'),
+  return {g,disk,state,engine,all,find,pick,reactions,open:()=>g.WikiNight.open('packs'),
     go:w=>{now=monday+w*604800000;},day:n=>{now=monday+n*86400000;},inspected:()=>inspected};
 }
 test('all seven weekly designs file seven bought cards, never double-charge and survive reload',()=>{
-  const {state,disk,engine,go,pick,all,find,inspected}=guest();
+  const {state,disk,engine,go,pick,all,find,inspected,reactions}=guest();
   const prices={rejects:650,evidence:800,links:900,wreck:750,sheet:325,regret:425,stock:250};
   const known=new Set();
   let total=0;
@@ -70,8 +73,13 @@ test('all seven weekly designs file seven bought cards, never double-charge and 
     const silhouettes=find(e=>e.tag==='card');
     const buy=all('buy')[0];
     assert.ok(buy&&!buy.disabled,id);
+    const title=all('heading')[0].textContent;
+    assert.equal(reactions.length,i,'preview is not a sale');
     const before=state.wallet.cents;
     buy.onclick();buy.onclick();
+    assert.equal(reactions.length,i+1);
+    const deal=reactions[i];
+    assert.deepEqual([deal.kind,deal.id,deal.title,deal.cost,deal.first],['pack',id,title,prices[id],true]);
     const slip=state.story.redLink.packs[id];
     for(const pull of slip.cards)assert.match(pull.id,/^q[0-9]+$/);
     const saved=JSON.stringify(state);
@@ -129,8 +137,20 @@ test('all seven weekly designs file seven bought cards, never double-charge and 
   const other=guest(disk);
   assert.equal(other.state.packsOpened,7);
   other.go(7);other.pick('rejects');other.all('buy')[0].onclick();
+  assert.equal(other.reactions.length,1);
+  assert.equal(other.reactions[0].first,false);
   assert.equal(other.state.story.redLink.trust,8);
   assert.equal(other.state.packsOpened,8);
+});
+test('the clerk reacts to a saved pack once, even if the wrapper or its receipt is reopened',()=>{
+  const {g,pick,all,reactions}=guest(),openings=[];
+  g.WikiOpenNightPack=(id,art,slip,replay)=>openings.push([id,replay]);
+  pick('rejects');all('buy')[0].onclick();
+  all('replay')[0].onclick();
+  pick('rejects');all('replay')[0].onclick();
+  assert.deepEqual(openings,[['rejects',false],['rejects',true],['rejects',true]]);
+  assert.equal(reactions.length,1);
+  assert.equal(reactions[0].id,'rejects');
 });
 test('See Also offers 64 free, distinct, valid seven-subject routes before checkout',()=>{
   const {g,pick,all,state,engine}=guest();
@@ -152,7 +172,7 @@ test('See Also offers 64 free, distinct, valid seven-subject routes before check
   assert.equal(routes.size,64);assert.equal(JSON.stringify(state),before);
 });
 test('entry, funds, clock rollover, interrupted saves and stale receipts are guarded',()=>{
-  const {g,state,engine,open,pick,all,go}=guest();
+  const {g,state,engine,open,pick,all,go,reactions}=guest();
   state.story.redLink.trust=0;open();assert.equal(all('row').length,0);
   state.story.redLink.trust=1;state.wallet.cents=1;pick('evidence');assert.ok(all('buy')[0].disabled);
   state.wallet.cents=10000;engine.save();
@@ -162,8 +182,10 @@ test('entry, funds, clock rollover, interrupted saves and stale receipts are gua
   g.localStorage.setItem=()=>{throw Error('Storage full');};
   all('buy')[0].onclick();g.localStorage.setItem=write;
   assert.equal(state.wallet.cents,10000);assert.equal(state.packsOpened,0);assert.equal(state.story.redLink.packs,undefined);
+  assert.equal(reactions.length,0);
   pick('evidence');const stale=all('buy')[0];pick('evidence');all('buy')[0].onclick();
   stale.onclick();assert.equal(state.wallet.cents,9200);assert.equal(state.packsOpened,1);
+  assert.equal(reactions.length,1);
 });
 
 test('all 42 weekly rotations can be previewed without buying, including six retired checklists',()=>{

@@ -48,7 +48,10 @@ function guest(){
   g.OddBinder.cardFace=(id,finish,opts)=>Object.assign(new Element('span'),{id,finish,...opts});
   g.WikiMarketHistory.prices=(card,finish,serial)=>Object.assign(new Element('div'),{quote:serial});
   g.WikiInspectCard.open=(list,copy)=>{preview=copy;};
-  for(const file of ['night.js','night-books.js'])vm.runInContext(read(file),g,{filename:file});
+  vm.runInContext(read('night.js'),g,{filename:'night.js'});
+  const reactions=[],register=g.WikiNight.register;
+  g.WikiNight.register=(id,page)=>register(id,{...page,render:ctx=>page.render({...ctx,react:deal=>reactions.push(deal)})});
+  vm.runInContext(read('night-books.js'),g,{filename:'night-books.js'});
   state.story.redLink={found:true,trust:0};
   const find=fn=>[...body.walk()].find(fn);
   const button=label=>{
@@ -72,18 +75,22 @@ function guest(){
     }),true);
     return serial;
   }
-  return {g,state,engine,open:g.WikiNightBooks.open,find,all:fn=>[...body.walk()].filter(fn),button,press,select,issue,routes,day:n=>{now=Date.UTC(2026,11,28+n);},notice:()=>find(e=>e.className==='nr-status').textContent,preview:()=>preview};
+  return {g,state,engine,reactions,open:g.WikiNightBooks.open,find,all:fn=>[...body.walk()].filter(fn),button,press,select,issue,routes,day:n=>{now=Date.UTC(2026,11,28+n);},notice:()=>find(e=>e.className==='nr-status').textContent,preview:()=>preview};
 }
 
 test('Estate is a one-time purchase with 11 bound prints that never enter trade stock',()=>{
-  const {g,state,engine,open,find,button,press,select,preview}=guest();
+  const {g,state,engine,open,find,button,press,select,preview,reactions}=guest();
   open('estate');
   assert.ok(button(/Need/).disabled);
   state.wallet.cents=1000;
   open('estate');
   const buy=button(/Buy binder/);
+  assert.equal(reactions.length,0);
   buy.onclick();
   buy.onclick(); // Double-tap or stale checkout.
+  assert.equal(reactions.length,1);
+  const deal=reactions[0];
+  assert.deepEqual([deal.kind,deal.id,deal.title,deal.cost,deal.bound],['binder','estate','The Estate Sale',450,11]);
   assert.equal(state.wallet.cents,550);
   assert.equal(state.story.redLink.trust,1);
   const book=state.story.redLink.books.estate;
@@ -154,12 +161,13 @@ test('Estate refuses missing or reserved serials and pays once, including after 
 });
 
 test('Double Life checks both exact grade boundaries and a stale reputation quote',()=>{
-  const {g,state,open,button,press,select,issue}=guest();
+  const {g,state,open,button,press,select,issue,reactions}=guest();
   const red=state.story.redLink;
   red.trust=5;state.wallet.cents=1200;
   open('twins');
   const old=button(/Buy binder/);
   red.trust=4;old.onclick();
+  assert.equal(reactions.length,0);
   assert.equal(state.wallet.cents,1200);
   assert.ok(button(/trust required/).disabled);
   state.story.redLink.trust=5;

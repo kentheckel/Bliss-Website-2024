@@ -207,7 +207,12 @@
           const ok=redeem(ctx,job,picks,w,gift);
           ctx.refresh();
           ctx.notice(ok?edition(gift)+' filed · +'+job.points+' trust':'Offer changed or unavailable. No prints traded.');
-          if(ok)ctx.inspect(gift);
+          if(ok){
+            ctx.inspect(gift);
+            const first=picks[0];
+            ctx.react?.({kind:'trade',id:job.id,title:title(gift),subject:gift.subject,key:job.key,
+              count:picks.length,given:title(first),grade:first.grade,finish:first.finish});
+          }
         });
         body.append(items,button('Keep my cards',ctx.refresh,'nr-back'),submit);
         body.closest('dialog').scrollTop=0;

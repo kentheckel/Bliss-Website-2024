@@ -65,7 +65,7 @@
   }
   let fromBook=false;
   function context(){
-    return {body:content,state,red:state.story.redLink,cash,card,inspect,mint,notice,
+    return {body:content,state,red:state.story.redLink,cash,card,inspect,mint,notice,react,
       transact:fn=>transact(fn),creditPack:pack=>{
         if(!creditPack)throw Error('No transaction in progress');
         creditPack(pack);
@@ -74,7 +74,42 @@
   }
   // Keep the native top layer for keyboard navigation, nested card inspection
   // and the pack opener. The market itself owns the full viewport and scroll.
-  let returnTo,voice=0;
+  let returnTo,voice=0,clerk,speech,receipt;
+  function releaseClerk(){
+    clerk?.dispose();clerk=null;speech=null;
+  }
+  function absent(){
+    const r=state.story.redLink,week=weekNumber();
+    return !r||r.welcome&&week%4===0&&!(r.letter>=week);
+  }
+  // A receipt belongs to one visit. Don't run it behind a pack or 3D print,
+  // or let an old dialog's close event address the next collector.
+  function react(deal){
+    const response=window.WikiNightClerk?.reply(deal,cash);
+    if(!response||!room?.open||absent())return;
+    const [action,words]=response,owner=content;
+    function deliver(){
+      if(!room?.open||content!==owner||absent())return;
+      receipt=words;
+      if(speech){
+        speech.textContent='“'+words+'”';
+        clerk?.cue(action);return;
+      }
+      const aside=el('aside','nr-response'),portrait=el('div','nr-portrait');
+      const painting=el('div','nr-painting');
+      portrait.setAttribute('aria-hidden','true');
+      portrait.append(painting);
+      const text=el('div','nr-words');
+      text.append(el('small','nr-speaker','The Night Clerk'),el('span','nr-line','“'+words+'”'));
+      aside.setAttribute('role','status');
+      aside.append(portrait,text);
+      content.prepend(aside);
+      clerk=window.WikiNightClerk.mount(painting,room,action);
+    }
+    const over=document.querySelector('#pack-dialog[open],dialog.wi-gallery[open]');
+    if(over)over.addEventListener('close',deliver,{once:true});
+    else deliver();
+  }
   const sound=kind=>window.AtlasFeedback?.play(kind);
   const glyph=(path,cls='')=>{
     const n=el('i',cls);
@@ -88,7 +123,7 @@
     '<g class="nr-eye"><path d="M55 20Q72 0 89 20Q72 40 55 20Z" stroke-width="1.6"/><circle cx="72" cy="20" r="7"/><circle fill="currentColor" cx="72" cy="20" r="3"/></g></svg>';
   function roomShell(after){
     const d=room=el('dialog','nr-room');
-    returnTo=null;fromBook=false;page='';voice=0;
+    returnTo=null;fromBook=false;page='';voice=0;receipt=null;
     d.setAttribute('aria-label','The Red Link');
     const nav=el('header','nr-nav');
     back=button('‹ Counter',()=>{sound('slide');render(fromBook?'books':'home');},'nr-back');
@@ -108,7 +143,7 @@
     d.addEventListener('close',()=>{
       d.remove();
       if(room===d){
-        room=null;
+        releaseClerk();receipt=null;room=null;
         if(changed){changed=false;window.dispatchEvent(new Event('atlas:filing'));}
         after?.();
       }
@@ -117,6 +152,7 @@
   }
   function render(key,route='other'){
     if(!room?.open)return;
+    releaseClerk();
     const previous=page;
     page=entered()?(sections.has(key)||key==='drawer'?key:'home'):'door';
     const returning=page==='home'&&previous!=='home'&&returnTo;
@@ -206,6 +242,7 @@
         return true;
       }))return;
       sound('seal');render('home');notice('Letter filed in My Cards · +1 trust');inspect(c);
+      react({kind:'letter'});
     }
     function puzzle(){
       const [clue,answer,hint]=letters[(week/4)%letters.length];
@@ -240,7 +277,7 @@
   ];
   function changeLine(banner,line,first,away,spoken=false){
     const start=first?'Oh, good. You brought the bad stuff.':away?'The lamp is cold. Someone left a letter.':whispers[today()%whispers.length];
-    const words=voice?whispers[(today()+voice)%whispers.length]:start;
+    const words=receipt&&!away?receipt:voice?whispers[(today()+voice)%whispers.length]:start;
     line.textContent='“'+words+'”';
     if(spoken){
       sound('paper');
@@ -261,7 +298,15 @@
     const title=el('h2','nr-wordmark');
     title.innerHTML='<small>The</small> <em>Red</em> Link';
     const line=el('span','nr-line');line.setAttribute('aria-live','polite');
-    const talk=button('',()=>{voice=voice%whispers.length+1;changeLine(banner,line,!r.welcome,away,true);},'nr-talk');
+    const talk=button('',event=>{
+      receipt=null;voice=voice%whispers.length+1;
+      changeLine(banner,line,!r.welcome,away,true);
+      // The same tap also asks for a tip. Aim at his hand to cut the deck.
+      const box=event.detail&&painting.getBoundingClientRect?.();
+      const x=box&&(event.clientX-box.left)/box.width,y=box&&(event.clientY-box.top)/box.height;
+      const cards=x>.35&&x<.62&&y>.39&&y<.69;
+      clerk?.cue(cards?'shuffle':['wink','shuffle','study','delight'][(voice-1)%4]);
+    },'nr-talk');
     const label=el('span','nr-speaker',away?'Out for the evening':'The Night Clerk');
     if(!away)label.append(glyph('<path d="M5 6h14q2 0 2 2v7q0 2-2 2h-7l-5 4v-4H5q-2 0-2-2V8q0-2 2-2Z"/><path d="M8 11.5h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.2"/>'));
     talk.disabled=!!away;
@@ -270,8 +315,13 @@
     if(away)voice=0;
     changeLine(banner,line,!r.welcome,away);
     content.append(banner);
+    if(!away){
+      speech=line;
+      clerk=window.WikiNightClerk?.mount(painting,room,content.dataset.arrival==='first'?'greet':'blink');
+    }
   }
   function visit(id,selector='[data-shelf="'+id+'"]'){
+    receipt=null;
     returnTo={selector,top:room.scrollTop};
     sound('slide');
     if(id==='books')WikiNightBooks.open();
@@ -287,7 +337,7 @@
   }
   function home(){
     const r=state.story.redLink,level=rank(),week=weekNumber();
-    const away=r.welcome&&week%4===0&&!(r.letter>=week);
+    const away=absent();
     scene(r,away);
     rankStrip(level);
     envelope(away);
@@ -348,7 +398,7 @@
       if(transact((s,r,credit)=>{
         if(r.drawer||rank()<4)return false;
         r.drawer=serial;credit('q228039','Full Art',404,true,serial);return true;
-      })){render('drawer');inspect({subject:'q228039',finish:'Full Art',grade:404,serial});}
+      })){render('drawer');inspect({subject:'q228039',finish:'Full Art',grade:404,serial});react({kind:'key'});}
     }));
   }
 
@@ -419,6 +469,7 @@
             credit(c.subject,c.finish,c.grade,true,c.serial);return true;
           })){
             render('singles');notice(cards.get(c.subject).title+' filed · +1 trust');inspect(c);
+            react({kind:'single',key:c.key,title:cards.get(c.subject).title});
           }else {render('singles');notice('Check your balance, today’s stock and save status.');}
         });
         confirm.disabled=state.wallet.cents<c.cost;

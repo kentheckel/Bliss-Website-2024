@@ -89,10 +89,11 @@
     b.setAttribute('aria-label','Inspect '+title+' in 3D');
     b.append(ctx.card(c));return b;
   }
-  function save(ctx,fn,message){
+  function save(ctx,fn,message,reaction){
     const ok=ctx.transact(fn);
     ctx.refresh();
     ctx.notice(ok?message:'Nothing changed. Check your save and the latest issue.');
+    if(ok&&reaction)ctx.react?.(reaction);
     return ok;
   }
   // The game owns the scroll container. Never repaint a different panel when
@@ -415,7 +416,8 @@
           if(won){s.wallet.cents-=paid;grant(credit,copy);}
           ((r.club??={}).bids??={})[issue]={limit,won,paid,serial:copy.serial,subject};
           return true;
-        },limit>high?'Hammer fell at '+cash(high+1)+'. Print filed.':'Outbid. No charge.'),'key'));
+        },limit>high?'Hammer fell at '+cash(high+1)+'. Print filed.':'Outbid. No charge.',
+        limit>high?{kind:'auction',title:nameOf(subject),subject,key:'hammer',cost:high+1}:null),'key'));
     };
   }
   window.WikiNight.register('club',{title:'The Other Half',description:'A friend, a traveling binder and a private auction.',render});
