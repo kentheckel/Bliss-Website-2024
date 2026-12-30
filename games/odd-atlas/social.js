@@ -1,0 +1,43 @@
+(() => {
+  'use strict';
+  const returnKey='wiki.social.return';
+  const match=hash=>/^#(?:friends(?:\/[a-f0-9]{32})?|shared\/[a-f0-9-]{36})$/.test(hash);
+  async function call(op,input={}){
+    if(!OddAccount.signedIn)throw Error('Sign in to use Friends.');
+    if(['status','share','mark','privacy'].includes(op)&&OddAccount.phase!=='saved'&&!await OddAccount.syncNow())
+      throw Error('Wait for your cards to finish syncing, then try again.');
+    const response=await fetch('/api/odd-market',{method:'POST',credentials:'same-origin',cache:'no-store',
+      headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(23000),
+      body:JSON.stringify({action:'social',input:{...input,op}})});
+    const data=await response.json().catch(()=>null);
+    if(!response.ok||!data||data.error)throw Error(data?.error||'Could not open Friends. Check your connection.');
+    return data;
+  }
+  // Keep invitations through a player sign-in without redirecting to a supplied URL.
+  function route(boot=false){
+    let hash=location.hash;
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(returnKey)||'null');
+      if(boot&&OddAccount.signedIn&&!match(hash)&&Date.now()-saved?.time<900000)hash=saved.hash;
+      if(boot&&OddAccount.signedIn)sessionStorage.removeItem(returnKey);
+      if(!OddAccount.signedIn&&match(hash))sessionStorage.setItem(returnKey,JSON.stringify({hash,time:Date.now()}));
+    }catch{}
+    if(!match(hash))return false;
+    history.replaceState(history.state,'','#packs');
+    const [kind,key]=hash.split('/');
+    if(kind==='#friends')WikiFriends.open(key);
+    else WikiShare.visit(key);
+    return true;
+  }
+  function book(profile,entry){
+    const deck=[...OddCatalogBrowser.collectingDecks(),...OACampaignCollection.rewardDecks].find(d=>d.rewardKey===entry.key);
+    if(!deck)return;
+    const bySerial=new Map(profile.collection?.map(c=>[c.serial,c]));
+    const slot=(_,card)=>bySerial.get(entry.slots[card.id]);
+    const visit={slot,count:()=>deck.cards.filter(c=>slot(deck,c)).length,candidates:()=>[],
+      inspect:c=>WikiFriends.inspect(profile,c)};
+    WikiNotebooks.open(deck,deck.cards,{visitor:visit,owned:()=>false,signal:()=>{},state:{wallet:{},collection:{}}});
+  }
+  window.WikiSocial={call,route,book};
+  window.dispatchEvent(new Event('wiki:ready'));
+})();

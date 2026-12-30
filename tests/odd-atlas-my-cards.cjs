@@ -400,6 +400,55 @@ test('Each ribbon follows its own serial through a binder swap, removal and refi
   assert.deepEqual(trades,[]);
 });
 
+test('Deck pockets keep prices intact and sales history tappable at phone and tablet widths',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  page.setDefaultTimeout(10000);
+  await openCollection(page,true,true);
+  await page.evaluate(()=>{location.hash='decks/'+encodeURIComponent('set:after-dark');});
+  const prices=page.locator('.deck-spread [data-pocket="luna"] .mc-prices');
+  const history=prices.getByRole('button',{name:/Last sold/});
+  await history.getByText('No sales',{exact:true}).waitFor();
+  async function checkPrices(width){
+    await page.setViewportSize({width,height:812});
+    const issues=await prices.evaluate(row=>{
+      const issues=[];
+      for(const text of row.querySelectorAll('small,strong')){
+        const range=document.createRange();
+        range.selectNodeContents(text);
+        const box=range.getBoundingClientRect(),cell=text.parentElement.getBoundingClientRect();
+        if(box.left<cell.left-1 || box.right>cell.right+1 || box.top<cell.top-1 || box.bottom>cell.bottom+1 ||
+           box.height>1.5*parseFloat(getComputedStyle(text).lineHeight))issues.push(text.textContent);
+      }
+      return issues;
+    });
+    assert.deepEqual(issues,[],'Clipped or split price text at '+width+'px');
+    assert.ok((await history.boundingBox()).height>=44);
+  }
+  await checkPrices(375);
+  await history.tap();
+  await page.locator('.mh-dialog[open]').getByRole('button',{name:'Close'}).tap();
+  // A high sale can move the amount to a new line, but must never split digits.
+  await page.evaluate(()=>{
+    const sale={subject:'luna',finish:'Standard',grade:55,serial:'12345678901234567890',
+      sold_at:new Date().toISOString(),price:10000000};
+    window.dispatchEvent(new CustomEvent('atlas:market',{detail:{sales:[sale],listings:[]}}));
+  });
+  assert.equal(await history.locator('strong').innerText(),'$100000.00');
+  for(const width of [320,375,430,768])await checkPrices(width);
+  // Longer fallback labels need new row heights after rotating to a narrow screen.
+  await prices.evaluate(row=>{
+    const [market,buyback,last]=row.querySelectorAll('strong');
+    market.textContent='Protected';
+    row.querySelector('.mc-basis').textContent='Off market';
+    buyback.textContent='No buyback';
+    last.textContent='Unavailable';
+  });
+  await checkPrices(375);
+  await checkPrices(320);
+});
+
 test('Binder previews name both homes, preserve swaps and require consent for a new gap in a full binder',async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
   t.after(()=>browser.close());

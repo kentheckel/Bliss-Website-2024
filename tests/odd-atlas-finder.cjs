@@ -35,6 +35,8 @@ test('Missing card links go directly to the chosen booster',async t=>{
           const deck=OddCatalogBrowser.collectingDecks().find(d=>d.id==='after-dark');
           OddEngine.setPinned(deck.id,true);
           for(const card of deck.cards)if(card.id!=='luna')OddEngine.grant(card.id);
+          OddEngine.state.wallet.cents=500;
+          OddEngine.save();
           window.dispatchEvent(new Event('atlas:restored'));
         });
       }else{
@@ -48,20 +50,55 @@ test('Missing card links go directly to the chosen booster',async t=>{
         });
       }
       const balance=()=>page.evaluate(()=>[OddEngine.state.wallet.cents,OddEngine.state.packsOpened,OddEngine.stock().stock]);
-      const before=await balance();
+      const expected=await balance();
       for(const id of ['nightsignals','midnight']){
         if(binder&&id==='midnight')await page.locator('.binder-hunt-links button').tap();
         else await slot.tap();
         await page.locator('[data-route-pack="'+id+'"]').tap();
         assert.equal(page.url(),origin);
-        await page.locator('#guide-dialog[open] [data-buy="'+id+'"]').waitFor();
+        const buy=page.locator('#guide-dialog[open] [data-buy="'+id+'"]');
+        await buy.waitFor();
+        if(id==='nightsignals'){
+          assert.equal(await buy.isDisabled(),true);
+          assert.match(await page.locator('.market-help').innerText(),/unlock/i);
+        }
         await page.locator('#guide-dialog [data-store-pool]').tap();
         await page.getByRole('button',{name:'Back to pack'}).tap();
         await page.locator('#guide-dialog .store-close').tap();
         await slot.waitFor();
         assert.equal(page.url(),origin);
       }
+      // A previously indexed pack can leave the shop before the tap.
+      await slot.tap();
+      await page.evaluate(()=>{
+        window.originalCatalog=OddMerch.editions;
+        OddMerch.editions=OddMerch.editions.filter(p=>p.id!=='nightsignals');
+      });
+      await page.locator('[data-route-pack="nightsignals"]').tap();
+      const shop=page.locator('#guide-dialog[open]');
+      assert.equal(await shop.locator('#guide-title').innerText(),'Night Signals');
+      assert.match(await shop.innerText(),/isn’t in today’s shop/);
+      assert.equal(await shop.locator('[data-buy],[data-listing]').count(),0);
+      await shop.locator(binder?'[data-dismiss]':'.store-close').tap();
+      await page.evaluate(()=>{OddMerch.editions=window.originalCatalog;});
+      assert.equal(page.url(),origin);
+      assert.deepEqual(await balance(),expected);
       const held=binder?'midnight':'ce-nightsignals';
+      if(binder){
+        // Already owning sealed copies must not bypass checkout.
+        await slot.tap();
+        await page.locator('[data-route-pack="midnight"]').tap();
+        const price=await page.evaluate(()=>OddExchange.buyPrice(OddEngine.gear.pack('midnight')));
+        await shop.locator('[data-buy="midnight"]').tap();
+        await shop.locator('[data-open-purchase]').waitFor();
+        expected[0]-=price;
+        expected[2].midnight++;
+        assert.deepEqual(await balance(),expected);
+        await shop.locator('.store-close').tap();
+        assert.equal(page.url(),origin);
+        await slot.waitFor();
+        assert.equal(await page.locator('dialog[open]').count(),0);
+      }
       if(!binder){
         // If the last sealed copy disappears while the finder is open, show
         // that booster's shop page. Never substitute an unrelated wrapper.
@@ -78,7 +115,7 @@ test('Missing card links go directly to the chosen booster',async t=>{
       assert.equal(await opened.locator('#reveal-title').innerText(),'Break the seal');
       assert.equal(await opened.locator('.dialog-top .overline').textContent(),await page.evaluate(id=>OddEngine.gear.pack(id).title,held));
       await opened.locator('[data-close]').tap();
-      assert.deepEqual(await balance(),before);
+      assert.deepEqual(await balance(),expected);
       assert.deepEqual(errors,[]);
     });
   }

@@ -57,7 +57,10 @@
   quickMarket.type='button';quickMarket.innerHTML=icon('cards')+'Card Marketplace';
   quickMarket.onclick=()=>window.WikiMarket.open();
   account.insertAdjacentHTML('afterbegin',icon('profile',17));
-  tray.append(quickMarket);
+  const friends=document.createElement('button');
+  friends.type='button';friends.innerHTML=icon('profile')+'Friends';
+  friends.onclick=()=>window.WikiFriends.open();
+  tray.append(friends,quickMarket);
   const updateButton=document.createElement('button');
   updateButton.type='button';updateButton.textContent='What’s new';updateButton.onclick=()=>openRelease();
   tray.append(updateButton);
@@ -276,6 +279,7 @@
       <div class="desk-layout">
         ${room.shelf(current,icon)}
         <div class="rail">
+          <button class="friends-door" type="button" data-friends><span>${icon('profile',20)} Friends</span><small>Visit display cases &amp; invite collectors ›</small></button>
           <section class="side-panel story-tile transit-story"><div class="letter-scene" aria-hidden="true"><img src="./assets/cards/curiositycabinet.webp" alt=""></div>
             <div class="story-inner"><div class="kicker-line"><span class="overline">The Archives</span><span class="series-num">${campaign.completed} / 8</span></div>
             <h2>Open cases</h2><p>Daily games, eight mysteries and your exhibits.</p><a class="text-link" href="#story">${icon('story',16)} Explore the Archives</a></div>
@@ -668,7 +672,14 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-29-account-sync',title:'One collection across devices',date:'December 29, 2026',notes:[
+  const releases=[{id:'2026-12-29-friend-comparison',title:'Compare collections',date:'December 29, 2026',notes:[
+    ['Find a match','Visit a friend who shares their collection and tap Compare collections. See articles each of you needs, wishlist matches and the exact prints that could finish a binder.'],
+    ['Look closer','Compare floats within the same edition or look for Full Art editions missing from your collection.']
+  ]},{id:'2026-12-29-friends',title:'Collect together',date:'December 29, 2026',notes:[
+    ['Friends','Open Friends from the pack room or Menu. Send an invite or search for a collector by name or friend code. Tap their pinned cards right from your friends list.'],
+    ['Your display case','In My Cards, choose a copy and tap Share or pin this copy. Save the image, send a link or put the card on display. Links can be revoked.'],
+    ['Privacy','Your pins are public. Choose My profile → Edit & privacy to show friends your collection, completed binders and wishlist or share milestones. Look under the bell for friend activity.']
+  ]},{id:'2026-12-29-account-sync',title:'One collection across devices',date:'December 29, 2026',notes:[
     ['Switching devices','The game checks your account when you return. It waits for that check before opening packs, refilling mounts or spending cash.'],
     ['Saving','Changes save automatically. If a connection drops, the game keeps your progress on this device and retries. Wait for Saved to account before switching devices.'],
     ['Two different saves','If both copies have conflicting changes, play pauses. Check save shows both balances and lets you back up either copy.']
@@ -954,6 +965,7 @@
   window.addEventListener('hashchange',()=>{
     hidePack();
     if(guideDialog.open)guideDialog.close();
+    window.WikiSocial?.route();
     render();
   });
   window.addEventListener('storage',e=>{
@@ -965,6 +977,8 @@
       if(!document.querySelector('dialog[open]'))render();
     }
   });
+  main.addEventListener('click',event=>{if(event.target.closest('[data-friends]'))window.WikiFriends.open();});
+  window.WikiSocial?.route(true);
   render();
   // Do not cover a recovery screen, reward, or an active pack reveal.
   if(!engine.peekReward() && (state.packsOpened>0 || Object.keys(state.collection).length>0) && !['conflict','switched','error','offline'].includes(window.OddAccount.phase)){

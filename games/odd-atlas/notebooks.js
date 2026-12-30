@@ -148,7 +148,7 @@
     pocket.append(face);
     const changeable=deck && filing.candidates(deck,card).length>(print?1:0);
     if (print || !deck) {
-      const inspect = button('nb-inspect','',()=>window.OddBinder.inspect(subject,api,finish,{serial,condition}));
+      const inspect = button('nb-inspect','',()=>api.visitor?api.visitor.inspect(print):window.OddBinder.inspect(subject,api,finish,{serial,condition}));
       inspect.setAttribute('aria-label','Inspect '+card.title+' · '+(card.campaignFinish || finish));
       pocket.append(inspect);
     } else {
@@ -205,7 +205,7 @@
       api.signal?.('paper');
     }
     const goals=button('nb-change wm-goals','Mastery',()=>window.WikiMastery.menu(deck,api,applyCover,cover));
-    header.append(customize,title,goals,close);
+    if(api.visitor)header.append(title,close);else header.append(customize,title,goals,close);
     const stage = node('div','nb-stage');
     const book = node('div','nb-book');
     const pages = node('div','nb-pages');
@@ -232,8 +232,8 @@
     const wide = matchMedia('(min-width: 720px), (orientation: landscape) and (min-width: 560px)');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const count = Math.ceil(group.length/4);
-    let filing=window.WikiFiling.index(api.state);
-    let step, last, index = Number(read(deck,'page')) || 0;
+    let filing=api.visitor||window.WikiFiling.index(api.state);
+    let step, last, index = api.visitor?0:Number(read(deck,'page')) || 0;
     let turn, drag, frame, ignoreClick = false;
 
     function leaf(n) {
@@ -268,7 +268,7 @@
       status.textContent = label(index);
       book.style.setProperty('--position',last ? index/last : 0);
       hint.hidden = index!==0 || !pages.querySelector('.nb-inspect');
-      keep(deck,'page',index);
+      if(!api.visitor)keep(deck,'page',index);
     }
     function layout() {
       cancelAnimationFrame(frame);
@@ -418,7 +418,7 @@
     const controller = new AbortController();
     const {signal} = controller;
     wide.addEventListener('change',layout,{signal});
-    window.addEventListener('atlas:filing',()=>{
+    if(!api.visitor)window.addEventListener('atlas:filing',()=>{
       filing=window.WikiFiling.index(api.state);
       layout();
     },{signal});
@@ -431,7 +431,7 @@
       cancelAnimationFrame(frame);
       dialog.remove();
       if (origin?.isConnected) origin.focus({preventScroll:true});
-      if (window.OddEngine.peekReward()) api.showRewards();
+      if (!api.visitor && window.OddEngine.peekReward()) api.showRewards();
     };
     dialog.showModal();
     layout();

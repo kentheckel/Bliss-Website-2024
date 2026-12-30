@@ -292,7 +292,18 @@
     }
     function product(id,receipt='',preserve=false,justBought=false){
       const pack=merch.canonical(id);
-      if(!pack||!map.has(pack.id)){browse();return;}
+      if(!pack||!map.has(pack.id)){
+        const title=pack?.title||gear.pack(id)?.title||'This pack';
+        body.innerHTML=mast()+`<section class="market market-info">
+          <h2 id="guide-title">${esc(title)}</h2>
+          <p role="status">This pack isn’t in today’s shop.</p>
+          <button type="button" class="btn btn-line" data-dismiss>Go back</button>
+        </section>`;
+        launchDialog();
+        body.querySelector('[data-dismiss]').onclick=()=>dialog.close();
+        dialog.scrollTop=0;
+        return;
+      }
       const row=map.get(pack.id);
       if(!preserve)format=browseFormat;
       const v=engine.stock(),free=bag().capacity-v.total,unit=exchange.buyPrice(pack),price=exchange.buyPrice(pack,format);

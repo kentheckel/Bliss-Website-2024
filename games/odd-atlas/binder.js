@@ -1469,6 +1469,14 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       label.setAttribute('aria-live','polite');
       label.append(el('strong','',editionLabel(copy)),el('span','',[wearLabel(grade),gradeLabel(copy)].filter(Boolean).join(' · ')));
       identity.append(label);
+      if(serial&&window.WikiShare){
+        const share=el('button','ws-open','Share');
+        share.type='button';
+        share.setAttribute('aria-haspopup','dialog');
+        share.setAttribute('aria-label','Share or pin this copy');
+        share.onclick=()=>window.WikiShare.open({subject:id,finish,grade,serial});
+        identity.append(share);
+      }
       if(serial)identity.append(window.WikiFavorites.star(serial,'this copy'));
       const explain=el('p','mc-explain');
       const prices=window.WikiMarketHistory.prices(card,finish,serial,{grade,explain});
