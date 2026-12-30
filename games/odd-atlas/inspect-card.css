@@ -236,7 +236,7 @@ button.wi-trigger,.wi-case .wi-pin {
 .wi-bar {display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 16px; border-bottom:1px solid #49574b}
 .wi-heading {margin:0;color:#efdbb1;font:500 24px/1.05 var(--serif,Georgia,serif);overflow-wrap:anywhere}
 .wi-close {border-radius:50%;font-size:24px;padding:0}
-.wi-layout,.wf-room .wf-detail {display:grid;grid-template-columns:minmax(0,55%) minmax(0,1fr);align-items:center;gap:0}
+.wi-layout,.wf-room .wf-detail {display:grid;grid-auto-rows:max-content;grid-template-columns:minmax(0,55%) minmax(0,1fr);align-items:center;gap:0}
 .wi-layout,.wf-room.wf-inspector .wf-content {overflow:auto;overscroll-behavior:contain;padding:0}
 :is(.wi-layout,.wf-detail)>.wi-stage {
   padding:22px 0 15px; overflow:hidden;
@@ -296,3 +296,31 @@ button.wi-trigger,.wi-case .wi-pin {
    Use the same yaw as the model so the reverse can never cover the front. */
 .wi-model[data-side=front] .wi-body>:is(.wi-reverse,.wi-far),
 .wi-model[data-side=back] .wi-body>:is(.ob-card,.wi-frost:not(.wi-far)) {visibility:hidden}
+
+/* A single print stays identified while its source screen is covered. */
+.wi-stage .wi-reset {display:none}
+.wi-single[open] {
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);
+  padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right));
+  background:radial-gradient(ellipse at 50% 43%,#416052,#1a372e 54%,#0b201c);
+}
+.wi-caption {max-width:100%;min-width:0;min-height:50px;padding-inline:48px;text-align:center}
+.wi-subject {
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff3d1;
+  font:500 clamp(21px,4vw,32px)/1.2 var(--serif,Georgia,serif);letter-spacing:-.025em;
+}
+.wi-meta {margin-top:5px;text-wrap:balance;font:500 13px/1.4 system-ui;color:#dcdac3;font-variant-numeric:tabular-nums}
+.wi-single .wi-stage {position:static;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;gap:10px}
+.wi-single .wi-frame {width:min(94cqw,66cqh,610px)}
+.wi-single .wi-tools {grid-area:3/1}
+.wi-single .wi-hint {display:block;grid-area:2/1;margin:0}
+.wi-single .wi-reset {display:grid}
+.wi-single .wi-zoom {position:absolute;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));border-radius:50%}
+@media(orientation:landscape) and (max-height:590px) {
+  .wi-single[open] {grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr auto 1fr;gap:10px}
+  .wi-single .wi-stage {display:contents}
+  .wi-single .wi-surface {grid-area:1/1/4/2;width:100%;height:100%}
+  .wi-single .wi-caption {grid-area:1/2;align-self:end;padding-inline:6px}
+  .wi-single .wi-hint {grid-area:2/2}
+  .wi-single .wi-tools {grid-area:3/2;align-self:start}
+}

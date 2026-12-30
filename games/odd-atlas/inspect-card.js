@@ -252,20 +252,31 @@
 
   // Move the same model into the enlarged view. This preserves the current
   // side, finish and lighting, even if a flip is still in progress.
-  function enlarge(stage,zoom) {
+  function enlarge(stage,zoom,copy) {
     const dialog=text('dialog','focus',''),space=layer('space');
     dialog.setAttribute('aria-label','Enlarged card');
-    space.style.height=stage.offsetHeight+'px';
+    // A compact checkout lays the stage out as part of the price grid.
+    const height=stage.offsetHeight||stage.querySelector('.wi-window').offsetHeight;
+    space.style.height=height+'px';
     stage.replaceWith(space);
+    stage.classList.add('wi-inspected');
+    const label=zoom.getAttribute('aria-label');
+    if(copy){
+      const caption=layer('caption');
+      const grade=!copy.preview && Number.isInteger(copy.grade)?' · Float '+(copy.grade/1e6).toFixed(6):'';
+      caption.append(text('div','subject',title(copy)),text('div','meta',edition(copy)+grade));
+      dialog.append(caption);
+      dialog.classList.add('wi-single');
+    }
     dialog.append(stage);
     document.body.append(dialog);
     const restore=()=>{
       space.replaceWith(stage);
       dialog.remove();
-      zoom.setAttribute('aria-label','Enlarge card');
+      zoom.setAttribute('aria-label',label);
       zoom.focus({preventScroll:true});
     };
-    zoom.setAttribute('aria-label','Reduce card');
+    zoom.setAttribute('aria-label',copy?'Close 3D inspection':'Reduce card');
     dialog.addEventListener('close',restore,{once:true});
     dialog.showModal();
     zoom.focus({preventScroll:true});
@@ -283,10 +294,11 @@
     const zoom=button('zoom','',()=>{
       const enlarged=root.closest('.wi-focus');
       if(enlarged)enlarged.close();
-      else enlarge(root,zoom);
+      else enlarge(root,zoom,n===1?copy:null);
     });
-    zoom.setAttribute('aria-label','Enlarge card');
+    zoom.setAttribute('aria-label',n===1?'Inspect in 3D':'Enlarge card');
     tools.append(button('flip','Flip',()=>model.flip()),button('spin','Spin',()=>model.spin()),zoom);
+    if(n===1)tools.append(button('reset','Reset',()=>model.reset()));
     if(n>1){
       root.classList.add('wi-hand');
       hint.textContent='Swipe to browse · Hold and drag to turn';

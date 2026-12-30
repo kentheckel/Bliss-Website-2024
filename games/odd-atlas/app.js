@@ -680,7 +680,10 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-29-friends-tab',title:'Friends at your fingertips',date:'December 29, 2026',notes:[
+  const releases=[{id:'2026-12-29-inspect-prints',title:'Take a closer look',date:'December 29, 2026',notes:[
+    ['Inspect before you buy','Drag a card to turn it, tap to flip it, or choose Inspect in 3D for a full-screen view. Close it to pick up right where you left off.'],
+    ['Look around','Try the same controls on a purchase receipt, a friend’s print, a museum exhibit or a story card.']
+  ]},{id:'2026-12-29-friends-tab',title:'Friends at your fingertips',date:'December 29, 2026',notes:[
     ['Friends has a tab','Look beside Archives. Tap Add friend to search by name or code, or send your invite link.'],
     ['See their latest pin','Tap the card beside a friend to inspect that exact print. Tap their name to explore their collection and compare cards.'],
     ['Your display case','Open Friends → My profile to pin a favorite or choose what friends can see. Check Activity for reactions and Trades for private offers.']

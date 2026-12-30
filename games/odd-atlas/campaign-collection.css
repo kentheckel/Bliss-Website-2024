@@ -17,7 +17,7 @@
 .oc-card.oc-compact .oc-face-note{display:none}.oc-card.oc-compact .oc-face-head,.oc-card.oc-compact .oc-face-foot{font-size:clamp(6px,.65rem,.8rem)}
 .oc-dialog{max-width:min(44rem,94vw);background:#252d28;border:1px solid #7e765b;border-radius:10px;padding:1rem;max-height:85svh;overflow:auto}.oc-dialog::backdrop{background:#050b08c9}.oc-dialog>.oc-control{float:right}.oc-dialog-panel{display:grid;clear:both;grid-template-columns:minmax(10rem,40%) 1fr;gap:1.2rem;align-items:start;padding-top:.65rem}.oc-dialog h2{font-size:2rem}.oc-dialog-copy p{line-height:1.4}.oc-dialog-copy .oc-link{margin-right:.65rem}.oc-credit{font-size:.79rem}.oc-credit .oc-link{margin:0}
 .oc-pack-surface{max-width:40rem;margin:auto}.oc-wrapper .oc-note{margin-block:1rem}.oc-collection :focus-visible,.oc-dialog :focus-visible{outline:2px solid #ffe3a5;outline-offset:2px}
-@media(max-width:620px){.oc-seats{grid-template-columns:repeat(2,minmax(0,1fr))}.oc-deck summary{gap:.55rem}.oc-deck summary strong{font-size:1.13rem}.oc-dialog-panel{grid-template-columns:1fr}.oc-dialog-panel>.oc-card,.oc-dialog-panel>.ob-card{width:min(65%,16rem);justify-self:center}.oc-dialog h2{margin-top:.5rem}}
+@media(max-width:620px){.oc-seats{grid-template-columns:repeat(2,minmax(0,1fr))}.oc-deck summary{gap:.55rem}.oc-deck summary strong{font-size:1.13rem}.oc-dialog-panel{grid-template-columns:1fr}.oc-dialog-panel>.oc-hero{width:min(80%,16rem);justify-self:center}.oc-dialog h2{margin-top:.5rem}}
 
 .oc-card .oc-art-panel { position: relative; height: 47%; flex: none; overflow: hidden; }
 .oc-card .oc-art-panel .oc-art { display: block; height: 100%; }

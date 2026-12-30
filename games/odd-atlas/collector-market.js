@@ -593,8 +593,9 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      return;
    }
    const receipt=node('div',null,'mx-receipt');
-   const stage=section.querySelector('.mx-inspector') || node('div',null,'mx-stage mx-inspector');
-   if(!stage.firstChild)stage.append(window.WikiInspectCard.stage(copy));
+   // Start the celebration face up, even if the buyer was checking the back.
+   const stage=node('div',null,'mx-stage mx-inspector');
+   stage.append(window.WikiInspectCard.stage(copy));
    const seal=node('span','✓','mx-seal');
    seal.setAttribute('aria-hidden','true');
    stage.append(seal);

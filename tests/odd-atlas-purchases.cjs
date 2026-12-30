@@ -148,10 +148,19 @@ test('A confirmed purchase returns directly to its binder',async t=>{
   });
 });
 
-test('A marketplace purchase keeps browsing available while listings refresh',async t=>{
+async function lunaModel(panel){
+  const model=panel.locator('.wi-model');
+  assert.equal(await model.locator('.wi-stamp').textContent(),'№ '+luna);
+  assert.equal(await model.locator('.wi-condition').textContent(),'FLOAT 0.123456');
+  return model;
+}
+
+test('Inspect the same print before and after buying, then browse during refresh',async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:320,height:670},hasTouch:true,serviceWorkers:'block'});
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
   page.setDefaultTimeout(10000);
   const {attempts,refresh}=await setup(page,{rejectFirst:false});
   try{
@@ -159,18 +168,71 @@ test('A marketplace purchase keeps browsing available while listings refresh',as
     await page.evaluate(()=>{location.hash='packs/marketplace';});
     const market=page.locator('.collector-market-room[open]');
     await market.getByRole('button',{name:/View listing · Luna Moth/}).tap();
+    const detail=market.locator('.mx-detail .wi-frame');
+    const inspect=market.getByRole('button',{name:'Inspect in 3D'});
+    const viewer=page.locator('dialog.wi-focus[open]');
+    const control=name=>viewer.getByRole('button',{name,exact:true});
+    const listing=await lunaModel(detail);
+    const inline=await listing.boundingBox();
+    await listing.tap();
+    await detail.locator(':scope > .wi-model[data-side=back]').waitFor();
+    await inspect.tap();
+    const enlarged=await lunaModel(viewer);
+    assert.ok((await enlarged.boundingBox()).width>inline.width,'Inspection enlarges the print');
+    assert.ok(await viewer.evaluate(d=>d.scrollWidth<=d.clientWidth && [...d.querySelectorAll('button,.wi-model')].every(el=>{
+      const r=el.getBoundingClientRect();
+      return r.top>=0 && r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth;
+    })),'3D controls and print fit the phone');
+    const side=name=>viewer.locator('.wi-model[data-side="'+name+'"]').waitFor();
+    await side('back');
+    await page.waitForFunction(()=>document.querySelector('.wi-focus .wi-body')?.style.transform.includes('rotateY(180deg)'));
+    await control('Reset').tap();
+    await side('front');
+    await page.waitForFunction(()=>document.querySelector('.wi-focus .wi-body')?.style.transform.includes('rotateY(360deg)'));
+    await control('Flip').tap();
+    await side('back');
+    await control('Spin').tap();
+    // Check the final angle, without relying on a particular animation frame.
+    await page.waitForFunction(()=>document.querySelector('.wi-focus .wi-body')?.style.transform.includes('rotateY(900deg)'));
+    await control('Close 3D inspection').tap();
+    await viewer.waitFor({state:'hidden'});
     await market.getByRole('button',{name:'Review purchase'}).tap();
     const buy=market.getByRole('button',{name:/^Buy for /});
     const box=await buy.boundingBox();
     assert.ok(box.y+box.height<=670,'Buy fits without scrolling');
+    const reviewed=await lunaModel(detail);
+    const card=await reviewed.boundingBox();
+    const y=card.y+card.height/2;
+    await page.mouse.move(card.x+card.width*.15,y);
+    await page.mouse.down();
+    await page.mouse.move(card.x+card.width*.85,y,{steps:6});
+    await detail.locator(':scope > .wi-model[data-side=back]').waitFor();
+    await page.mouse.up();
+    await inspect.tap();
+    await lunaModel(viewer);
+    await page.keyboard.press('Escape');
+    await viewer.waitFor({state:'hidden'});
+    assert.deepEqual(attempts,[],'Inspecting or dismissing a print must not buy it');
     await buy.tap();
-    await market.locator('.mx-receipt').waitFor();
+    const receipt=market.locator('.mx-receipt .wi-frame');
+    const received=await lunaModel(receipt);
+    const keep=market.getByRole('button',{name:'Keep browsing'});
+    const actions=await keep.boundingBox();
+    assert.ok(actions.y+actions.height<=670,'Receipt actions fit without scrolling');
+    await received.tap();
+    await receipt.locator(':scope > .wi-model[data-side=back]').waitFor();
+    await inspect.tap();
+    await lunaModel(viewer);
+    await control('Close 3D inspection').tap();
+    await receipt.locator('.wi-model[data-side=back]').waitFor();
+    assert.equal(await receipt.evaluate(el=>getComputedStyle(el).animationName),'none');
     assert.equal(await market.getByText('Back to binder').count(),0);
-    await market.getByRole('button',{name:'Keep browsing'}).tap();
+    await keep.tap();
     await market.getByRole('button',{name:/View listing · Aurora/}).waitFor();
     assert.equal(await market.getByRole('button',{name:/View listing · Luna Moth/}).count(),0);
     await market.locator('.store-close').tap();
     await page.locator('.shop-header').waitFor();
     assert.deepEqual(attempts,[luna]);
+    assert.deepEqual(errors,[]);
   }finally{refresh.resolve();}
 });
