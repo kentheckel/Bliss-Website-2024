@@ -544,3 +544,52 @@ test('Binder previews name both homes, preserve swaps and require consent for a 
   assert.deepEqual(errors,[]);
   assert.deepEqual(trades,[]);
 });
+
+test('Recent pulls follow exact pack serial order across duplicate subjects, reload and paging',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,serviceWorkers:'block'});
+  page.setDefaultTimeout(10000);
+  await openCollection(page,true,true);
+  await page.evaluate(()=>location.hash='packs');
+  await page.waitForSelector('.shop-header');
+  const expected=await page.evaluate(async()=>{
+    const e=OddEngine;
+    e.state.pocket.stock.midnight=3;
+    e.save();
+    const opened=[];
+    for(let i=0;i<3;i++){
+      const pack=await e.deal('midnight');
+      if(!pack)throw Error('Test pack was not available');
+      opened.push(...pack.cards.map(c=>({serial:c.serial,subject:c.id,finish:c.finish})));
+      e.dismissOpening();
+    }
+    location.hash='binder/my-cards';
+    return opened.reverse();
+  });
+  const sort=page.getByLabel('Sort by',{exact:true}),tiles=page.locator('.gallery-subject');
+  const serials=()=>tiles.locator('.copy-star').evaluateAll(bs=>bs.map(b=>b.dataset.copyStar));
+  await sort.selectOption('recent');
+  assert.equal(await page.getByRole('button',{name:'All copies',exact:true}).getAttribute('aria-pressed'),'true');
+  await tiles.last().evaluate(el=>el.scrollIntoView({block:'end',behavior:'instant'}));
+  await page.waitForFunction(()=>document.querySelectorAll('.gallery-subject').length>=36);
+  assert.deepEqual((await serials()).slice(0,21),expected.map(c=>c.serial));
+  assert.equal(new Set(await serials()).size,(await serials()).length);
+
+  // Switching to stacks shows the newest exact print in each subject first.
+  await page.getByRole('button',{name:'Stacks',exact:true}).click();
+  const subjects=[...new Set(expected.map(c=>c.subject))];
+  const newest=subjects.map(id=>expected.find(c=>c.subject===id).serial);
+  assert.deepEqual((await serials()).slice(0,Math.min(18,newest.length)),newest.slice(0,18));
+  await page.getByRole('button',{name:'All copies',exact:true}).click();
+  const edition=expected[0].finish;
+  await page.getByLabel('Edition',{exact:true}).selectOption(edition);
+  const matching=expected.filter(c=>c.finish===edition).map(c=>c.serial);
+  assert.deepEqual((await serials()).slice(0,Math.min(18,matching.length)),matching.slice(0,18));
+
+  await page.reload();
+  await tiles.first().waitFor();
+  assert.equal(await sort.inputValue(),'recent');
+  assert.equal(await page.getByRole('button',{name:'All copies',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.deepEqual((await serials()).slice(0,18),expected.slice(0,18).map(c=>c.serial));
+});

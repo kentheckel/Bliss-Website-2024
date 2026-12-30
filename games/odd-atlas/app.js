@@ -672,7 +672,9 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-29-card-purchases',title:'Straight back to your binder',date:'December 29, 2026',notes:[
+  const releases=[{id:'2026-12-29-recent-pulls',title:'Your latest pulls',date:'December 29, 2026',notes:[
+    ['My Cards','Choose Most recent pulls to see your latest pack cards first, including duplicate copies. Switch back to Stacks at any time. Older prints without recorded pull history appear afterwards.']
+  ]},{id:'2026-12-29-card-purchases',title:'Straight back to your binder',date:'December 29, 2026',notes:[
     ['Buying a card','Compare available copies side by side. Your new print gets a quick gold stamp with the price and where it landed.'],
     ['Filling a pocket','Buy from a missing slot and that binder gets first pick. Tap × to return to the same binder, or keep browsing. The last card goes straight to the celebration.']
   ]},{id:'2026-12-29-friend-trades',title:'Private trades',date:'December 29, 2026',notes:[

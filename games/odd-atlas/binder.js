@@ -802,7 +802,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       controls.append(select);return select;
     }
     const finish=picker('Edition',[['','All editions'],...Object.entries(finishNames),['section','Article sections']]);
-    const sort=picker('Sort by',[['low','Lowest float'],['high','Highest float'],['market','Highest market est.'],['priceDown','Highest buyback'],['priceUp','Lowest buyback'],['copies','Most copies'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
+    const sort=picker('Sort by',[['recent','Most recent pulls'],['low','Lowest float'],['high','Highest float'],['market','Highest market est.'],['priceDown','Highest buyback'],['priceUp','Lowest buyback'],['copies','Most copies'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
     const status=el('p'),list=el('div','print-gallery'),bar=el('div','mc-bar');
     const view=el('div','mc-views'),viewKey=cardSortKey+'-view';
     view.setAttribute('role','group');view.setAttribute('aria-label','Display cards');
@@ -825,12 +825,17 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     function readCollection(){
       shelf=window.WikiFiling.index(api.state);
       copies=[];
+      // The engine records each pack's physical serials in pull order. Do not
+      // infer dates from random serials or from the subject's insertion order.
+      const history=api.state.story.myPackPrints;
+      const pullOrder=new Map(Array.isArray(history)?history.map((serial,i)=>[serial,i+1]):[]);
       for(const [id,holding] of Object.entries(api.state.collection)){
         const card=cardById(id);if(!card)continue;
         const tier=card.atlas?.tier||({Common:1,Uncommon:4,Rare:7,Mythic:10}[card.rarity]||0);
         const owned=printsOf(card,holding);
         for(const copy of owned){
           copy.tier=tier;
+          copy.pullOrder=pullOrder.get(copy.serial)||0;
           copy.total=owned.length;
           copy.price=window.WikiMarket.unit(card,copy.kind);
           copies.push(copy);
@@ -957,6 +962,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         for(const c of copies)if(c.market==null)c.market=window.WikiCollectionValue.estimate(c.card,c.kind,c.grade,c.serial,data)?.center||0;
       }
       const compare=(a,b)=>{
+        if(order==='recent'&&a.pullOrder!==b.pullOrder)return b.pullOrder-a.pullOrder;
         if(order==='market'&&a.market!==b.market)return b.market-a.market;
         if(order==='copies'&&a.total!==b.total)return b.total-a.total;
         if(order==='title'&&a.card.title!==b.card.title)return a.card.title.localeCompare(b.card.title);
@@ -1028,7 +1034,13 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if(sort.selectedIndex<0)sort.value='priceDown';
     sort.onchange=()=>{
       cardSort=sort.value;
-      try { localStorage.setItem(cardSortKey,cardSort); } catch {}
+      // Recent pulls are best browsed as a chronological row of exact prints.
+      // Players can still switch back to stacks without losing this sort.
+      if(cardSort==='recent')spread=true;
+      try {
+        localStorage.setItem(cardSortKey,cardSort);
+        if(cardSort==='recent')localStorage.setItem(viewKey,'all');
+      } catch {}
       update();
     };
     if(observer)window.addEventListener('hashchange',()=>observer.disconnect(),{once:true});
