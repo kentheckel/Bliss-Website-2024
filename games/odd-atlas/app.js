@@ -450,6 +450,7 @@
       rememberWrapper(pack.packType);
       summary=null;
       if(!packDialog.open)packDialog.showModal();
+      if(active==='packs')room.tick(main,selectedPack,home);
       drawPack(Boolean(tear));
       chime('paper');
     } catch {
@@ -494,6 +495,7 @@
   }
   function packTopBar() {
     return `<div class="dialog-top"><span class="overline">${escapeHTML(room.get(engine.opening?.packType || waitingWrapper?.packType).title)}</span><div class="pack-dialog-tools">
+      <span data-sealed-left role="status">${engine.stock().total} sealed</span>
       <button type="button" class="icon-btn" data-sound aria-label="Turn sound on"></button>
       <button type="button" class="close-icon" data-close aria-label="Close pack opening">${icon('close')}</button></div></div>`;
   }
@@ -958,7 +960,12 @@
     refilling=true;
     try {
       await engine.gear.refill();
-      if(active==='packs' && !packDialog.open)room.tick(main,selectedPack,home);
+      if(active==='packs')room.tick(main,selectedPack,home);
+      const left=packDialog.open && packBody.querySelector('[data-sealed-left]');
+      if(left){
+        const label=engine.stock().total+' sealed';
+        if(left.textContent!==label)left.textContent=label;
+      }
     } finally {refilling=false;}
   }
   setInterval(refreshMounts,1000);

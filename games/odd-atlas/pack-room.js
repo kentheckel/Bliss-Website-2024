@@ -9,21 +9,21 @@
   const nameOf = id => sets.find(s => s.id === id)?.title || id;
   const families = {midnight:'Original sets',nightglass:'Natural world',workshop:'Objects & inventions',detour:'Places & culture'};
   const esc = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  function packFan(current, stock) {
-    const ids=Object.keys(stock).filter(id=>stock[id]>0);
-    const at=ids.indexOf(current.id);
-    if(at<0)return '';
-    function wrapper(id, position) {
+  function packFan(stock) {
+    const copies=[];
+    for(const [id,count] of Object.entries(stock)){
+      if(!count)continue;
       const pack=get(id), name=esc(pack.title);
-      const action='data-open="'+id+'" aria-label="Open '+name+'"';
-      return `<button type="button" class="fan-wrap fan-${position}" ${action}><img src="./${pack.art}" alt="" draggable="false"><span class="fan-tag">${name}</span></button>`;
+      for(let i=1;i<=count;i++){
+        copies.push(`<div class="fan-slot"><button type="button" class="fan-wrap" data-open="${esc(id)}" tabindex="-1" aria-label="Open ${name}, pack ${i} of ${count}"><img loading="lazy" src="./${esc(pack.art)}" alt="" draggable="false"><span class="fan-tag">${name}</span></button></div>`);
+      }
     }
-    if(ids.length===1)return '<div class="pack-fan" role="group" aria-label="Your sealed packs">'+wrapper(current.id,'front')+'</div>';
-    const hand=[-2,-1,0,1,2].map(d=>wrapper(ids[(at+d+ids.length*2)%ids.length],d===0?'front':d<0?'left':'right')).join('');
-    return `<div class="pack-fan" role="group" aria-label="Choose a sealed pack">${hand}
-      <div class="fan-nav"><button type="button" data-fan-step="-1" aria-label="Previous pack type">←</button>
-      <span aria-live="polite">${at+1} / ${ids.length}</span>
-      <button type="button" data-fan-step="1" aria-label="Next pack type">→</button></div></div>`;
+    if(!copies.length)return '';
+    return `<div class="pack-fan" role="group" aria-label="Choose a sealed pack">
+      <div class="fan-strip" tabindex="-1">${copies.join('')}</div>
+      <div class="fan-nav"><button type="button" data-fan-step="-1" aria-label="Previous pack">←</button>
+      <span aria-live="polite"></span>
+      <button type="button" data-fan-step="1" aria-label="Next pack">→</button></div></div>`;
   }
   function description(current){
     // A focused booster covers only part of its binder's full checklist.
@@ -36,7 +36,7 @@
     const group = base(current);
     const activeHunt = cardById.get(engine.state.hunt);
     const bag=engine.state.pocket, stock=engine.stock();
-    const fan=packFan(current,stock.stock);
+    const fan=packFan(stock.stock);
     const tiles=Object.entries(stock.stock).filter(([,quantity])=>quantity>0).map(([id,quantity])=>{
       const pack=get(id);
       return `<button type="button" data-stock-pack="${id}" data-open="${id}" aria-label="Open ${esc(pack.title)}, ${quantity} sealed" data-stock="${quantity}" aria-current="${id===current.id}"><img src="./${pack.art}" alt=""><span>${esc(pack.title)}</span><b aria-label="${quantity} sealed">×${quantity}</b></button>`;
@@ -64,36 +64,30 @@
   }
   function bindShelfFan(main,current,onSelect){
     const stage=main.querySelector('.pack-fan');
-    const ids=Array.from(main.querySelectorAll('[data-stock-pack]'),tile=>tile.dataset.stockPack);
-    if(!stage || ids.length<2)return;
-    let index=ids.indexOf(current.id);
-    const layers=Array.from(stage.querySelectorAll('.fan-wrap'),(node,i)=>({node,distance:i-2}));
-    function populate(){
-      for(const {node,distance} of layers){
-        const pack=get(ids[(index+distance+ids.length*2)%ids.length]);
-        if(node.dataset.open!==pack.id){
-          node.dataset.open=pack.id;node.querySelector('img').src='./'+pack.art;
-          node.querySelector('.fan-tag').textContent=pack.title;
-          node.setAttribute('aria-label','Open '+pack.title);
-        }
-        node.className='fan-wrap fan-'+(distance===0?'front':distance<0?'left':'right');
-        node.tabIndex=distance===0?0:-1;
-        node.inert=Math.abs(distance)>1;
-      }
-    }
-    function pose(offset){
-      for(const {node,distance} of layers){
-        const pos=distance+offset,depth=Math.abs(pos);
-        node.style.transform='translateX('+(-50+46*pos)+'%) translateY('+(11*depth)+'px) rotate('+(11*pos)+'deg) scale('+(1-.09*Math.min(depth,2))+')';
-        node.style.zIndex=String(10-Math.round(depth*4));
-        node.style.opacity=String(Math.max(0,Math.min(1,2-depth)));
-      }
-    }
-    const motion=window.OddTear.bindFanMotion(stage,{width:()=>layers[0].node.offsetWidth,pose,busy:active=>stage.toggleAttribute('data-dragging',active),commit(step){
-      index=(index+step+ids.length)%ids.length;
-      for(const layer of layers)layer.distance=((layer.distance-step+7)%5)-2;
-      populate();
-      const pack=get(ids[index]),group=base(pack);
+    if(!stage)return;
+    const strip=stage.querySelector('.fan-strip');
+    const layers=Array.from(strip.querySelectorAll('.fan-wrap'));
+    const [prev,next]=stage.querySelectorAll('[data-fan-step]');
+    const counter=stage.querySelector('.fan-nav span');
+    const first=layers.findIndex(node=>node.dataset.open===current.id);
+    const count=layers.filter(node=>node.dataset.open===current.id).length;
+    // Start with up to two copies on the left so a five-pack hand is visible.
+    let index=Math.max(0,first+Math.min(2,Math.floor((count-1)/2)));
+    const clamp=i=>Math.max(0,Math.min(i,layers.length-1));
+    const pitch=()=>strip.firstElementChild.offsetWidth;
+    function select(i){
+      const old=layers[index], front=layers[i];
+      old.tabIndex=-1;
+      old.classList.remove('fan-front');
+      index=i;
+      front.tabIndex=0;
+      front.classList.add('fan-front');
+      if(document.activeElement===old)front.focus({preventScroll:true});
+      prev.disabled=i===0;
+      next.disabled=i===layers.length-1;
+      counter.textContent=(i+1)+' / '+layers.length;
+      if(old.dataset.open===front.dataset.open)return;
+      const pack=get(front.dataset.open),group=base(pack);
       const scene=stage.closest('.shop-scene');
       scene.className='hero-scene shop-scene theme-'+group.id;
       scene.querySelector('.scene-badge').lastChild.textContent=' '+(families[group.id]||group.family);
@@ -101,11 +95,31 @@
       main.querySelector('[data-pool] b').textContent=engine.poolFor(pack.id).length;
       main.querySelector('.shop-order [data-open]').dataset.open=pack.id;
       for(const tile of main.querySelectorAll('[data-stock-pack]'))tile.setAttribute('aria-current',String(tile.dataset.stockPack===pack.id));
-      stage.querySelector('.fan-nav span').textContent=(index+1)+' / '+ids.length;
       onSelect(pack.id);
-    }});
-    populate();pose(0);
-    for(const button of stage.querySelectorAll('[data-fan-step]'))button.onclick=()=>motion.step(Number(button.dataset.fanStep));
+    }
+    function pose(){
+      const step=pitch();
+      if(!step)return;
+      const position=strip.scrollLeft/step;
+      const center=clamp(Math.round(position));
+      if(center!==index)select(center);
+      // Only update the visible part of a shelf holding up to 1,000 packs.
+      const radius=Math.ceil(strip.clientWidth/(2*step))+4;
+      for(let i=clamp(center-radius);i<=clamp(center+radius);i++){
+        const node=layers[i], delta=i-position, depth=Math.min(5,Math.abs(delta));
+        node.style.zIndex=String(100-Math.round(depth*15));
+        node.style.transform='translate(-50%,'+(depth*2.5)+'%) rotate('+Math.max(-18,Math.min(18,delta*5))+'deg) scale('+(1-depth*.04)+')';
+      }
+    }
+    select(index);
+    strip.scrollLeft=index*pitch();
+    pose();
+    strip.addEventListener('scroll',pose,{passive:true});
+    for(const button of [prev,next])button.onclick=()=>{
+      select(clamp(index+Number(button.dataset.fanStep)));
+      strip.scrollLeft=index*pitch();
+      pose();
+    };
   }
   function openPool(p, dialog, topBar) {
     const pool = engine.poolFor(p.id), group = base(p);
@@ -140,7 +154,7 @@
     setText(timer,v.full?'Paused · shelf full':'Next pack in '+time);
     const clock=root.querySelector('[data-refill-clock]');setText(clock,bag.mounts&&!v.seconds?"Refilling…":time);
     const line=root.querySelector('[data-pocket-line]');
-    setText(line,n+' sealed on your shelf');
+    setText(line,n+' of this type · '+v.total+' sealed in total');
   }
   function duration(seconds) {
     if(seconds>=3600 && seconds%3600===0)return (seconds/3600)+' h';
