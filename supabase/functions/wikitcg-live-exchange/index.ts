@@ -1,3 +1,4 @@
+import {prepareFriendTrade} from './friend-trades.ts';
 import {project,socialCommand} from './social.js';
 import {publicMuseum} from './museum.js';
 import {publishIssue} from './press.js';
@@ -18,7 +19,7 @@ async function sign(s){return toHex(await crypto.subtle.sign('HMAC',await signin
 const collectorEnabled=(action:string)=>Deno.env.get('WIKITCG_STANDING_OFFERS')==='true'&&collectorActions.has(action);
 async function sql(actor,operation,token,command){
  const packs=isPackAction(operation);
- const rpc=packs?'wikitcg_pack_exchange':['register','population'].includes(operation)?'wikitcg_live_registry':collectorEnabled(operation)&&(operation!=='showcase'||command.caseSize!=null)?'wikitcg_live_collector':'wikitcg_live_exchange';
+ const rpc=['friendTrade','friendOffers'].includes(operation)?'wikitcg_friend_trades':packs?'wikitcg_pack_exchange':['register','population'].includes(operation)?'wikitcg_live_registry':collectorEnabled(operation)&&(operation!=='showcase'||command.caseSize!=null)?'wikitcg_live_collector':'wikitcg_live_exchange';
  const payload=packs?{realm:'live',actor,operation,token,command}:{actor,operation,token,command};
  const r=await fetch(db+'/rest/v1/rpc/'+rpc,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(payload)});
  if(!r.ok)throw Error('Exchange ledger unavailable');return r.json();
@@ -39,6 +40,7 @@ function reject(msg){throw new RangeError(msg);}
 function validate(save,action,input){
  const cash=save.wallet?.cents;
  if(!Number.isSafeInteger(cash)||cash<0)reject('Check your binder and game balance.');
+ if(action==='friendTrade')return prepareFriendTrade(save,input,validate);
  if(action==='swap')return prepareSwap(input);
  if(action==='bounty'){
    if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(input.bounty)||!Number.isInteger(input.ask)||input.ask<1)reject('Review the collector offer.');
@@ -171,6 +173,7 @@ Deno.serve(async req=>{
    return effect;
   }
   if(save?.wallet?.marketHold)await resolveHold();
+  if(action==='friendOffers')return json(await sql(actor,action,null,{}));
   if(action==='social'){
    const {operation,command}=socialCommand(packet.input,save,remote.revision||0);
    const result=await social(actor,operation,command);
@@ -224,7 +227,7 @@ Deno.serve(async req=>{
  }
   if(!save||packet.revision!==remote.revision)return json({error:'Sync your binder and review the trade again.'},409);
   const command=collectorEnabled(action)?collectorCommand(save,action,packet.input||{},base,validate):validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
-  if((action==='collectOffer'||action==='buy'||action==='cancel'||action==='deliver'||action==='swap'&&command.verb==='collect')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
+  if((action==='collectOffer'||action==='buy'||action==='cancel'||action==='deliver'||['swap','friendTrade'].includes(action)&&command.verb==='collect')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
   save.wallet.marketHold={body,mac:await sign(actor+body)};
   const settle=async()=>{
     remote.revision=await put(remote.owner,remote.revision,save);

@@ -1045,7 +1045,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      for(const n of notices){
        const lot=lots.find(x=>x.id===n.lot),row=node('li',null,n.seen?'':'unread');
        if(!n.seen)row.append(node('span','Unread: ','sr-only'));
-       row.append(n.message.startsWith('Trade ')?btn(n.message,()=>navigate('trades')):lot?btn(n.message+' · '+titleOf(lot),()=>lotPage(lot)):node('p',n.message));
+       row.append(n.message.startsWith('Private ')?btn(n.message,()=>window.WikiPrivateTrades.open()):n.message.startsWith('Trade ')?btn(n.message,()=>navigate('trades')):lot?btn(n.message+' · '+titleOf(lot),()=>lotPage(lot)):node('p',n.message));
        (n.seen?earlier:recent).append(row);
      }
      if(recent.childElementCount)section.append(recent);
