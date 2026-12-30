@@ -41,8 +41,8 @@
     const ice = press === 'ice' || /^(ice|frozen)$/i.test(treatment);
     element.dataset.stock = ice ? 'ice' : press || 'paper';
     element.dataset.lustre = treatment === 'Gilded' || finish === 'Archive' ? 'gold'
-      : finish === 'Holographic' || ['glass','nacre','lens','diamond','prismfoil'].includes(press) ? 'foil'
-      : finish === 'Standard' ? 'matte' : 'silk';
+      : finish === 'Holographic' || ['glass','nacre','lens','diamond','prismfoil','geode','opalglass','kintsugi'].includes(press) ? 'foil'
+      : finish === 'Standard' || ['denim','velvet','papyrus','leather'].includes(press) ? 'matte' : 'silk';
     element.append(body);
     const reverse = layer('reverse'), mirror = layer('mirror');
     const back = window.OddStack?.back?.(finish) || layer('fallback');

@@ -307,7 +307,7 @@ test('gallery specimens can be pulled, stamped and restored on their named subje
   const snapshot = JSON.parse(JSON.stringify(game.OddEngine.state));
   const serial = '0123456789abcdef0123';
   const specimens = [...prints.series.values()].flat();
-  assert.equal(new Set(specimens.map(s => s.edition.key)).size, 27);
+  assert.equal(new Set(specimens.map(s => s.edition.key)).size, 47);
   for (const [index, {edition, subject}] of specimens.entries()) {
     const card = game.ODD_CARDS.find(c => c.id === subject || c.article === subject);
     assert.ok(drawable.has(card.id), subject);
@@ -991,12 +991,15 @@ test('Bounties use current pockets and the best retail odds, with no cuts to pub
     const size=deck.originalSize;
     const previous=deck.prizeCents ?? (size<12?2500:size<36?5000:size<75?10000:20000);
     const amount=e.deckPrize(deck);
-    assert.ok(amount>=previous && amount<=20000,deck.title);
+    if(deck.edition){
+      assert.equal(amount,deck.prizeCents);
+      assert.ok(amount>=75000 && amount<=1000000,deck.title);
+    }else assert.ok(amount>=previous && amount<=20000,deck.title);
     if(amount>previous) raised++;
     const actual=deck.cards.map(c=>odds.get(c.id)).filter(p=>p>0 && p<.01).length;
     assert.equal(e.deckDifficulty(deck).underOne,actual,deck.title);
     if(actual>=3)assert.ok(amount>=10000,deck.title);
-    if(actual>=10)assert.equal(amount,20000,deck.title);
+    if(actual>=10 && !deck.edition)assert.equal(amount,20000,deck.title);
   }
   assert.ok(raised>0);
   const named=title=>decks.find(d=>d.title===title);
@@ -1057,4 +1060,79 @@ test('A full-to-full swap cannot replay a ceremony, but an empty pocket can be f
   assert.ok(e.applySnapshot(JSON.stringify(e.state)));
   assert.equal(e.peekReward(),null);
   assert.equal(e.state.wallet.cents,total);
+});
+
+test('every edition binder has obtainable stamps, rejects a plain Full Art and pays exactly once',()=>{
+  const game=open(), E=game.OddEngine, F=game.WikiFiling, press=game.WikiSpecialPrints;
+  const books=game.OddCatalogBrowser.collectingDecks().filter(d=>d.edition);
+  assert.equal(books.length,12);
+  assert.equal(books.reduce((sum,d)=>sum+E.deckPrize(d),0),2450000);
+  const base=JSON.stringify(E.state);
+  for(const deck of books){
+    const state=JSON.parse(base);
+    state.pinnedSets=[deck.rewardKey];
+    assert.equal(new Set(deck.cards.map(c=>c.id)).size,deck.cards.length);
+    const last=deck.cards.at(-1);
+    for(const [i,c] of deck.cards.entries()){
+      const pool=press.pool(c);
+      assert.ok(c.editionKeys.length&&c.editionKeys.every(k=>pool.some(p=>p.key===k)),c.article);
+      assert.ok(game.OddMerch.editions.some(p=>E.editionChance(p.id,c)>0),c.article);
+      const stamp=String(i+1).padStart(20,'0')+(c===last?'':'z'+c.editionKeys[0]);
+      state.collection[c.id]={Standard:0,Holographic:0,Archive:0,Illustrator:0,'Full Art':1,
+        prints:{'Full Art':[42]},serials:{'Full Art':[stamp]}};
+    }
+    const wrong=state.collection[last.id].serials['Full Art'][0];
+    state.story.binderFiles={books:{[deck.rewardKey]:{[last.id]:wrong}},loose:[]};
+    assert.ok(E.applySnapshot(JSON.stringify(state)),deck.title);
+    assert.equal(F.index().count(deck),deck.cards.length-1,deck.title);
+    assert.equal(E.filePrint(wrong,deck,last),false);
+    assert.equal(E.state.wallet.deckHonors[deck.rewardKey],undefined);
+    const before=E.state.wallet.cents;
+    const right=wrong+'z'+last.editionKeys[0];
+    state.collection[last.id].serials['Full Art'][0]=right;
+    assert.ok(E.applySnapshot(JSON.stringify(state),{serial:right,key:deck.rewardKey,id:last.id}));
+    assert.equal(F.index().count(deck),deck.cards.length);
+    const isBook=r=>r.deck?.rewardKey===deck.rewardKey;
+    const reward=E.peekReward(isBook);
+    assert.equal(reward?.cents,deck.prizeCents,deck.title);
+    assert.equal(E.state.wallet.cents-before,deck.prizeCents);
+    assert.ok(E.dismissReward(reward.key,isBook));
+    assert.ok(E.applySnapshot(JSON.stringify(E.state)));
+    assert.equal(E.peekReward(isBook),null);
+    assert.ok(E.filePrint(right,null,null));
+    assert.equal(F.index().count(deck),deck.cards.length-1);
+    assert.ok(E.filePrint(right,deck,last));
+    assert.equal(F.index().count(deck),deck.cards.length);
+    assert.equal(E.state.wallet.cents,before+deck.prizeCents);
+    assert.equal(E.peekReward(isBook)?.cents,0);
+  }
+});
+
+test('Cube targeting follows the newest unfilled pin, without changing subject or Full Art rates',()=>{
+  const game=open(),E=game.OddEngine,press=game.WikiSpecialPrints;
+  const books=game.OddCatalogBrowser.collectingDecks().filter(d=>d.edition);
+  const cube=id=>books.find(d=>d.id===id).cards.find(c=>c.id==='cube');
+  const wood=cube('wood'),ice=cube('ice'),animated=cube('animated');
+  assert.equal(animated.editionKeys.length,20);
+  const pack='desktreasures',raw=E.pullChance(pack,'cube'),chance=c=>E.editionChance(pack,c);
+  const ordinary=chance(wood);
+  assert.ok(ordinary>0&&ordinary<raw);
+  assert.ok(E.setPinned('edition:wood',true));
+  const focused=chance(wood);
+  assert.ok(focused>20*ordinary&&focused<raw);
+  assert.ok(E.setPinned('edition:ice',true));
+  assert.equal(chance(ice),focused);
+  assert.equal(chance(wood),ordinary/2);
+  const serial='0123456789abcdef0123';
+  vm.runInContext('Math.random=()=>0',game);
+  assert.equal(press.stamp(serial,ice,'Full Art',undefined,ice.editionKeys),serial+'zice');
+  assert.equal(press.stamp(serial,ice,'Standard',undefined,ice.editionKeys),serial);
+  vm.runInContext('Math.random=()=>0.9',game);
+  assert.equal(press.stamp(serial,ice,'Full Art',undefined,ice.editionKeys),serial);
+  const save=JSON.parse(JSON.stringify(E.state));
+  save.collection.cube={Standard:0,Holographic:0,Archive:0,Illustrator:0,'Full Art':1,
+    prints:{'Full Art':[8]},serials:{'Full Art':[serial+'zice']}};
+  assert.ok(E.applySnapshot(JSON.stringify(save)));
+  assert.equal(chance(wood),focused);
+  assert.equal(E.pullChance(pack,'cube'),raw);
 });

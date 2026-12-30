@@ -83,7 +83,7 @@ window.WikiSpecialPrints = (() => {
       edition.group = group;
       return {edition, detail, subject: subjects[0]};
     });
-    series.set(group, specimens);
+    series.set(group, [...(series.get(group) || []), ...specimens]);
   }
   collection('Materials', [
     ['obsidian', 'Obsidian Glass', 'Glossy black volcanic glass with sharp, shell-shaped fractures.', ['Igneous rock', 'Lava', 'Stone Age', 'Aztecs', 'Maya civilization']],
@@ -123,12 +123,56 @@ window.WikiSpecialPrints = (() => {
   editions.get('guitarcut').challengeOnly=true;
   // Mark eligibility after all previous FA numbers have been assigned.
   includeMatchedCards();
+  // Keep all previous FA plate numbers stable. New stock is appended in catalog order.
+  addSubjects(editions.get('wood'), [
+    'Tree', 'Oak', 'Birch', 'Beech', 'Mahogany', 'Walnut', 'Willow', 'Longleaf pine',
+    'Cabinetry', 'Furniture', 'Canoe', 'Cello', 'Violin', 'Lute', 'Hockey stick'
+  ]);
+  addSubjects(editions.get('ice'), [
+    'Ice', 'Sea ice', 'Ice shelf', 'Greenland ice sheet', 'Filchner–Ronne Ice Shelf',
+    'Permafrost', 'Aletsch Glacier', 'Ice age', 'Antarctica', 'Arctic Ocean', 'North Pole',
+    'Icebreaker', 'Ice climbing', 'Ice skating', 'Figure skating', 'Speed skating', 'Bobsleigh',
+    'Ice hockey', 'Pond hockey', 'Ice hockey rink', 'Ice resurfacer', 'Hockey puck'
+  ]);
+  addSubjects(editions.get('glass'), ['Tiffany lamp', 'Oil lamp', 'Fairy lamp', 'Glass', 'Glasses']);
+  addSubjects(editions.get('contour'), ['Map', 'Map projection', 'Cartography', 'Himalayas', 'K2', 'Appalachian Mountains']);
+  collection('Materials', [
+    ['patina', 'Verdigris Copper', 'A riveted copper plate with islands of turquoise patina on the exposed metal.', ['Statue of Liberty', 'Copper', 'Bronze', 'Brass', 'Corrosion', 'Bell', 'Coin', 'The Little Mermaid (statue)']],
+    ['leather', 'Tooled Leather', 'Chestnut hide with a scalloped gold tooling pattern and a saddle-stitched border.', ['Leather', 'Boot', 'Handbag', 'Equestrianism', 'Horse racing', 'Boxing', 'American football', 'Rugby football']],
+    ['geode', 'Amethyst Geode', 'A broken ring of violet crystal points set in bands of pale agate.', ['Amethyst', 'Quartz', 'Mineralogy', 'Crystal', 'Crystallization', 'Gemstone', 'Igneous rock', 'Sedimentary rock']],
+    ['honeycomb', 'Beeswax Comb', 'A sheet of translucent wax with hexagonal cells and pools of golden honey.', ['Western honey bee', 'Bee', 'Honey bee', 'Africanized bee', 'Beehive', 'Beekeeping', 'Honey', 'Wax']],
+    ['bamboo', 'Bamboo Slats', 'Split bamboo bound with red cord, with the grain running down each slat.', ['Bamboo', 'Giant panda', 'Pan flute', 'Flute', 'Scaffolding', 'Paper lantern', 'History of paper']],
+    ['kintsugi', 'Kintsugi', 'Fine seams of gold join the fragments of a midnight-blue ceramic plate.', ['Ceramic art', 'Pottery', 'Porcelain', 'Ceramic', 'Tea', 'Culture of Japan', 'Japan']],
+    ['denim', 'Indigo Denim', 'Faded diagonal twill cut into a pocket with brass rivets and a red tab.', ['Indigo', 'Cotton', 'Trousers', 'Clothing', 'Weaving', 'Dyeing', 'Sewing machine', 'Textile manufacturing']],
+    ['papyrus', 'Papyrus', 'Cross-laid reeds, a ragged cut edge and narrow painted bands of lapis and ochre.', ['Papyrus', 'Ancient Egyptian literature', 'Egyptian hieroglyphs', 'Demotic Egyptian script', 'Ancient Egypt', 'Nile', 'Library of Alexandria', 'Dead Sea Scrolls']],
+    ['opalglass', 'Opal Doublet', 'A polished oval with flecks of spectral color over a dark backing.', ['Opal', 'Australia', 'New South Wales', 'Light', 'Diffraction', 'Diffraction grating', 'Refraction']],
+    ['velvet', 'Theatre Velvet', 'Pleated crimson drapes with gold fringe frame the print like a stage.', ['Stage (theatre)', 'Stagecraft', 'Opera house', 'Opera', 'Ballet', 'Broadway theatre', 'West End theatre', 'Musical theatre', 'Movie theater']]
+  ]);
+  collection('Animated', [
+    ['eclipse', 'Total Eclipse', 'A dark moon crosses a saffron sun, leaving a thin ring of fire at totality.', ['Solar eclipse', 'Eclipse', 'Solar eclipse of April 8, 2024', 'Sun', 'Moon']],
+    ['snowglobe', 'Snow Globe', 'Two layers of snow drift through a glass dome above a bank of fresh powder.', ['Snow globe', 'Snowman', 'Winter', 'Snow leopard', 'Polar bear', 'Penguin']],
+    ['emberfall', 'Ember Drift', 'Sparks rise in the hot air above a glowing bed of coals.', ['Fireplace', 'Control of fire by early humans', 'Combustion', 'Coal', 'Wildfire', 'Camping']],
+    ['porthole', 'Diving Bell', 'A trail of bubbles rises behind a riveted brass porthole.', ['Diving bell', 'Underwater diving', 'Scuba diving', 'Coral reef fish', 'Oceanography', 'Sea turtle']],
+    ['tidepool', 'High Tide', 'Two rolling banks of foam cross a print in shades of indigo and turquoise.', ['greatwave', 'Tide', 'Surfing', 'Coast', 'Bondi Beach', 'Ocean current']],
+    ['meteors', 'Meteor Shower', 'Twin streaks of starlight race across a violet sky.', ['Meteor shower', 'Meteoroid', 'Meteorite', "Halley's Comet", 'Asteroid belt']],
+    ['pendulum', 'Pendulum Clock', 'A polished brass bob swings beneath a fan of engraved tick marks.', ['Pendulum', 'Clock', 'Clockwork', 'Christiaan Huygens', 'Clock tower']],
+    ['fireworks', 'Fireworks', 'Peony bursts of gold and pink unfurl in turn against midnight blue.', ['Fireworks', 'New Year', "New Year's Day", 'Chinese New Year', 'Diwali', 'Gunpowder']],
+    ['airpost', 'Air Mail', 'A folded paper plane follows a dashed route across a striped air letter.', ['balloonmail', 'pigeonpost', 'Mail', 'Postage stamp', 'Airplane']],
+    ['fireflies', 'Firefly Jar', 'Two swarms of tiny golden lights drift and blink inside a glass jar.', ['firefly', 'Bioluminescence', 'Beetle', 'Swamp', 'Summer', 'Night']]
+  ]);
+  includeMatchedCards();
   window.WikiEditions.full = [...full];
   window.WikiEditions.illustrators.push('cube');
 
-  function stamp(serial, card, finish, date = new Date()) {
-    if (finish !== 'Full Art' || card.featurePrint || Math.random() >= .78) return serial;
-    const choices = pool(card,date);
+  const pressRate = .78;
+  // Only a special Cube can take the focused roll. Its overall rarity stays the same.
+  function stamp(serial, card, finish, date = new Date(), focus) {
+    if (finish !== 'Full Art' || card.featurePrint || Math.random() >= pressRate) return serial;
+    let choices = pool(card,date);
+    if (card.id === 'cube' && focus && Math.random() < .5) {
+      const focused = choices.filter(item => focus.includes(item.key));
+      if (focused.length) choices = focused;
+    }
     if (!choices.length) return serial;
     const cursed = date.getMonth() === 9 && choices.find(edition => edition.key === 'smoke');
     const chosen = cursed && Math.random() < .25 ? cursed : choices[Math.floor(Math.random()*choices.length)];
@@ -137,7 +181,53 @@ window.WikiSpecialPrints = (() => {
   function edition(serial) {
     return typeof serial === 'string' && serial[20] === 'z' ? editions.get(serial.slice(21)) : undefined;
   }
-  return {pool, stamp, edition, series};
+  function binders() {
+    // Use the real stamp pool, including the Cube's wildcard, never color words in a title.
+    // The three complete runs include the Cube. The themed books use native subjects only.
+    const stock = new Map();
+    for (const card of window.ODD_CARDS) {
+      if (card.featurePrint || card.campaignFinish || card.campaignCompanion ||
+          card.source === 'story' || card.source === 'mastery' || !full.has(card.id)) continue;
+      for (const press of pool(card)) {
+        if (press.month) continue;
+        if (!stock.has(press.key)) stock.set(press.key, []);
+        stock.get(press.key).push(card);
+      }
+    }
+    const animated = series.get('Animated').map(row => row.edition.key);
+    function book(id, title, dollars, keys, description, wildcard = false) {
+      const pockets = new Map();
+      for (const key of keys) {
+        for (const card of stock.get(key) || []) {
+          if (card.id === 'cube' && !wildcard) continue;
+          if (!pockets.has(card.id)) pockets.set(card.id, {...card, editionKeys:[]});
+          pockets.get(card.id).editionKeys.push(key);
+        }
+      }
+      const cards = [...pockets.values()];
+      for (const card of cards) {
+        card.editionLabel = card.editionKeys.length === animated.length ? 'Any Animated' :
+          card.editionKeys.map(key => editions.get(key).name).join(' or ');
+      }
+      return {id, rewardKey:'edition:'+id, title, shelf:'Edition binders', edition:true,
+        cards, originalSize:cards.length, prizeCents:dollars*100, description};
+    }
+    return [
+      book('wood', 'All Woodcuts', 2500, ['wood'], 'Every Woodcut, from a sheet of Plywood to a carved Rubik’s Cube.', true),
+      book('animated', 'All Animated', 10000, animated, 'One print of every subject in the Animated gallery. The Cube can wear any Animated finish.', true),
+      book('ice', 'All Ice', 2500, ['ice'], 'Every Ice print, from the Greenland ice sheet to the pond hockey rink.', true),
+      book('stone', 'Carved in Time', 1000, ['stone','sand','shale','claytablet'], 'Piece together fossils, clay tablets and monuments carved in stone.'),
+      book('gems', 'The Jewel Box', 1250, ['geode','jade','opalglass','diamond'], 'Split a geode, polish an opal and find the lone Diamond.'),
+      book('cloth', 'From Loom to Stage', 1000, ['thread','denim','velvet'], 'Follow a thread from embroidered silk to blue denim and theatre velvet.'),
+      book('garden', 'The Field Cabinet', 1250, ['honeycomb','bamboo','herbarium'], 'Gather wax cells, bamboo slats and pressed plants for a field collection.'),
+      book('metal', 'The Foundry', 1000, ['patina','metal','blueprint','circuit'], 'Trace inventions from blueprints and weathered copper to printed circuits.'),
+      book('print', 'The Print Room', 750, ['checkout','letterpress','contact','wax'], 'Proof sheets, film negatives, lending slips and letters sealed in wax.'),
+      book('bound', 'The Bookbindery', 1000, ['papyrus','endpaper','leather'], 'Start with papyrus and finish with marbled pages bound in tooled leather.'),
+      book('kiln', 'Fire & Glass', 1250, ['kintsugi','glass','obsidian','enamel'], 'Collect volcanic glass, enamel pins, stained windows and gold-mended ceramics.'),
+      book('charts', 'The Grand Tour', 1000, ['railticket','contour','starchart'], 'Take a railway ticket, cross the mountains and find your way by the stars.')
+    ];
+  }
+  return {pool, stamp, edition, series, binders, pressRate, byKey:key=>editions.get(key)};
 })();
 
 // Each face is a 3×3 tile grid in an isometric projection.
@@ -150,7 +240,7 @@ window.WikiCubeDrawing = function cubeDrawing(style) {
     const tiles=colors[index].map((color,i)=>{
       const x=(i%3)*24+1.2,y=Math.floor(i/3)*24+1.2;
       let fill=palette[color];
-      if (['stone','wood','metal','sand','shale','wax','contour','chalk','china','diamond','inside','obsidian','jade','carpet','claytablet','nacre','circuit'].includes(style))
+      if (['stone','wood','metal','sand','shale','wax','contour','chalk','china','diamond','inside','obsidian','jade','carpet','claytablet','nacre','circuit','patina','leather','geode','honeycomb','bamboo','kintsugi','denim','papyrus','opalglass','velvet'].includes(style))
         fill=['var(--tile-light,#ccb591)','var(--tile-mid,#947657)','var(--tile-dark,#70573f)'][index];
       if (['blueprint','xray','clear'].includes(style)) fill='none';
       if (style === 'inside' && index !== 0 && [1,2,4,5].includes(i)) {

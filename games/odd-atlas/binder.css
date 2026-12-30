@@ -763,3 +763,50 @@
 .cabinet-route-list button:hover,.cabinet-route-list button:focus-visible {border-color:#345544;background:#e8eedf}
 .cabinet-route-list img {width:26px;height:44px;object-fit:contain}
 .cabinet-route-list small {display:block;font-size:.74rem;margin-top:.15rem}
+
+/* Edition binders use cloth and a foil die instead of an article photograph. */
+.deck-cover.edition-die {
+  display:grid; place-content:center; isolation:isolate; color:var(--foil);
+  background:
+    linear-gradient(90deg,#0007,transparent 3%,#fff2 4%,#0005 6%,transparent 7%,transparent 99%,#0006),
+    repeating-linear-gradient(70deg,#fff1 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(110deg,#0002 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse at 42% 0,#fff1,transparent 65%),var(--cloth);
+}
+.edition-die::before { content:""; position:absolute; inset:8% 6% 8% 11%; border:3px double currentColor; opacity:.52 }
+.edition-die svg { width:70px; height:70px; margin-left:6px; filter:drop-shadow(0 1px 1px #0008) }
+.edition-door {
+  display:flex; align-items:center; gap:15px; padding:12px 18px 12px 12px; min-width:0;
+  background:linear-gradient(115deg,#49392555,transparent 70%),#1c2926;
+  border:1px solid #927348a3; border-radius:12px;
+  color:#ffe9bc; text-decoration:none; margin:0 0 16px;
+}
+.edition-door[hidden] { display:none }
+.edition-door:hover,.edition-door:focus-visible { border-color:#e6ba7b; background-color:#263632 }
+.edition-door strong { font:600 1.26rem/1.25 Georgia,serif; display:block }
+.edition-door small { display:block; margin-top:3px; font:500 .79rem/1.35 system-ui; color:#e0d2bc }
+.edition-door > span:last-child { margin-left:auto; font:1.8rem/1 Georgia,serif }
+.edition-fan { position:relative; display:block; flex:0 0 78px; height:56px }
+.edition-fan .edition-die { position:absolute; top:0; left:19px; width:40px; height:56px; border-radius:4px; border:1px solid #fff4; box-shadow:0 2px 4px #0007 }
+.edition-fan .edition-die:first-child { transform:translate(-16px,3px) rotate(-14deg) }
+.edition-fan .edition-die:last-child { transform:translate(16px,3px) rotate(14deg) }
+.edition-fan .edition-die:nth-child(2) { z-index:1; transform:translateY(-2px) }
+.edition-fan .edition-die svg { width:24px; height:24px; margin-left:2px }
+.edition-fan .edition-die::before { border-width:1px }
+.ob-binder .edition-gap .hunt-card-info { inset:auto 8% 8%; gap:.34rem }
+.edition-gap .hunt-card-info strong { font-size:clamp(.86rem,1.65vw,1.15rem) }
+.edition-gap .hunt-card-info small { font-size:.62rem; letter-spacing:.08em }
+.edition-gap .edition-required { justify-self:start; max-width:100%; padding:.22rem .43rem; border-radius:4px; color:#2d2313; background:#ebcd91; font:650 .72rem/1.2 system-ui }
+.ob-binder .edition-gap::before { background:linear-gradient(0deg,#10191a 0%,#111b1bea 48%,#111b1b20 95%) }
+.ob-sheet-titles p.cube-tip,.finder-routes p.edition-need { color:#eed09a; font:550 .84rem/1.4 system-ui }
+.deck-spread[data-edition] .deck-shortcuts { flex-wrap:wrap }
+.deck-spread[data-edition] .deck-filter { min-height:44px; min-width:0; font:550 .89rem system-ui }
+.deck-spread[data-edition] .deck-toolbar { flex-wrap:wrap }
+@media(max-width:420px){
+  .edition-door { gap:10px; padding-inline:7px 12px }
+  .edition-door small { font-size:.73rem }
+  .edition-door strong { font-size:1.1rem }
+  .deck-spread[data-edition] .deck-toolbar { gap:6px }
+  .deck-spread[data-edition] .deck-toolbar .btn { padding-inline:9px; font-size:.8rem }
+  .deck-spread[data-edition] .deck-toolbar .deck-filter { font-size:.8rem }
+}

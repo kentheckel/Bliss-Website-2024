@@ -12,6 +12,10 @@
   function action(text,click){const el=make('button',text,'btn btn-line');el.type='button';el.onclick=click;return el;}
   function inspectAction(card,api,print){
     if(print)return action('Inspect filed copy',()=>window.OddBinder.inspect(print.subject,api,print.finish,{serial:print.serial,condition:print.grade}));
+    if(card.editionKeys){
+      const samples=card.editionKeys.map(key=>({subject:card.id,finish:'Full Art',preview:true,previewEdition:window.WikiSpecialPrints.byKey(key)}));
+      return action('Preview '+card.editionLabel+' in 3D',()=>window.WikiInspectCard.open(samples,samples[0],'Edition preview'));
+    }
     if(api.owned(card.id))return action('Inspect your copy',()=>window.OddBinder.inspect(card.id,api));
     const sample={subject:card.id,finish:card.finish||'Standard',preview:true};
     return action('Preview in 3D',()=>window.WikiInspectCard.open([sample],sample,'Card finder'));
@@ -69,6 +73,13 @@
         world.decksById.get(card.id).push(deck.title);
       }
     }
+    for (const deck of window.WikiSpecialPrints.binders()) {
+      deckList.push(deck);
+      for (const card of deck.cards) {
+        if (!world.decksById.has(card.id)) world.decksById.set(card.id, []);
+        world.decksById.get(card.id).push(deck.title);
+      }
+    }
     return deckList;
   }
   function routeOptions(cards,api) {
@@ -82,7 +93,7 @@
         totals.set(pack.id,row);
       }
       row.count++;
-      const chance=window.OddEngine.pullChance(pack.id,card.id);
+      const chance=window.OddEngine.editionChance(pack.id,card);
       row.score+=chance;
       if(chance===1)row.guaranteed=true;
     }
@@ -92,7 +103,7 @@
     const box=make('div',undefined,'atlas-results hunt-options'), options=routeOptions(cards,api);
     const stock=window.OddEngine.stock().stock;
     const held=options.flatMap(row=>[row.pack.id,'ce-'+row.pack.id]
-      .filter(id=>stock[id]>0 && row.score>0).map(id=>({id,score:row.score}))).sort((a,b)=>b.score-a.score)[0];
+      .filter(id=>stock[id]>0 && row.score>0).map(id=>({id,score:cards.length===1&&cards[0].editionKeys?window.OddEngine.editionChance(id,cards[0]):row.score}))).sort((a,b)=>b.score-a.score)[0];
     if (held && cards.length===1) {
       const pack=window.OddEngine.gear.pack(held.id);
       const take=action('On your shelf · '+pack.title,()=>{
@@ -101,16 +112,16 @@
         window.OddSelectPack(held.id,{preview:true});
       });
       take.dataset.shelfPack=held.id;
-      take.append(make('small',(held.score*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'% per pack · '+stock[held.id]+' sealed'));
+      take.append(make('small',(cards[0].editionKeys?'About ':'')+(held.score*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'% per pack · '+stock[held.id]+' sealed'));
       box.append(take);
     }
     for(const row of options){
       const {pack,count,ready,need}=row;
       const b=action(pack.title,()=>choosePack(pack.id));b.dataset.routePack=pack.id;
       const img=make('img');img.src='./'+pack.art;img.alt='';img.loading='lazy';b.prepend(img);
-      const odds=cards.length===1?window.OddEngine.pullChance(pack.id,cards[0].id):null;
+      const odds=cards.length===1?row.score:null;
       const chance=odds===1?'100% · guaranteed':odds>0?'About '+(odds*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'% · 1 in '+(1/odds).toLocaleString(undefined,{maximumFractionDigits:odds>.1?1:0})+' packs':'0%';
-      const label=odds!==null?chance+' · any finish':row.guaranteed?'Guarantees your last card':count+' wanted / '+catalogRoutes().pools.get(pack.id).length+' possible';
+      const label=odds!==null?chance+' · '+(cards[0].editionLabel||'any finish'):row.guaranteed?'Guarantees your last card':count+' wanted / '+catalogRoutes().pools.get(pack.id).length+' possible';
       b.append(make('small',label+' · '+(ready?window.OddExchange.cash(window.OddExchange.buyPrice(pack)):'Unlock at '+need+' subjects')));
       box.append(b);
     }
@@ -119,6 +130,7 @@
     }
     if(cards.length!==1)return box;
     const routes=make('div',undefined,'finder-routes');
+    if(cards[0].editionKeys)routes.append(make('p','Required print · Full Art · '+cards[0].editionLabel,'edition-need'));
     window.WikiMarket.cardLink(routes,cards[0],origin);
     if(options.length)routes.append(make('h3','Booster packs','finder-pack-heading'));
     routes.append(box);
@@ -190,7 +202,7 @@
       current=decks.value===''?null:all[Number(decks.value)];
       filing=current && window.WikiFiling.index(api.state);
       missing=current?.cards.filter(c=>!filing.slot(current,c))||[];
-      cards.replaceChildren(new Option('Any missing card',''),...missing.map(c=>new Option(c.article,c.id)));
+      cards.replaceChildren(new Option('Any missing card',''),...missing.map(c=>new Option([c.article,c.editionLabel].filter(Boolean).join(' · '),c.id)));
       if(missing.some(c=>c.id===previous))cards.value=previous;
       else if(missing.length===1)cards.value=missing[0].id;
       cards.disabled=!missing.length;show();
@@ -303,7 +315,7 @@
           const b=action(card.article,()=>detail(card));
           b.prepend(finderCover(card));
           const held=ownsSubject(card);
-          b.append(make('small',decks?(held?'Filed':'Empty slot'):(held?'Collected':'Missing')));
+          b.append(make('small',decks?[card.editionLabel,held?'Filed':'Empty slot'].filter(Boolean).join(' · '):(held?'Collected':'Missing')));
           if(decks&&!held){
             const tile=make('div',undefined,'hunt-deck-tile');
             const link=action(routeLabel(card),()=>showCardRoutes(card,api,id=>{dialog.close();selectPack(id);},selected));tile.append(b,link);rows.append(tile);

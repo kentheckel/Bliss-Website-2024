@@ -138,12 +138,13 @@
     const subject=print?.subject || card.id;
     const copies=api.state.collection[subject];
     // A prize on the endpaper commemorates an award, not another slot.
-    const finish=print?.finish || (deck ? 'Standard' : api.finish(subject));
+    const finish=print?.finish || (deck ? (deck.edition?'Full Art':'Standard') : api.finish(subject));
     const grades=copies?.prints?.[finish] || [];
     const condition=deck ? print?.grade : grades.reduce((best,g)=>best==null || g<best ? g : best, null);
     const serial=deck ? print?.serial : copies?.serials?.[finish]?.[grades.indexOf(condition)];
     if(serial)pocket.dataset.serial=serial;
-    const face=window.OddBinder.cardFace(subject,finish,{compact:true,interactive:false,condition,serial});
+    const previewEdition=!print && card.editionKeys ? window.WikiSpecialPrints.byKey(card.editionKeys[0]) : undefined;
+    const face=window.OddBinder.cardFace(subject,finish,{compact:true,interactive:false,condition,serial,previewEdition});
     face.inert = true;
     pocket.append(face);
     const changeable=deck && filing.candidates(deck,card).length>(print?1:0);
@@ -154,7 +155,7 @@
     } else {
       pocket.classList.add('nb-reference');
       if(!changeable){
-        const tag = node('span','nb-tag','Reference');
+        const tag = node('span','nb-tag',card.editionLabel||'Reference');
         tag.setAttribute('aria-label',card.title+' · No copy filed in this binder');
         pocket.append(tag);
       }

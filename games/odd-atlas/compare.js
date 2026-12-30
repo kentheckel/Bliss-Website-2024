@@ -53,21 +53,23 @@
     const groups={missing:[],wanted:[],better:[],last:[],full:[]};
     const grade=(a,b)=>a.copy.grade-b.copy.grade;
     const firstTrade=(a,b)=>Number(b.trade)-Number(a.trade)||grade(a,b);
-    const binderSubjects=new Set();
     for(const deck of [...OddCatalogBrowser.collectingDecks(),...OACampaignCollection.rewardDecks]){
       if(!deck.cards.length||filing.count(deck)!==deck.cards.length-1)continue;
       const pocket=deck.cards.find(card=>!filing.slot(deck,card));
       if(!pocket)continue;
-      const matches=WikiFiling.subjects(deck,pocket).flatMap(id=>theirs.byId.get(id)||[]);
+      const matches=WikiFiling.subjects(deck,pocket).flatMap(id=>theirs.byId.get(id)||[])
+        .filter(item=>!deck.edition||WikiFiling.accepts(deck,pocket,item.copy));
       if(!matches.length)continue;
       for(const item of matches){
-        binderSubjects.add(key(item.card));
         (item.binders??=[]).push(deck.title);
       }
       groups.last.push({matches:matches.sort(firstTrade),deck,pocket});
     }
     for(const [article,matches] of theirs.subjects){
-      if(!mine.subjects.has(article))groups.missing.push({matches:matches.sort(firstTrade),last:binderSubjects.has(article)});
+      if(mine.subjects.has(article))continue;
+      // Two copies of the same article can have different edition stamps.
+      matches.sort((a,b)=>Number(!!b.binders)-Number(!!a.binders)||firstTrade(a,b));
+      groups.missing.push({matches,last:!!matches[0].binders});
     }
     for(const [article,matches] of mine.subjects){
       const wished=wishes.has(article);

@@ -18,7 +18,19 @@
         }
       }
     }
-    return {filed,excluded,blocks:(subject,serial)=>filed.has(serial)||excluded.has(subject)};
+    // A Woodcut notebook protects spare Woodcuts. Check the sale's finish
+    // directly for listed prints that are no longer part of the collection.
+    function extras(copy){
+      return excluded.get(copy.subject)?.filter(({deck,card})=>
+        !deck.edition || window.WikiFiling.accepts(deck,card,copy));
+    }
+    // Buyback ranks tied grades before choosing which copies to keep.
+    const locked=excluded.size ? new Set(filed.keys()) : filed;
+    if(excluded.size)for(const print of index.prints.values()){
+      if(extras(print)?.length)locked.add(print.serial);
+    }
+    const blocks=(subject,serial,finish)=>locked.has(serial)||!!extras({subject,serial,finish})?.length;
+    return {filed,excluded,extras,blocks,locked};
   }
 
   // Build one assignment index per batch and apply the cap after exclusions.
@@ -30,11 +42,13 @@
       if(slot){
         affected.add(slot);
         assigned++;
-      }else if(guard.excluded.has(copy.subject)){
-        for(const pocket of guard.excluded.get(copy.subject))affected.add(pocket);
       }else{
-        if(allowed.length<limit)allowed.push(copy);
-        continue;
+        const extras=guard.extras(copy);
+        if(!extras?.length){
+          if(allowed.length<limit)allowed.push(copy);
+          continue;
+        }
+        for(const pocket of extras)affected.add(pocket);
       }
       skipped++;
     }
@@ -60,7 +74,7 @@
     if(!copies?.length||copies.some(c=>!c?.serial))throw Error('Review your print again.');
     const state=JSON.parse(raw),guard=locks(state),holdings=new Map();
     for(const {subject,serial,finish} of copies){
-      if(guard.blocks(subject,serial))throw Error('This print is protected. Check your binders in My Cards before selling.');
+      if(guard.blocks(subject,serial,finish))throw Error('This print is protected. Check your binders in My Cards before selling.');
       if(listed)continue;
       const ids=state.collection[subject]?.serials?.[finish];
       if(!holdings.has(ids))holdings.set(ids,new Set(ids));
@@ -120,7 +134,7 @@
     }else{
       const detail=document.createElement('div');
       detail.textContent=assigned?'Swap or remove this print in My Cards before selling it.':
-        'You chose to exclude every copy of cards in completed binders.';
+        'You chose to exclude extra copies that fit completed binders.';
       box.append(heading,names,detail);
     }
     return box;

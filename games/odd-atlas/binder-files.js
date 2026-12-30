@@ -16,7 +16,7 @@
     const slots=new Map();
     eligible.set(deck.rewardKey,slots);
     for(const card of deck.cards){
-      const ids=deck.binder||card.campaignFinish?[card.id]:deck.campaign?
+      const ids=deck.binder||deck.edition||card.campaignFinish?[card.id]:deck.campaign?
         window.OACampaignCollection.companionOptions(card).map(c=>c.id):
         [card.id,...(alternatives.get(card.id)||[])];
       slots.set(card.id,ids);
@@ -27,7 +27,16 @@
     }
   }
   const subjects=(deck,card)=>eligible.get(deck?.rewardKey)?.get(card?.id)||[];
-  const targets=subject=>destinations.get(subject)||[];
+  function accepts(deck,card,print){
+    if(!deck.edition)return subjects(deck,card).includes(print.subject);
+    if(print.subject!==card.id||print.finish!=='Full Art')return false;
+    const stamp=window.WikiSpecialPrints.edition(print.serial);
+    return !!stamp && card.editionKeys.includes(stamp.key);
+  }
+  const targets=(subject,print)=>{
+    const options=destinations.get(subject)||[];
+    return print?options.filter(t=>!t.deck.edition||accepts(t.deck,t.card,print)):options;
+  };
   const pinKey=d=>d.binder?d.id:d.rewardKey;
   function index(state=window.OddEngine.state,purchase){
     const bySerial=new Map(),byDeck=new Map(),prints=new Map(),stock=new Map();
@@ -50,7 +59,10 @@
     }
     const slot=(deck,card)=>byDeck.get(deck?.rewardKey)?.get(card?.id);
     const count=deck=>byDeck.get(deck.rewardKey)?.size||0;
-    const candidates=(deck,card)=>subjects(deck,card).flatMap(id=>stock.get(id)||[]);
+    const candidates=(deck,card)=>{
+      const copies=subjects(deck,card).flatMap(id=>stock.get(id)||[]);
+      return deck.edition?copies.filter(p=>accepts(deck,card,p)):copies;
+    };
     function put(deck,card,print){
       let pages=byDeck.get(deck.rewardKey);
       if(!pages)byDeck.set(deck.rewardKey,pages=new Map());
@@ -68,8 +80,8 @@
       for(const [id,serial] of Object.entries(page)){
         const print=prints.get(serial);
         if(!print||loose.has(serial)||bySerial.has(serial))continue;
-        const target=targets(print.subject).find(t=>t.deck===deck&&t.card.id===id)||
-          (!files&&id===print.subject&&targets(id).find(t=>t.deck===deck));
+        const target=targets(print.subject,print).find(t=>t.deck===deck&&t.card.id===id)||
+          (!files&&id===print.subject&&targets(id,print).find(t=>t.deck===deck));
         if(target&&!slot(deck,target.card))put(deck,target.card,print);
       }
     }
@@ -78,21 +90,22 @@
     // checkout. A saved placement, a loose choice or an occupied slot wins.
     if(purchase){
       const {serial,key,id}=purchase,print=prints.get(serial);
-      const target=print && targets(print.subject).find(t=>t.deck.rewardKey===key && t.card.id===id);
+      const target=print && targets(print.subject,print).find(t=>t.deck.rewardKey===key && t.card.id===id);
       if(target && !bySerial.has(serial) && !loose.has(serial) && !slot(target.deck,target.card))
         put(target.deck,target.card,print);
     }
 
     // Existing placements never move automatically. Fill only open pockets
-    // from unreserved stock, prioritizing past rewards and pinned projects.
+    // from unreserved stock, prioritizing past rewards and pinned projects. Give unclaimed
+    // edition prints their matching pocket before ordinary unpinned sets.
     const pins=new Map((state.pinnedSets||[]).map((id,i)=>[id,i]));
     const honors=state.wallet.deckHonors||{};
     const ranks=new Map();
     for(const deck of decks){
       const pinned=pins.get(pinKey(deck));
       const past=honors[deck.rewardKey]||(deck.binder&&state.rewards['mastery:'+deck.id]);
-      if(past||pinned!=null||deck.campaign||deck.binder)
-        ranks.set(deck,past?0:pinned!=null?1+pinned:deck.campaign?1000:deck.second?1002:1001);
+      if(past||pinned!=null||deck.edition||deck.campaign||deck.binder)
+        ranks.set(deck,past?0:pinned!=null?1+pinned:deck.edition?999:deck.campaign?1000:deck.second?1002:1001);
     }
     const ready=new Set();
     for(const [subject,copies] of stock){
@@ -122,7 +135,7 @@
   function change(state,serial,deck,card,expected){
     const plan=index(state),p=plan.prints.get(serial),from=plan.bySerial.get(serial);
     if(!p)return false;
-    const target=deck&&targets(p.subject).find(t=>t.deck.rewardKey===deck.rewardKey&&t.card.id===card?.id);
+    const target=deck&&targets(p.subject,p).find(t=>t.deck.rewardKey===deck.rewardKey&&t.card.id===card?.id);
     if(deck?!target:(!from||card))return false;
     const to=target&&plan.slot(target.deck,target.card);
     if(to?.serial===serial)return false;
@@ -132,7 +145,7 @@
     // source binder while the picker is open on another device.
     if(expected?.fromCount!=null&&(!from||plan.count(from.deck)!==expected.fromCount))return false;
     if(expected?.toCount!=null&&(!target||plan.count(target.deck)!==expected.toCount))return false;
-    if(from&&to&&!subjects(from.deck,from.card).includes(to.subject))return false;
+    if(from&&to&&!accepts(from.deck,from.card,to))return false;
     const remove=a=>plan.byDeck.get(a.deck.rewardKey).delete(a.card.id);
     function assign(print,destination){
       if(!destination){plan.loose.add(print.serial);return;}
@@ -154,5 +167,5 @@
     write(state,plan);
     return true;
   }
-  window.WikiFiling={subjects,index,write,change};
+  window.WikiFiling={subjects,accepts,index,write,change};
 })();

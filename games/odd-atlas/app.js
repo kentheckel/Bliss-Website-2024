@@ -680,7 +680,11 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-29-inspect-prints',title:'Take a closer look',date:'December 29, 2026',notes:[
+  const releases=[{id:'2026-12-29-edition-binders',title:'The $10,000 Animated binder',date:'December 29, 2026',notes:[
+    ['20 new editions','Turn a Snow Globe, catch a Meteor Shower or inspect the gold seams on Kintsugi. Preview all ten animated and ten material finishes in Decks → Full Art gallery.'],
+    ['Edition binders','Open Binder → Edition binders for 12 new checklists. Only the named Full Art prints fit. Matching copies file automatically when available. Anything already in another binder stays there.'],
+    ['Cube bonus','Pin All Woodcuts, All Ice or All Animated. Half of special Rubik’s Cube rolls target your most recently pinned binder with an empty Cube pocket.']
+  ]},{id:'2026-12-29-inspect-prints',title:'Take a closer look',date:'December 29, 2026',notes:[
     ['Inspect before you buy','Drag a card to turn it, tap to flip it, or choose Inspect in 3D for a full-screen view. Close it to pick up right where you left off.'],
     ['Look around','Try the same controls on a purchase receipt, a friend’s print, a museum exhibit or a story card.']
   ]},{id:'2026-12-29-friends-tab',title:'Friends at your fingertips',date:'December 29, 2026',notes:[

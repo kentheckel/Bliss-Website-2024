@@ -146,7 +146,8 @@
   }
   function deckRewardParts(deck) {
     const earned = state.wallet.deckHonors?.[deck.rewardKey];
-    const value = '$' + ((earned?.cents ?? deckPrize(deck)) / 100);
+    const amount = (earned?.cents ?? deckPrize(deck)) / 100;
+    const value = '$' + (deck.edition ? amount.toLocaleString('en-US') : amount);
     const mastery = deck.binder && masteries.find(entry=>entry.card.completesSet===deck.id);
     const parts=[(earned ? 'Earned ' : 'Complete for ') + value];
     if (gear.qualifies(deck)) parts.push('Collector’s Edition booster');
@@ -763,10 +764,21 @@
     return pull(card,Math.random() < 1/8 ? 'Holographic' : 'Standard');
   }
 
+  // With 90+ Cube finishes an exact stamp could otherwise take more than
+  // 100,000 packs. The most recent pin with an empty Cube pocket gets first pick.
+  function cubeFocus() {
+    for (let i=state.pinnedSets.length-1;i>=0;i--) {
+      const deck=collectingDecks.get(state.pinnedSets[i]);
+      if (!deck?.edition || state.story.binderFiles?.books?.[deck.rewardKey]?.cube) continue;
+      const cube=deck.cards.find(c=>c.id==='cube');
+      if (cube) return cube.editionKeys;
+    }
+  }
+
   function pull(card, treatment) {
     return {
       id: card.id,
-      condition: mintGrade(), serial:window.WikiSpecialPrints.stamp(mintSerial(),card,treatment),
+      condition: mintGrade(), serial:window.WikiSpecialPrints.stamp(mintSerial(),card,treatment,undefined,card.id==='cube'?cubeFocus():undefined),
       finish: treatment,
       isNew: !owned(card.id),
       isNewFinish: !state.collection[card.id]?.[treatment]
@@ -989,6 +1001,22 @@
     return pack ? subjectPlan(pack.collectorBase?packs.get(pack.collectorBase):pack).odds.get(id) || 0 : 0;
   }
 
+  // Estimate a normal pack, before the first-pack foil or a surprise replacement.
+  function editionChance(packId,card) {
+    const {id,editionKeys}=card;
+    const chance=pullChance(packId,id);
+    if (!chance || !editionKeys) return chance;
+    const press=window.WikiSpecialPrints, options=press.pool(card);
+    if (!options.length) return 0;
+    const wanted=item=>editionKeys.includes(item.key);
+    let share=options.filter(wanted).length/options.length;
+    if (new Date().getMonth()===9 && options.some(item=>item.key==='smoke')) share*=.75;
+    const focus=id==='cube' && cubeFocus();
+    if (focus) share=(share+focus.filter(key=>editionKeys.includes(key)).length/focus.length)/2;
+    return chance * (id==='cube'?47/48:1) * (illustratorIds.has(id)?11/12:1) *
+      fullArtOdds * press.pressRate * share * (packs.get(packId).collectorBase?6/7:1);
+  }
+
   const challengePacks=new Map();
   async function claimPress(issue,day,id) {
     return withPocketLock(()=>campaignTransaction(s=>{
@@ -1184,7 +1212,7 @@
     if (event.key === storageKey || event.key === null) sync();
   });
   window.OddEngine = { state, save, campaignTransaction, filePrint, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
-    earnReward, peekReward, dismissReward, deckPrize, deckDifficulty, deckRewardParts, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
+    earnReward, peekReward, dismissReward, deckPrize, deckDifficulty, deckRewardParts, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, editionChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     honorValue:key=>collectingDecks.has(key)?deckPrize(collectingDecks.get(key)):undefined,
     claimPress,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
 })();

@@ -54,7 +54,7 @@
       if(!OddEngine.drawable(card.id))continue;
       check(pristine,print?.grade<50000);
       if(full.has(card.id))check(art,print?.finish==='Full Art');
-      check(mono,print && WikiPrintTreatment(print.subject,print.finish,print.grade,print.serial)==='Black & White');
+      if(!deck.edition)check(mono,print && WikiPrintTreatment(print.subject,print.finish,print.grade,print.serial)==='Black & White');
       check(first,print && mine.has(print.serial));
       // Master Collector spans multiple editions. Only the filed copy
       // and extras outside other binders can count towards this goal.

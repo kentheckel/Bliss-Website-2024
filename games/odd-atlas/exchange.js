@@ -43,12 +43,12 @@
   function offers(cards,collection,policy,guard=window.WikiBinderSales.locks()) {
     const rows=[];
     for(const card of cards) {
-      const counts=collection[card.id];if(!counts||guard.excluded.has(card.id))continue;
+      const counts=collection[card.id];if(!counts)continue;
       const best=finishes.find(f=>counts[f]>0);
       for(const finish of finishes){
         const unit=price(card,finish) ? (window.WikiMarket?.unit(card,finish) || buyback(price(card,finish))) : 0, count=counts[finish]||0;
         if(!count||!unit)continue;
-        const copies=eligibleCopies(counts,finish,policy!=='best' || finish===best,guard.filed);
+        const copies=eligibleCopies(counts,finish,policy!=='best' || finish===best,guard.locked);
         if(copies.length)rows.push({id:card.id,card,finish,count,unit,available:copies.length,copies});
       }
     }

@@ -97,6 +97,7 @@
         else if(pinned(location))status.append(' · Pinned');
       }
       details.append(status,node('strong','fd-where',d?.title||'My Cards'));
+      if(location?.card?.editionLabel)details.append(node('span','fd-edition','Requires '+location.card.editionLabel));
       if(p){
         const face=art(p,row!==lead);
         row.append(row===lead?window.WikiInspectCard.trigger(face,[p],p,'Current copy'):face);
@@ -108,7 +109,7 @@
     }
     describe(lead,print,pocket,!print?'Destination':source?'Current binder':'Loose copy');
 
-    const destinations=print?files.targets(print.subject):[];
+    const destinations=print?files.targets(print.subject,print):[];
     const candidates=pocket?files.candidates(pocket.deck,pocket.card).filter(c=>{
       if(c.serial===print?.serial)return false;
       const other=files.bySerial.get(c.serial);
@@ -124,7 +125,7 @@
     const targets=destinations.filter(t=>{
       if(samePocket(t,source))return false;
       const holder=files.slot(t.deck,t.card);
-      return !source || !holder || files.targets(holder.subject).some(p=>samePocket(p,source));
+      return !source || !holder || files.targets(holder.subject,holder).some(p=>samePocket(p,source));
     }).sort((a,b)=>pinned(b)-pinned(a)||Number(!!files.slot(a.deck,a.card))-Number(!!files.slot(b.deck,b.card))||
       remaining(a)-remaining(b)||a.deck.title.localeCompare(b.deck.title));
 
