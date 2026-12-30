@@ -48,8 +48,8 @@
   $('#desktop-nav').innerHTML = menu();
   $('#mobile-nav').innerHTML = menu();
   const shopButton=document.createElement('button');
-  shopButton.type='button';shopButton.className='icon-btn mast-shop';shopButton.title='Booster shop';
-  shopButton.setAttribute('aria-label','Booster shop');shopButton.innerHTML=icon('shop',20)+'<span>Shop</span>';
+  shopButton.type='button';shopButton.className='icon-btn mast-shop';shopButton.title='Shop · Boosters & Card Market';
+  shopButton.setAttribute('aria-label','Shop');shopButton.innerHTML=icon('shop',20)+'<span>Shop</span>';
   $('.mast-actions').prepend(shopButton);
   const utilities=document.createElement('details'),trigger=document.createElement('summary'),tray=document.createElement('div');
   utilities.className='mast-more game-menu';trigger.textContent='Menu';tray.className='mast-tray menu-sheet';
@@ -93,7 +93,7 @@
   });
   const ledger=document.createElement('div');ledger.className='mast-ledger';
   const inventory=document.createElement('a');inventory.href='#binder/my-cards';
-  const balance=document.createElement('button');balance.type='button';balance.onclick=()=>openShop();
+  const balance=document.createElement('button');balance.type='button';balance.onclick=()=>window.OddStore.enter();
   ledger.append(account,inventory,balance);document.querySelector('.mast').append(ledger);
   function updateLedger(){
     const n=Object.values(state.collection).reduce((sum,h)=>sum+Object.values(h).reduce((v,x)=>v+(Number.isSafeInteger(x)?x:0),0),0);
@@ -101,16 +101,16 @@
     for(const total of document.querySelectorAll('.mx-wallet strong'))total.textContent=window.OddExchange.cash(state.wallet.cents);
   }
   window.addEventListener('atlas:ledger',updateLedger);updateLedger();
-  function openShop(id,mountSlot) {
+  function openShop(id,mountSlot,visit) {
     room.openStore(guideDialog,topBar,render,id,{
-      mountSlot,
+      mountSlot,visit,
       prepareAudio,
       purchased(packId,quantity) { rememberWrapper(packId); chime(quantity===20?'box':'checkout'); },
       openPack:packId=>selectPack(packId,{preview:true})
     });
   }
   window.WikiOpenShop=openShop;
-  shopButton.onclick=()=>window.WikiOpenShop();
+  shopButton.onclick=()=>window.OddStore.enter();
   $('#settings').innerHTML = icon('bookOpen',19);
   const edition = finish => finish === 'Illustrator' ? 'Illustrator Edition' : finish === 'Archive' ? 'Archive Edition' : finish;
   function escapeHTML(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -590,7 +590,7 @@
     packBody.querySelector('[data-pocket-upgrade]')?.addEventListener('click', () => {
       hidePack();
       openShop();
-      const upgradePocket=guideDialog.querySelector(".market-pocket");if(upgradePocket)upgradePocket.open=true;
+      guideDialog.querySelector('[data-show-gear]')?.click();
       guideDialog.querySelector('[data-upgrade]')?.focus({preventScroll:false});
     });
     packBody.querySelectorAll('[data-inspect]').forEach(button => {
@@ -680,7 +680,12 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-30-merchant-matches',title:'Bring your binder to the shop',date:'December 30, 2026',
+  const releases=[{id:'2026-12-30-shop',title:'Two ways to shop',date:'December 30, 2026',
+    action:'Open the shop',visit:()=>window.OddStore.enter(),notes:[
+    ['Shop','Jump between Booster Shop and Card Market at the top. Shop remembers which side you picked on this device.'],
+    ['Lucky find','Tap the die to preview a random pack or listing from your results for free.'],
+    ['Card Market','Filter for missing cards and prices within your balance in one tap. Tap a card to inspect it in 3D.']
+  ]},{id:'2026-12-30-merchant-matches',title:'Bring your binder to the shop',date:'December 30, 2026',
     action:'Visit the traveling merchant',visit:()=>openShop(),notes:[
     ['Shop → Boosters','Compare the weekly shelf with your pins or a featured binder. Tap a pack to see matches and odds per booster.'],
     ['Daily finds','Open Within budget for up to three packs you can afford with uncollected subjects. Picks rotate at midnight UTC. Regular prices apply.'],
@@ -782,7 +787,7 @@
         const strong=document.createElement('strong');strong.textContent=label;
         const line=document.createElement('p');line.textContent=copy;item.append(strong,line);inner.append(item);
       }
-      if(r===last&&r.visit){
+      if(r.visit){
         const visit=document.createElement('button');visit.type='button';visit.className='btn btn-line';
         visit.textContent=r.action;visit.onclick=()=>{dialog.close();r.visit();};inner.append(visit);
       }
