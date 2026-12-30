@@ -25,7 +25,7 @@
 
   function mount({dialog,panel,close,head,details,prints,start,miniPrint,editionLabel,gradeLabel,render,filing}){
     const n=prints.length;
-    let current=start,model,gesture;
+    let current=start,model;
     const header=el('div','mc-header'),body=el('div','mc-body');
     const stage=el('div','mc-stage'),surface=el('div','mc-surface');
     const preview=el('div','mc-preview'),frame=el('div','ob-face-frame');
@@ -155,8 +155,7 @@
     function step(delta,offset){select((current+delta+n)%n,delta,offset);}
     function select(i,dir,offset){
       if(model&&i===current)return;
-      gesture=null;
-      surface.style.removeProperty('transform');
+      cancelGesture();
       const old=model?.element;
       current=i;
       const c=prints[i];
@@ -187,46 +186,6 @@
       }
     }
 
-    // Decide after a few pixels so a gentle wiggle lights the foil. A held
-    // drag or a vertical start locks rotation until the pointer is released.
-    surface.onpointerdown=e=>{
-      if(!e.isPrimary||e.button!==0||gesture)return;
-      gesture={id:e.pointerId,wing:e.target.closest('.mc-wing'),x:e.clientX,y:e.clientY,time:e.timeStamp,mode:''};
-      surface.setPointerCapture(e.pointerId);
-    };
-    surface.onpointermove=e=>{
-      const g=gesture;
-      if(!g||g.id!==e.pointerId)return;
-      const x=e.clientX-g.x,y=e.clientY-g.y;
-      if(!g.mode&&Math.hypot(x,y)>9){
-        g.mode=n>1&&e.timeStamp-g.time<260&&Math.abs(x)>Math.abs(y)*1.3?'browse':'rotate';
-      }
-      if(g.mode==='browse'){
-        if(!reduced())surface.style.transform='translateX('+Math.max(-160,Math.min(160,x*.75))+'px)';
-        model.drag(x*.16,y*.32);
-      }else model.drag(x,y);
-    };
-    function end(e){
-      const g=gesture;
-      if(!g||g.id!==e.pointerId)return;
-      gesture=null;
-      const x=e.clientX-g.x,y=e.clientY-g.y;
-      const canceled=e.type!=='pointerup';
-      const offset=surface.style.transform;
-      surface.style.removeProperty('transform');
-      if(!canceled&&g.mode==='browse'&&Math.abs(x)>Math.min(54,surface.clientWidth*.14)){
-        step(x<0?1:-1,offset);return;
-      }
-      if(offset&&!reduced())surface.animate([{transform:offset},{transform:'none'}],{duration:180});
-      model.release();
-      if(!canceled&&!g.mode&&Math.hypot(x,y)<7&&e.timeStamp-g.time<350){
-        const wing=g.wing;
-        if(wing)step(wing===other[0]?-1:1);
-        else model.flip();
-      }
-    }
-    surface.onpointerup=surface.onpointercancel=surface.onlostpointercapture=end;
-    surface.oncontextmenu=e=>e.preventDefault();
     dialog.addEventListener('keydown',e=>{
       if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
       if(e.key==='Escape'&&(!sheet.hidden||panel.classList.contains('mc-expanded'))){
@@ -238,6 +197,9 @@
       e.preventDefault();
       step(e.key==='ArrowRight'?1:-1);
       if(tray.contains(document.activeElement))choices[current].focus({preventScroll:true});
+    });
+    const cancelGesture=window.WikiInspectCard.bind(surface,()=>model,{
+      browse:()=>n>1, step, wings:other
     });
     enlarge(false);
     select(start,0);

@@ -57,13 +57,10 @@
    }
    page();
  }
- function inspect(c,visitor,api){
-   const book=c.book&&books().find(d=>d.rewardKey===c.book);
-   if(book&&!visitor){WikiNotebooks.open(book,book.cards,api);return;}
-   const d=dialog(book?book.title:cards.get(c.id)?.title||'Exhibit');
-   const big=el('div',null,'mu-large');big.append(art(c));d.append(big);
-   if(book)d.append(el('p','Completed notebook · '+book.cards.length+' subjects'));
-   else d.append(el('p',label(c)+' · #'+c.serial.slice(-8)),el('p',cards.get(c.id)?.desc));
+ function inspectBook(c,book,visitor,api){
+   if(!visitor){WikiNotebooks.open(book,book.cards,api);return;}
+   const d=dialog(book.title),big=el('div',null,'mu-large');
+   big.append(art(c));d.append(big,el('p','Completed notebook · '+book.cards.length+' subjects'));
  }
  function picker(save){
    const d=dialog('Choose a piece'),controls=el('div',null,'mu-tools'),q=el('input'),matches=el('div',null,'mu-compare');
@@ -168,8 +165,11 @@
      const hall=el('div',null,'mu-room');hall.dataset.wall=String(index);hall.dataset.frame=room.frame;
      hall.append(el('h2',room.name||halls[index]));
      const wall=el('div',null,'mu-wall');hall.append(wall);view.append(hall);
+     // Keep the wall's order and omit empty frames, sold copies and notebooks.
+     const pieces=room.slots.slice(0,6).map(saved=>visitor?saved:exact(saved));
+     const prints=pieces.filter(item=>item&&!item.book&&cards.has(item.id));
      for(let i=0;i<6;i++){
-       const saved=room.slots[i],item=visitor?saved:exact(saved);
+       const saved=room.slots[i],item=pieces[i];
        const deck=item?.book&&books().find(b=>b.rewardKey===item.book);
        const title=deck?.title||cards.get(item?.id)?.title;
        const slot=el('div',null,'mu-slot');
@@ -181,7 +181,8 @@
              [a[j],b[i]]=[b[i],a[j]];
            });return;
          }
-         if(title)inspect(item,!!visitor,api);
+         if(deck)inspectBook(item,deck,visitor,api);
+         else if(title)window.WikiInspectCard.open(prints,item,room.name||halls[index]);
          else if(!visitor)picker(piece=>put(i,piece));
        },'mu-frame');
        if(title)picture.append(art(item));

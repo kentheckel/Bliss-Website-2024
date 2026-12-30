@@ -73,7 +73,15 @@
     function sale(){
       dialog.classList.add('bulk-counter');
       dialog.setAttribute('aria-label','Bulk sell');heading('Bulk sell');
-      const desk=el('div',undefined,'trading-mat'),stack=el('div',undefined,'desk-stack'),quote=el('div',undefined,'desk-quote');
+      const desk=el('div',undefined,'trading-mat'),stack=el('button',undefined,'desk-stack'),quote=el('div',undefined,'desk-quote');
+      stack.type='button';
+      stack.setAttribute('aria-haspopup','dialog');
+      stack.onclick=()=>{
+        const items=selected();
+        const prints=(items.length?items:rows).flatMap(row=>
+          row.copies.slice(0,row.quantity??row.available).map(c=>({...c,subject:row.id,finish:row.finish})));
+        if(prints.length)window.WikiInspectCard.open(prints,prints[0],items.length?'Selected prints':'Extra prints');
+      };
       quote.append(el('small','BUYBACK OFFER'),el('strong',ex.cash(0)),el('span','Choose extra prints below'));
       desk.append(stack,quote);
       const rules=el('details',undefined,'desk-rules');rules.append(el('summary','How offers work'));body.append(rules);
@@ -117,6 +125,7 @@
         const number=items.reduce((n,r)=>n+r.quantity,0);
         quote.lastChild.textContent=number?number+' selected':'Choose extra prints below';
         quote.querySelector('strong').textContent=ex.cash(items.reduce((n,r)=>n+r.quantity*r.unit,0));
+        stack.setAttribute('aria-label',items.length?'Inspect selected prints in 3D':'Inspect extra prints in 3D');
         stack.replaceChildren(...(items.length?items:rows).slice(0,3).map(r=>{
           const first=r.copies[0];
           const face=window.OddBinder.cardFace(r.id,r.finish,{interactive:false,compact:true,condition:first?.grade,serial:first?.serial});

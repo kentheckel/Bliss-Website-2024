@@ -152,23 +152,24 @@
     }
     append(false);return list;
   }
-  function inspect(profile,copy,onChange) {
-    const {d,body,run}=dialog('Print details');
+  function inspect(profile,copy,onChange,copies=[copy],label='Print details') {
+    const {d,body,run}=dialog(label);
     d.classList.add('wf-inspector');
-    const self=profile.relation==='self',friend=profile.relation==='friend';
     const view=box('detail'),info=box('info'),actions=box('actions');
-    const c=catalog.get(copy.subject);
-    info.append(node('span',name(profile),'wf-tag'),node('h3',title(copy),'wf-title'),
-      note(edition(copy)),note([c?.rarity,'Float '+grade(copy)].filter(Boolean).join(' · ')),
-      node('span','#'+copy.serial,'wf-serial'));
-    const stage=art(copy,false),model=window.WikiInspectCard.create(stage.firstChild,copy),controls=box('actions');
-    stage.append(model.element);
-    controls.append(button('Flip',()=>model.flip()),button('Spin',()=>model.spin()));
-    info.append(controls,actions);
-    if(c?.desc)info.append(note(c.desc));
-    view.append(stage,info);body.append(view);
+    const fromPins=copies.length>0 && copies.every(c=>profile.pins.includes(c));
+    info.setAttribute('aria-live','polite');
+    function show(next) {
+      copy=next;
+      const c=catalog.get(copy.subject);
+      info.replaceChildren(node('span',name(profile),'wf-tag'),node('h3',title(copy),'wf-title'),
+        note(edition(copy)),note([c?.rarity,'Float '+grade(copy)].filter(Boolean).join(' · ')),
+        node('span','#'+copy.serial,'wf-serial'),actions);
+      if(c?.desc)info.append(note(c.desc));
+      update(profile);
+    }
     function update(p) {
       profile=p;
+      const self=p.relation==='self',friend=p.relation==='friend';
       actions.replaceChildren();
       const marked=(p.forTrade||[]).some(x=>x.serial===copy.serial);
       if(self)actions.append(button('Share, pin or trade',()=>window.WikiShare.open(copy,()=>save()),'wf-btn wf-key'));
@@ -195,10 +196,12 @@
         return call('profile',{id:profile.id});
       },p=>{
         onChange?.(p);
-        update(p);
+        if(fromPins && copies.some(c=>!p.pins.some(pin=>pin.serial===c.serial)))d.close();
+        else update(p);
       });
     }
-    update(profile);
+    const stage=window.WikiInspectCard.stage(copy,{copies,dialog:d,onSelect:show});
+    view.append(stage,info);body.append(view);
     return d;
   }
 
@@ -288,7 +291,11 @@
       run(()=>call('profile',{id:person.id}),p=>{
         const copy=p.pins.find(c=>c.serial===print.serial) || p.forTrade?.find(c=>c.serial===print.serial)
           || p.collection?.find(c=>c.serial===print.serial) || (p.activity && sharedPull && print);
-        if(copy)inspect(p,copy);
+        if(copy){
+          const pins=caseOrder(p);
+          if(pins.includes(copy))inspect(p,copy,null,pins,'Display case');
+          else inspect(p,copy);
+        }
         else status.textContent='This print is no longer on display.';
       },'Opening print…');
     }
@@ -298,6 +305,10 @@
       if(p.relation==='friend' || p.relation==='self')item.append(button('Visit',()=>collector(p),'wf-btn wf-plain'));
       else item.append(connections(p,home));
       return item;
+    }
+    function caseOrder(p) {
+      const newest=latestPin.get(p.id);
+      return [...p.pins].sort((a,b)=>Number(b.serial===newest)-Number(a.serial===newest));
     }
     function person(p) {
       const item=box('person'),pin=p.pins?.find(c=>c.serial===latestPin.get(p.id)) || p.pins?.[0];
@@ -449,7 +460,11 @@
         profile(p);
         if(printId) {
           const copy=p.pins.find(c=>c.serial===printId) || p.forTrade?.find(c=>c.serial===printId) || p.collection?.find(c=>c.serial===printId);
-          if(copy)inspect(p,copy,q=>profile(q,true));
+          if(copy){
+            const pins=caseOrder(p);
+            if(pins.includes(copy))inspect(p,copy,q=>profile(q,true),pins,'Display case');
+            else inspect(p,copy,q=>profile(q,true));
+          }
           else status.textContent='This print is no longer on display.';
         }
         if(bookKey) {
@@ -459,10 +474,10 @@
       },'Opening display case…').finally(()=>{retry.hidden=false;});
     }
     function browse(p,picker=false) {
-      const top=scroll.scrollTop,offsets=[...body.querySelectorAll('.wf-case')].map(n=>n.scrollLeft);
+      const top=scroll.scrollTop,offsets=[...body.querySelectorAll('.wi-shelf,.wf-case')].map(n=>n.scrollLeft);
       reset(picker?'Choose a print':'Collection',()=>{
         profile(p);scroll.scrollTop=top;
-        body.querySelectorAll('.wf-case').forEach((n,i)=>{n.scrollLeft=offsets[i]||0;});
+        body.querySelectorAll('.wi-shelf,.wf-case').forEach((n,i)=>{n.scrollLeft=offsets[i]||0;});
       });
       const query=searchInput('Search cards, editions or print IDs'),results=box('results');
       const total=note('');
@@ -473,7 +488,7 @@
         total.textContent=count(matches.length,'print')+' · '+name(p);
         results.replaceChildren(grid(matches,c=>card(c,()=>picker?
           window.WikiShare.open(c,()=>visit(p.id)):
-          inspect(p,c,next=>{p=next;})),'No matching prints.'));
+          inspect(p,c,next=>{p=next;},matches,'Collection')),'No matching prints.'));
       }
       query.oninput=paint;body.append(query,total,results);paint();
     }
@@ -503,7 +518,7 @@
     }
     function profile(p,restore=false) {
       const self=p.relation==='self',friend=p.relation==='friend',y=scroll.scrollTop;
-      const positions=restore?[...body.querySelectorAll('.wf-case')].map(n=>n.scrollLeft):[];
+      const positions=restore?[...body.querySelectorAll('.wi-shelf,.wf-case')].map(n=>n.scrollLeft):[];
       if(tab==='me'&&self){reset('Friends');nav();addButton();}
       else reset(self?'My profile':'Collector',back);
       const intro=box('well'),tools=box('actions');
@@ -521,7 +536,6 @@
       } else intro.append(connections(p,()=>visit(p.id)));
       if(tools.childElementCount)intro.append(tools);
       body.append(intro);
-      function look(c){inspect(p,c,q=>profile(q,true));}
       function caseTitle(){
         const heading=box('line wf-group wf-display');
         heading.append(section('Display case'));
@@ -533,12 +547,13 @@
       }
       function shelf(label,copies) {
         const shelf=box('case');
-        for(const c of copies)shelf.append(card(c,()=>look(c)));
-        body.append(typeof label==='string'?section(label):label,shelf);
+        for(const c of copies)shelf.append(card(c,()=>inspect(p,c,q=>profile(q,true),copies,label)));
+        body.append(section(label),shelf);
       }
       if(p.pins.length) {
-        const pinned=latestPin.get(p.id);
-        shelf(caseTitle(),[...p.pins].sort((a,b)=>Number(b.serial===pinned)-Number(a.serial===pinned)));
+        const pins=caseOrder(p);
+        body.append(caseTitle(),window.WikiInspectCard.showcase(pins,
+          c=>inspect(p,c,q=>profile(q,true),pins,'Display case')));
       }
       else body.append(caseTitle(),note(self?'Your pins show up here and beside your name in Friends.':'No cards pinned yet.'));
       const links=box('actions');
@@ -582,7 +597,7 @@
       }
       if(restore){
         scroll.scrollTop=y;
-        body.querySelectorAll('.wf-case').forEach((n,i)=>{n.scrollLeft=positions[i]||0;});
+        body.querySelectorAll('.wi-shelf,.wf-case').forEach((n,i)=>{n.scrollLeft=positions[i]||0;});
       }
     }
     if(id)visit(id,serial);

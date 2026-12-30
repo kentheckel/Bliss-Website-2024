@@ -114,8 +114,10 @@ test('A confirmed purchase returns directly to its binder',async t=>{
     try{
       await market.locator('.mx-receipt').waitFor();
       assert.match(await market.locator('.mx-destination').textContent(),/^Filed in After Dark\s*\d+\s*\/\s*\d+$/);
-      const motion=await market.locator('.mx-receipt .ob-card').evaluate(card=>getComputedStyle(card).animationName);
+      const motion=await market.locator('.mx-receipt .wi-frame').evaluate(card=>getComputedStyle(card).animationName);
       assert.equal(motion,width===375?'mx-land':'none');
+      await market.locator('.mx-receipt .wi-flip').tap();
+      await market.locator('.mx-receipt .wi-model[data-side=back]').waitFor();
       assert.equal(await market.evaluate(d=>d.scrollWidth-d.clientWidth),0);
       await close.tap();
       await finder.waitFor({state:'hidden'});

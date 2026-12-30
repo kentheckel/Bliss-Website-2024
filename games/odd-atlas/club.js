@@ -174,9 +174,11 @@ window.AtlasClub = (() => {
     if (key === 'foundry') {
       const card=ODD_CARDS.find(c=>c.article==='Guitar');
       const receipt=E.state.story.foundryGuitar;
-      const preview=OddBinder.cardFace(card.id,'Full Art',{interactive:false,previewEdition:WikiSpecialPrints.edition('0'.repeat(20)+'zguitarcut')});
+      const copy={subject:card.id,finish:'Full Art',preview:true,previewEdition:WikiSpecialPrints.edition('0'.repeat(20)+'zguitarcut')};
+      const preview=OddBinder.cardFace(card.id,copy.finish,{interactive:false,previewEdition:copy.previewEdition});
       preview.classList.add('weekly-foundry-preview');
-      board.append(node('small','FOUNDRY / ONE PER COLLECTION'),node('h2','The luthier’s locked cabinet'),preview);
+      board.append(node('small','FOUNDRY / ONE PER COLLECTION'),node('h2','The luthier’s locked cabinet'),
+        window.WikiInspectCard.trigger(preview,[copy],copy,'Foundry'));
       if(receipt){
         board.append(node('p','You already claimed this silhouette. Replay is not a second mint.'),link('Return to the Archives',''));
         return;
@@ -972,16 +974,16 @@ window.AtlasClub = (() => {
         null,
         'exhibit ' + (['Pine', 'Claret', 'Ochre'].includes(book.cover) ? book.cover : 'Pine'),
       );
-      for (const c of book.items || [])
-        if (cards.has(c.id))
-          grid.append(
-            OddBinder.cardFace(c.id, c.finish, {
-              compact: true,
-              interactive: false,
-              condition: c.grade,
-              serial: c.serial,
-            }),
-          );
+      const copies = (book.items || []).filter(c => cards.has(c.id));
+      for (const c of copies) {
+        const face = OddBinder.cardFace(c.id, c.finish, {
+          compact: true,
+          interactive: false,
+          condition: c.grade,
+          serial: c.serial,
+        });
+        grid.append(window.WikiInspectCard.trigger(face, copies, c, book.name));
+      }
       section.append(node('h3', book.name), grid);
     }
   }

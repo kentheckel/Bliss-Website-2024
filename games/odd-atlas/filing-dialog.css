@@ -136,7 +136,9 @@
   .fd-current {padding:6px 12px}
   .fd-current .fd-where {font-size:18px}
   .fd-panel:has(.fd-summary:not(:empty)) .fd-prompt {display:none}
-  .fd-panel:has(.fd-summary:not(:empty)) .fd-current :is(.fd-art,.fd-status,.fd-number) {display:none}
+  .fd-panel:has(.fd-summary:not(:empty)) .fd-current :is(.wi-trigger,.fd-status,.fd-number) {display:none}
   .fd-modes {margin-top:6px}
   .fd-options {padding:7px 10px}
 }
+
+.fd-current>button.wi-trigger,.fd-sleeve>button.wi-trigger {width:auto; flex:none;min-height:0}

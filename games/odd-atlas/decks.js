@@ -93,30 +93,33 @@
     const grid=node('div',null,'full-art-grid');
     function show(){
       grid.replaceChildren();
-      if (specimens.has(choice.value)) {
-        for (const {edition, detail, subject} of specimens.get(choice.value)) {
-          const card = cards.get(subject) || cardsByArticle.get(subject);
-          const figure = node('figure');
-          const face = window.OddBinder.cardFace(card.id, 'Full Art', {previewEdition:edition, interactive:false});
-          const caption = node('figcaption');
-          caption.append(node('strong', edition.name), node('span', detail));
-          figure.append(face, caption);
-          grid.append(figure);
-        }
-        return;
-      }
+      const group=specimens.get(choice.value);
       const ids=choice.value?styles.map(()=>choice.value):plates;
-      ids.forEach((id,index)=>{
+      const previews=group?group.map(({edition,subject})=>{
+        const card=cards.get(subject)||cardsByArticle.get(subject);
+        return {subject:card.id,finish:'Full Art',preview:true,previewEdition:edition};
+      }):ids.map((id,index)=>{
         const style=styles[index%styles.length];
         // A sample is an ordinary, reproducible print rendered without minting a copy.
         let grade=273501+index*73661;
         while(window.WikiPrintTreatment(id,'Full Art',grade)!==style)grade++;
-        const fig=node('figure'),face=window.OddBinder.cardFace(id,'Full Art',{condition:grade,interactive:false});
-        fig.append(face,node('figcaption',style||'Original color'),window.WikiMarketHistory.prices(cards.get(id),'Full Art'));grid.append(fig);
+        return {subject:id,finish:'Full Art',preview:true,grade};
+      });
+      previews.forEach((copy,index)=>{
+        const {subject,finish,grade,previewEdition}=copy;
+        const face=window.OddBinder.cardFace(subject,finish,{condition:grade,previewEdition,interactive:false});
+        const fig=node('figure'),caption=node('figcaption');
+        fig.append(window.WikiInspectCard.trigger(face,previews,copy,'Full Art gallery'),caption);
+        if(previewEdition)caption.append(node('strong',previewEdition.name),node('span',group[index].detail));
+        else{
+          caption.textContent=styles[index%styles.length]||'Original color';
+          fig.append(window.WikiMarketHistory.prices(cards.get(subject),finish));
+        }
+        grid.append(fig);
       });
     }
     choice.onchange=show;
-    dialog.append(head,node('p','Preview each edition on a subject that can pull it. Choose a named card to compare its finishes.'),filter,grid);
+    dialog.append(head,node('p','Tap any sample to turn it in 3D. Choose a named card to compare its finishes.'),filter,grid);
     document.body.append(dialog);show();dialog.showModal();
   }
   function render(root,api){

@@ -64,6 +64,10 @@ test('Friends on a small phone and tablet: discovery, exact pins, activity, priv
   await tap('Refresh');await page.locator('.wf-pin').click();
   assert.equal(await page.locator('.wf-serial').innerText(),'#test1234567890123456');
   assert.match(await page.locator('.wf-inspector').innerText(),/0\.000037/);
+  await tap('Next card');
+  assert.equal(await page.locator('.wf-serial').innerText(),'#previousprint0000001');
+  await tap('Previous card');
+  assert.equal(await page.locator('.wf-serial').innerText(),'#test1234567890123456');
   await tap('Flip');await page.locator('.wi-model[data-side=back]').waitFor();await fits();
   await tap('🔥');
   await page.getByRole('button',{name:'🔥 1',pressed:true}).waitFor();

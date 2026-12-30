@@ -44,7 +44,7 @@ test('private trade review, exact copies, protected prints, pickup and recovery 
       }},stars
     });
   });
-  for(const f of ['exchange','binder','friend-trades'])await page.addScriptTag({path:path(f+'.js')});
+  for(const f of ['exchange','binder','inspect-card','friend-trades'])await page.addScriptTag({path:path(f+'.js')});
   await page.evaluate(()=>{WikiFavorites.protected=serial=>stars.has(serial);WikiPrivateTrades.open(profile);});
   const tap=name=>page.getByRole('button',{name,exact:true}).click();
   const pick=id=>page.locator('.ft-choice[data-serial="testprint00000'+id+'"]').click();
@@ -58,6 +58,11 @@ test('private trade review, exact copies, protected prints, pickup and recovery 
   assert.equal(await page.locator('.ft-choice:disabled').count(),1);
   await tap('Review offer');await fits();
   assert.deepEqual(await page.locator('.ft-sides .wf-serial').allTextContents(),['#testprint0000055','#testprint0000011','#testprint0000010','#testprint0000012']);
+  await page.locator('.ft-sides .wi-trigger').nth(1).click();
+  assert.equal(await page.locator('.wi-gallery .wi-serial').textContent(),'#testprint0000011');
+  await page.locator('.wi-gallery .wi-next').click();
+  assert.equal(await page.locator('.wi-gallery .wi-serial').textContent(),'#testprint0000010');
+  await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(()=>calls.length),0);
   assert.match(await page.locator('.ft-warning').textContent(),/last copy/);
   await tap('← Back');await tap('Remove Opal · 0.000010');await tap('Review offer');await tap('Send private offer');
@@ -66,7 +71,7 @@ test('private trade review, exact copies, protected prints, pickup and recovery 
   assert.deepEqual(await page.locator('.ft-row .ft-subjects').allTextContents(),['Luna Moth','Firefly · Amber']);
   await page.locator('.ft-row').click();await tap('Withdraw offer');await fits();
   assert.equal(await page.locator('.ft-ready').count(),2);
-  await page.locator('.ft-ready button').first().click();await tap('Collect');
+  await page.locator('.ft-ready .wf-btn').first().click();await tap('Collect');
   assert.equal(await page.locator('.ft-ready').count(),0);
   await tap('Close');
   await page.setViewportSize({width:768,height:1024});

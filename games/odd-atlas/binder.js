@@ -1447,7 +1447,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const card = cardById(id);
     const canRead = () => owned(api, id);
     if (!card || !canRead()) return;
-    if (!options.prints && !options.serial && (card.campaignFinish || card.campaignCompanion)) return window.OACampaignCollection.inspect(id,api,requestedFinish,options);
+    if (options.fromPack && !options.prints && !options.serial && (card.campaignFinish || card.campaignCompanion))
+      return window.OACampaignCollection.inspect(id,api,requestedFinish,options);
     if (dismissActive) dismissActive();
     const copies = holdings(api, id);
     const returnFocus = document.activeElement;
