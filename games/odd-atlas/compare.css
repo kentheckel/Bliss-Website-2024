@@ -1,0 +1,37 @@
+.wc-name {margin:0 0 12px;overflow-wrap:anywhere;font:500 21px/1.15 var(--serif);color:#d4e4db}
+.wc-filters {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.wc-filter {
+  grid-column:span 2;padding:10px 4px;display:flex;gap:4px;flex-direction:column;align-items:center;
+  border:1px solid #486558;background:#1d3028;color:#d2ded6;border-radius:12px;
+  font:600 13px/1.2 system-ui,sans-serif;
+}
+.wc-filter:nth-child(-n+2) {grid-column:span 3}
+.wc-filter b {font:500 27px/1 var(--serif);font-variant-numeric:tabular-nums;color:var(--wf-gold)}
+.wc-filter[aria-pressed=true] {background:var(--wf-gold);border-color:var(--wf-gold);color:#17271e}
+.wc-filter[aria-pressed=true] b {color:inherit}
+.wc-tools {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0}
+.wc-tools input {flex:1 1 170px}
+.wc-tools button {font-size:13px}
+.wc-grid {display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,284px),1fr));align-items:start}
+.wc-grid>.wf-btn,.wc-grid>.wf-note {grid-column:1/-1}
+.wc-row {
+  min-width:0;padding:12px;border-radius:14px;overflow-wrap:anywhere;
+  border:1px solid var(--wf-line);background:radial-gradient(ellipse at 0 0,#34564666,transparent 85%),#192921;
+}
+.wc-spec {display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr);gap:14px;align-items:center}
+.wc-art,.wc-title,.wc-best {text-align:left;background:none;border:none;padding:0}
+.wc-art {display:block;filter:drop-shadow(0 5px 6px #0004)}
+.wc-art .ob-card {width:100%;aspect-ratio:5/7;pointer-events:none}
+.wc-title {display:block;font:500 21px/1.12 var(--serif);letter-spacing:-.02em;color:#fff9e9;overflow-wrap:anywhere}
+.wc-title:hover {color:var(--wf-gold)}
+.wc-tag {display:block;margin-bottom:5px;color:var(--wf-gold);font:600 12px/1.4 system-ui}
+.wc-grade,.wc-best {display:block;font:12px/1.4 var(--mono);margin-top:6px;color:#b4e6c6}
+.wc-best {text-decoration:underline;text-underline-offset:4px;margin-top:0;min-height:40px;color:#e8d7b8}
+.wc-foot:not(:empty) {margin-top:9px}
+.wc-foot button {width:100%;font-size:13px}
+.wc-pick {display:block;min-height:44px;margin-top:10px;width:100%;border-radius:8px;border:1px solid #4f6258;background:#132019;color:#f7f2e7;padding:6px;font:14px system-ui}
+@media(max-width:390px) {
+  .wc-tools input {flex-basis:150px}
+  .wc-tools button {padding-inline:8px}
+  .wc-filter {font-size:12px}
+}
