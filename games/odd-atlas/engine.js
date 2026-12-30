@@ -480,13 +480,13 @@
     }
   }
 
-  function campaignTransaction(update) {
+  function campaignTransaction(update, strict = false) {
     sync();
     if (protectedSave) return false;
     const before = clone(state);
     try {
-      const result = update(state, credit);
-      if (result !== false && persist()) return result;
+      const result = update(state, credit, strict ? creditPack : undefined);
+      if (result !== false && persist(false, strict)) return result;
     } catch (error) {
       console.error('Unable to file the story reward.', error);
     }

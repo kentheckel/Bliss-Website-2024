@@ -372,6 +372,9 @@
     }
     function grid(){
       body.querySelector('[data-deals]').hidden=!!(topic||query.trim()||browseFormat!==1);
+      if(window.WikiNight?.listing(body.querySelector('[data-listing]'),query,()=>{
+        if(dialog.open){query='';scroll=0;refresh();browse();body.querySelector('.nr-bookmark')?.focus();}
+      }))return;
       const input=search.parse(query,verifiedTags);
       const needle=input.normalized;
       matchById=new Map();
@@ -463,6 +466,9 @@
       });
       if(upgrades){dialog.scrollTop=scroll;return;}
       bindTraveler(visitor.choices);
+      window.WikiNight?.bookmark(body.querySelector('.travel-merchant'),()=>{
+        if(dialog.open){scroll=dialog.scrollTop;refresh();browse();body.querySelector('.nr-bookmark')?.focus({preventScroll:true});}
+      });
       const search=body.querySelector('[data-search]'),filter=body.querySelector('[data-topic]');
       search.value=query;filter.value=topic;
       search.oninput=()=>{query=search.value;limit=12;grid();};
@@ -527,6 +533,11 @@
         openPurchase.scrollIntoView({block:'nearest'});
       }
       body.querySelector('[data-back]').onclick=()=>browse(pack.id);
+      if(justBought&&!window.WikiNight?.entered()){
+        const clue=document.createElement('small');
+        clue.className='nr-receipt';clue.textContent='Clerk’s copy · For unlisted stock, search 404.';
+        body.querySelector('.market-purchase-result')?.append(clue);
+      }
       body.querySelector('[data-held-pack]')?.addEventListener('click',()=>{dialog.close();actions.openPack(pack.id);});
       body.querySelector('[data-store-pool]').onclick=()=>{
         const top=dialog.scrollTop;window.OddPackRoom.openPool(pack,dialog,topBar);dialog.scrollTop=0;

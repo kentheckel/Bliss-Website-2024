@@ -164,6 +164,14 @@ window.WikiSpecialPrints = (() => {
   window.WikiEditions.full = [...full];
   window.WikiEditions.illustrators.push('cube');
 
+  // Retain the serial on trades. These prints never roll in retail boosters,
+  // including the Cube wildcard, and add no requirements to regular binders.
+  for(const [key,name] of Object.entries({
+    splinter:'The Splinter', wrongback:'Wrong Back', invisible:'Invisible Ink',
+    struck:'Double Struck', deleted:'Deleted Article', salt:'Salt Damage',
+    half:'The Other Half', restored:'Reunited', hammer:'Under the Hammer', masterkey:'The Master Key'
+  }))Object.assign(register(key,name),{challengeOnly:true,night:true});
+
   const pressRate = .78;
   // Only a special Cube can take the focused roll. Its overall rarity stays the same.
   function stamp(serial, card, finish, date = new Date(), focus) {

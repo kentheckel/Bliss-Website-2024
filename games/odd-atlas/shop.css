@@ -319,3 +319,5 @@ dialog.collector-market-room[open]:has(.shop-mast) {--shop-accent:#733b47;--shop
 }
 @keyframes shop-deal {from{opacity:.32;translate:0 8px}to{opacity:1;translate:0 0}}
 @keyframes shop-roll {to{transform:rotate(360deg)}}
+
+.market .market-purchase-result .nr-receipt {margin-top:10px;color:#81402c}
