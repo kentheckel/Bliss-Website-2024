@@ -1,0 +1,174 @@
+// CHROMIUM_PATH=/path/to/chromium node --test tests/odd-atlas-purchases.cjs
+// Exercise the real sync, finder, market and reward UI against a disposable account.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const path=require('node:path');
+const {existsSync}=require('node:fs');
+const game=path.resolve(__dirname,'../games/odd-atlas');
+const luna='1'.repeat(20),aurora='2'.repeat(20);
+
+async function setup(page,{rejectFirst=true}={}){
+  const remote={owner:'test',revision:0,snapshot:null};
+  const listings=Object.entries({luna,aurora}).map(([subject,serial])=>({subject,serial,
+    grade:123456,ask:125,finish:'Standard',dealer:'Local Dealer',seller:'local'}));
+  const market={profile:'test',profiles:{},listings,sales:[],notices:[],auctions:[]};
+  const attempts=[],refresh=Promise.withResolvers();
+  await page.route('**/*',async route=>{
+    const req=route.request(),u=new URL(req.url());
+    if(u.host!=='localhost')return route.abort();
+    if(u.pathname==='/api/odd-market'){
+      if(u.searchParams.get('op')==='save'){
+        if(req.method()==='PUT'){
+          if(req.postDataJSON().revision!==remote.revision)return route.fulfill({status:409,json:{}});
+          remote.snapshot=req.postDataJSON().snapshot;
+          remote.revision++;
+        }
+        return route.fulfill({json:remote});
+      }
+      if(req.method()==='GET'){
+        if(listings.length===1)await refresh.promise;
+        return route.fulfill({json:market});
+      }
+      const {action,input,revision}=req.postDataJSON();
+      if(action==='social' && input.op==='summary')return route.fulfill({json:{incoming:0,unread:0}});
+      if(action==='interest')return route.fulfill({json:{count:1}});
+      if(action!=='buy')return route.abort();
+      attempts.push(input.serial);
+      // Even a rejected request can install a fresh snapshot and emit atlas:trade.
+      if(rejectFirst && attempts.length===1)return route.fulfill({status:409,json:{error:'Review the listing again.',remote}});
+      const copy=listings.find(l=>l.serial===input.serial&&l.ask===input.ask);
+      if(!copy||revision!==remote.revision)return route.fulfill({status:409,json:{error:'Stale purchase'}});
+      const state=JSON.parse(remote.snapshot);
+      state.wallet.cents-=copy.ask;
+      state.wallet.marketStamp='sale-'+revision;
+      state.collection[copy.subject]={Standard:1,Holographic:0,purchased:{Standard:1},
+        prints:{Standard:[copy.grade]},serials:{Standard:[copy.serial]}};
+      listings.splice(listings.indexOf(copy),1);
+      remote.snapshot=JSON.stringify(state);
+      remote.revision++;
+      return route.fulfill({json:{remote}});
+    }
+    const file=path.resolve(game,u.pathname.slice('/games/odd-atlas/'.length)||'index.html');
+    if(!file.startsWith(game+path.sep)||!existsSync(file))return route.abort();
+    return route.fulfill({path:file});
+  });
+  await page.goto('http://localhost/games/odd-atlas/');
+  await page.locator('.shop-header').waitFor();
+  const prize=await page.evaluate(()=>{
+    const deck=OddCatalogBrowser.collectingDecks().find(d=>d.id==='after-dark');
+    OddEngine.state.pinnedSets=[deck.id];
+    OddEngine.state.wallet.cents=2000;
+    for(const card of deck.cards)if(!['luna','aurora'].includes(card.id))OddEngine.grant(card.id);
+    // Both missing subjects are also eligible for the higher priority second printing.
+    OddEngine.state.pinnedSets.unshift('after-dark-ii');
+    OddEngine.save();
+    location.hash='binder/after-dark';
+    return OddEngine.deckPrize(deck);
+  });
+  return {attempts,refresh,prize};
+}
+
+test('A confirmed purchase returns directly to its binder',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  for(const [width,height] of [[375,812],[768,1024]])await t.test(width+'px',async t=>{
+    const page=await browser.newPage({viewport:{width,height},hasTouch:true,serviceWorkers:'block',
+      reducedMotion:width===375?'no-preference':'reduce'});
+    t.after(()=>page.close());
+    const errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    page.setDefaultTimeout(8000);
+    const {attempts,refresh,prize}=await setup(page);
+    const market=page.locator('.collector-market-room[open]');
+    const finder=page.locator('.atlas-browser[open]');
+    const title=page.locator('.binder-cover-copy h2');
+    const wallet=()=>page.evaluate(()=>OddEngine.state.wallet.cents);
+    async function review(){
+      await finder.getByText('View listings',{exact:true}).tap();
+      await market.locator('.mx-cover').tap();
+      await market.getByRole('button',{name:'Review purchase'}).tap();
+    }
+    const buy=market.getByRole('button',{name:/^Buy for /});
+    const close=market.locator('.store-close');
+    const missing=page.locator('[data-ob-filter="missing"]');
+    if(width===768)await missing.tap();
+    await page.locator('[data-pocket="luna"] .hunt-card').tap();
+    await review();
+    await close.tap();
+    await finder.waitFor();
+    assert.deepEqual(attempts,[]);
+
+    await review();
+    await buy.tap();
+    await market.getByText('Review the listing again.').waitFor();
+    assert.equal(await market.locator('.mx-receipt').count(),0);
+    await close.tap();
+    await finder.waitFor();
+    assert.equal(await wallet(),2000);
+
+    await review();
+    // Two attempts in the same turn must send only one trade.
+    await buy.evaluate(button=>{button.click();button.click();});
+    // Neither confirmation nor the return to the binder may wait on a listings refresh.
+    try{
+      await market.locator('.mx-receipt').waitFor();
+      assert.match(await market.locator('.mx-destination').textContent(),/^Filed in After Dark\s*\d+\s*\/\s*\d+$/);
+      const motion=await market.locator('.mx-receipt .ob-card').evaluate(card=>getComputedStyle(card).animationName);
+      assert.equal(motion,width===375?'mx-land':'none');
+      assert.equal(await market.evaluate(d=>d.scrollWidth-d.clientWidth),0);
+      await close.tap();
+      await finder.waitFor({state:'hidden'});
+      if(width===768){
+        assert.equal(await missing.getAttribute('aria-pressed'),'true');
+        assert.equal(await page.locator('[data-pocket="luna"]').count(),0);
+        await page.locator('[data-pocket="aurora"] .hunt-card').waitFor();
+      }else await page.locator('[data-pocket="luna"][data-serial="'+luna+'"]').waitFor();
+      assert.equal(await title.innerText(),'After Dark');
+      assert.equal(await wallet(),1875);
+    }finally{refresh.resolve();}
+
+    await page.locator('.binder-hunt-links button').tap();
+    await review();
+    await buy.tap();
+    const ceremony=page.locator('.oc-ceremony[open]');
+    await ceremony.waitFor();
+    assert.equal(await ceremony.locator('.oc-title').innerText(),'After Dark');
+    await ceremony.locator('.oc-close').tap();
+    await page.waitForFunction(()=>!history.state?.oddAtlasReward&&!document.querySelector('dialog[open]'));
+    assert.equal(await title.innerText(),'After Dark');
+    const files=await page.evaluate(()=>OddEngine.state.story.binderFiles.books['set:after-dark']);
+    assert.equal(files.luna,luna);
+    assert.equal(files.aurora,aurora);
+    assert.equal(await wallet(),1750+prize);
+    assert.deepEqual(attempts,[luna,luna,aurora]);
+    assert.deepEqual(errors,[]);
+  });
+});
+
+test('A marketplace purchase keeps browsing available while listings refresh',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:670},hasTouch:true,serviceWorkers:'block'});
+  page.setDefaultTimeout(10000);
+  const {attempts,refresh}=await setup(page,{rejectFirst:false});
+  try{
+    await page.locator('.binder-cover').waitFor();
+    await page.evaluate(()=>{location.hash='packs/marketplace';});
+    const market=page.locator('.collector-market-room[open]');
+    await market.getByRole('button',{name:/View listing · Luna Moth/}).tap();
+    await market.getByRole('button',{name:'Review purchase'}).tap();
+    const buy=market.getByRole('button',{name:/^Buy for /});
+    const box=await buy.boundingBox();
+    assert.ok(box.y+box.height<=670,'Buy fits without scrolling');
+    await buy.tap();
+    await market.locator('.mx-receipt').waitFor();
+    assert.equal(await market.getByText('Back to binder').count(),0);
+    await market.getByRole('button',{name:'Keep browsing'}).tap();
+    await market.getByRole('button',{name:/View listing · Aurora/}).waitFor();
+    assert.equal(await market.getByRole('button',{name:/View listing · Luna Moth/}).count(),0);
+    await market.locator('.store-close').tap();
+    await page.locator('.shop-header').waitFor();
+    assert.deepEqual(attempts,[luna]);
+  }finally{refresh.resolve();}
+});

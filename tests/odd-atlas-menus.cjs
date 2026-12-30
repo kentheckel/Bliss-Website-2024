@@ -31,7 +31,9 @@ test('WikiTCG menus work with a local account and market', async t=>{
         if(u.pathname==='/api/odd-market'){
           if(u.searchParams.get('op')==='save')return route.fulfill({status:401,json:{}});
           if(request.method()==='POST'){
-            if(request.postDataJSON().action!=='interest')errors.push('Unexpected trade');
+            const {action,input}=request.postDataJSON();
+            if(action==='social' && input.op==='summary')return route.fulfill({json:{incoming:0,unread:0}});
+            if(action!=='interest')errors.push('Unexpected trade');
             return route.fulfill({json:{count:1}});
           }
           return route.fulfill({json:book});

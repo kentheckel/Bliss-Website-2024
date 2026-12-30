@@ -430,7 +430,7 @@
     if (soundChanged) state.sound = localSound;
   }
 
-  function persist(replace = false, requireUnchanged = false) {
+  function persist(replace = false, requireUnchanged = false, purchase) {
     // A timer or an already-open sheet can fire after a tab loses its
     // connection. Refuse the change at the same boundary as a failed write.
     if(!replace && window.OddAccount?.paused){
@@ -439,7 +439,7 @@
       return false;
     }
     const beforeFiles=state.story.binderFiles;
-    checkSets();
+    checkSets(purchase);
     exchange.roll(state.wallet);
     exchange.payStories(state.wallet,state.story);
     if (protectedSave && !replace) return false;
@@ -599,8 +599,8 @@
     return true;
   }
 
-  function checkSets() {
-    const filing=window.WikiFiling.index(state);
+  function checkSets(purchase) {
+    const filing=window.WikiFiling.index(state,purchase);
     window.WikiFiling.write(state,filing);
     for (const { card, subjects } of masteries) {
       // The Midnight Index is an article encyclopedia, not a physical book.
@@ -1162,12 +1162,12 @@
     adopt(before);return 0;
   }
 
-  function applySnapshot(raw) {
+  function applySnapshot(raw,purchase) {
     const record = parseSave(raw);
     if (!record) return false;
     dismissOpening();
     adopt(record);
-    return persist(true);
+    return persist(true,false,purchase);
   }
 
   const gear=window.createCollectorGear({state,pocket,packs,pools:packPools,editions:shopEditions,decks:collectingDecks,owned,

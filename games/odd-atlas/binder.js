@@ -641,6 +641,42 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     return button;
   }
 
+  // The account update rebuilds the whole binder while the market is still
+  // open. Keep the logical pocket, not a reference to its old button.
+  function findForBinder(source,card,api,deck) {
+    const main=source.closest('.ob-binder').parentElement;
+    const hash=location.hash, key=deck.binder?deck.id:deck.rewardKey;
+    const slot=source.closest('[data-pocket]');
+    const position=slot ? [...slot.parentElement.children].indexOf(slot) : -1;
+    const choice=main.querySelector('.deck-filter')?.value;
+    function returnToBinder(){
+      if(location.hash!==hash || !main.isConnected)return;
+      if(choice){
+        const picker=main.querySelector('.deck-filter');
+        if(picker && picker.value!==choice){picker.value=choice;picker.onchange();}
+      }else if(main.querySelector('[data-set-pin]')?.dataset.setPin!==key){
+        // A newly completed set otherwise yields to the next recommendation.
+        activeSet=key;requestedSet=true;render(main,api);
+      }
+      const grid=main.querySelector('.ob-grid');
+      if(grid && position>=0){
+        const more=grid.nextElementSibling;
+        while(grid.children.length<=position && more && !more.hidden){
+          const before=grid.children.length;
+          more.click();
+          if(grid.children.length===before)break;
+        }
+      }
+      // In Missing the purchased card disappears. Keep the next gap in reach.
+      const target=position<0 ? main.querySelector('.binder-cover') :
+        grid?.querySelector('[data-pocket="'+CSS.escape(card.id)+'"]') || grid?.children[Math.min(position,grid.children.length-1)];
+      const anchor=target || main.querySelector('.ob-sheet-head');
+      anchor?.scrollIntoView({block:'center',behavior:'instant'});
+      anchor?.querySelector('button,a')?.focus({preventScroll:true});
+    }
+    window.OddCatalogBrowser.showCardRoutes(card,api,window.OddSelectPack,deck,returnToBinder);
+  }
+
   function pocket(card, api,deck,filing) {
     const slot = el('div', 'ob-pocket');
     const print=filing.slot(deck,card);
@@ -678,7 +714,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const middle=el('span','hunt-card-info');
       middle.append(el('small','',status),el('strong','',card.title),el('span','hunt-card-link',cta+' →'));
       cardback.append(cover,el('span','ob-back-number','№ '+serial(card)),middle);
-      const find=()=>finder.showCardRoutes(card,api,window.OddSelectPack,deck);
+      const find=()=>findForBinder(slot,card,api,deck);
       cardback.onclick=candidates.length?()=>window.WikiFilingDialog.open({deck,card}):find;
       slot.append(cardback);
       if(candidates.length){
@@ -1378,7 +1414,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         link.onclick=event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();window.WikiOpenShop(best.pack.id);};
         line.append(link);
       }
-      const all=el('button','btn btn-line',finder.routeLabel(last));all.type='button';all.onclick=()=>finder.showCardRoutes(last,api,window.OddSelectPack,selected.deck);line.append(all);heroCopy.append(line);
+      const all=el('button','btn btn-line',finder.routeLabel(last));all.type='button';all.onclick=()=>findForBinder(all,last,api,selected.deck);line.append(all);heroCopy.append(line);
     }
     hero.append(heroCopy);
     const stats=el('details','binder-stats');stats.append(el('summary','','Album & edition totals'),album,editions);
