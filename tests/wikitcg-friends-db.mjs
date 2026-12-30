@@ -7,7 +7,15 @@ try{
 await db.exec(`create schema wikitcg_live; create role anon;create role authenticated;create role service_role;
  create table wikitcg_live.profiles(owner_hash text primary key,name text,avatar text,stats jsonb);
  create table wikitcg_live.showcase(owner_hash text,subject text,serial text,finish text,grade int);`);
-await db.exec(readFileSync('supabase/migrations/20261229185500_wikitcg_friends.sql','utf8'));
+for(const path of [
+  "supabase/migrations/20261230015350_wikitcg_friend_tables.sql",
+  "supabase/migrations/20261230015400_wikitcg_friend_profiles.sql",
+  "supabase/migrations/20261230015408_wikitcg_friend_pin_activity.sql",
+  "supabase/migrations/20261230025543_wikitcg_collector_view.sql",
+  "supabase/migrations/20261230035626_wikitcg_friend_directory.sql",
+  "supabase/migrations/20261230042924_wikitcg_friend_actions.sql",
+  "supabase/migrations/20261230043037_wikitcg_friend_service.sql"
+])await db.exec(readFileSync(path,'utf8'));
 const a='a'.repeat(64), b='b'.repeat(64), c='c'.repeat(64);
 const copy={subject:'luna',serial:'testserial123456',grade:1123,finish:'Standard'};
 const snap={revision:1,totals:{total:1},inventory:[copy],held:[copy.serial],eligible:[copy.serial],books:[],wishes:['luna'],events:[]};
