@@ -22,7 +22,9 @@ if(process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='wi
   const tests=['shop','merchant','menus','purchases','finder','sale-alerts','weekly-release'].map(name=>'tests/odd-atlas-'+name+'.cjs');
   const browserTests=spawnSync(process.execPath,['--test','--test-concurrency=2',...tests,'tests/wikitcg-edition-market.test.js'],{env,stdio:'inherit',timeout:230000});
   console.log('SHOP_TEST_END',browserTests.status,browserTests.signal);
+  await new Promise(resolve=>setTimeout(resolve,330));
   for(const name of ['boosters-375','market-375','boosters-1024','market-1024','boosters-320','market-320']){
+    await new Promise(resolve=>setTimeout(resolve,120));
     const path='/tmp/preview/'+name+'.png';
     if(!existsSync(path))continue;
     const {chromium:pw}=await import('playwright');
@@ -34,7 +36,10 @@ if(process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='wi
       c.getContext('2d').drawImage(src,0,0);return c.toDataURL('image/jpeg',0.68).split(',')[1];
     },readFileSync(path,'base64'));
     await browser.close();
-    for(let i=0;i<jpg.length;i+=7000)console.log('QA:'+name+':'+i+':'+jpg.slice(i,i+7000));
+    for(let i=0;i<jpg.length;i+=1728){
+      if(i && i%(1728*14)===0)await new Promise(resolve=>setTimeout(resolve,30));
+      console.log('QA:'+name+':'+i+':'+jpg.slice(i,i+1728));
+    }
   }
   if(browserTests.status!==0)process.exitCode=1;
 }

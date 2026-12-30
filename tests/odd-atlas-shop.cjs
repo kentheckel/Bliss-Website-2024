@@ -52,6 +52,7 @@ test('Shop switches departments without stacking dialogs or buying previews',asy
       const boxes=[];
       for(const id of ['boosters','market']){
         const el=tab(id),box=await el.boundingBox();
+        assert.equal(await el.getAttribute('aria-pressed'),String(id===department));
         assert.ok(box&&box.height>=44&&box.y>=0&&box.y+box.height<=height&&box.x>=0&&box.x+box.width<=width,id+' must be visible');
         assert.ok(await el.evaluate(b=>b.scrollWidth<=b.clientWidth),id+' must fit');
         boxes.push(box);
@@ -70,6 +71,8 @@ test('Shop switches departments without stacking dialogs or buying previews',asy
     const first=shop.locator('.travel-wares [data-product], .market-tile').first();
     assert.ok((await first.boundingBox()).y<height/2,'first pack above halfway');
     await capture('boosters');
+    await packs.fill('No results zzz987654');
+    assert.equal(await shop.locator('[data-lucky]').count(),0);
     await packs.fill('Midnight Edition');
     await press(shop.locator('.market-section [data-lucky]'));
     assert.equal(await shop.locator('[data-buy]').getAttribute('data-buy'),'midnight');
@@ -88,6 +91,8 @@ test('Shop switches departments without stacking dialogs or buying previews',asy
       assert.equal(await toggle.getAttribute('aria-pressed'),'false');
       assert.equal(await covers.count(),listings.length);
     }
+    await cards.fill('No results zzz987654');
+    assert.equal(await shop.locator('[data-lucky]').isDisabled(),true);
     await cards.fill('Luna Moth');
     await press(shop.locator('.mx-quick [data-lucky]'));
     assert.equal(await shop.locator('.mx-detail h2').innerText(),'Luna Moth');
@@ -96,6 +101,7 @@ test('Shop switches departments without stacking dialogs or buying previews',asy
     await enter(tab('boosters'),'boosters');
     assert.equal(await packs.inputValue(),'Midnight Edition');
     await enter(tab('market'),'market');
+    assert.equal(await cards.inputValue(),'Luna Moth');
     await close();
     await enter(mast,'market');
     await close();
