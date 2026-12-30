@@ -108,7 +108,11 @@
       if(press==='splinter'||press==='invisible')
         body.style.setProperty('--nr-tilt', Math.min(1,Math.hypot(turn,lift)*3.8).toFixed(2));
       const sideName = Math.cos(angle * Math.PI / 180) < 0 ? 'back' : 'front';
-      if (element.dataset.side !== sideName) element.dataset.side = sideName;
+      if (element.dataset.side !== sideName) {
+        element.dataset.side = sideName;
+        // The same edge crossing happens on a tap, a drag or twice during a spin.
+        if (element.isConnected && !element.closest('[hidden],.wi-out,.mc-exiting')) window.AtlasFeedback?.play('turn');
+      }
     }
     function settle(to, duration = 300) {
       cancelAnimationFrame(frame);
@@ -276,10 +280,25 @@
     return shelf;
   }
 
+  // Enlarge immediately on tap, then ease the remaining distance from the
+  // inline print to the center. The model can keep turning during the move.
+  function zoomIn(frame,from) {
+    window.AtlasFeedback?.play('inspect');
+    if(reduced()||!from.width||!frame.animate)return;
+    const to=frame.getBoundingClientRect();
+    if(!to.width)return;
+    const x=from.left-to.left+(from.width-to.width)/2;
+    const y=from.top-to.top+(from.height-to.height)/2;
+    const scale=.25+.75*from.width/to.width;
+    const start='translate('+x*.75+'px,'+y*.75+'px) scale('+scale+')';
+    return frame.animate([{transform:start},{transform:'none'}],{duration:255,easing:'cubic-bezier(.2,.78,.25,1)'});
+  }
+
   // Move the same model into the enlarged view. This preserves the current
   // side, finish and lighting, even if a flip is still in progress.
   function enlarge(stage,zoom,copy) {
     const dialog=text('dialog','focus',''),space=layer('space');
+    const frame=stage.querySelector('.wi-frame'),from=frame.getBoundingClientRect();
     dialog.setAttribute('aria-label','Enlarged card');
     // A compact checkout lays the stage out as part of the price grid.
     const height=stage.offsetHeight||stage.querySelector('.wi-window').offsetHeight;
@@ -297,6 +316,7 @@
     dialog.append(stage);
     document.body.append(dialog);
     const restore=()=>{
+      flight?.cancel();
       space.replaceWith(stage);
       dialog.remove();
       zoom.setAttribute('aria-label',label);
@@ -306,6 +326,7 @@
     dialog.addEventListener('close',restore,{once:true});
     dialog.showModal();
     zoom.focus({preventScroll:true});
+    const flight=zoomIn(frame,from);
   }
 
   function stage(copy,{copies=[copy],dialog,onSelect}={}) {
@@ -341,6 +362,7 @@
       if(to<0||to>=n)return false;
       index=to;
       show(direction,offset);
+      window.AtlasFeedback?.play('slide');
       return true;
     }
     function show(direction,offset) {
@@ -423,7 +445,8 @@
     d.addEventListener('close',()=>d.remove(),{once:true});
     d.addEventListener('click',e=>{if(e.target===d)d.close();});
     document.body.append(d);d.showModal();
+    window.AtlasFeedback?.play('inspect');
     return d;
   }
-  window.WikiInspectCard={create,bind,stage,open,showcase,trigger};
+  window.WikiInspectCard={create,bind,stage,open,showcase,trigger,zoomIn};
 })();

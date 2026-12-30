@@ -69,10 +69,9 @@
   const updateButton=document.createElement('button');
   updateButton.type='button';updateButton.textContent='What’s new';updateButton.onclick=()=>openRelease();
   tray.append(updateButton);
-  for(const [button,label] of [[sound,'Game sound'],[settings,'Field guide']]){
-    const row=document.createElement('label');row.htmlFor=button.id;row.textContent=label;row.prepend(button);tray.append(row);
-  }
-  tray.append($('.arcade-return'));utilities.append(trigger,tray);$('.mast-actions').append(utilities);
+  // Each row is one control. Replacing the speaker SVG during a click in
+  // a wrapping label otherwise triggers a second, forwarded click.
+  tray.append(sound,settings,$('.arcade-return'));utilities.append(trigger,tray);$('.mast-actions').append(utilities);
   // Use native disclosures for keyboard support. Only dismiss transient action lists.
   function dismiss(menu){menu.open=false;menu.querySelector('summary').focus({preventScroll:true});}
   document.addEventListener('click',event=>{
@@ -117,7 +116,7 @@
   }
   document.addEventListener('click',ev=>{if(ev.target.closest('[data-workshop]'))workshop();});
   shopButton.onclick=()=>window.OddStore.enter();
-  $('#settings').innerHTML = icon('bookOpen',19);
+  settings.innerHTML = icon('bookOpen',19)+'Field guide';
   const edition = finish => finish === 'Illustrator' ? 'Illustrator Edition' : finish === 'Archive' ? 'Archive Edition' : finish;
   function escapeHTML(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function art(pull) {
@@ -131,7 +130,7 @@
   let cleanupOpening = null;
   let summary = null;
   const filedRun = [];
-  let audio = null;
+  const {prepare:prepareAudio,play:chime,silence}=window.AtlasFeedback;
   let focusAfterPack = null;
   function toast(words) {
     const node = $('#toast');
@@ -140,86 +139,26 @@
     clearTimeout(quietTimer);
     quietTimer = setTimeout(()=>node.classList.remove('visible'),1900);
   }
-  let paperNoise;
-  let lastCrinkle=-1;
-  const paperSounds={
-    crinkle:{duration:.048,frequency:3900,level:.055},
-    rip:{duration:.24,frequency:4600,level:.14},
-    flip:{duration:.083,frequency:2400,level:.10},
-    draw:{duration:.20,frequency:1450,level:.09},
-    slide:{duration:.11,frequency:1900,level:.07},
-    paper:{duration:.075,frequency:3400,level:.065},
-    seal:{duration:.14,frequency:850,level:.16}
-  };
-  function paperSound(type) {
-    const {duration,frequency,level}=paperSounds[type];
-    const t=audio.currentTime;
-    if(type==='crinkle' && t-lastCrinkle<.045) return;
-    if(type==='crinkle') lastCrinkle=t;
-    if(!paperNoise) {
-      paperNoise=audio.createBuffer(1,Math.ceil(audio.sampleRate*.8),audio.sampleRate);
-      const data=paperNoise.getChannelData(0);
-      for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
-    }
-    const source=audio.createBufferSource(),band=audio.createBiquadFilter(),gain=audio.createGain();
-    source.buffer=paperNoise;
-    band.type='bandpass';
-    band.Q.value=type==='rip'?.9:1.3;
-    band.frequency.setValueAtTime(frequency*(.92+Math.random()*.16),t);
-    band.frequency.exponentialRampToValueAtTime(frequency*.48,t+duration);
-    gain.gain.setValueAtTime(.0001,t);
-    gain.gain.exponentialRampToValueAtTime(level,t+.009);
-    if(type==='rip') {
-      for(let i=1;i<7;i++) {
-        const beat=t+.012+i*.026;
-        gain.gain.linearRampToValueAtTime(level*.19,beat);
-        gain.gain.linearRampToValueAtTime(level*(.48+Math.random()*.45),beat+.008);
-      }
-    }
-    gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
-    source.connect(band);band.connect(gain);gain.connect(audio.destination);
-    source.start(t,Math.random()*.46,duration);
-    source.onended=()=>{source.disconnect();band.disconnect();gain.disconnect();};
-  }
-  function prepareAudio() {
-    if (!state.sound) return false;
-    try {
-      const Audio=window.AudioContext || window.webkitAudioContext;
-      if(!Audio)return false;
-      audio ||= new Audio();
-      if(audio.state!=='running') audio.resume().catch(()=>{});
-      return true;
-    } catch { return false; }
-  }
-  function chime(type='page') {
-    if(!prepareAudio())return;
-    try {
-      if(Object.hasOwn(paperSounds,type)) {paperSound(type);return;}
-      const notes=type==='checkout'?[659.25,987.77]:type==='box'?[523.25,659.25,783.99,1046.50]:type==='foil'?[523.25,659.25,987.77]:type==='file'?[440,554.37]:[392];
-      for(const [index,hz] of notes.entries()) {
-        const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+.07*index;
-        osc.type='sine';osc.frequency.setValueAtTime(hz,t);
-        gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(.042,t+.014);
-        gain.gain.exponentialRampToValueAtTime(.001,t+.23);
-        osc.connect(gain);gain.connect(audio.destination);
-        osc.start(t);osc.stop(t+.24);
-        osc.onended=()=>{osc.disconnect();gain.disconnect();};
-      }
-    } catch { /* Audio is optional, including when Safari suspends its context. */ }
-  }
+  // The first sound can be delayed until a flip or save finishes. Unlock
+  // audio during the gesture, including after returning to a suspended tab.
+  const primeAudio=()=>{if (state.sound) prepareAudio();};
+  for(const event of ['pointerup','keydown'])document.addEventListener(event,primeAudio,true);
   window.addEventListener('atlas:night-bell',()=>chime('page'));
   function syncSound() {
-    for (const sound of document.querySelectorAll('#sound,[data-sound]')) {
-      sound.innerHTML=icon(state.sound?'sound':'mute');
-      sound.title=state.sound?'Turn sound off':'Turn sound on';
-      sound.setAttribute('aria-label',sound.title);
-      sound.setAttribute('aria-pressed',String(state.sound));
+    if(!state.sound)silence();
+    for (const button of document.querySelectorAll('#sound,[data-sound]')) {
+      button.innerHTML=icon(state.sound?'sound':'mute');
+      if(button===sound)button.insertAdjacentHTML('beforeend','Game sound <span>'+(state.sound?'On':'Off')+'</span>');
+      button.title=state.sound?'Turn sound off':'Turn sound on';
+      button.setAttribute('aria-label',button===sound?'Game sound':button.title);
+      button.setAttribute('aria-pressed',String(state.sound));
     }
   }
   function toggleSound() {
     state.sound=!state.sound;
     engine.save();
-    syncSound(); chime();
+    syncSound();
+    if(state.sound)chime();
     toast(state.sound?'Sound on':'Sound off');
   }
   $('#sound').onclick=toggleSound;
@@ -317,7 +256,17 @@
       title.textContent=goal.title;progress.max=goal.n;progress.value=value;progress.setAttribute('aria-label',goal.title);
       button.type='button';button.textContent=claimed?'Claimed':ready?'Claim reward':value+' / '+goal.n;button.disabled=claimed||!ready||!!(reward&&engine.stock().full);
       if(ready&&!claimed&&reward&&engine.stock().full)button.textContent='Pack pocket full';
-      button.onclick=async()=>{button.disabled=true;try{const ok=await engine.claimChallenge(goal.key,period.day,cadence);toast(ok?'Reward collected':'Reward could not be collected.');}catch{toast('Could not save reward.');}if(main.contains(row))home();updateLedger();};
+      button.onclick=async()=>{
+        button.disabled=true;
+        let ok;
+        try {
+          ok=await engine.claimChallenge(goal.key,period.day,cadence);
+          toast(ok?'Reward collected · +'+window.OddExchange.cash(goal.cash):'Reward could not be collected.');
+        } catch {toast('Could not save reward.');}
+        if(main.contains(row))home();
+        updateLedger();
+        if(ok)window.AtlasFeedback.reward(balance);
+      };
       row.append(label,title,progress);
       if(!button.disabled)row.append(button);
       else {const tally=document.createElement('span');tally.className='field-tally';tally.textContent=button.textContent;row.append(tally);}
@@ -329,7 +278,7 @@
       const offset=selectedTile.getBoundingClientRect().left-shelf.getBoundingClientRect().left;
       shelf.scrollLeft+=offset-(shelf.clientWidth-selectedTile.offsetWidth)/2;
     }
-    room.bindShelfFan(main,current,id=>{rememberWrapper(id);room.tick(main,id);});
+    room.bindShelfFan(main,current,id=>{rememberWrapper(id);room.tick(main,id);},active!=='packs');
     window.WikiNightClues?.shelf(main);
     const shop=()=>openShop();
     main.querySelector('[data-shop]').onclick=shop;
@@ -408,6 +357,7 @@
     }
     if(page==='friends'||page==='packs')window.WikiFriends.badge();
     syncSound();
+    if(active && active!==page)chime('browse');
     document.title=`${pages.find(p=>p[0]===page)[2]} · WikiTCG`;
     if(active && (active!==page || (page==='binder' && lastBinderRoute!==location.hash))) {main.scrollTop=0;window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});}
     if(page==='story' && lastStoryRoute!==location.hash) {
@@ -451,6 +401,7 @@
       summary=null;
       if (!packDialog.open) {focusAfterPack=document.activeElement;packDialog.showModal();}
       drawPack();
+      chime('inspect');
       return;
     }
     const request=new AbortController();
@@ -655,6 +606,7 @@
         onBrowse(wrapper) {
           waitingWrapper.packType=wrapper.id;
           packBody.querySelector('.dialog-top .overline').textContent=wrapper.title;
+          chime('shuffle');
         },
         seed:pack.ticket, sound:chime, art:pack.art||room.get(pack.packType).art, title:pack.title||room.get(pack.packType).title,
         onTear(edge,direction) {
@@ -1113,7 +1065,7 @@
   window.addEventListener('atlas:restored',()=>{hidePack();if(guideDialog.open)guideDialog.close();render();});
   $('#settings').onclick=()=>openGuide();
   window.addEventListener('pagehide',hidePack);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)hidePack();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){silence();hidePack();}});
   window.addEventListener('hashchange',()=>{
     hidePack();
     if(guideDialog.open)guideDialog.close();
@@ -1128,6 +1080,7 @@
         if(id) startPack(id); else hidePack();
       }
       if(!document.querySelector('dialog[open]'))render();
+      else syncSound();
     }
   });
   main.addEventListener('click',event=>{if(event.target.closest('[data-friends]'))location.hash='friends';});

@@ -95,3 +95,10 @@
 }
 .ot-browsable .ot-canvas,.ot-browsable .ot-print { visibility:hidden; }
 .ot-browsable .ot-hit { z-index:12; }
+@media(prefers-reduced-motion:no-preference) {
+  .ot-stage { animation:ot-lift .31s cubic-bezier(.2,.8,.25,1) }
+  @keyframes ot-lift {
+    from { opacity:.5; translate:0 14px; scale:.93 }
+    72% { translate:0 -2px; scale:1.01 }
+  }
+}

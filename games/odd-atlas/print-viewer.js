@@ -25,7 +25,7 @@
 
   function mount({dialog,panel,close,head,details,prints,start,miniPrint,editionLabel,gradeLabel,render,filing}){
     const n=prints.length;
-    let current=start,model;
+    let current=start,model,flight;
     const header=el('div','mc-header'),body=el('div','mc-body');
     const stage=el('div','mc-stage'),surface=el('div','mc-surface');
     const preview=el('div','mc-preview'),frame=el('div','ob-face-frame');
@@ -145,12 +145,15 @@
       }else center();
     }
     function enlarge(expanded){
+      flight?.cancel();
+      const from=expanded&&frame.getBoundingClientRect();
       panel.classList.toggle('mc-expanded',expanded);
       zoom.setAttribute('aria-pressed',String(expanded));
       zoom.setAttribute('aria-label',expanded?'Reduce card':'Enlarge card');
       zoom.replaceChildren(icon(expanded?'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6':'M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6'));
       if(!expanded)center();
       body.scrollTop=0;
+      flight=expanded?window.WikiInspectCard.zoomIn(frame,from):null;
     }
     function step(delta,offset){select((current+delta+n)%n,delta,offset);}
     function select(i,dir,offset){
@@ -173,6 +176,7 @@
         });
         center();
       }
+      if(dir&&old)window.AtlasFeedback?.play('slide');
       if(dir&&old&&!reduced()){
         // The exiting face keeps moving from the precise drag position.
         // Move the new model, not its frame, so flips remain independent.

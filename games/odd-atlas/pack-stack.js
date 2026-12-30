@@ -377,7 +377,9 @@
     function announceCard(fresh) {
       const name = front.querySelector('.ob-card-name')?.textContent || 'Card';
       const pull = pack.cards[viewedIndex];
+      stage.querySelector('.os-halo')?.remove();
       if(pull.letter){
+        delete stage.dataset.finish;
         live.textContent=turned?extra.message:'An extra card. Flip the invitation.';
         return;
       }
@@ -385,20 +387,32 @@
       stage.dataset.finish = pull.finish;
       if (fresh && pull.finish !== 'Standard' && !reducedMotion()) {
         table.animate?.([{ opacity: .28 }, { opacity: 1, offset: .4 }, { opacity: .65 }], { duration: 620 });
+        const halo=el('div','os-halo');
+        halo.setAttribute('aria-hidden','true');
+        for(let i=0;i<6;i++)halo.append(el('i',''));
+        anchor.before(halo);
+        after(950,()=>halo.remove());
       }
       live.textContent = name + ', ' + (pull.finish || 'Standard') + '. ' + hint.textContent;
       if (fresh) {
         if (pull.finish !== 'Standard') audio('foil');
+        else if (pull.isNew || pull.isNewFinish) audio('discover');
         options.onReveal?.(pull,pack,stage);
       }
     }
 
     function review(index) {
       if (busy || pointer || !pack.faceUp || index < 0 || index >= pack.cards.length || index > pack.index) return;
+      const shift=index<viewedIndex ? -1 : 1;
       viewedIndex = index;
       syncDeck();
       updateControls();
       announceCard(false);
+      audio('slide');
+      if(!reducedMotion())front.animate?.([
+        {transform:'translateX('+shift*12+'%) rotate('+shift*3+'deg)'},
+        {transform:'none'}
+      ],{duration:190,easing:'ease-out'});
     }
 
     function flip(direction = fanSign) {

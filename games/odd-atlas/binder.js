@@ -867,7 +867,15 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const pager=el('div','print-pager'),previous=el('button','','‹'),nextCopy=el('button','','›'),caption=el('span');
       for(const [button,delta,title] of [[previous,-1,'Previous copy'],[nextCopy,1,'Next copy']]){
         button.type='button';button.setAttribute('aria-label',title+' of '+card.title);
-        button.onclick=()=>{position=(position+delta+group.length)%group.length;show(group[position]);};
+        button.onclick=()=>{
+          position=(position+delta+group.length)%group.length;
+          const copy=group[position],leaf=leaves.get(copy);
+          const from=!matchMedia('(prefers-reduced-motion: reduce)').matches&&getComputedStyle(leaf).transform;
+          show(copy);
+          window.AtlasFeedback?.play('slide');
+          if(from)leaf.animate?.([{transform:from},{transform:'translateY(-4%) scale(1.04)',offset:.65},{transform:'none'}],
+            {duration:280,easing:'cubic-bezier(.25,.7,.3,1)'});
+        };
       }
       caption.setAttribute('aria-live','polite');pager.append(previous,caption,nextCopy);
       const tools=el('div','gallery-tools'),starSlot=el('span','gallery-star-slot');
@@ -1577,6 +1585,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     });
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
+    window.AtlasFeedback?.play('inspect');
     close.focus({ preventScroll: true });
     if(options.compare)viewer.compare();
     else viewer.center();

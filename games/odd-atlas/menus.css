@@ -57,6 +57,12 @@ body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
   width:6px;height:6px;transform:rotate(45deg);
 }
 .game-menu[open]>summary:after,.cw-act[open]>summary:after {transform:rotate(225deg);margin-block:4px 0}
+@media(prefers-reduced-motion:no-preference){
+  .nav-link[aria-current=page]>svg { animation:nav-pick .3s ease-out }
+  .game-menu[open]>.menu-sheet { animation:menu-unfold .16s ease-out;transform-origin:top right }
+  @keyframes nav-pick { 40% { translate:0 -3px;rotate:-9deg;scale:1.14 } }
+  @keyframes menu-unfold { from { opacity:0;scale:.97 .94 } }
+}
 .game-menu .menu-sheet {
   position:absolute;z-index:14;right:0;top:calc(100% + 3px);display:grid;
   width:min(244px,80vw);max-height:60dvh;overflow:auto;overscroll-behavior:contain;
@@ -70,7 +76,8 @@ body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
   font:550 14px/1.25 system-ui;white-space:normal;
 }
 .game-menu .menu-sheet>:is(label,button,a):hover,.ob-binder .binder-tools .menu-sheet .btn:hover,.collector-market-room .menu-sheet .btn:hover {background:color-mix(in srgb,currentColor 10%,transparent)}
-.mast-tray label .icon-btn {width:20px;min-width:20px;height:22px;min-height:22px}
+.mast-tray #sound span {margin-left:auto;color:#b9c8bf;font-size:12px}
+.mast-tray #sound[aria-pressed=true] :is(svg,span) {color:var(--gilt)}
 .menu-sheet img {width:24px;height:24px;object-fit:cover;border-radius:50%}
 #main {padding-top:clamp(18px,2vw,30px)}
 #main .pagehead {margin-bottom:16px;align-items:center}

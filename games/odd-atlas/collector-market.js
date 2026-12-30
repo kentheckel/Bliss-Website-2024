@@ -196,6 +196,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      if(mode==='buy')visit.market={search,order,finish,onlyMissing,affordable,sellerType,marketPages,filtersOpen,
        scroll:section.querySelector('.mx-query')?d.scrollTop:resultPosition?.y||0};
      storefront.remember('boosters');
+     window.AtlasFeedback?.play('browse');
      d.close();
      window.WikiOpenShop(undefined,undefined,visit);
    };
@@ -858,6 +859,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
          lastPick=storefront.draw(choices,lastPick);
          resultPosition={lucky:true,y:d.scrollTop,x:0};
          listing(lastPick);
+         window.AtlasFeedback?.lucky(section.querySelector('.mx-detail .wi-window'));
        };
      }
      const active=Number(!!finish)+Number(order!=='price')+(mine?0:Number(onlyMissing)+Number(affordable)+Number(!!sellerType));

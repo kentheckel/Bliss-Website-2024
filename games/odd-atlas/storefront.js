@@ -399,6 +399,7 @@
         // Preview only. Use the whole filtered shelf, including later pages.
         const pick=draw(rows.map(row=>row.pack.id),lastPick);
         lastPick=pick;source='lucky';scroll=dialog.scrollTop;product(pick);
+        window.AtlasFeedback?.lucky(body.querySelector('.market-showcase > :first-child'));
       });
       bindChoices(dest);
       dest.querySelector('[data-more]')?.addEventListener('click',()=>{const old=limit;limit+=12;grid();dest.querySelectorAll('.market-tile')[old]?.focus({preventScroll:true});});
@@ -447,6 +448,7 @@
         if(processing)return;
         visit.packs={topic,query,limit,scroll:dialog.scrollTop,browseFormat,upgrades,comparison,showFinds};
         remember('market');
+        window.AtlasFeedback?.play('browse');
         dialog.close();
         body.replaceChildren();
         window.WikiMarket.open(null,null,false,undefined,null,null,{visit});

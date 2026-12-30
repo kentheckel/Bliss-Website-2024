@@ -198,6 +198,9 @@
 }
 @media(prefers-reduced-motion:reduce) {
   .os-pile, .os-room.os-reading .os-sheet, .os-action, .os-arrive .os-deck { transition: none !important; animation: none !important; }
+  /* A near-zero transition still paints one frame of the old paper when
+     stepping back. Replace the torn print and the backing sheet together. */
+  .os-front, .os-front > * { transition:none !important }
 }
 
 .os-back-foil { border-color:#c3dad4; background:linear-gradient(124deg,#202b2a 3%,#334244 26%,#3c3443 54%,#293a36 84%,#242829); }
@@ -219,6 +222,49 @@
 .os-stage[data-finish="Holographic"] { --os-reflection: #719eae60; }
 .os-stage[data-finish="Illustrator"] { --os-reflection: #c69bdc62; }
 .os-stage:is([data-finish="Full Art"],[data-finish="FullArt"],[data-finish="Archive"]) { --os-reflection: #d9b47078; }
+/* A short compass flare behind the print. Its points stay in the margins
+   at the same aspect ratios as the card, including on narrow phones. */
+@media(prefers-reduced-motion:no-preference) {
+  .os-reading .os-progress .os-now { animation:os-mark .34s ease-out }
+  @keyframes os-mark { 35% { scale:1.1 1.85; background:#ffd589 } }
+  .os-halo {
+    position:absolute; inset:0; margin:auto; width:min(94cqw,82cqh,396px); height:55%;
+    pointer-events:none; color:#ffda8a;
+  }
+  .os-stage[data-finish="Holographic"] .os-halo { color:#99e9f9 }
+  .os-stage[data-finish="Illustrator"] .os-halo { color:#e5b7ff }
+  .os-halo::before, .os-halo::after {
+    content:""; position:absolute; left:50%; top:50%; translate:-50% -50%;
+    width:147%; aspect-ratio:1; border-radius:50%;
+    animation:os-rays .8s cubic-bezier(.17,.66,.32,1) both;
+  }
+  .os-halo::before {
+    background:repeating-conic-gradient(currentColor 0deg .55deg,transparent .8deg 7.5deg);
+    mask-image:radial-gradient(closest-side,transparent 46%,black 67%,transparent);
+  }
+  .os-halo::after {
+    width:98%; border:1px solid currentColor; outline:1px dashed currentColor; outline-offset:6px;
+    animation-duration:.64s;
+  }
+  .os-halo i {
+    position:absolute; width:15px; aspect-ratio:1; top:50%; left:0; translate:-50% -50%;
+    clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+    background:currentColor; animation:os-point .55s ease-out .08s both;
+  }
+  .os-halo i:nth-child(even) { left:100% }
+  .os-halo i:nth-child(3),.os-halo i:nth-child(6) { top:7%; width:10px; animation-delay:.19s }
+  .os-halo i:nth-child(4),.os-halo i:nth-child(5) { top:93%; width:8px; animation-delay:.27s }
+  @keyframes os-rays {
+    from { scale:.7; opacity:0; rotate:-8deg }
+    25% { opacity:.52 }
+    to { scale:1.12; opacity:0; rotate:4deg }
+  }
+  @keyframes os-point {
+    from { scale:0; rotate:-36deg }
+    32% { scale:1.2; opacity:1 }
+    to { scale:.3; rotate:26deg; opacity:0 }
+  }
+}
 .os-file-pocket {
   position: absolute; z-index: 4; left: 13%; right: 13%; bottom: 1%; height: 16%;
   pointer-events: none; opacity: 0; transform: translateY(100%);
