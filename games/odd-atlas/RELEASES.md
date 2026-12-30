@@ -1,5 +1,11 @@
 # Odd Atlas release log
 
+## 2026-12-30 · Discovery timing
+
+The Field guide explains how the game measures first-week discoveries. The first actual entry counts once per collection. Old collections keep their existing invitation timing. This release leaves the odds unchanged.
+
+Run `node --test tests/odd-atlas-night-*.cjs tests/wikitcg-discovery-gateway.test.js` for attribution, saves and the write-only gateway.
+
 ## 2026-12-30 · The eighth card
 
 A one-time paper invitation can appear behind card seven in packs 3–15. On day six after the first regular opening, the Pack room also holds a note for anyone still looking. Look for the merchant’s whisper, NightClerk404, a stamp on badly damaged paper or a sealed link from a friend. Collectors already inside can ask the clerk for the insert once at the foot of the counter.

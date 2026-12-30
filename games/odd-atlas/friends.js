@@ -246,9 +246,10 @@
     const seal=node('span','R','wf-wax');seal.setAttribute('aria-hidden','true');
     letter.append(node('small','AFTER HOURS   /   BY HAND'),seal,node('strong','Break the seal'));
     function unseal(){
+      if(!window.WikiNight.entered())window.WikiDiscovery?.hint?.('friend');
       const slip=box('slip');
       const visit=button(window.WikiNight.entered()?'Return to the counter':'Inspect the removed listing',
-        ()=>window.WikiNight.open(),'wf-btn');
+        ()=>window.WikiNight.open('home',undefined,'friend'),'wf-btn');
       slip.append(node('small','BOX 404   /   CLOSED TO THE PUBLIC'),
         node('p','“Ask the Booster Shop for 404. If they tell you there’s nothing left, ask what they removed. Turn it over.”'),
         node('em','— The night clerk'),visit);

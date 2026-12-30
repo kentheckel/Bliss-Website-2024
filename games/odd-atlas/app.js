@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   const engine = window.OddEngine;
+  window.WikiDiscovery?.start();
   const state = engine.state;
   const binder = window.OddBinder;
   const story = window.OddStory;
@@ -875,6 +876,9 @@
       <label for="save-code">Save code</label><textarea id="save-code" class="save-area" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Create a code or paste a saved one"></textarea>
       <div class="small-btns"><button class="btn btn-line" id="export-code">Copy device save</button><button class="btn btn-line" id="download-code">Download device save</button><button class="btn btn-line" id="restore-code">Restore a save</button></div>
       <p class="save-msg" role="status" id="save-msg"></p></details></details>
+    <details><summary>How discovery is measured</summary>
+      <p>To balance hidden clues, the game counts first visits using a random code saved with your collection. It records the timing of your first week, pack milestones, invitation delivery and opening, and the route and recent clue when you find a secret. No names, friend lists, cards or search text are included.</p>
+      <p>New reports clear measurements older than 90 days. Global Privacy Control and Do Not Track turn reporting off.</p></details>
     <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Founding cards feature original illustrations and alternate prints. World atlas entries link to Wikipedia and Wikidata. Available Commons images carry a file credit and license in the card reader. Article extracts from Wikipedia are available under CC BY-SA. Additional subject groupings follow the WikiVitals hierarchy. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open an owned card in your binder to read the original article.</p></details>
     <div class="guide-foot"><p>WikiTCG 1.0 · Collector’s field guide</p></div></div>`;
     body.querySelector('[data-close]').onclick=()=>guideDialog.close();

@@ -48,6 +48,7 @@
     if(!discover && !entered())return false;
     const ok=engine.campaignTransaction((s,credit,file)=>{
       if(!discover && !entered())return false;
+      if(discover && s.story.redLink?.found)return false;
       const red=s.story.redLink??={found:true,trust:0};
       creditPack=file;
       try{
@@ -94,7 +95,7 @@
     d.addEventListener('click',e=>{if(e.target===d && !d.contains(document.elementFromPoint(e.clientX,e.clientY)))d.close();});
     d.showModal();
   }
-  function render(key){
+  function render(key,route='other'){
     if(!room?.open)return;
     page=entered()?key:'door';
     const next=el('section','nr-body');
@@ -103,22 +104,22 @@
     back.textContent=fromBook?'‹ Binder':'‹ Counter';
     back.hidden=page==='home'||page==='door';
     notice('');
-    if(page==='door')door();
+    if(page==='door')door(route);
     else if(page==='drawer')drawer();
     else if(page==='home'||!sections.has(page))home();
     else sections.get(page).render(context());
     room.scrollTop=0;
     content.tabIndex=-1;content.focus({preventScroll:true});
   }
-  function open(key='home',after){
+  function open(key='home',after,route='other'){
     fromBook=false;
     if(!room?.open)roomShell(after);
-    render(key);
+    render(key,route);
   }
   window.addEventListener('atlas:restored',()=>room?.close());
   window.addEventListener('hashchange',()=>room?.close());
 
-  function door(){
+  function door(route){
     const entry=el('div','nr-entry');
     entry.append(el('small','nr-label','Removed listing   /   404'));
     const face=el('div','ob-card nr-ticket');
@@ -131,7 +132,11 @@
     const surface=button('',null,'nr-surface');
     surface.setAttribute('aria-label','Turn the removed card over');
     const enter=()=>{
-      if(!transact((s,red)=>{red.found=true;return true;},true))return;
+      if(!transact((s,red)=>{
+        red.found=true;
+        window.WikiDiscovery?.enter?.(s,route);
+        return true;
+      },true))return;
       window.dispatchEvent(new Event('atlas:night-bell'));
       render('home');
     };
@@ -340,7 +345,7 @@
   sections.set('singles',{title:'Under the counter',description:'Three prints · Changes daily',render:singles});
   function listing(dest,query,after){
     if(query.trim()!=='404')return false;
-    const removed=button('1 listing removed.',()=>open('home',after),'nr-redlink');
+    const removed=button('1 listing removed.',()=>open('home',after,'search'),'nr-redlink');
     dest.replaceChildren(el('p','','0 matching packs.'),removed);
     return true;
   }
@@ -352,6 +357,7 @@
     const ad=el('aside','nr-ad');
     ad.append(el('small','','CLASSIFIEDS   /   BOX 404'),el('strong','','Wanted · Damaged Plywood'),
       el('span','','Water damage preferred. Mint copies returned at your expense. Search the Booster Shop for 404. Ask for the night clerk.'));
+    if(!entered())window.WikiDiscovery?.observe?.(ad,'gazette');
     return ad;
   }
   window.WikiNight={reverseName,register:(key,section)=>sections.set(key,section),open,entered,bookmark,listing,classified};

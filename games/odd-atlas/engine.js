@@ -1257,6 +1257,7 @@
       adopt(before);return false;
     })});
   sync();
+  if(lastRaw===null&&storageAvailable&&!protectedSave)window.WikiDiscovery?.seed(state);
   // Test writes at startup so the UI can flag a memory-only run before play.
   persist();
   window.addEventListener('storage', event => {

@@ -421,6 +421,7 @@
       if(pack.cards[viewedIndex].letter&&!turned){
         turned=true;
         front.firstElementChild.classList.add('turned');
+        if(!window.WikiNight?.entered())window.WikiDiscovery?.hint?.('eighth');
         audio('flip');updateControls();announceCard(false);
         return;
       }

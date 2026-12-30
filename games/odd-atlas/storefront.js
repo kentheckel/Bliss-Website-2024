@@ -533,7 +533,11 @@
       if(justBought&&!window.WikiNight?.entered()){
         const clue=document.createElement('small');
         clue.className='nr-receipt';clue.textContent='Clerk’s copy · For unlisted stock, search 404.';
-        body.querySelector('.market-purchase-result')?.append(clue);
+        const result=body.querySelector('.market-purchase-result');
+        if(result){
+          result.append(clue);
+          window.WikiDiscovery?.observe?.(clue,'receipt');
+        }
       }
       body.querySelector('[data-held-pack]')?.addEventListener('click',()=>{dialog.close();actions.openPack(pack.id);});
       body.querySelector('[data-store-pool]').onclick=()=>{
