@@ -114,30 +114,58 @@ test('Extreme wear follows the print from pack to thumbnail to 3D reverse',async
     assert.deepEqual(front,back);
   }
 
-  // A hidden next card must not appear to replace the missing half.
-  const title=await page.evaluate(grade=>{
+  // The rest of the pack stays fanned out, but an unrevealed article
+  // must never fill in the missing half, even on consecutive torn pulls.
+  const title=await page.evaluate(grades=>{
     const host=document.createElement('div');
+    host.className='opening-wrap';
     host.style.cssText='position:fixed;inset:0;z-index:99999';
     document.body.append(host);
-    const cards=['cube','luna','aurora'].map((id,i)=>({id,finish:'Standard',
-      serial:String(i+1).repeat(20),condition:i===0?grade:123456}));
+    const wear=[grades.top,grades.bottom,123456,grades.split,grades.taped,123456,grades.bottom];
+    const cards=['cube','luna','aurora','slinky','axolotl','opal','firefly'].map((id,i)=>({id,finish:'Standard',
+      serial:String(i+1).repeat(20),condition:wear[i]}));
     const pack={ticket:'test',cards,index:0,torn:true,extracted:true,faceUp:false};
     OddStack.mount(host,{pack,cardFace:OddBinder.cardFace,
-      onFlip:()=>({...pack,faceUp:true}),onNext:()=>({...pack,faceUp:true,index:1})});
+      onFlip:()=>{pack.faceUp=true;return pack},onNext:()=>{pack.index++;return pack}});
     return ODD_CARDS.find(c=>c.id==='cube').title;
-  },grades.top);
+  },grades);
   const action=page.locator('.os-action'),sheets=page.locator('.os-sheet');
-  const visible=()=>sheets.evaluateAll(nodes=>nodes.map(n=>!!n.getClientRects().length&&
-    getComputedStyle(n).visibility!=='hidden'&&Number(getComputedStyle(n).opacity)>0));
+  const checkFan=async (remaining,covered)=>{
+    const fan=await sheets.evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>{
+      const front=n.querySelector('.os-front'),style=getComputedStyle(front);
+      return {visible:style.visibility==='visible'&&front.getClientRects().length>0,
+        angle:new DOMMatrix(getComputedStyle(n).transform).b,
+        active:n.getAttribute('aria-hidden')==='false'&&!front.inert,
+        paper:style.backgroundColor!=='rgba(0, 0, 0, 0)',
+        art:front.firstElementChild&&getComputedStyle(front.firstElementChild).visibility==='visible',
+        centered:style.translate!=='none'};
+    }));
+    assert.equal(fan.length,remaining);
+    assert.ok(fan.every(f=>f.visible));
+    assert.equal(new Set(fan.map(f=>f.angle)).size,remaining);
+    assert.ok(fan[0].active&&fan[0].art);
+    assert.equal(fan[0].centered,remaining===1);
+    assert.ok(fan.slice(1).every(f=>!f.active&&!f.centered));
+    if(remaining>1){
+      assert.equal(fan[1].art,!covered);
+      if(covered)assert.ok(fan.slice(1).every(f=>f.paper&&!f.art));
+    }
+  };
   const reverse=await sheets.first().locator('.wi-mirror').evaluate(n=>n.style.clipPath);
   assert.equal(await sheets.locator('.ob-card').count(),0);
   await action.tap();
   assert.equal(await sheets.first().locator('.ob-card').evaluate(n=>n.style.clipPath),reverse);
   assert.ok((await page.locator('.os-hint').innerText()).includes(title));
-  assert.deepEqual(await visible(),[true,false,false]);
+  await checkFan(7,true);
   await action.tap();
-  assert.deepEqual(await visible(),[false,true,true]);
+  await checkFan(6,true);
   await page.locator('.os-previous').tap();
-  assert.deepEqual(await visible(),[true,false,false]);
+  await checkFan(7,true);
+  for(const [remaining,covered] of [[6,true],[5,false],[4,true],[3,false],[2,false],[1,true]]){
+    await action.tap();
+    await checkFan(remaining,covered);
+  }
+  await page.locator('.os-previous').tap();
+  await checkFan(2,false);
   assert.deepEqual(errors,[]);
 });

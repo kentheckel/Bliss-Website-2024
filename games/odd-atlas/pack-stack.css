@@ -85,18 +85,20 @@
 }
 .os-reading .os-sheet-edge, .os-reading .os-reverse { display: none; }
 .os-reading .os-sheet .os-front { transform: none; -webkit-backface-visibility: visible; backface-visibility: visible; }
-.os-room[data-tear] .os-deck-shadow,
-.os-room[data-tear] .os-sheet[aria-hidden="true"] .os-front,
-.os-reading[data-tear] .os-sheet[aria-hidden="true"] { visibility:hidden; }
-.os-reading[data-tear] .os-front { filter:drop-shadow(0 5px 5px #04080688); }
-.os-reading[data-tear="top"] .os-front { translate:0 25%; }
-.os-reading[data-tear="bottom"] .os-front { translate:0 -25%; }
+/* Keep the physical fan during the turn and while reading. Use the plain
+   back design below a tear so even consecutive torn pulls stay covered. */
+.os-room[data-tear] .os-sheet[aria-hidden="true"] .os-front > * { visibility:hidden; }
+.os-reading[data-tear] .os-sheet[aria-hidden="false"] .os-front { filter:drop-shadow(0 5px 5px #04080688); }
+/* Only a lone fragment needs centering. Otherwise it rests on the pile. */
+.os-room[data-tear]:has(.os-sheet:last-child[aria-hidden="false"]) .os-deck-shadow { visibility:hidden; }
+.os-reading[data-tear="top"] .os-sheet:last-child[aria-hidden="false"] .os-front { translate:0 25%; }
+.os-reading[data-tear="bottom"] .os-sheet:last-child[aria-hidden="false"] .os-front { translate:0 -25%; }
 .os-reverse:has(> .wi-mirror) { container-type:inline-size; }
 .os-hint { overflow-wrap:anywhere; }
 
 .os-room.os-reading .os-sheet.os-held { transition: none; }
 .os-room.os-reading .os-sheet.os-flying { transition: transform .22s cubic-bezier(.52,.05,.8,.34); }
-.os-back {
+.os-back, .os-room[data-tear] .os-sheet[aria-hidden="true"] .os-front {
   overflow: hidden;
   border: 1px solid #c4c0ad;
   background:
@@ -106,7 +108,9 @@
   color: #cfcbb8;
   box-shadow: inset 0 0 0 1px #161815, inset 0 0 0 2px #7b7d70, 0 5px 14px #07070733;
 }
-.os-back-under::before { content: ''; position: absolute; inset: 3.2%; border: 1px solid #bab7a387; border-radius: 3.2% / 2.3%; }
+.os-back-under::before, .os-room[data-tear] .os-sheet[aria-hidden="true"] .os-front::before {
+  content: ''; position: absolute; inset: 3.2%; border: 1px solid #bab7a387; border-radius: 3.2% / 2.3%;
+}
 .os-engraving { display: block; width: 100%; height: 100%; }
 .os-back-foil {
   color: #d7d9ce;
