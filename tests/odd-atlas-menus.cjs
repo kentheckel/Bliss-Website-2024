@@ -154,7 +154,14 @@ test('WikiTCG menus work with a local account and market', async t=>{
       await page.locator('.mx-cover').last().scrollIntoViewIfNeeded();
       const top=await page.locator('.collector-market-room').evaluate(d=>d.scrollTop);
       await page.locator('.mx-cover').last().click();
+      await click('.mx-inspector .wi-flip');
+      await page.waitForSelector('.mx-inspector .wi-model[data-side=back]');
+      await click('.mx-inspector .wi-zoom');
+      await page.waitForSelector('.wi-focus .wi-model[data-side=back]');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.mx-inspector .wi-model[data-side=back]');
       await byText('Review purchase');
+      await page.waitForSelector('.mx-inspector .wi-model[data-side=front]');
       await byText('← Back');
       await byText('← Back');
       assert.equal(await page.locator('.mx-cover').count(),6);

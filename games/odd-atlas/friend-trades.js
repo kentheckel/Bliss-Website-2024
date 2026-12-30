@@ -25,17 +25,19 @@
     }
     return frame;
   }
-  function preview(c) {
+  function preview(c,group) {
     const line=box('ft-copy'),desc=node('span','ft-caption');
     desc.append(node('strong','wf-name',title(c)),node('span','wf-sub',edition(c)),
       node('span','wf-sub','Float '+grade(c)),node('span','wf-serial','#'+c.serial));
-    line.append(artwork(c),desc);return line;
+    const art=artwork(c);
+    line.append(group?WikiInspectCard.trigger(art,group,c,'Trade details'):art,desc);
+    return line;
   }
   function sides(get,give) {
     const row=box('ft-sides'+(get.length>1||give.length>1?' ft-many':''));
     for(const [title,copies] of [['You get',get],['You give',give]]){
       const side=box('ft-side');side.append(label(title+' · '+copies.length));
-      for(const copy of copies)side.append(preview(copy));
+      for(const copy of copies)side.append(preview(copy,copies));
       row.append(side);
     }
     return row;
@@ -119,7 +121,7 @@
           body.append(heading('Ready to collect'),note('Add these prints to your collection, one at a time.'));
           for(const p of pickups){
             const line=box('ft-ready');
-            line.append(preview(p),button('Collect',()=>send({verb:'collect',serial:p.serial},title(p)+' added to your collection.'),'wf-key'));
+            line.append(preview(p,pickups),button('Collect',()=>send({verb:'collect',serial:p.serial},title(p)+' added to your collection.'),'wf-key'));
             body.append(line);
           }
         }
@@ -201,7 +203,7 @@
       selecting=true;
       page('Make an offer',browse);
       const first=box('ft-target');
-      first.append(label('You get from '+name),preview(target));body.append(first,heading('Choose up to three prints'),
+      first.append(label('You get from '+name),preview(target,[target]));body.append(first,heading('Choose up to three prints'),
         note('Filed cards and protected copies stay out. Your friend’s wishlist matches come first.'));
       const ready=owned().filter(p=>p.serial!==target.serial);
       for(const [serial,p] of chosen)if(!ready.some(item=>same(item,p)))chosen.delete(serial);

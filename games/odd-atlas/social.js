@@ -34,8 +34,9 @@
     if(!deck)return;
     const bySerial=new Map(profile.collection?.map(c=>[c.serial,c]));
     const slot=(_,card)=>bySerial.get(entry.slots[card.id]);
-    const visit={slot,count:()=>deck.cards.filter(c=>slot(deck,c)).length,candidates:()=>[],
-      inspect:c=>WikiFriends.inspect(profile,c)};
+    const copies=deck.cards.map(c=>slot(deck,c)).filter(Boolean);
+    const visit={slot,count:()=>copies.length,candidates:()=>[],
+      inspect:c=>WikiFriends.inspect(profile,c,null,copies,deck.title)};
     WikiNotebooks.open(deck,deck.cards,{visitor:visit,owned:()=>false,signal:()=>{},state:{wallet:{},collection:{}}});
   }
   window.WikiSocial={call,route,book};

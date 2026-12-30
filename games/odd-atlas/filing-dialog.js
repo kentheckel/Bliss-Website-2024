@@ -98,7 +98,8 @@
       }
       details.append(status,node('strong','fd-where',d?.title||'My Cards'));
       if(p){
-        row.append(art(p,row!==lead));
+        const face=art(p,row!==lead);
+        row.append(row===lead?window.WikiInspectCard.trigger(face,[p],p,'Current copy'):face);
         const variant=node('span','fd-edition',edition(p));
         variant.append(' · ',node('span','fd-grade',condition(p)));
         details.append(variant,node('span','fd-number',printNumber(p)));
@@ -147,7 +148,8 @@
         if(arrival){
           const label=node('span','fd-label',edition(arrival));
           label.append(node('small','fd-id',collision?printNumber(arrival):'…'+short(arrival)));
-          sleeve.append(art(arrival),label);
+          const copies=[copy,to].filter(Boolean);
+          sleeve.append(window.WikiInspectCard.trigger(art(arrival),copies,arrival,'Binder preview'),label);
         }else sleeve.append(node('span','fd-empty',d?'Empty slot':'Copy filed'));
         book.append(sleeve);
         return book;

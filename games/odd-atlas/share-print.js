@@ -168,6 +168,7 @@
     const controls=el('div'),note=el('p');note.setAttribute('role','status');
     body.append(preview,side);
     side.append(el('h3',card.title),el('p',label(card,copy)+' · Float '+condition(copy)),controls,note);
+    side.insertBefore(button('View in 3D',()=>WikiInspectCard.open([copy],copy),'ws-text'),controls);
     prepareImage(dialog,preview,card,copy);
     if(!window.OddAccount?.signedIn){signIn(controls);return;}
     const {serial}=copy;
@@ -248,13 +249,9 @@
       if(!dialog.open)return;
       const card=lookup(copy);
       if(!card)throw Error('This print is unavailable.');
-      const face=OddBinder.cardFace(copy.subject,copy.finish,{serial:copy.serial,condition:copy.grade,interactive:false});
-      face.inert=true;
-      const model=WikiInspectCard.create(face,copy);
-      const stage=el('div',null,'ws-stage'),tools=el('div',null,'ws-row');
-      stage.append(model.element);
-      tools.append(button('Flip',()=>model.flip()),button('Spin',()=>model.spin()));
-      body.replaceChildren(el('p','Shared by '+(name||'a collector')),el('h3',card.title),stage,tools,
+      const stage=el('div',null,'ws-stage');
+      stage.append(WikiInspectCard.stage(copy));
+      body.replaceChildren(el('p','Shared by '+(name||'a collector')),el('h3',card.title),stage,
         el('strong',label(card,copy)),el('p','Float '+condition(copy)),el('code',copy.serial));
     }catch(error){
       body.replaceChildren(el('p',error.message||'This shared print is no longer available.'),

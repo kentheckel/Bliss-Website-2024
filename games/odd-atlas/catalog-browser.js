@@ -10,6 +10,12 @@
   }
   function labeled(text,input){const label=make('label',text);input.setAttribute('aria-label',text);label.append(input);return label;}
   function action(text,click){const el=make('button',text,'btn btn-line');el.type='button';el.onclick=click;return el;}
+  function inspectAction(card,api,print){
+    if(print)return action('Inspect filed copy',()=>window.OddBinder.inspect(print.subject,api,print.finish,{serial:print.serial,condition:print.grade}));
+    if(api.owned(card.id))return action('Inspect your copy',()=>window.OddBinder.inspect(card.id,api));
+    const sample={subject:card.id,finish:card.finish||'Standard',preview:true};
+    return action('Preview in 3D',()=>window.WikiInspectCard.open([sample],sample,'Card finder'));
+  }
   function pick(options,selected){const el=make('select');for(const value of options)el.append(new Option(value,value));el.value=selected;return el;}
   // The collector index also offers the original wrappers. Build from the production draw pools.
   let sourceIndex;
@@ -132,7 +138,7 @@
       const filing=deck ? window.WikiFiling.index(api.state) : null;
       const print=filing?.slot(deck,card);
       const status=deck ? (print?'Filed in ':'Empty slot in ')+deck.title : api.owned(card.id)?'Collected':'Missing';
-      body.replaceChildren(make('h2',card.title),make('p',status));
+      body.replaceChildren(make('h2',card.title),make('p',status),inspectAction(card,api,print));
       if(filing?.candidates(deck,card).length){
         body.append(action(print?'Manage filed copy':'Choose a copy you own',()=>
           window.WikiFilingDialog.open({serial:print?.serial,deck,card})));
@@ -172,6 +178,7 @@
       const chosen=cards.value?missing.filter(c=>c.id===cards.value):missing;
       results.append(make('h3',current.title));
       results.append(make('p',(current.cards.length-missing.length)+' / '+current.cards.length+' filed'));
+      if(chosen.length===1)results.append(inspectAction(chosen[0],api));
       if(chosen.length===1 && filing.candidates(current,chosen[0]).length){
         results.append(action('Choose a copy you own',()=>window.WikiFilingDialog.open({deck:current,card:chosen[0]})));
       }
@@ -232,9 +239,7 @@
       const article=make('a','Read on Wikipedia','btn btn-line');article.href=card.url;article.target='_blank';article.rel='noopener noreferrer';
       const credit=make('a','Wikidata','btn btn-line');credit.hidden=!card.atlas.qid; if(card.atlas.qid)credit.href='https://www.wikidata.org/wiki/'+card.atlas.qid;credit.target='_blank';credit.rel='noopener noreferrer';
       body.replaceChildren(back,title,info,make('p',card.desc||''),article,credit,make('h3','Collecting decks'),make('p',(world.decksById.get(card.id)||[]).join(' · ')));
-      if(print){
-        info.after(action('Inspect filed copy',()=>window.OddBinder.inspect(print.subject,api,print.finish,{serial:print.serial,condition:print.grade})));
-      }else if(deck && filing.candidates(deck,card).length){
+      if(!print && deck && filing.candidates(deck,card).length){
         info.after(action('Choose a copy you own',()=>window.WikiFilingDialog.open({deck,card})));
       }
       const editions=window.WikiEditions, styles=(editions.styles[card.id]||[]).map(i=>editions.names[i]);
@@ -242,7 +247,10 @@
       if(editions.illustrators.includes(card.id)||['luna','aurora','nautilus','orrery'].includes(card.id))styles.unshift('Illustrator');
       if (!card.featurePrint) styles.push(...window.WikiSpecialPrints.pool(card).map(edition => edition.name));
       if(styles.length)body.append(make('h3','Special editions'),make('p',[...new Set(styles)].join(' · ')));
-      body.prepend(finderCover(card));body.lastElementChild?.classList.add('edition-notes');
+      const inspect=inspectAction(card,api,print);
+      inspect.className='wi-trigger';
+      inspect.replaceChildren(finderCover(card),make('span',inspect.textContent,'btn btn-line'));
+      body.prepend(inspect);body.lastElementChild?.classList.add('edition-notes');
       body.append(routeList([card],api,id=>{dialog.close();selectPack(id);}));
       if(ownedStoryPrint(card)){
         const story=printsBySubject.get(card.id).find(print=>api.owned(print.id));

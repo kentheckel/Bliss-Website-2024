@@ -42,11 +42,11 @@
     const lead=cards.get(rows[0]?.id);
     if(!lead)return;
     const banner=el('div',null,'wp-lead');
+    const previews=rows.map(r=>({subject:r.id,finish:'Standard',preview:true}));
     const print=OddBinder.cardFace(lead.id,'Standard',{interactive:false,compact:true});
-    print.inert=true;
     const headline=el('div');
     headline.append(el('small','ON THE RISE'),el('h3',lead.title),el('p',lead.desc),button('Look for this card',()=>WikiMarket.open(null,lead)));
-    banner.append(print,headline);page.append(banner);
+    banner.append(window.WikiInspectCard.trigger(print,previews,previews[0],'The Atlas Gazette'),headline);page.append(banner);
     const pack=bestPack(rows);
     if(pack){
       const reward=el('div',null,'wp-issue');

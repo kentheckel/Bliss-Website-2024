@@ -72,7 +72,7 @@
     reverse.append(mirror);
     body.append(face, reverse);
     // Split prints keep their open seam. The ice shell encases even torn paper.
-    if (ice || !face.style.maskImage) edges(body, ice ? '' : face.style.clipPath);
+    if (!cut && (ice || !face.style.maskImage)) edges(body, ice ? '' : face.style.clipPath);
     if (ice) body.append(layer('frost'), layer('frost wi-far'));
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -137,5 +137,255 @@
       reset: () => settle(360 * Math.round(yaw / 360))
     };
   }
-  window.WikiInspectCard = {create};
+
+  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Shared by My Cards and read-only galleries. Capture the surface, not
+  // the moving face, so an edge-on card never loses the finger holding it.
+  function bind(surface,getModel,{browse=()=>false,step,wings=[]}={}) {
+    let gesture=null;
+    // Decide after a few pixels so a gentle wiggle lights the foil. A held
+    // drag or a vertical start locks rotation until the pointer is released.
+    surface.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0||gesture)return;
+      gesture={id:e.pointerId,wing:wings.find(w=>w.contains(e.target)),x:e.clientX,y:e.clientY,time:e.timeStamp,mode:''};
+      surface.setPointerCapture(e.pointerId);
+    };
+    surface.onpointermove=e=>{
+      const g=gesture;
+      if(!g||g.id!==e.pointerId)return;
+      const x=e.clientX-g.x,y=e.clientY-g.y;
+      if(!g.mode&&Math.hypot(x,y)>9){
+        g.mode=browse()&&e.timeStamp-g.time<260&&Math.abs(x)>Math.abs(y)*1.3?'browse':'rotate';
+      }
+      if(g.mode==='browse'){
+        if(!reduced())surface.style.transform='translateX('+Math.max(-160,Math.min(160,x*.75))+'px)';
+        getModel().drag(x*.16,y*.32);
+      }else if(g.mode==='rotate')getModel().drag(x,y);
+    };
+    function end(e){
+      const g=gesture;
+      if(!g||g.id!==e.pointerId)return;
+      gesture=null;
+      const x=e.clientX-g.x,y=e.clientY-g.y;
+      const canceled=e.type!=='pointerup';
+      const offset=surface.style.transform;
+      surface.style.removeProperty('transform');
+      if(!canceled&&g.mode==='browse'&&Math.abs(x)>Math.min(54,surface.clientWidth*.14)){
+        if(step(x<0?1:-1,offset)!==false)return;
+      }
+      if(offset&&!reduced())surface.animate([{transform:offset},{transform:'none'}],{duration:180});
+      getModel().release();
+      if(!canceled&&!g.mode&&Math.hypot(x,y)<7&&e.timeStamp-g.time<350){
+        const wing=g.wing;
+        if(wing)step(wing===wings[0]?-1:1);
+        else getModel().flip();
+      }
+    }
+    surface.onpointerup=surface.onpointercancel=surface.onlostpointercapture=end;
+    surface.oncontextmenu=e=>e.preventDefault();
+    return function cancelGesture(){
+      gesture=null;
+      surface.style.removeProperty('transform');
+    };
+  }
+
+  const subject=c=>c.subject||c.id;
+  const catalog=new Map(window.ODD_CARDS?.map(c=>[c.id,c]));
+  const cardOf=c=>catalog.get(subject(c));
+  const title=c=>cardOf(c)?.title||subject(c);
+  function edition(copy) {
+    const finish=cardOf(copy)?.campaignFinish||copy.finish;
+    const treatment=copy.previewEdition?.name||window.WikiPrintTreatment(subject(copy),finish,copy.grade,copy.serial);
+    return [...new Set([finish,treatment])].filter(Boolean).join(' · ');
+  }
+  function text(tag,cls,value) {
+    const n=document.createElement(tag);
+    n.className='wi-'+cls;
+    n.textContent=value;
+    return n;
+  }
+  function button(cls,label,run) {
+    const b=text('button',cls,label);
+    b.type='button';
+    b.onclick=run;
+    return b;
+  }
+  function art(copy,compact=false) {
+    const face=window.OddBinder.cardFace(subject(copy),copy.finish,{
+      compact,interactive:false,condition:copy.grade,serial:copy.serial,previewEdition:copy.previewEdition
+    });
+    // Samples can use a seed to select an edition, but have no physical float.
+    if(copy.preview)face.querySelector('.ob-float')?.remove();
+    face.inert=true;
+    return face;
+  }
+
+  // A shelf or grid only needs flat thumbnails. In particular, a friendship
+  // can expose thousands of prints but never grants the owner's card actions.
+  function trigger(face,copies,copy,heading) {
+    const b=button('trigger','',()=>open(copies,copy,heading));
+    b.setAttribute('aria-label','Inspect '+title(copy)+' in 3D · '+edition(copy));
+    b.setAttribute('aria-haspopup','dialog');
+    face.inert=true;
+    b.append(face);
+    return b;
+  }
+  function showcase(copies,onSelect) {
+    const shelf=layer('case'),row=layer('shelf');
+    const top=layer('lintel');
+    top.append(text('span','count',copies.length===1?'1 print':copies.length+' prints'),
+      text('span','invite','Tap to inspect in 3D'));
+    copies.forEach((copy,i)=>{
+      const b=button('pin','',()=>onSelect(copy));
+      b.setAttribute('aria-label','Inspect '+title(copy)+' · '+edition(copy)+' · '+(copy.grade/1e6).toFixed(6));
+      b.setAttribute('aria-haspopup','dialog');
+      const mount=layer('mount');
+      mount.append(art(copy,true));
+      b.append(mount,text('span','plate',String(i+1).padStart(2,'0')),text('span','name',title(copy)),text('span','finish',edition(copy)));
+      if(Number.isInteger(copy.grade))b.append(text('span','float',(copy.grade/1e6).toFixed(6)));
+      row.append(b);
+    });
+    shelf.append(top,row);
+    return shelf;
+  }
+
+  // Move the same model into the enlarged view. This preserves the current
+  // side, finish and lighting, even if a flip is still in progress.
+  function enlarge(stage,zoom) {
+    const dialog=text('dialog','focus',''),space=layer('space');
+    dialog.setAttribute('aria-label','Enlarged card');
+    space.style.height=stage.offsetHeight+'px';
+    stage.replaceWith(space);
+    dialog.append(stage);
+    document.body.append(dialog);
+    const restore=()=>{
+      space.replaceWith(stage);
+      dialog.remove();
+      zoom.setAttribute('aria-label','Enlarge card');
+      zoom.focus({preventScroll:true});
+    };
+    zoom.setAttribute('aria-label','Reduce card');
+    dialog.addEventListener('close',restore,{once:true});
+    dialog.showModal();
+    zoom.focus({preventScroll:true});
+  }
+
+  function stage(copy,{copies=[copy],dialog,onSelect}={}) {
+    const root=layer('stage'),windowBox=layer('window'),surface=layer('surface'),frame=layer('frame');
+    const tools=layer('tools'),hint=text('div','hint','Drag to turn · Tap to flip');
+    const count=text('span','counter','');
+    const n=copies.length;
+    let index=Math.max(0,copies.indexOf(copy)),model;
+    const prev=button('prev','‹',()=>step(-1)),next=button('next','›',()=>step(1));
+    prev.setAttribute('aria-label','Previous card');next.setAttribute('aria-label','Next card');
+    const wings=[layer('left'),layer('right')];
+    const zoom=button('zoom','',()=>{
+      const enlarged=root.closest('.wi-focus');
+      if(enlarged)enlarged.close();
+      else enlarge(root,zoom);
+    });
+    zoom.setAttribute('aria-label','Enlarge card');
+    tools.append(button('flip','Flip',()=>model.flip()),button('spin','Spin',()=>model.spin()),zoom);
+    if(n>1){
+      root.classList.add('wi-hand');
+      hint.textContent='Swipe to browse · Hold and drag to turn';
+      tools.prepend(count);
+      surface.append(...wings);
+      windowBox.append(prev,next);
+    }
+    surface.setAttribute('role','img');
+    surface.append(frame);windowBox.append(surface);
+    root.append(windowBox,tools,hint);
+    const cancel=bind(surface,()=>model,{browse:()=>n>1&&!root.closest('.wi-focus'),step,wings});
+    function step(direction,offset) {
+      const to=index+direction;
+      if(to<0||to>=n)return false;
+      index=to;
+      show(direction,offset);
+      return true;
+    }
+    function show(direction,offset) {
+      cancel();
+      const c=copies[index],face=art(c);
+      const old=model?.element;
+      model=create(face,c.preview?{}:{serial:c.serial,grade:c.grade});
+      frame.replaceChildren(model.element);
+      surface.setAttribute('aria-label',title(c)+' · '+edition(c));
+
+      if(n>1){
+        count.textContent=(index+1)+' / '+n;
+        prev.disabled=index===0;
+        next.disabled=index===n-1;
+        for(const [i,wing] of wings.entries()){
+          const neighbor=copies[index+(i?1:-1)];
+          wing.hidden=!neighbor;
+          wing.replaceChildren(...(neighbor?[art(neighbor,true)]:[]));
+        }
+      }
+      if(old&&!reduced()){
+        const timing={duration:260,easing:'cubic-bezier(.2,.76,.25,1)'};
+        old.classList.add('wi-out');
+        frame.append(old);
+        old.animate([{transform:offset||'none'},{transform:'translateX('+(-direction*100)+'%) rotate('+(-direction*12)+'deg)',opacity:0}],timing)
+          .onfinish=()=>old.remove();
+        model.element.animate([{transform:'translateX('+(direction*75)+'%) rotate('+(direction*9)+'deg)',opacity:.38},{transform:'none',opacity:1}],timing);
+      }
+      onSelect?.(c);
+    }
+    function arrows(event) {
+      if(event.altKey||event.ctrlKey||event.shiftKey||event.metaKey||event.defaultPrevented)return;
+      if(!['ArrowLeft','ArrowRight'].includes(event.key)||event.target.closest('input,textarea,select,[contenteditable]'))return;
+      event.preventDefault();
+      step(event.key==='ArrowRight'?1:-1);
+    }
+    if(n>1){
+      root.addEventListener('keydown',arrows);
+      dialog?.addEventListener('keydown',arrows);
+    }
+    show();
+    return root;
+  }
+
+  function open(copies,copy,heading='Print details',extra) {
+    const d=text('dialog','gallery',''),bar=layer('bar'),body=layer('layout'),info=layer('info');
+    const close=button('close','×',()=>d.close());
+    close.setAttribute('aria-label','Close');
+    bar.append(text('h2','heading',heading),close);
+    d.setAttribute('aria-label',heading);
+    info.setAttribute('aria-live','polite');
+    const source=layer('credit');
+    const view=stage(copy,{copies,dialog:d,onSelect:c=>{
+      const card=cardOf(c);
+      info.replaceChildren(text('span','tag',c.preview?'Edition preview':card?.rarity||'WikiTCG'),
+        text('h3','title',title(c)),text('p','edition',edition(c)));
+      if(!c.preview){
+        if(Number.isInteger(c.grade))info.append(text('p','grade','Float '+(c.grade/1e6).toFixed(6)));
+        if(c.serial)info.append(text('span','serial','#'+c.serial));
+      }
+      const detail=extra?.(c);
+      if(detail)info.append(detail);
+      if(card?.desc)info.append(text('p','description',card.desc));
+      if(card?.campaignFinish||card?.campaignCompanion){
+        const credit=window.OACampaignCollection.creditLine(card);
+        if(credit)info.append(credit);
+      }
+      source.replaceChildren();
+      info.append(source);
+    }});
+    view.addEventListener('atlas:art-loaded',event=>{
+      if(!event.target.closest('.wi-model:not(.wi-out)'))return;
+      const {credit,url,license,licenseUrl}=event.detail;
+      const author=text('a','author',credit),terms=text(licenseUrl?'a':'span','terms',license);
+      author.href=url;author.target='_blank';author.rel='noopener noreferrer';
+      if(licenseUrl){terms.href=licenseUrl;terms.target='_blank';terms.rel='noopener noreferrer';}
+      source.replaceChildren(author,' · ',terms);
+    });
+    body.append(view,info);d.append(bar,body);
+    d.addEventListener('close',()=>d.remove(),{once:true});
+    d.addEventListener('click',e=>{if(e.target===d)d.close();});
+    document.body.append(d);d.showModal();
+    return d;
+  }
+  window.WikiInspectCard={create,bind,stage,open,showcase,trigger};
 })();

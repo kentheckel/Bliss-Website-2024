@@ -307,7 +307,11 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      if(pins.length<capacity)section.append(search,matches);
      for(const c of (data.showcase||[]).filter(c=>c.seller===id))section.append(btn('Unpin '+(cards.get(c.subject)?.title||c.subject)+' · '+fmt(c.grade),()=>changePin(c)));
    }
-   section.append(node('h3','Collector’s display case · '+pins.length+' / '+Math.max(capacity,pins.length)),shelf(pins,c=>tile(c,edition(c),'Inspect print',()=>detailLayout(c,()=>profile(id))),'No showcased prints yet.'));
+   section.append(node('h3','Collector’s display case · '+pins.length+' / '+Math.max(capacity,pins.length)));
+   if(pins.length){
+     const prices=c=>window.WikiMarketHistory.prices(cards.get(c.subject),c.finish,c.serial);
+     section.append(window.WikiInspectCard.showcase(pins,c=>window.WikiInspectCard.open(pins,c,'Display case',prices)));
+   }else section.append(node('p','No showcased prints yet.','mx-empty'));
    section.append(node('h3','For sale'),shelf(data.listings.filter(l=>l.seller===id),listingTile,'No active listings.'));
 
  }
@@ -315,6 +319,23 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  function face(copy){
    const stage=node('div',null,'mx-stage'),card=window.OddBinder.cardFace(copy.subject,copy.finish,{condition:copy.grade,serial:copy.serial,interactive:false,compact:true});
    card.inert=true;stage.append(card);return stage;
+ }
+ // Trade and offer previews have their own controls below the art. Inspection
+ // must never submit a trade or change the print selected for sale.
+ function inspectFace(copy){
+   const label=copy.preview?'Edition preview':'Print details';
+   const view=window.WikiInspectCard.trigger(face(copy),[copy],copy,label);
+   view.classList.add('mx-inspect');
+   view.append(node('span','View in 3D'));
+   return view;
+ }
+ function previewSelection(cell,select,copies){
+   function sync(){
+     const chosen=copies.find(c=>c.serial===select.value);
+     if(chosen)cell.querySelector('.mx-inspect').replaceWith(inspectFace(chosen));
+   }
+   select.addEventListener('change',sync);
+   sync();
  }
  function titleOf(copy){return cards.get(copy.subject)?.title||copy.subject;}
  function focusPanel(){
@@ -355,7 +376,9 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    notes.append(node('h2',titleOf(copy)),node('p',listingEdition(copy),'mx-edition'),
      facts([['Rarity',cards.get(copy.subject)?.rarity||'Unclassified'],['Float',fmt(copy.grade)],['Print ID','…'+copy.serial.slice(-8)]]));
    notes.append(window.WikiMarketHistory.prices(cards.get(copy.subject),copy.finish,copy.serial));
-   panel.append(face(copy),notes);section.replaceChildren(btn('← Back',back),panel);focusPanel();return notes;
+   const stage=node('div',null,'mx-stage mx-inspector');
+   stage.append(window.WikiInspectCard.stage(copy));
+   panel.append(stage,notes);section.replaceChildren(btn('← Back',back),panel);focusPanel();return notes;
  }
  function listingTile(l,back=returnToResults){
    const item=tile(l,listingEdition(l),'View listing',()=>listing(l,back));
@@ -568,7 +591,8 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      return;
    }
    const receipt=node('div',null,'mx-receipt');
-   const stage=section.querySelector('.mx-stage') || face(copy);
+   const stage=section.querySelector('.mx-inspector') || node('div',null,'mx-stage mx-inspector');
+   if(!stage.firstChild)stage.append(window.WikiInspectCard.stage(copy));
    const seal=node('span','✓','mx-seal');
    seal.setAttribute('aria-hidden','true');
    stage.append(seal);
@@ -1182,7 +1206,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    for(const o of [...data.offers].sort((a,b)=>Number(b.mine)-Number(a.mine)||Number(b.ready)-Number(a.ready))){
      const copy={subject:o.subject,finish:o.finish,grade:0,serial:o.stamp?'0'.repeat(20)+'z'+o.stamp:''};
      const cell=node('article',null,'mx-tile'),caption=node('div',null,'mx-caption');
-     cell.append(face(copy),caption);board.append(cell);
+     cell.append(inspectFace({...copy,preview:true}),caption);board.append(cell);
      caption.append(node('small',o.mine?'Your offer':sellerName(o.buyer)),node('h3',titleOf(copy)),node('span',o.stamp?edition(copy):o.finish+' · Any printing'),node('strong',ex().cash(o.amount),'mx-price'));
      if(o.ready)caption.append(btn('Collect print',()=>confirmTrade('Collect print','Add this print to your collection and return '+ex().cash(o.amount-o.paid)+' in change.','collectOffer',{offer:o.id})));
      else if(o.mine)caption.append(btn('Withdraw offer',()=>confirmTrade('Withdraw','Return '+ex().cash(o.amount)+' to your wallet.','withdrawOffer',{offer:o.id})));
@@ -1192,6 +1216,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        if(!items.length){caption.append(node('small','No matching loose print available.'));continue;}
        const select=node('select');select.setAttribute('aria-label','Select exact print');
        for(const c of items)select.add(new Option(fmt(c.grade)+' · '+edition(c)+' · …'+c.serial.slice(-6),c.serial));
+       previewSelection(cell,select,items);
        caption.append(select,btn('Review sale',()=>{const c=items.find(v=>v.serial===select.value);
          confirmTrade('Sell for '+ex().cash(o.amount),'Sell this exact print for '+ex().cash(o.amount)+' in funded game cash.','fillOffer',{offer:o.id,ask:o.amount,copies:[c]},c);}));
      }
@@ -1205,7 +1230,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      const example={subject:b.subject,finish:b.finish,grade:0,serial:b.stamp?'0'.repeat(20)+'z'+b.stamp:''};
      const label=b.filled?'Filled':ex().cash(b.amount)+' offered';
      const article=node('article',null,'mx-tile'),caption=node('div',null,'mx-caption');
-     article.append(face(example),caption);
+     article.append(inspectFace({...example,preview:true}),caption);
      caption.append(node('small',b.dealer+' · Game dealer','mx-seller'),node('h3',titleOf(example)),node('span',[b.finish,b.stamp?edition(example):'',b.maxGrade<1000000?'Float under '+fmt(b.maxGrade):'Any float'].filter(Boolean).join(' · ')),node('strong',label,'mx-price'));
      caption.append(node('small',(b.originalOnly?'Player-pulled, never traded · ':'')+'One copy · Ends '+new Date(b.expires).toLocaleDateString()));
      if(!b.filled&&window.OddAccount?.signedIn){
@@ -1218,6 +1243,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
          candidates.sort((a,z)=>z.grade-a.grade);
          for(const c of candidates)choose.append(new Option((c.listed?'Listed':'Loose')+' · '+fmt(c.grade)+' · …'+c.serial.slice(-8),c.serial));
          if(initialPrint?.serial&&candidates.some(c=>c.serial===initialPrint.serial))choose.value=initialPrint.serial;
+         previewSelection(article,choose,candidates);
          caption.append(choose,btn('Review sale for '+ex().cash(b.amount),()=>{
            const c=candidates.find(x=>x.serial===choose.value);
            const input={bounty:b.id,ask:b.amount,serial:c.serial,listed:!!c.listed,copies:[{serial:c.serial,subject:c.subject,finish:c.finish}]};
@@ -1232,7 +1258,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  }
  function tradeDesk(copy){
    mode='trades';extra.open=false;
-   window.WikiTrades.draw({section,data,copy,btn,node,face,edition,titleOf,sellerName,navigate,refresh,focusPanel,status});
+   window.WikiTrades.draw({section,data,copy,btn,node,face:inspectFace,edition,titleOf,sellerName,navigate,refresh,focusPanel,status});
  }
  function paint(){
    loadNext=null;

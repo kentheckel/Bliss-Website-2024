@@ -40,7 +40,7 @@ dialog.collector-market-room[open] {
 .collector-market-room .exchange-stations .btn {border-color:transparent}
 .collector-market-room [aria-pressed=true].btn,.collector-market-room .mx-offer .btn:not(.mx-refs .btn),.exchange-door,.market-tools .exchange-door {background:var(--mx-green,#183c30);color:#fff5d9;border-color:var(--mx-green,#183c30)}
 .collector-market-room .mx-services .btn {border:0;padding:6px 10px;min-height:36px;color:var(--mx-muted);font-weight:550;font-size:13px}
-.collector-market-room :is(.btn,.mx-cover,input,select,a,summary):focus-visible {outline:3px solid #a15c13;outline-offset:2px}
+.collector-market-room :is(.btn,.mx-cover,.mx-inspect,input,select,a,summary):focus-visible {outline:3px solid #a15c13;outline-offset:2px}
 .collector-market-room .guide-inner>h2,.mx-notes>h2 {font:500 clamp(34px,5vw,62px)/1.05 Georgia,serif;letter-spacing:-.045em;margin:0 0 18px;color:var(--mx-ink);overflow-wrap:anywhere}
 .collector-market-room .guide-inner>h3,.mx-offer h3 {font:500 24px/1.2 Georgia,serif;color:var(--mx-ink)}
 .collector-market-room .guide-inner>p,.mx-notes p,.collector-market-room .guide-inner>label {color:var(--mx-muted)}
@@ -60,6 +60,9 @@ dialog.collector-market-room[open] {
 .mx-empty {padding:28px 18px;border:1px dashed #96a18f;border-radius:6px;color:var(--mx-muted)}
 .mx-tile {min-width:0;display:flex;flex-direction:column;background:#fffbf2;border:1px solid var(--mx-line);border-radius:8px;overflow:hidden}
 .mx-cover {border:0;display:block;width:100%;padding:0;cursor:pointer;background:transparent;color:inherit}
+.mx-inspect>span {display:block;text-align:center;background:var(--mx-green);color:#f9e3b6;padding:6px;font:600 12px/1.3 system-ui}
+.mx-inspect:hover>span {text-decoration:underline}
+.collector-market-room .mx-tile .mx-inspect:focus-visible {outline-offset:-3px;outline-color:var(--mx-gold)}
 .mx-stage {display:grid;place-items:center;padding:clamp(12px,1.7vw,26px);background:radial-gradient(ellipse at 40% 8%,#56685a,#344d42 62%,#263e33);border-bottom:1px solid var(--mx-line);overflow:hidden}
 .mx-tile:nth-child(3n+2) .mx-stage{background:radial-gradient(ellipse at 40% 8%,#79715b,#554f40 65%,#393c31)}
 .mx-tile:nth-child(3n) .mx-stage{background:radial-gradient(ellipse at 40% 8%,#627074,#3f5357 65%,#2d4144)}
@@ -73,6 +76,7 @@ dialog.collector-market-room[open] {
 .mx-ticket .btn {padding:6px 9px;font-size:12px}
 .mx-detail {display:grid;grid-template-columns:minmax(0,390px) minmax(0,550px);gap:clamp(18px,4vw,64px);align-items:start;margin:16px 0}
 .mx-detail>.mx-stage {border:0;border-radius:9px;padding:clamp(18px,3vw,38px)}
+.mx-detail>.mx-inspector {grid-template-columns:minmax(0,1fr);color:var(--mx-paper)}
 .mx-notes {display:grid;gap:14px;min-width:0}
 .mx-notes>h2,.mx-notes>p,.mx-offer p,.mx-offer h3 {margin:0}
 .mx-notes details {border-block-start:1px solid var(--mx-line);padding:12px 0}
@@ -96,8 +100,17 @@ dialog.collector-market-room[open] {
   .mx-search label:first-child:last-of-type,.mx-search:not(:has(>label:nth-child(4))) label:first-child {grid-column:1/-1}
   .mx-gallery {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .mx-detail{grid-template-columns:minmax(0,1fr)}.mx-detail>.mx-stage{justify-self:center;width:min(100%,285px);box-sizing:border-box}
+  .mx-detail>.mx-stage.mx-inspector {width:min(100%,clamp(220px,29dvh,282px));padding:12px}
   .mx-caption {padding:9px}.mx-seller{font-size:9px}.mx-ticket strong{font-size:19px}
   .mx-cover .mx-stage{padding:11px}.mx-search input,.mx-search select,.mx-offer input{font-size:16px}
+}
+/* Leave room for the asking price and purchase button on short phones. */
+@media(max-width:700px) and (max-height:790px) {
+  .mx-detail>.mx-stage.mx-inspector {width:min(100%,clamp(230px,calc(66dvh - 200px),300px))}
+  .mx-inspector .wi-stage {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px}
+  .mx-inspector .wi-tools {flex-direction:column;margin:0}
+  .mx-inspector .wi-tools button {width:56px;padding-inline:4px}
+  .mx-inspector .wi-hint {grid-column:1/-1;margin:0}
 }
 @media(max-width:390px){.mx-rail .btn,.mx-services .btn{padding-inline:7px}.mx-brand h1{font-size:20px}.mx-services{gap:0}.mx-gallery{gap:7px}}
 dialog.bulk-counter[open] {width:min(940px,calc(100% - 20px));max-height:94dvh}
@@ -255,7 +268,10 @@ dialog.bulk-counter[open] {width:min(940px,calc(100% - 20px));max-height:94dvh}
   background:repeating-conic-gradient(from 4deg,#ffedac09 0deg 6deg,transparent 6deg 12deg),
     radial-gradient(ellipse,#799670,var(--pine) 74%);
 }
-.mx-receipt .ob-card {width:min(100%,32dvh);rotate:-4deg}
+/* Animate the entire model so its rim and back follow the purchase. */
+.mx-receipt .wi-frame {width:min(100%,32dvh);rotate:-4deg}
+.mx-receipt .mx-inspector {grid-template-columns:minmax(0,1fr)}
+.mx-receipt .mx-seal {pointer-events:none;bottom:auto;top:7%}
 .mx-seal {
   position:absolute;z-index:2;bottom:6%;right:5%;display:grid;place-items:center;
   width:clamp(42px,7vw,68px);aspect-ratio:1;border-radius:50%;transform:rotate(9deg);
@@ -278,13 +294,13 @@ dialog.bulk-counter[open] {width:min(940px,calc(100% - 20px));max-height:94dvh}
 @media(max-width:700px) {
   .mx-receipt {grid-template-columns:minmax(0,1fr);max-width:420px;text-align:center;margin:0 auto}
   .mx-receipt .mx-stage {padding:22px;background-color:var(--pine)}
-  .mx-receipt .mx-stage>.ob-card {width:clamp(104px,23dvh,195px)}
+  .mx-receipt .wi-frame {width:clamp(104px,23dvh,195px)}
   .mx-receipt .mx-seal {right:calc(50% - clamp(80px,11.5dvh + 24px,125px))}
   .mx-receipt .mx-destination {margin:12px 0;text-align:left}
 }
 @media(prefers-reduced-motion:no-preference) {
   .mx-buy .btn:disabled::before {animation:mx-turn .75s linear infinite}
-  .mx-receipt .ob-card {animation:mx-land .48s cubic-bezier(.18,.76,.27,1) both}
+  .mx-receipt .wi-frame {animation:mx-land .48s cubic-bezier(.18,.76,.27,1) both}
   .mx-receipt .mx-stage::after {
     content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
     background:linear-gradient(112deg,transparent 30%,#fff6cf80 49%,transparent 60%);

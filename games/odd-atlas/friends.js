@@ -104,23 +104,24 @@
     }
     append(false);return list;
   }
-  function inspect(profile,copy,onChange) {
-    const {d,body,run}=dialog('Print details');
+  function inspect(profile,copy,onChange,copies=[copy],label='Print details') {
+    const {d,body,run}=dialog(label);
     d.classList.add('wf-inspector');
-    const self=profile.relation==='self',friend=profile.relation==='friend';
     const view=box('detail'),info=box('info'),actions=box('actions');
-    const c=catalog.get(copy.subject);
-    info.append(node('span',name(profile),'wf-tag'),node('h3',title(copy),'wf-title'),
-      note(edition(copy)),note([c?.rarity,'Float '+grade(copy)].filter(Boolean).join(' · ')),
-      node('span','#'+copy.serial,'wf-serial'));
-    const stage=art(copy,false),model=window.WikiInspectCard.create(stage.firstChild,copy),controls=box('actions');
-    stage.append(model.element);
-    controls.append(button('Flip',()=>model.flip()),button('Spin',()=>model.spin()));
-    info.append(controls,actions);
-    if(c?.desc)info.append(note(c.desc));
-    view.append(stage,info);body.append(view);
+    const fromPins=copies.length>0 && copies.every(c=>profile.pins.includes(c));
+    info.setAttribute('aria-live','polite');
+    function show(next) {
+      copy=next;
+      const c=catalog.get(copy.subject);
+      info.replaceChildren(node('span',name(profile),'wf-tag'),node('h3',title(copy),'wf-title'),
+        note(edition(copy)),note([c?.rarity,'Float '+grade(copy)].filter(Boolean).join(' · ')),
+        node('span','#'+copy.serial,'wf-serial'),actions);
+      if(c?.desc)info.append(note(c.desc));
+      update(profile);
+    }
     function update(p) {
       profile=p;
+      const self=p.relation==='self',friend=p.relation==='friend';
       actions.replaceChildren();
       const marked=(p.forTrade||[]).some(x=>x.serial===copy.serial);
       if(self)actions.append(button('Share, pin or trade',()=>window.WikiShare.open(copy,()=>save()),'wf-btn wf-key'));
@@ -147,10 +148,12 @@
         return call('profile',{id:profile.id});
       },p=>{
         onChange?.(p);
-        update(p);
+        if(fromPins && copies.some(c=>!p.pins.some(pin=>pin.serial===c.serial)))d.close();
+        else update(p);
       });
     }
-    update(profile);
+    const stage=window.WikiInspectCard.stage(copy,{copies,dialog:d,onSelect:show});
+    view.append(stage,info);body.append(view);
     return d;
   }
 
@@ -201,6 +204,10 @@
     }
     // The display case itself is unordered. Lead with the latest visible pin.
     const latestPin=new Map();
+    function caseOrder(p) {
+      const newest=latestPin.get(p.id);
+      return [...p.pins].sort((a,b)=>Number(b.serial===newest)-Number(a.serial===newest));
+    }
     function directory(data) {
       latestPin.clear();
       for(const e of data.events)if(e.kind==='pin' && !latestPin.has(e.person.id))latestPin.set(e.person.id,e.copy.serial);
@@ -286,7 +293,11 @@
         profile(p);
         if(printId) {
           const copy=p.pins.find(c=>c.serial===printId) || p.forTrade?.find(c=>c.serial===printId) || p.collection?.find(c=>c.serial===printId) || (p.activity && sharedPull);
-          if(copy)inspect(p,copy,q=>profile(q,true));
+          if(copy){
+            const pins=caseOrder(p);
+            if(pins.includes(copy))inspect(p,copy,q=>profile(q,true),pins,'Display case');
+            else inspect(p,copy,q=>profile(q,true));
+          }
           else status.textContent='This print is no longer on display.';
         }
         if(bookKey) {
@@ -307,7 +318,7 @@
         total.textContent=count(matches.length,'print')+' · '+name(p);
         results.replaceChildren(grid(matches,c=>card(c,()=>picker?
           window.WikiShare.open(c,()=>visit(p.id)):
-          inspect(p,c,next=>{p=next;})),'No matching prints.'));
+          inspect(p,c,next=>{p=next;},matches,'Collection')),'No matching prints.'));
       }
       query.oninput=paint;body.append(query,total,results);paint();
     }
@@ -337,6 +348,7 @@
     }
     function profile(p,restore=false) {
       const self=p.relation==='self',friend=p.relation==='friend',y=body.scrollTop;
+      const x=restore&&body.querySelector('.wi-shelf')?.scrollLeft;
       reset(self?'My profile':'Collector',()=>landing(tab==='me'?'friends':tab));
       const intro=box('well'),tools=box('actions');
       intro.append(identity(p,'#'+code(p)+' · '+count(p.total,'card')+' · '+count(p.completed,'binder')));
@@ -347,15 +359,15 @@
       } else intro.append(connections(p,()=>visit(p.id)));
       if(tools.childElementCount)intro.append(tools);
       body.append(intro);
-      function look(c){inspect(p,c,q=>profile(q,true));}
       function shelf(label,copies) {
         const shelf=box('case');
-        for(const c of copies)shelf.append(card(c,()=>look(c)));
+        for(const c of copies)shelf.append(card(c,()=>inspect(p,c,q=>profile(q,true),copies,label)));
         body.append(section(label),shelf);
       }
       if(p.pins.length) {
-        const pinned=latestPin.get(p.id);
-        shelf('Display case',[...p.pins].sort((a,b)=>Number(b.serial===pinned)-Number(a.serial===pinned)));
+        const pins=caseOrder(p);
+        body.append(section('Display case'),window.WikiInspectCard.showcase(pins,
+          c=>inspect(p,c,q=>profile(q,true),pins,'Display case')));
       }
       else body.append(section('Display case'),note(self?'Pin a favorite print to show it here.':'No cards pinned yet.'));
       const links=box('actions');
@@ -398,7 +410,10 @@
         },'wf-btn wf-plain'));
         body.append(footer);
       }
-      if(restore)body.scrollTop=y;
+      if(restore){
+        body.scrollTop=y;
+        if(x)body.querySelector('.wi-shelf')?.scrollTo({left:x});
+      }
     }
     if(id)visit(id,serial);
     else landing(tab);
