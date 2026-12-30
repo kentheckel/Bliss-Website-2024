@@ -1,0 +1,168 @@
+/* A folded route card for two readers. The article itself keeps Wikipedia's colors. */
+.club-race {
+  --wd-ink: #143f34;
+  --wd-line: #c9c9b3;
+  --wd-red: #873e2b;
+  --wd-gold: #ffdb88;
+  --wd-paper: #fffaf0;
+}
+.club-race .cabinet { min-width: 0; }
+.club-race .race-hud,
+.club-race .wd-invite,
+.club-race .wd-builder > header {
+  background: radial-gradient(ellipse at top right, #2a5d4f, transparent 75%), var(--wd-ink);
+  color: #fff8df;
+}
+.club-race .race-hud {
+  padding: 14px 16px;
+  border: none;
+  box-shadow: inset 0 0 0 4px var(--wd-ink), inset 0 0 0 5px #e5d29644;
+}
+.club-race .race-hud h2 { color: inherit; }
+.club-race .race-hud small,
+.club-race .race-hud .race-clock,
+.club-race .wd-builder header small,
+.club-race .wd-invite small { color: var(--wd-gold); }
+.club-race .race-hud .race-trail { color: #d3e4d6; }
+.club-race .race-hud .race-metrics { gap: 8px; }
+.club-race .race-metrics button {
+  background: transparent;
+  color: #fff9ea;
+  border-color: #9cbaab80;
+  padding: 5px 10px;
+}
+.club-race .race-result { margin-block: 10px; }
+.club-race .race-result-path { margin-block: 10px; }
+.club-race .race-rules { color: #496458; }
+.club-race .wd-builder,
+.club-race .wd-invite,
+.club-race .wd-share,
+.club-race .wd-result {
+  padding: clamp(14px,3vw,24px);
+  border: 1px solid var(--wd-line);
+  border-radius: 12px;
+  margin-block: 0 14px;
+}
+.club-race .wd-builder,
+.club-race .wd-share,
+.club-race .wd-result { background: var(--wd-paper); }
+.club-race .wd-share { margin-block: 16px; }
+.club-race .wd-builder {
+  overflow: hidden;
+  padding: 0;
+  box-shadow: 0 5px 8px #5b411609;
+}
+.club-race .wd-builder > header {
+  padding: clamp(16px,3vw,24px);
+  border-bottom: 3px solid var(--wd-gold);
+}
+.club-race .wd-builder header p,
+.club-race .wd-share p { margin: 6px 0 0; line-height: 1.4; }
+.club-race .wd-builder small { white-space: pre-wrap; }
+.club-race .wd-invite strong {
+  display: inline-block;
+  color: var(--wd-gold);
+  font: 650 17px/1.25 var(--mono);
+}
+.club-race .wd-invite h2 { color: inherit; font-size: clamp(26px, 5vw, 37px); margin-block: 10px 14px; }
+.club-race .wd-invite p { font-size: 15px; max-width: 48ch; }
+.club-race .wd-pair,
+.club-race .wd-builder > .wd-actions,
+.club-race .wd-builder > .wd-message { margin: clamp(12px, 3vw, 22px); }
+.club-race .wd-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.club-race .wd-field label,
+.club-race .wd-join summary {
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.club-race .wd-field label {
+  display: block;
+  font: 650 12px var(--mono);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--wd-red);
+}
+.club-race .wd-field input, .club-race .wd-join input,
+.club-race .wd-share input { width: 100%; margin: 6px 0; border-color: #96a694; color-scheme: light; }
+.club-race .wd-share input[hidden] { display: none; }
+.club-race .wd-options button {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  background: #f6f2e7;
+  color: var(--wd-ink);
+  border: 0;
+  font-size: 14px;
+  text-align: left;
+  margin: 2px 0;
+}
+.club-race .wd-options button:hover { background: #e2eade; }
+.club-race .wd-options p, .club-race .wd-message:not(:empty) { color: var(--wd-red); font-size: 14px; }
+.club-race .wd-message:empty { display: none; }
+.club-race .wd-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.club-race .wd-actions button { margin: 0; }
+.club-race .wd-primary:not(:disabled) { background: var(--wd-gold); color: #253a2b; border-color: #c3a259; }
+.club-race .wd-primary:hover:not(:disabled) { background: #ffe8ac; }
+.club-race .wd-quiet { color: var(--wd-ink); background: transparent; border-color: #758879; }
+.club-race .wd-share .wd-actions { margin-top: 12px; }
+.club-race .wd-join { padding-block: 4px; border-top: 1px solid var(--wd-line); }
+.club-race .wd-join summary { padding: 12px 0; }
+.club-race .wd-join input { width: min(100%,440px); }
+.club-race .wd-share small,
+.club-race .wd-result > small { color: var(--wd-red); }
+.club-race .wd-result > h2 { margin: 6px 0 16px; font-size: clamp(28px, 5vw, 40px); }
+.club-race .wd-spread { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.club-race .wd-lane {
+  padding: clamp(8px, 2vw, 16px);
+  border: 1px dashed #acaf98;
+  border-radius: 6px;
+  background: repeating-linear-gradient(transparent 0 23px, #2946330b 23px 24px);
+}
+.club-race .wd-win { background-color: #ffedbf; border-color: #a88740; border-style: solid; }
+.club-race .wd-lane small { text-transform: uppercase; font-size: 11px; }
+.club-race .wd-lane strong {
+  display: block;
+  font: 650 clamp(17px, 3.5vw, 25px)/1.3 var(--serif);
+  margin-top: 4px;
+}
+.club-race .wd-lane > span { font: 600 13px var(--mono); }
+.club-race .wd-lane ol { list-style: none; margin: 14px 0 0; padding: 0; }
+.club-race .wd-lane li { position: relative; padding: 0 0 10px 16px; font-size: 14px; line-height: 1.35; }
+.club-race .wd-lane li:first-child, .club-race .wd-lane li:last-child { font-weight: 700; }
+.club-race .wd-lane li::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #547764;
+}
+.club-race .wd-lane li:last-child::before { background: var(--wd-red); }
+.club-race .wd-lane li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 15px;
+  bottom: -3px;
+  left: 4px;
+  border-left: 2px dotted #92a18d;
+}
+@media (max-width: 560px) {
+  .club-race .wd-pair { grid-template-columns: minmax(0,1fr); gap: 6px; }
+  .club-race .wd-lane li { font-size: 13px; padding-left: 13px; }
+  .club-race .wd-actions button { flex: 1 1 auto; padding-inline: 9px; }
+  .club-race .race-hud { padding: 12px; }
+  .club-race .race-hud .race-clicks { font-size: 18px; }
+  .club-race .race-hud .race-clock { font-size: 13px; }
+  .club-race .race-hud .race-trail { margin-top: 4px; }
+  .club-race .race-hud .race-metrics button { padding-inline: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .club-race .wd-lane { animation: wd-open .3s ease-out both; }
+  .club-race .wd-lane + .wd-lane { animation-delay: .1s; }
+  @keyframes wd-open { from { transform: translateY(8px); opacity: .3; } }
+}

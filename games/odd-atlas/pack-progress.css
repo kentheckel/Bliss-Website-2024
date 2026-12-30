@@ -24,3 +24,64 @@
 .wp-run{display:block;margin:6px auto 0;padding:10px 16px;min-height:44px;color:#c3ecda;border:1px solid #709180;background:#192923;border-radius:99px;font:600 .85rem/1.2 system-ui;cursor:pointer;}
 .wp-group-label{margin:16px 0 4px;text-align:left;font-size:.83rem;color:#e3d6ab;}
 .finder-routes .wp-offer{max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px;}
+
+/* The two rings sit behind the whole fan. Neither the card surfaces nor
+   their hit targets move, including when only half the print is left. */
+.os-room:has(.wp-final-pull) .os-stage::before,
+.os-room:has(.wp-final-pull) .os-stage::after {
+  content:""; position:absolute; z-index:1; pointer-events:none;
+  top:50%; left:50%; translate:-50% -50%; width:min(125cqw,118cqh); aspect-ratio:1;
+  border-radius:50%;
+}
+.os-room:has(.wp-final-pull) .os-stage::before {
+  background:radial-gradient(circle,#fff3b9 0 18%,#faad4370 46%,transparent 70%),
+    repeating-conic-gradient(#ffd483a6 0deg .5deg,transparent 1deg 6deg,#ffde9629 6deg 8deg,transparent 8deg 12deg);
+  mask-image:radial-gradient(circle,#000 0 42%,transparent 70%);
+  -webkit-mask-image:radial-gradient(circle,#000 0 42%,transparent 70%);
+}
+.os-room:has(.wp-final-pull) .os-stage::after {
+  background:repeating-conic-gradient(#ffe5a4 0 .45deg,transparent .6deg 3deg);
+  --wp-rings:radial-gradient(circle,transparent 46%,black 46.2% 51%,transparent 51.3% 55%,black 55.3% 57%,transparent 57.3%);
+  mask-image:var(--wp-rings); -webkit-mask-image:var(--wp-rings);
+}
+.os-room:has(.wp-final-pull) .os-title,.os-hint .wp-final-pull,
+.wp-finished b,.wp-finished small {color:#ffe3a0;}
+.os-hint .wp-final-pull::after {
+  background:linear-gradient(90deg,#be863c,#ffedb2,#d4994e);
+}
+.wp-final-book {
+  position:relative; display:inline-block; width:28px; height:18px;
+  vertical-align:-4px; margin-right:6px; border:1px solid #e7be76;
+  border-radius:3px; background:linear-gradient(90deg,#533922 47%,#e7be76 48% 52%,#533922 53%);
+}
+.wp-final-book::before,.wp-final-book::after,.wp-final-book i {
+  content:""; position:absolute; inset:2px auto 2px 2px; width:9px;
+  border-radius:1px; border:1px solid #eac37f; background:#d0a063;
+}
+.wp-final-book::after,.wp-final-book i {left:auto; right:2px; background:none; border-style:dotted;}
+.wp-final-book i {z-index:1; background:#fff1b8; border-style:solid;}
+.wp-final-book i::before {
+  content:""; position:absolute; inset:1px 0; background:#795125;
+  clip-path:polygon(50% 0,64% 37%,100% 50%,64% 63%,50% 100%,36% 63%,0 50%,36% 37%);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .os-room:has(.wp-final-pull) .os-stage::before {animation:wp-sunrise .65s ease-out both;}
+  .os-room:has(.wp-final-pull) .os-stage::after {animation:wp-dial .62s cubic-bezier(.23,.74,.22,1) both;}
+  .wp-final-book i {animation:wp-pocket .45s .06s ease-out both;}
+  .os-hint .wp-final-pull::after {animation:wp-thread .28s .31s ease-out both;}
+}
+@keyframes wp-sunrise {
+  0% {transform:scale(.66);opacity:0;}
+  48% {transform:scale(1.1);opacity:1;}
+  100% {transform:scale(1);opacity:.68;}
+}
+@keyframes wp-dial {
+  from {transform:scale(.65) rotate(-40deg);opacity:0;}
+  to {transform:scale(1) rotate(0);opacity:.85;}
+}
+@keyframes wp-pocket {
+  0% {transform:translate(5px,-13px) rotate(24deg);opacity:0;}
+  60% {transform:translateY(2px);opacity:1;}
+  100% {transform:none;opacity:1;}
+}
+@keyframes wp-thread {from {transform:scaleX(0);} to {transform:scaleX(1);}}

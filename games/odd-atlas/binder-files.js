@@ -129,6 +129,16 @@
       if(past||pinned!=null||deck.edition||deck.campaign||deck.binder)
         ranks.set(deck,past?0:pinned!=null?1+pinned:deck.edition?999:deck.campaign?1000:deck.second?1002:1001);
     }
+    // A tracked final pocket gets first choice only among unassigned prints.
+    // This runs after saved placements, night reservations and targeted checkout.
+    const hunt=state.story.finalHunt, focus=all.get(hunt?.key);
+    if(focus&&count(focus)===focus.cards.length-1){
+      const pocket=focus.cards.find(c=>c.id===hunt.id&&!slot(focus,c));
+      if(pocket){
+        const match=candidates(focus,pocket).find(p=>!loose.has(p.serial)&&!bySerial.has(p.serial));
+        if(match)put(focus,pocket,match);
+      }
+    }
     const ready=new Set();
     for(const [subject,copies] of stock){
       if(copies.some(p=>!bySerial.has(p.serial)&&!loose.has(p.serial)))
@@ -158,6 +168,16 @@
     if(Object.keys(night).length)books['night:reserved']=night;
     const loose=Array.from(plan.loose).filter(id=>plan.prints.has(id));
     state.story.binderFiles={books,loose};
+    // Never carry an old hunt into a later re-completion or another slot.
+    const active=goal=>{
+      const deck=all.get(goal?.key);
+      return deck&&plan.count(deck)===deck.cards.length-1&&deck.cards.some(c=>c.id===goal.id&&!plan.slot(deck,c));
+    };
+    if(state.story.finalHunt&&!active(state.story.finalHunt))delete state.story.finalHunt;
+    if(state.story.huntAlerts){
+      const next=Array.isArray(state.story.huntAlerts)?state.story.huntAlerts.filter(active):[];
+      if(next.length)state.story.huntAlerts=next;else delete state.story.huntAlerts;
+    }
   }
   function change(state,serial,deck,card,expected){
     const plan=index(state),p=plan.prints.get(serial),from=plan.bySerial.get(serial);

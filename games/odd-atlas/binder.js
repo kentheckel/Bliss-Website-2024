@@ -692,7 +692,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         return filing.count(home)===home.cards.length;
       });
       const status=available?'Loose copy':protectedOnly?'In full binder':candidates.length?'Filed elsewhere':'Missing';
-      const cta=finder.routeLabel(card);
+      const cta=filing.count(deck)===deck.cards.length-1?'Final Card Hunt':finder.routeLabel(card);
       cardback.setAttribute('aria-label',[card.title,card.editionLabel,status,cta].filter(Boolean).join(' · '));
       const cover=window.WikiDeckGallery.cover(card,card.title,card.atlas?.shelf||'WikiTCG');
       const middle=el('span','hunt-card-info');
@@ -1309,6 +1309,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       window.WikiNotebooks.shelf(panel,completedBooks(api,filing),deck=>openBook(deck,api));
     }else{
       yearEndSpotlight(book,filing,discover);
+      if(!discover)window.WikiFinalHunt?.shelf(panel,api,filing);
       gallery.render(panel,api,filing,discover);
       if(!discover&&window.WikiNight?.entered()&&window.WikiNightBooks){
         const link=el('button','nr-bookmark','Night binders');
@@ -1622,7 +1623,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const last=group.find(card=>!filed(card));
       copy.append(el('strong','binder-last','Last card · '+[last.title,last.editionLabel].filter(Boolean).join(' · ')));
       const line=el('div','binder-hunt-links');
-      const find=el('button','btn btn-light',window.OddCatalogBrowser.routeLabel(last)+' →');
+      const find=el('button','btn btn-light fh-launch','Final Card Hunt →');
       find.type='button';find.onclick=()=>findForBinder(find,last,api,deck);
       line.append(find);copy.append(line);
     }

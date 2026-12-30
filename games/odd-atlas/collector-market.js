@@ -26,7 +26,9 @@ function inboxFor(data){
   });
   const unread=notices.filter(n=>!n.seen).length+fresh.length;
   const wanted=window.AtlasClub?.alerts(data)||[];
-  return {sales,fresh,notices,unread,wanted};
+  const hunts=window.WikiFinalHunt?.alerts(data)||[];
+  const seen=new Set(hunts.map(h=>h.offer.serial));
+  return {sales,fresh,notices,unread,wanted:wanted.filter(l=>!seen.has(l.serial)),hunts};
 }
 let socialCount=0, requests=0, latestSocialCheck=0;
 async function checkFriends(){
@@ -45,14 +47,14 @@ window.addEventListener('wiki:friends',checkFriends);
 function updateBell(data){
   const bell=document.querySelector('#auction-bell');
   if(!bell)return;
-  const {unread,wanted}=inboxFor(data);
-  const count=unread+wanted.length+socialCount;
+  const {unread,wanted,hunts}=inboxFor(data);
+  const count=unread+wanted.length+socialCount+hunts.length;
   const trades=(data.notices||[]).filter(n=>!n.seen && /^Private /.test(n.message)).length;
   window.WikiFriends?.badge({friends:requests,activity:socialCount-requests,trades});
   bell.title='Notifications · 115 honors Wikipedia’s January 15 birthday';
   bell.querySelector('span').textContent=count ? (count>115?'115+':String(count)) : '';
   bell.setAttribute('aria-label','Notifications'+(unread?', '+unread+' unread':'')+
-    (wanted.length?', '+wanted.length+' wishlist listings':'')+(socialCount?', '+socialCount+' friend updates':''));
+    (hunts.length?', '+hunts.length+' final card alerts':'')+(wanted.length?', '+wanted.length+' wishlist listings':'')+(socialCount?', '+socialCount+' friend updates':''));
 }
 function markSalesRead(profile,id,single=false){
   if(!profile||!id)return;
@@ -68,7 +70,13 @@ function markSalesRead(profile,id,single=false){
   if(!saved)throw Error('Could not save the read status. Please try again.');
   if(snapshot)updateBell(snapshot);
 }
-window.addEventListener('atlas:restored',()=>{if(snapshot)updateBell(snapshot);});
+for(const event of ['atlas:restored','wiki:hunt','atlas:filing'])window.addEventListener(event,()=>{if(snapshot)updateBell(snapshot);});
+let lastHuntAlerts='';
+window.addEventListener('atlas:ledger',()=>{
+  const next=JSON.stringify(e().state.story.huntAlerts||[]);
+  if(next!==lastHuntAlerts&&snapshot)updateBell(snapshot);
+  lastHuntAlerts=next;
+});
 const automatic='Sales and refunds deposit automatically';
 let depositText=automatic;
 function depositLabel(){
@@ -1174,13 +1182,25 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const lots=data.auctions||[];
    if(alerts){
      const feed=inboxFor(data);
-     const {sales,notices,unread,wanted}=feed;
+     const {sales,notices,unread,wanted,hunts}=feed;
+     if(hunts.length){
+       const matches=node('ul',null,'mx-notices');
+       for(const {deck,card,offer} of hunts){
+         const row=node('li');
+         row.append(btn([card.title,card.editionLabel,ex().cash(offer.ask),deck.title].filter(Boolean).join(' · '),()=>{
+           d.close();
+           window.dispatchEvent(new CustomEvent('wiki:open-hunt',{detail:{deck,card}}));
+         }));
+         matches.append(row);
+       }
+       section.append(node('h3','Final Card Hunt'),matches);
+     }
      const social=btn(friendLabel(),()=>{
        social.closest('dialog')?.close();
        location.hash=requests?'friends':'friends/activity';
      });
      social.dataset.friendAlerts='';section.append(social);
-     if(!notices.length&&!wanted.length&&!sales.length)section.append(node('p','Outbids, wins, losses and sale receipts will appear here.'));
+     if(!notices.length&&!wanted.length&&!sales.length&&!hunts.length)section.append(node('p','Outbids, wins, losses and sale receipts will appear here.'));
      const actions=node('div',null,'mx-read-actions');
      if(unread){
        const input={profile:data.profile,saleThrough:sales[0]?.id,

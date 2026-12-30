@@ -61,13 +61,14 @@ window.AtlasClub = (() => {
     const page = node('section', null, 'club'),
       board = node('section', null, 'cabinet');
     main.replaceChildren(page);
-    if (key === 'race' || key === '3') page.classList.add('club-race');
+    if (key === 'race' || key === '3' || key === 'duel') page.classList.add('club-race');
     main.onclick = null;
     const title =
       entry?.[0] ||
       {
         foundry: 'The Lost Guitar',
         race: 'Daily Wikipedia Race',
+        duel: 'Beat my route',
         mystery: 'Mystery card',
         weekly: 'Weekly exhibit',
         press: 'Daily newspaper',
@@ -112,6 +113,7 @@ window.AtlasClub = (() => {
         board.append(node('p', raceSummary.clicks + (raceSummary.clicks === 1 ? ' click' : ' clicks') + ' · ' + raceSummary.time, 'race-result'),
           node('p', raceSummary.trail.join(' → '), 'race-result-path'),
           button('Race again', () => render(main, api)));
+        WikiDuel.challenge(board, raceSummary);
       }
       if (entry)
         board.append(
@@ -125,52 +127,11 @@ window.AtlasClub = (() => {
       board.append(link('Back to the Archives', ''));
       note('');
     }
-    if (!key) {
-      board.className = 'club-home';
-      const tabs = node('nav');
-      board.append(tabs);
-      for (const [k, label] of [
-        ['press', 'Daily newspaper'],
-        ['museum', 'Personal museum'],
-        ['trails', 'Rabbit Holes'],
-        ['foundry', 'The Lost Guitar'],
-        ['race', 'Wikipedia Race'],
-        ['mystery', 'Mystery card'],
-        ['weekly', 'Weekly exhibit'],
-        ['gallery', 'My exhibits'],
-        ['watch', 'Wishlist'],
-      ]) {
-        tabs.append(link(label + (done(k + (k === 'weekly' ? week() : day())) ? ' ✓' : ''), k));
-      }
-      if (E.state.story.goldTickets > 0)
-        board.append(
-          button('Redeem golden ticket · ' + E.state.story.goldTickets, () => {
-            const n = 500 + Math.floor(Math.random() * 1501);
-            if (
-              save((a, s) => {
-                if (!(s.story.goldTickets > 0)) return false;
-                s.story.goldTickets--;
-                s.wallet.cents += n;
-              })
-            ) {
-              render(main, api);
-              api.toast('Golden ticket · ' + money(n));
-            }
-          }),
-        );
-      const grid = node('div', null, 'cases');
-      cases.forEach(([name, art, place], i) => {
-        const tile = link('', i + 1);
-        tile.append(
-          image(art),
-          node('small', done('case' + (i + 1)) ? 'SOLVED  ✓' : 'FILE 0' + (i + 1) + '  /  ' + place),
-          node('strong', name),
-        );
-        grid.append(tile);
-      });
-      board.append(grid, link('Original campaign · Night Inventory', 'campaign'));
-      return;
-    }
+    if (key) window.WikiArchives?.decorate(page, key, {cases, done});
+    if (!key) return window.WikiArchives.render(main, api, {cases, day: day(), week: week(), done, save});
+    // Separate from win(): a shared link must never mint a foil or pay cash.
+    if (key === 'duel') return WikiDuel.open(board, (stage, pair, rival, finish) =>
+      race(stage, note, null, null, {pair, rival, finish}));
     if (key === 'foundry') {
       const card=ODD_CARDS.find(c=>c.article==='Guitar');
       const receipt=E.state.story.foundryGuitar;
@@ -668,21 +629,8 @@ window.AtlasClub = (() => {
     for (const child of source.content.childNodes) copy(child, content);
     return { content, anchors };
   }
-  function race(stage, note, win, seed) {
-    const routes = [
-      ['Luna moth', 'Charles Darwin'],
-      ['Ice hockey', 'Pacific Ocean'],
-      ["Rubik's Cube", 'Germany'],
-      ['Moon', 'Leonardo da Vinci'],
-      ['Coffee', 'Silk Road'],
-      ['Jazz', 'Atlantic Ocean'],
-      ['Penguin', 'Australia'],
-      ['Origami', 'Printing press'],
-      ['Chess', 'India'],
-      ['Bee', 'Sunflower'],
-      ['Bicycle', 'Paris'],
-    ];
-    const [start, goal] = seed ? routes[seed % routes.length] : ['Banana', 'Jet ski'];
+  function race(stage, note, win, seed, duel = null) {
+    const [start, goal] = duel?.pair || (seed ? WikiDuel.daily(seed) : ['Banana', 'Jet ski']);
     let target = goal, targetId = null, trail = [], anchors = new Map(), started = 0, finished = 0;
     let turn = 0, busy = false, controller, timer;
     const hud = node('div', null, 'race-hud'), heading = node('h2', start + ' → ' + goal);
@@ -699,10 +647,14 @@ window.AtlasClub = (() => {
     feedback.setAttribute('role', 'status');
     const restart = button('Restart race', reset);
     metrics.append(count, clock, restart);
+    if (duel) {
+      const n = duel.rival?.trail.length - 1;
+      hud.append(node('small', duel.rival ? 'BEAT ' + n + (n === 1 ? ' CLICK' : ' CLICKS') : 'SET A CHALLENGE'));
+    }
     hud.append(heading, metrics, trailView);
     frame.append(address, feedback, panel);
     stage.classList.add('wiki-race');
-    stage.append(hud, node('p', 'Scroll the article and follow its blue links to the target. Every new article is one click. No search bar; take as many clicks as you need.', 'race-rules'), frame);
+    stage.append(hud, node('p', 'Follow blue links to the target. Each change of article counts as one click.', 'race-rules'), frame);
     const attribution = node('p', 'Wikipedia contributors · ', 'race-attribution');
     const sourceLink = node('a', 'Source article'); sourceLink.href = wikiUrl(start);
     sourceLink.target = '_blank'; sourceLink.rel = 'noopener noreferrer';
@@ -734,6 +686,7 @@ window.AtlasClub = (() => {
       finished ||= Date.now(); updateClock(); clearInterval(timer);
       const hops = trail.length - 1;
       const summary = { trail: [...trail], clicks: hops, time: timeText() };
+      if (duel) return duel.finish(summary);
       // Preserve the old one-off Archive foil and the daily reward, with the
       // old six-hop reward floor rather than an artificial six-hop game over.
       const cents = seed ? Math.max(500, 1400 - 150*hops) : 500;
@@ -761,7 +714,13 @@ window.AtlasClub = (() => {
         const { parse } = await request({ action: 'parse', prop: 'text|links', page: title }, requestController.signal);
         if (id !== turn || !stage.isConnected) return;
         if (!parse?.title) throw new Error('Article unavailable');
+        if (parse.ns != null && parse.ns !== 0) throw new Error('Not an article');
         const canonical = wikiTitle(parse.title);
+        const reached = (targetId != null && parse.pageid === targetId) || canonical === target;
+        if (initializing && reached) {
+          feedback.textContent = 'Both titles open the same article. Choose a different pair.';
+          return;
+        }
         const rendered = articleContent(parse);
         if (!trail.length || canonical !== trail.at(-1)) trail.push(canonical);
         if (!started) {
@@ -778,7 +737,7 @@ window.AtlasClub = (() => {
         feedback.replaceChildren();
         paint();
         note('');
-        if ((targetId != null && parse.pageid === targetId) || canonical === target) complete();
+        if (reached) complete();
       } catch {
         if (id === turn && stage.isConnected) {
           feedback.replaceChildren(node('span', 'Could not open ' + title + '. No click was counted. '),
@@ -1160,6 +1119,6 @@ window.AtlasClub = (() => {
     alerts,
     render,
     progress: () => ({ completed: cases.filter((_, i) => done('case' + (i + 1))).length }),
-    handles: (h) => /^#story(?:\/(?:[1-8]|press|museum(?:\/[a-f0-9]{32})?|trails|race|mystery|weekly|foundry|watch|gallery(?:\/\d+)?))?$/.test(h),
+    handles: (h) => /^#story(?:\/(?:[1-8]|press|museum(?:\/[a-f0-9]{32})?|trails|race|duel(?:\/.*)?|mystery|weekly|foundry|watch|gallery(?:\/\d+)?))?$/.test(h),
   };
 })();

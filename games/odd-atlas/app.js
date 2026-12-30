@@ -167,6 +167,7 @@
     earnReward:engine.earnReward, showRewards, toast,
     inspect:(id,finish)=>binder.inspect(id,api,finish), signal:chime, openPacks:()=>navigate('packs')
   };
+  window.addEventListener('wiki:open-hunt',({detail})=>WikiFinalHunt.open(detail.deck,detail.card,api));
   function showRewards() {
     if(window.OddAccount.paused)return;
     return window.OddCelebration.showRewards(api,{after:()=>{if(!packDialog.open) render();}});
@@ -232,13 +233,14 @@
           <button class="friends-door" type="button" data-friends><span>${icon('friends',22)} Friends</span><small>See pins &amp; add friends ›</small></button>
           <section class="side-panel story-tile transit-story"><div class="letter-scene" aria-hidden="true"><img src="./assets/cards/curiositycabinet.webp" alt=""></div>
             <div class="story-inner"><div class="kicker-line"><span class="overline">The Archives</span><span class="series-num">${campaign.completed} / 8</span></div>
-            <h2>Open cases</h2><p>Daily games, eight mysteries and your exhibits.</p><a class="text-link" href="#story">${icon('story',16)} Explore the Archives</a></div>
+            <h2>Open cases</h2><p>Challenge a friend to a Wiki Race, solve a case or visit your museum.</p><a class="text-link" href="#story">${icon('story',16)} Explore the Archives</a></div>
           </section>
           <section class="side-panel fieldwork-card"><div><span class="overline">Fieldwork</span><h2>Field challenges</h2><p>Daily, weekly and monthly goals · ${boardStatus}</p></div><button type="button" class="btn btn-line" data-daily>All challenges</button><div class="field-postings"></div></section>
           <section class="side-panel sets-panel"><div class="sets-head"><h2>My Binders</h2><a href="#binder">View pins</a></div><p class="pin-summary">${pinSummary}</p>${!pins.length && progress ? '<h3 class="suggested-sets-title">Suggested binders</h3>' : ''}${progress ? '<div class="set-tiles">'+progress+'</div>' : ''}${!pins.length ? '<a class="text-link" href="#binder/discover">Discover binders</a>' : ''}${archived}</section>
         </div>
       </div>
       <div class="home-foot"><button type="button" data-sell-cards>Sell cards</button><span aria-hidden="true">·</span>${icon('info',15)} <span>Your mounted wrapper determines the pack refill time.</span><button type="button" id="odds">How pulls work</button><span aria-hidden="true">·</span><button type="button" id="backup">Save &amp; backup</button></div>`;
+    window.WikiFinalHunt?.shortcut(main,api);
     const postings=main.querySelector('.field-postings');
     const rank=row=>row.claimed?2:row.ready?0:1;
     const featured=board.slice().sort((a,b)=>rank(a)-rank(b));
@@ -470,7 +472,7 @@
       <button type="button" class="close-icon" data-close aria-label="Close pack opening">${icon('close')}</button></div></div>`;
   }
   function offerNextHunt(pack) {
-    if (state.hunt && !engine.owned(state.hunt)) return;
+    if (state.story.finalHunt || state.hunt && !engine.owned(state.hunt)) return;
     const atlas = window.OddWorldAtlas;
     const filing=window.WikiFiling.index(state);
     const related = new Set(pack.cards.flatMap(pull => atlas.decksById.get(pull.id) || []));
@@ -478,7 +480,7 @@
     for (const deck of atlas.decks) {
       if (!related.has(deck.title)) continue;
       const missing = deck.cards.filter(card => !filing.slot(deck,card));
-      const target = missing.find(card => atlas.sources.has(card.id)&&!engine.owned(card.id));
+      const target = missing.find(card => atlas.sources.has(card.id)&&!filing.candidates(deck,card).some(p=>!filing.bySerial.has(p.serial)));
       if (!target) continue;
       const count = deck.cards.length - missing.length;
       const fraction = count / deck.cards.length;
@@ -491,8 +493,14 @@
     progress.textContent = best.deck.title + ' · ' + best.count + ' of ' + best.deck.cards.length + ' collected';
     const hunt = document.createElement('button');
     hunt.type = 'button'; hunt.className = 'btn btn-line'; hunt.dataset.nextHunt = best.target.id;
-    hunt.textContent = 'Hunt ' + best.target.title;
+    const last=best.count===best.deck.cards.length-1;
+    hunt.textContent = (last?'Final Card Hunt · ':'Hunt ') + best.target.title;
     hunt.onclick = () => {
+      if(last||engine.owned(best.target.id)){
+        hidePack();
+        window.OddCatalogBrowser.showCardRoutes(best.target,api,window.WikiOpenShop,best.deck);
+        return;
+      }
       const wrapper = window.OddHunts.recommend(best.target.id);
       if (!wrapper || !engine.setHunt(best.target.id)) return;
       hidePack();
@@ -624,7 +632,7 @@
     cleanupOpening=window.OddStack.mount(surface,{
       progressHint:i=>window.WikiPackProgress.hint(hints[i]),
       pack, animateEntry, sound:chime, cardFace:binder.cardFace, art:pack.art||room.get(pack.packType).art,
-      onReveal:(pull,current,anchor)=>!pack.replay&&window.OddCelebration.newPull({
+      onReveal:(pull,current,anchor)=>!pack.replay&&window.WikiPackProgress.reveal({
         pull,pack:current,api,anchor,progress:hints[current.index]?.[0]
       }),
       onExtract:()=>advance(engine.extract),
@@ -669,7 +677,15 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-30-shop',title:'Two ways to shop',date:'December 30, 2026',
+  const releases=[{id:'2026-12-30-final-hunt',title:'Final Card Hunt & multiplayer Wiki Race',date:'December 30, 2026',
+    action:'Open My Binders',visit:()=>navigate('binder'),notes:[
+    ['Final Card Hunt','Open a binder with one empty pocket. Check your shelf, compare booster odds and free refills, set a price alert or check friends’ trades.'],
+    ['Track one hunt','The next eligible pull goes straight to that pocket. Copies filed elsewhere stay put. Resume your hunt from the Pack Room.']
+  ]},{id:'2026-12-30-archive-duel',title:'A new look for the Archives',date:'December 30, 2026',
+    action:'Visit the Archives',visit:()=>navigate('story'),notes:[
+    ['Wiki Race','Choose Challenge a friend, pick two cards and finish the route. Send the link and compare both paths when your friend finishes.'],
+    ['Explore','Jump to Today, Cases, Stories or Studio. Hide solved cases, pick up your campaign or check your daily rewards.']
+  ]},{id:'2026-12-30-shop',title:'Two ways to shop',date:'December 30, 2026',
     action:'Open the shop',visit:()=>window.OddStore.enter(),notes:[
     ['Shop','Jump between Booster Shop and Card Market at the top. Shop remembers which side you picked on this device.'],
     ['Lucky find','Tap the die to preview a random pack or listing from your results for free.'],

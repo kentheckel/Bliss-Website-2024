@@ -61,7 +61,8 @@
     host.append(page);
     const nav = el('nav','cw-nav');
     nav.setAttribute('aria-label','Campaign navigation');
-    if (n) nav.append(link('← Night Inventory',rootRoute));
+    nav.append(link('← The Archives','#story'));
+    if (n) nav.append(link('Night Inventory',rootRoute));
     nav.append(link('Story collection',collectionRoute));
     page.append(nav);
     return page;

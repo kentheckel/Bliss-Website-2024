@@ -1,0 +1,261 @@
+window.WikiArchives = (() => {
+  'use strict';
+  const el = (tag, cls, text) => {
+    const item = document.createElement(tag);
+    if (cls) item.className = cls;
+    if (text != null) item.textContent = text;
+    return item;
+  };
+  const link = (path, text, cls) => {
+    const a = el('a', cls, text);
+    a.href = '#story' + (path ? '/' + path : '');
+    return a;
+  };
+  const button = (cls, text, run) => {
+    const b = el('button', cls, text);
+    b.type = 'button';
+    b.onclick = run;
+    return b;
+  };
+  const image = id => {
+    const img = el('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    img.src = './assets/cards/' + id + '.webp';
+    return img;
+  };
+  const icons = {
+    mystery:'M8 7a4 4 0 1 1 6 3.5Q12 12 12 14M12 17v.5M3 2h18v20H3z',
+    press:'M5 9H2v10a2 2 0 0 0 4 0V3h16v16a2 2 0 0 1-2 2H4M10 7h8m-8 4h8m-8 4h3m3 0h2',
+    weekly:'M3 6h18v15H3zM8 6l4-4 4 4M6 18l4-4 3 3 2-2 3 3M8 10h1',
+    museum:'M2 8l10-6 10 6H2zM5 11v7m5-7v7m4-7v7m5-7v7M2 21h20',
+    gallery:'M2 3h8v10H2zM14 3h8v6h-8zM2 17h8v4H2zM14 13h8v8h-8z',
+    watch:'M5 3h14v18l-7-5-7 5zM9 8h6m-6 4h4',
+    foundry:'M15 9l6-7 1 1-6 7a4 4 0 0 1-1 5q-2 1-2 3a5 5 0 1 1-6-6q2 0 3-2a4 4 0 0 1 5-1zM13 12l-2 2m-5 2 2 2',
+    trails:'M7 4h10a3 3 0 0 1 0 6H6a4 4 0 0 0 0 8h11M4 1a3 3 0 1 0 .01 6A3 3 0 0 0 4 1M20 15a3 3 0 1 0 .01 6A3 3 0 0 0 20 15',
+  };
+  function icon(key) {
+    const wrap = el('span','ar-icon');
+    wrap.setAttribute('aria-hidden','true');
+    wrap.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[key]+'"/></svg>';
+    return wrap;
+  }
+  function row(key, title, detail, art) {
+    const a = link(key, null, 'ar-row');
+    const words = el('span','ar-label');
+    words.append(el('strong','',title), el('span','',detail));
+    const arrow = el('span','ar-arrow','›');
+    arrow.setAttribute('aria-hidden','true');
+    a.append(art ? image(art) : icon(key), words, arrow);
+    return a;
+  }
+
+  function race(story, day, finished) {
+    const panel = el('section','ar-race');
+    panel.setAttribute('aria-label','Wiki Race');
+    const last = story.club?.lastDailyRace;
+    const score = finished && last?.day === day && Number.isInteger(last.clicks)
+      ? ' · ' + last.clicks + (last.clicks === 1 ? ' click' : ' clicks') : '';
+    const art = el('div','ar-globe');
+    art.setAttribute('aria-hidden','true');
+    art.innerHTML = `<svg viewBox="0 0 242 198" fill="none" stroke="currentColor">
+      <g transform="rotate(-22 129 101)" stroke-width="1.4">
+        <circle cx="129" cy="101" r="84" stroke-dasharray="1 5" stroke-width="4"/>
+        <circle cx="129" cy="101" r="77" fill="#204c42"/><circle cx="129" cy="101" r="74"/>
+        <g opacity=".57"><ellipse cx="129" cy="101" rx="33" ry="74"/>
+        <ellipse cx="129" cy="101" rx="60" ry="74"/>
+        <path d="M129 27v148M55 101h148M62 70q67 18 134 0M81 45q48 13 96 0M62 132q67-18 134 0M81 157q48-13 96 0"/></g>
+      </g>
+      <path class="ar-line" d="M17 144C-1 114 53 60 103 93s-4 58-2 15Q102 64 191 53" stroke-width="3" stroke-dasharray="5 5"/>
+      <circle cx="17" cy="144" r="5" fill="#eb945e" stroke-width="2"/>
+      <path d="M167 31l61 3-41 43-1-25z" stroke-linejoin="round" fill="#ffe8ab" stroke="#17382f" stroke-width="2"/>
+      <path d="M185 54l43-20-33 33z" fill="#dc713d" stroke="#17382f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M34 25v19m-9-10h18m160 103v22m-11-11h22m-34 19v10m-5-5h10" stroke-width="2"/>
+    </svg>`;
+    const route = window.WikiDuel?.daily(day);
+    const lead = el('div','ar-lead');
+    lead.append(el('small','',finished ? 'Daily complete ✓' + score : 'Daily challenge · Earn $5+'),
+      el('h2','','Wiki Race'), el('p','ar-route',route ? route.join(' → ') : 'Follow Wikipedia links to the finish.'));
+    const actions = el('div','ar-play');
+    actions.append(link('race', finished ? 'Race again' : 'Start daily race','ar-start'),
+      link('duel','Challenge a friend','ar-duel'));
+    panel.append(art, lead, actions);
+    return panel;
+  }
+
+  function files(section, cases, done) {
+    const solved = cases.map((_,i)=>done('case'+(i+1)));
+    const count = solved.filter(Boolean).length;
+    const folder = el('div','cases');
+    const meta = el('div','ar-case-meta');
+    const label = count === cases.length ? 'All cases solved. Revisit any file.' : 'Each new solve earns $5 and an exclusive foil.';
+    meta.append(el('span','',label));
+    if (count && count < cases.length) {
+      const filter = button('ar-toggle','Hide solved',()=>{
+        const hide = filter.getAttribute('aria-pressed') !== 'true';
+        filter.setAttribute('aria-pressed',String(hide));
+        folder.querySelectorAll('[data-solved]').forEach(tile=>tile.hidden=hide);
+      });
+      filter.setAttribute('aria-pressed','false');
+      meta.append(filter);
+    }
+    cases.forEach(([name, art, place],i)=>{
+      const tile = link(i+1);
+      const preview = el('span','ar-photo');
+      preview.append(image(art));
+      const label = el('span','ar-file-name');
+      label.append(el('strong','',name),el('span','',place));
+      if (solved[i]) {
+        tile.dataset.solved = '';
+        preview.append(el('span','ar-ink','Solved'));
+      }
+      tile.append(el('small','','File '+String(i+1).padStart(2,'0')), preview, label);
+      folder.append(tile);
+    });
+    section.append(meta,folder);
+  }
+
+  function stories(section, story) {
+    const progress = OACampaign.progress();
+    const card = el('div','ar-campaign');
+    const meter = el('progress');
+    meter.max = 36;
+    meter.value = progress.completed;
+    meter.setAttribute('aria-label','Night Inventory chapters complete');
+    const read = el('a','ar-resume',progress.label);
+    read.href = progress.href;
+    card.append(el('small','',progress.completed+' of 36 chapters'),el('h3','','Night Inventory'),meter,read,
+      link('campaign','All chapters','ar-contents'));
+    const originals = el('div','ar-rows');
+    const guest = ['magiclantern','pneumatictube','palimpsest'];
+    const premise = ['Recover a lost cinema recording.','Route an undeliverable letter.','Unfold a stranded page.'];
+    OddStory.originals.forEach((title,i)=>{
+      const status = OddStory.status(story,i+1);
+      const detail = status.complete ? 'Completed · Revisit' : status.started ? 'Continue story' : premise[i];
+      originals.append(row('original/'+(i+1),title,detail,guest[i]));
+    });
+    const pair = el('div','ar-story-grid');
+    pair.append(card,originals);
+    section.append(pair);
+  }
+
+  let returnTo;
+  window.addEventListener('hashchange',()=>{
+    if (!/^#story(?:\/|$)/.test(location.hash)) returnTo = null;
+  });
+  function render(main, api, {cases, day, week, done, save}) {
+    const {story, wallet} = api.state;
+    const club = story.club || {};
+    const page = el('section','club ar-index');
+    const header = el('header','ar-title');
+    const today = new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',weekday:'short'});
+    header.append(el('h1','','The Archives'),el('time','',today));
+    const board = el('div','club-home');
+    const nav = el('nav','ar-directory');
+    nav.setAttribute('aria-label','Jump to an Archive section');
+    function shelf(label, title, status) {
+      const section = el('section','ar-shelf');
+      const heading = el('div','ar-rule');
+      const h2 = el('h2','',title);
+      h2.tabIndex = -1;
+      heading.append(h2);
+      if (status) heading.append(el('small','',status));
+      section.append(heading);
+      if (label) nav.append(button('',label,()=>{
+        h2.focus({preventScroll:true});
+        section.scrollIntoView({block:'start',behavior:'instant'});
+      }));
+      board.append(section);
+      return section;
+    }
+
+    page.append(header, nav, board);
+    const reset = new Date((day+1)*86400000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+    const daily = shelf('Today','Today','Resets at '+reset);
+    const opportunities = el('div','ar-rows');
+    const clueLevel = club.clue?.day === day ? club.clue.level : 0;
+    const opened = wallet.daily?.day === day ? Math.min(wallet.daily.packs,3) : 0;
+    const prompt = ['rarities','finishes','topics'][week%3];
+    opportunities.append(row('mystery','Mystery card',done('mystery'+day) ? 'Solved today ✓' : 'Guess the article · $'+(6-2*clueLevel)),
+      row('press','The Atlas Gazette',story.pressDay === day ? 'Booster claimed ✓' : opened >= 3 ? 'Check today’s featured booster' : opened+'/3 packs for a featured booster'),
+      row('weekly','Weekly exhibit',done('weekly'+week) ? 'Filed this week ✓' : 'Show three '+prompt+' · $12'));
+    const games = el('div','ar-games');
+    games.append(race(story,day,done('race'+day)),opportunities);
+    daily.append(games);
+    if (story.goldTickets > 0) {
+      const redeem = button('ar-gold','Redeem golden ticket · '+story.goldTickets,()=>{
+        const amount = 500 + Math.floor(Math.random()*1501);
+        if (!save((_,s)=>{
+          if (!(s.story.goldTickets>0)) return false;
+          s.story.goldTickets--;
+          s.wallet.cents+=amount;
+        })) return api.toast('Could not redeem. Try again.');
+        window.AtlasClub.render(main,api);
+        api.toast('Golden ticket · '+OddExchange.cash(amount));
+      });
+      daily.append(redeem);
+    }
+    const solved = cases.filter((_,i)=>done('case'+(i+1))).length;
+    files(shelf('Cases','Case files',solved+' / '+cases.length+' solved'),cases,done);
+
+    const trails = WikiTrails.trails;
+    const found = trails.filter(t=>story.trails?.[t.id]?.solved).length;
+    const discoveries = el('div','ar-rows ar-pair');
+    discoveries.append(row('trails','Rabbit Holes',found+' of '+trails.length+' card puzzles solved'),
+      row('foundry','The Lost Guitar',story.foundryGuitar ? 'Guitar Silhouette claimed ✓' : 'Unlock a Full Art silhouette.'));
+    board.append(discoveries);
+    stories(shelf('Stories','Stories'),story);
+    const studio = shelf('Studio','Collector’s studio');
+    const tools = el('div','ar-rows ar-tools');
+    const books = club.books?.length || 0;
+    const wishes = club.wishes?.length || 0;
+    tools.append(row('museum','Personal museum',story.museum?.published ? 'Public · Manage rooms' : 'Private · Hang prints & notebooks'),
+      row('gallery','My exhibits',books ? books+' saved exhibit'+(books===1?'':'s') : 'Arrange a page for the weekly exhibit.'),
+      row('watch','Wishlist',wishes ? wishes+' subject'+(wishes===1?'':'s')+' on watch' : 'Get alerts for new listings.'));
+    studio.append(tools);
+    page.append(button('ar-top','Back to top ↑',()=>{
+      nav.firstElementChild.focus({preventScroll:true});
+      page.scrollIntoView({block:'start',behavior:'instant'});
+    }));
+    main.replaceChildren(page);
+    // The app resets the scroll on hash changes. Return to the exact tile on back.
+    const anchor = returnTo;
+    returnTo = null;
+    if (anchor) requestAnimationFrame(()=>{
+      if (!page.isConnected) return;
+      const tile = Array.from(board.querySelectorAll('a')).find(a=>a.getAttribute('href')===anchor);
+      if (!tile) return;
+      tile.focus({preventScroll:true});
+      tile.scrollIntoView({block:'center',behavior:'instant'});
+    });
+    page.addEventListener('click',event=>{
+      const a = event.target.closest('a');
+      if (a && !event.metaKey && !event.ctrlKey) returnTo = a.getAttribute('href');
+    });
+  }
+
+  function decorate(page, key, {cases, done}) {
+    page.classList.add('ar-room');
+    page.dataset.room = key;
+    const nav = el('nav','ar-subnav');
+    nav.setAttribute('aria-label','Archives navigation');
+    const back = page.querySelector(':scope > a');
+    if (back) nav.append(back);
+    if (key === 'race' || key === 'duel' || key === '3') {
+      for (const [route,title] of [['race','Daily'],['duel','Multiplayer']]) {
+        const a = link(route,title);
+        if (key === route && location.hash === a.getAttribute('href')) a.setAttribute('aria-current','page');
+        nav.append(a);
+      }
+    } else if (cases[Number(key)-1]) {
+      const next = cases.findIndex((_,i)=>i+1 !== Number(key) && !done('case'+(i+1)));
+      if (next !== -1) nav.append(link(next+1,'Unsolved · File 0'+(next+1)+' →'));
+    } else {
+      const related = {watch:['gallery','My exhibits'],gallery:['weekly','Weekly exhibit'],weekly:['gallery','My exhibits'],
+        museum:['gallery','My exhibits'],trails:['foundry','The Lost Guitar'],foundry:['trails','Rabbit Holes'],mystery:['press','The Gazette'],press:['mystery','Mystery card']};
+      if (related[key]) nav.append(link(...related[key]));
+    }
+    page.prepend(nav);
+  }
+  return {render,decorate};
+})();

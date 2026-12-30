@@ -1,5 +1,15 @@
 # Odd Atlas release log
 
+## 2026-12-30 · Final Card Hunt and the Archives
+
+Open My Binders to see pinned sets with one empty pocket. Any eligible binder also has a Final Card Hunt on its cover and in its last slot. Track one pocket from the Pack Room. The next eligible unassigned pull goes there. Filed prints, deliberately loose copies and purchases directed to a different binder stay put.
+
+Compare matching sealed packs, retail odds and press refills. Signed-in players can check prints marked for trade by friends and set a price ceiling for each hunt. The in-game bell shows the cheapest matching listing at or below that amount. Tracking and alerts clear when the last pocket fills or the binder stops being one away. Finishing pulls get a special reveal without changing the reward or draw.
+
+Archives now groups daily activities, case files, stories and studio tools. To play Beat my route, select Challenge a friend, choose two cards, complete the run and share the link. A second player can play later and send the comparison back. A challenge can also start from a completed daily race. Use Have a challenge link? to paste one into the home-screen app. Links carry article titles and times. The route is hidden in the interface during the race. This is a friendly, unranked challenge with no extra currency, proof of identity or automatic messages.
+
+Run `node --test tests/odd-atlas-{final-hunt,final-pull,race-duel}.cjs` for filing and race rules. Browser checks include `tests/odd-atlas-archive-directory.cjs`, `tests/odd-atlas-archives.cjs`, `tests/odd-atlas-finder.cjs` and `tests/odd-atlas-purchases.cjs`.
+
 ## 2026-12-30 · Discovery timing
 
 The Field guide explains how the game measures first-week discoveries. The first actual entry counts once per collection. Old collections keep their existing invitation timing. This release leaves the odds unchanged.
