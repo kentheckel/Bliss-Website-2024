@@ -669,7 +669,10 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-29-friends',title:'Collect together',date:'December 29, 2026',notes:[
+  const releases=[{id:'2026-12-29-friend-comparison',title:'Compare collections',date:'December 29, 2026',notes:[
+    ['Find a match','Visit a friend who shares their collection and tap Compare collections. See articles each of you needs, wishlist matches and the exact prints that could finish a binder.'],
+    ['Look closer','Compare floats within the same edition or look for Full Art editions missing from your collection.']
+  ]},{id:'2026-12-29-friends',title:'Collect together',date:'December 29, 2026',notes:[
     ['Friends','Open Friends from the pack room or Menu. Send an invite or search for a collector by name or friend code. Tap their pinned cards right from your friends list.'],
     ['Your display case','In My Cards, choose a copy and tap Share or pin this copy. Save the image, send a link or put the card on display. Links can be revoked.'],
     ['Privacy','Your pins are public. Choose My profile → Edit & privacy to show friends your collection, completed binders and wishlist or share milestones. Look under the bell for friend activity.']
