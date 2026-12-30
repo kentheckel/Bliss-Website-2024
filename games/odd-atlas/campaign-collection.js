@@ -313,18 +313,23 @@
     dlg.setAttribute('aria-label',card.title);
     const close=button('Close',()=>dlg.close());
     const shown=opts.campaignPack?.cards[opts.campaignPack.index];
-    const condition=shown?.id===id?shown.condition:opts.condition;
-    const hero=card.campaignFinish?cardFace(card,{condition}):window.OddBinder.cardFace(id,'Standard',{interactive:false,condition});
+    const pull=shown?.id===id?shown:null;
+    const finish=card.campaignFinish?'Archive':pull?.finish||requestedFinish||'Standard';
+    const holding=game().state.collection[id];
+    const grades=holding?.prints?.[finish]||[], serials=holding?.serials?.[finish]||[];
+    const index=opts.serial?serials.indexOf(opts.serial):opts.condition!=null?grades.indexOf(opts.condition):0;
+    const serial=pull?pull.serial:opts.serial||serials[index];
+    const condition=pull?pull.condition:opts.condition??grades[index];
+    const hero=window.WikiInspectCard.stage({subject:id,finish,grade:condition,serial});
+    hero.classList.add('oc-hero');
     const details=el('div','oc-dialog-copy');
     const m=standardMetadata.get(id);
     details.append(el('p','oc-label',card.campaignFinish?'Story Archive · '+finishName(card.campaignFinish):m?'Field companion':'Standard pack printing'),
       el('h2','',card.title),el('p','',card.desc));
     if(m && !card.campaignFinish) details.append(el('p','oc-note',m.views.toLocaleString('en-US')+' English Wikipedia views · November 2026 · '+tiers[m.tier-1][0]+'.'));
     if(card.campaignFinish)details.append(el('p','oc-note',(card.campaignTrigger==='discovery'?'Found during':'Earned by completing')+' chapter '+card.campaignChapter+'. This protected printing stays in your collection.'));
-    const finish=card.campaignFinish?'Archive':requestedFinish||'Standard';
-    details.append(window.WikiMarketHistory.prices(card,finish,shown?.serial||opts.serial));
-    const grades=game().state.collection[id]?.prints?.[finish]||[];
-    window.WikiMarket.rankList(details,grades,id,card.campaignFinish?'Archive':requestedFinish||'Standard');
+    details.append(window.WikiMarketHistory.prices(card,finish,serial));
+    window.WikiMarket.rankList(details,grades,id,finish);
     details.append(link('Read on Wikipedia ↗',card.url,true));
     if(card.campaignFinish) {
       const scene=link('Revisit chapter '+card.campaignChapter,chapterRoute(card.campaignChapter));

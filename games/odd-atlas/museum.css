@@ -21,6 +21,8 @@
 .mu-dialog {width:min(660px,95vw);box-sizing:border-box;max-height:90dvh;padding:18px;background:#f6efdb;color:#1f392e;border:3px double #947743;overscroll-behavior:contain}
 .mu-dialog::backdrop {background:#0b1816bf}
 .mu-dialog header {justify-content:space-between;margin:0 0 10px}
+.mu-dialog header .btn-line {color:var(--mu-ink)}
+.mu-dialog header .btn-line:hover {color:var(--mu-ivory)}
 .mu-dialog h2 {font:700 24px Georgia,serif;margin:0}
 .mu-dialog input,.mu-tools input {min-width:0;width:100%;color:#1f392e;background:#fffdf6;border:1px solid #af966e;padding:10px;border-radius:5px;font:16px Georgia,serif;box-sizing:border-box}
 .mu-tools input {flex:1}
