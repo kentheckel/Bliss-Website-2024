@@ -99,6 +99,7 @@ window.AtlasClub = (() => {
           (a.issued ??= {})[serial] = day();
           credit(entry[1], 'Holographic', Math.floor(Math.random() * 1000000), false, serial);
         }
+        if(key==='race' && raceSummary)a.lastDailyRace={day:period,clicks:raceSummary.clicks};
         wins[token] = true;
         s.wallet.cents += cents;
       });
