@@ -106,7 +106,7 @@
         function expand(){
           for(const {card,label} of row.missing.slice(offset,offset+15)){
             const b=make('button',card.title+(label?' · '+label:'')+' →',()=>OddCatalogBrowser.showCardRoutes(card,api,id=>{
-              dialog.close();document.querySelector('.nb-reader[open]')?.close();window.OddSelectPack(id);
+              dialog.close();document.querySelector('.nb-reader[open]')?.close();window.WikiOpenShop(id);
             },deck));
             list.append(b);
           }

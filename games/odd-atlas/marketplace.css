@@ -119,37 +119,99 @@ dialog.bulk-counter[open] {width:min(940px,calc(100% - 20px));max-height:94dvh}
 .bulk-counter .bulk-results .sale-row {display:grid;grid-template-columns:48px minmax(0,1fr) 74px;gap:14px;align-items:center}
 .bulk-counter .sale-row input {min-height:44px;max-width:72px}
 
-.finder-routes { container-type:inline-size; }
-.finder-market {
-  display:grid; grid-template-columns:32px minmax(0,1fr) auto; align-items:center;
-  gap:12px; padding:12px 14px; margin:14px 0 18px;
-  background:#202422; border:1px solid #414b44; border-radius:9px; color:#eeeae0;
+/* A single pocket has one finder. Wide screens keep singles and boosters
+   side by side, while a phone keeps the destination visible above both. */
+dialog.card-finder {
+  width:min(744px,calc(100% - 20px)); max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  border-radius:20px; color:#fff8e8; background:#15241f; font:500 14px/1.35 system-ui;
+  overflow:auto; scrollbar-width:thin; scrollbar-color:#476455 transparent;
 }
-.finder-market-mark { position:relative; width:32px; height:36px; color:#a8b7ac; }
-.finder-market-mark::before,.finder-market-mark::after {
-  content:""; position:absolute; width:16px; height:23px; border:1.5px solid currentColor;
-  border-radius:3px; top:6px; left:8px; background:#202422;
+.card-finder::backdrop {background:#050d0cd9;backdrop-filter:blur(6px)}
+.finder-head {
+  position:sticky; top:0; z-index:2; display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+  gap:clamp(12px,3vw,20px); align-items:center; padding:14px 16px 14px 21px; border-bottom:1px solid #466054;
+  background:radial-gradient(ellipse at 0 85%,#365346,transparent 75%),#13241e;
 }
-.finder-market-mark::before { transform:translate(-4px,-2px) rotate(-14deg); opacity:.7; }
-.finder-market-mark::after { background:linear-gradient(currentColor,currentColor) 3px 17px / 8px 1px no-repeat,#202422; }
-.finder-market-copy strong { display:block; font-size:15px; line-height:1.25; }
-.finder-market-status { margin-top:3px; color:#b6beb6; font-size:13px; line-height:1.4; }
-.finder-market-status b { color:#f6e0a6; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.finder-market-link {
-  justify-self:start; min-height:44px; padding:0 5px; border:0; border-radius:5px;
-  background:transparent; color:#d4ddd4; text-decoration:underline; text-underline-offset:3px;
-  font-family:inherit; font-size:13px; font-weight:600; line-height:1.25; cursor:pointer;
+.finder-art {position:relative;width:clamp(52px,10vw,72px);aspect-ratio:5/7;padding:0;border:0;background:none}
+.finder-art > .ob-card {transform:rotate(-5deg);filter:drop-shadow(1px 4px 4px #0006)}
+.finder-art > span {
+  position:absolute;right:-4px;bottom:-4px;border:1px solid #e8c888;border-radius:5px;
+  padding:2px 5px;color:#ffe3ae;background:#1a2a23;font:650 11px/1.2 var(--mono);
 }
-.finder-market-link:focus-visible { outline:2px solid #eccf93; outline-offset:3px; }
-.finder-market.has-listings { background:#203329; border-color:#526e58; }
-.finder-market.has-listings .finder-market-mark { color:#dfc990; }
-.finder-market.has-listings .finder-market-link { padding:0 12px; color:#1d2b22; background:#e6d4aa; text-decoration:none; }
-.finder-pack-heading { margin:0; font-size:15px; line-height:1.3; }
-.finder-pack-heading + .hunt-options { margin-top:8px; }
-@container (max-width:330px) {
-  .finder-market { grid-template-columns:28px minmax(0,1fr); gap:3px 10px; }
-  .finder-market-link { grid-column:2; margin-top:3px; }
+.finder-art:focus-visible {outline:2px solid #ffe3ae;outline-offset:5px}
+.finder-head > div > h2 {margin:3px 0;font:500 clamp(24px,5vw,36px)/1.06 var(--serif);letter-spacing:-.03em;overflow-wrap:anywhere}
+.finder-head > div > small {font:600 10px/1.35 var(--mono);text-transform:uppercase;letter-spacing:.11em;color:#f0d29a}
+.finder-head > div > h2 + span {font-size:13px;color:#cedfd6;overflow-wrap:anywhere}
+.finder-head .finder-close {align-self:start;width:44px;min-height:44px;padding:0;border:1px solid #526b5f;border-radius:50%;background:#14241e;color:#fff5df;font:400 24px/1 system-ui}
+.finder-body {padding:clamp(12px,3vw,20px)}
+.finder-routes {display:grid;align-items:start;gap:20px;grid-template-columns:minmax(0,1fr)}
+.finder-single,.finder-packs {display:grid;gap:8px;min-width:0;overflow-wrap:anywhere}
+.finder-routes h3 {
+  margin:0 0 2px;display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;
+  font:500 22px/1.12 var(--serif);letter-spacing:-.025em;color:#fff5df;
 }
+.finder-routes h3 small {font:500 11px/1.25 system-ui;letter-spacing:0;color:#b6cbbf}
+.finder-market,.finder-owned,.finder-wrapper {
+  border:1px solid #40564d;border-radius:12px;color:#f9f3e6;background:#1c2d27;
+}
+.finder-market,.finder-owned,.finder-booster,.finder-sealed {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;text-align:left;
+}
+.finder-market-copy,.finder-owned span,.finder-booster span {min-width:0;flex:1}
+.finder-market-copy strong,.finder-owned strong,.finder-booster strong {display:block;font:650 14px/1.25 system-ui}
+.finder-market-status,.finder-owned small,.finder-booster small {
+  display:block;font:500 12px/1.35 system-ui;margin-top:3px;color:#bfcec6;font-variant-numeric:tabular-nums;
+}
+.finder-market-status b,.finder-booster b,.finder-owned b {color:#f6d899;white-space:nowrap;font-variant-numeric:tabular-nums}
+.finder-market-link,.finder-owned b,.finder-sealed b {
+  display:grid;place-items:center;flex:none;border:0;min-height:44px;
+  font:650 13px/1.25 system-ui;color:#f6d899;background:transparent;padding:0;
+}
+.finder-market.has-listings {background:#243b30;border-color:#587861}
+.finder-market.has-listings .finder-market-link {padding:0 12px;color:#142b21;background:#eed39d;border-radius:8px}
+.finder-owned {background:#18352c;border-color:#3f6a58}
+.finder-owned small,.finder-sealed b {color:#a1e2c3}
+.finder-routes .finder-lock {color:#ffc59f}
+.finder-single .wp-offer {font-size:13px;padding:6px 8px;border-color:#435b51}
+.finder-single .mh-prices {margin:0;border:none;color:#bdcfc5}
+.finder-single .mh-prices > :is(button,span) {min-height:44px;padding:4px 12px}
+.finder-wrapper {overflow:hidden}
+.finder-booster,.finder-sealed {width:100%;background:none;color:inherit;border:0}
+.finder-booster {padding:8px 12px}
+.finder-booster img {width:34px;height:46px;object-fit:contain;filter:drop-shadow(1px 2px 2px #0005)}
+.finder-booster b {font:650 14px/1.3 system-ui;font-variant-numeric:tabular-nums}
+.finder-booster b::after,.finder-owned b::after {content:'›';margin-left:6px;font:400 20px/1 system-ui;vertical-align:-1px}
+.finder-owned b {display:block;min-height:0}
+.finder-sealed {background:#203e33;border-top:1px solid #405f51;color:#bfebd6;font:550 12px/1.3 system-ui;padding-block:0}
+.finder-routes button:focus-visible {outline:2px solid #f7d696;outline-offset:-3px}
+@media(hover:hover){
+  .finder-owned:hover,button.finder-booster:hover,.finder-sealed:hover,.finder-head .finder-close:hover {background:#304b40}
+  .finder-market-link:hover {text-decoration:underline;text-underline-offset:3px}
+}
+@media(min-width:690px){
+  dialog.card-finder[open] {display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);grid-template-rows:auto 1fr}
+  .card-finder :is(.finder-body,.finder-routes) {display:contents}
+  .card-finder .finder-head {position:static;grid-template-columns:1fr;justify-items:center;gap:16px;text-align:center;padding:26px 20px 18px}
+  .card-finder .finder-art {width:112px}
+  .card-finder .finder-close {position:absolute;top:12px;right:14px;z-index:2}
+  .card-finder .finder-single {grid-area:2/1;align-self:start;padding:18px}
+  .card-finder .finder-packs {grid-area:1/2/3/3;align-content:start;padding:18px;border-left:1px solid #40564d}
+  .card-finder .finder-packs h3 {min-height:38px;padding-right:55px;align-content:center}
+}
+@media(max-width:689px){
+  .finder-head > div > h2 {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .card-finder {scroll-padding-top:155px}
+}
+@media(max-width:359px){
+  .finder-head {padding:12px;gap:10px}
+  .finder-market,.finder-owned,.finder-booster,.finder-sealed {gap:7px;padding-inline:9px}
+  .finder-routes h3 {font-size:20px}
+}
+@media(max-height:520px){
+  .finder-head {position:static}
+  .card-finder {scroll-padding-top:0}
+}
+
 
 
 .mx-cabinet {margin:20px 0 26px;padding:clamp(14px,2vw,24px);border:1px solid #90794b;border-radius:8px;color:#fff6de;background:linear-gradient(135deg,#122923,#203e36 65%,#122923);box-shadow:inset 0 0 0 4px #ffffff08}

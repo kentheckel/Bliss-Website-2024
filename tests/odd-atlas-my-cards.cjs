@@ -482,7 +482,17 @@ test('Binder previews name both homes, preserve swaps and require consent for a 
   const homes=()=>page.evaluate(()=>Object.fromEntries([...WikiFiling.index().bySerial].filter(([,p])=>p.subject==='luna')
     .map(([id,p])=>[id,p.deck.title])));
   const openSlot=page.locator('[data-pocket="luna"] .ob-card-back');
+  assert.equal(await page.locator('[data-pocket="luna"] button').count(),1);
   await openSlot.tap();
+  const finder=page.locator('.card-finder[open]');
+  const owned=finder.locator('.finder-owned');
+  assert.match(await owned.innerText(),/1 loose · 2 filed · 1 in complete binders/);
+  await finder.getByText('No copies listed').waitFor();
+  assert.ok(await finder.locator('[data-route-pack="midnight"]').isVisible());
+  await owned.tap();
+  await dialog.locator('.fd-close').tap();
+  assert.ok(await finder.isVisible(),'canceling a move keeps the market and packs available');
+  await owned.tap();
   assert.deepEqual(await dialog.locator('.fd-copy').evaluateAll(rows=>rows.map(r=>r.dataset.serial)),[spare,second,first]);
   assert.match(await row(first).innerText(),/Complete/);
   assert.match(await row(second).innerText(),/1\/175/);
@@ -505,6 +515,7 @@ test('Binder previews name both homes, preserve swaps and require consent for a 
   assert.match(await dialog.locator('.fd-from').innerText(),/1\/175 → 0\/175/);
   assert.deepEqual(await homes(),{[first]:'After Dark',[second]:'Animals'},'preview is read only');
   await apply.tap();
+  assert.equal(await finder.count(),0,'a successful move returns to the binder');
   assert.deepEqual(await homes(),{[first]:'After Dark',[second]:'Natural History'});
 
   await page.setViewportSize({width:768,height:1024});

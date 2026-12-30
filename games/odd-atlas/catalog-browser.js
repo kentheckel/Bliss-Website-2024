@@ -83,7 +83,7 @@
     return deckList;
   }
   function routeOptions(cards,api) {
-    const {routes,pools}=catalogRoutes(), totals=new Map();
+    const {routes}=catalogRoutes(), totals=new Map();
     const bag=api.state.pocket, ownedTotal=window.OACampaignCollection.subjectCount(window.ODD_CARDS,api.owned);
     for(const card of cards)for(const pack of routes.get(card.id)||[]){
       let row=totals.get(pack.id);
@@ -99,42 +99,105 @@
     }
     return [...totals.values()].sort((a,b)=>Number(b.ready)-Number(a.ready)||Number(b.guaranteed)-Number(a.guaranteed)||b.score-a.score||a.pack.title.localeCompare(b.pack.title));
   }
-  function routeList(cards,api,choosePack,origin) {
-    const box=make('div',undefined,'atlas-results hunt-options'), options=routeOptions(cards,api);
-    const stock=window.OddEngine.stock().stock;
-    const held=options.flatMap(row=>[row.pack.id,'ce-'+row.pack.id]
-      .filter(id=>stock[id]>0 && row.score>0).map(id=>({id,score:cards.length===1&&cards[0].editionKeys?window.OddEngine.editionChance(id,cards[0]):row.score}))).sort((a,b)=>b.score-a.score)[0];
-    if (held && cards.length===1) {
-      const pack=window.OddEngine.gear.pack(held.id);
-      const take=action('On your shelf · '+pack.title,()=>{
-        const dialog=take.closest('dialog');
-        dialog?.close();
-        window.OddSelectPack(held.id,{preview:true});
-      });
-      take.dataset.shelfPack=held.id;
-      take.append(make('small',(cards[0].editionKeys?'About ':'')+(held.score*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'% per pack · '+stock[held.id]+' sealed'));
-      box.append(take);
+  function chanceLabel(chance){
+    if(chance>=1-1e-12)return 'Guaranteed';
+    if(chance>=.9995)return '>99.9%';
+    const percent=(chance*100).toLocaleString(undefined,{maximumSignificantDigits:3});
+    const oneIn=(1/chance).toLocaleString(undefined,{maximumFractionDigits:chance>.1?1:0});
+    return chance>.95?percent+'%':percent+'% · 1 in '+oneIn;
+  }
+  function packChoices(card,api,options,choosePack){
+    const engine=window.OddEngine, exchange=window.OddExchange;
+    const section=make('section',undefined,'finder-packs');
+    const packs=options.filter(row=>row.score>0);
+    const stock=engine.stock().stock;
+    // Previously issued and Collector's Edition wrappers keep their own IDs.
+    const held=Object.keys(stock).filter(id=>stock[id]>0 && engine.editionChance(id,card)>0);
+    if(!packs.length&&!held.length){
+      section.append(make('h3','How to earn'),make('p',earnedHow(card)));
+      return section;
     }
-    for(const row of options){
-      const {pack,count,ready,need}=row;
+    const title=make('h3','Booster packs');
+    title.append(make('small',card.editionKeys?'Estimated odds per pack':'Odds per pack · any finish'));
+    section.append(title);
+    const unlocked=api.state.pocket.unlocked;
+    const available=new Set(window.OddMerch.editions.map(p=>p.id));
+    function requirement({pack,ready,need}){
+      if(!available.has(pack.id))return 'Out of shop today';
+      if(!ready)return 'Unlock at '+need+' subjects';
+      if(!pack.atlas&&!unlocked.includes(pack.id))return 'Mount first to buy';
+      return '';
+    }
+    function preview(pack){
+      const id=pack.id;
+      const b=action(undefined,()=>{
+        b.closest('dialog')?.close();
+        window.OddSelectPack(id,{preview:true});
+      });
+      b.className='finder-sealed';
+      b.dataset.shelfPack=id;
+      const label=make('span','On your shelf · '+stock[id]+' sealed');
+      if(pack.collectorBase&&!card.editionKeys)label.textContent='Collector’s Edition · '+stock[id]+' sealed';
+      b.append(label,make('b','Preview →'));
+      b.setAttribute('aria-label','Preview '+pack.title+' · '+stock[id]+' sealed');
+      return b;
+    }
+    // Compare like-for-like retail options. Do not recommend a locked pack
+    // over a purchasable one, or a pricier pack with identical odds.
+    const retail=packs.map(row=>({...row,price:exchange.buyPrice(row.pack),lock:requirement(row)}));
+    retail.sort((a,b)=>Number(!!a.lock)-Number(!!b.lock)||Number(b.ready)-Number(a.ready)||
+      b.score-a.score||a.price-b.price||a.pack.title.localeCompare(b.pack.title));
+    function wrapper(pack,chance,shop){
+      const box=make('div',undefined,'finder-wrapper');
+      const line=shop?action(undefined,()=>choosePack(pack.id)):make('div');
+      line.className='finder-booster';
+      const image=make('img');image.src='./'+pack.art;image.alt='';image.loading='lazy';
+      const words=make('span');
+      words.append(make('strong',pack.title),make('small',chanceLabel(chance)+(card.editionLabel?' · '+card.editionLabel:'')));
+      line.append(image,words);
+      if(shop){
+        line.dataset.routePack=pack.id;
+        if(shop.lock)words.append(make('small',shop.lock,'finder-lock'));
+        line.append(make('b',available.has(pack.id)?exchange.cash(shop.price):'Details'));
+      }
+      box.append(line);
+      section.append(box);
+      return box;
+    }
+    const wrappers=new Map();
+    for(const row of retail)wrappers.set(row.pack.id,wrapper(row.pack,row.score,row));
+    for(const id of held){
+      const pack=engine.gear.pack(id);
+      // Collector boosters replace a random slot with foil, changing Full Art odds.
+      const rowId=card.editionKeys?id:(pack.collectorBase||id);
+      const box=wrappers.get(rowId)||wrapper(pack,engine.editionChance(id,card));
+      box.append(preview(pack));
+    }
+    return section;
+  }
+  function routeList(cards,api,choosePack,origin,owned){
+    const options=routeOptions(cards,api);
+    if(cards.length===1){
+      const routes=make('div',undefined,'finder-routes'), single=make('section',undefined,'finder-single');
+      single.append(make('h3','Single card'));
+      if(cards[0].editionKeys)single.append(make('p','Required print · Full Art · '+cards[0].editionLabel,'edition-need'));
+      if(owned)single.append(owned);
+      window.WikiMarket.cardLink(single,cards[0],origin);
+      routes.append(single,packChoices(cards[0],api,options,choosePack));
+      return routes;
+    }
+    const box=make('div',undefined,'atlas-results hunt-options');
+    for(const {pack,count,ready,need,guaranteed} of options){
       const b=action(pack.title,()=>choosePack(pack.id));b.dataset.routePack=pack.id;
       const img=make('img');img.src='./'+pack.art;img.alt='';img.loading='lazy';b.prepend(img);
-      const odds=cards.length===1?row.score:null;
-      const chance=odds===1?'100% · guaranteed':odds>0?'About '+(odds*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'% · 1 in '+(1/odds).toLocaleString(undefined,{maximumFractionDigits:odds>.1?1:0})+' packs':'0%';
-      const label=odds!==null?chance+' · '+(cards[0].editionLabel||'any finish'):row.guaranteed?'Guarantees your last card':count+' wanted / '+catalogRoutes().pools.get(pack.id).length+' possible';
+      const label=guaranteed?'Guarantees your last card':count+' wanted / '+catalogRoutes().pools.get(pack.id).length+' possible';
       b.append(make('small',label+' · '+(ready?window.OddExchange.cash(window.OddExchange.buyPrice(pack)):'Unlock at '+need+' subjects')));
       box.append(b);
     }
     for(const c of cards.filter(c=>!catalogRoutes().routes.has(c.id))){
       box.append(make('p',c.title+' · '+earnedHow(c)));
     }
-    if(cards.length!==1)return box;
-    const routes=make('div',undefined,'finder-routes');
-    if(cards[0].editionKeys)routes.append(make('p','Required print · Full Art · '+cards[0].editionLabel,'edition-need'));
-    window.WikiMarket.cardLink(routes,cards[0],origin);
-    if(options.length)routes.append(make('h3','Booster packs','finder-pack-heading'));
-    routes.append(box);
-    return routes;
+    return box;
   }
   function refreshFinder(dialog,refresh){
     const lifetime=new AbortController();
@@ -142,29 +205,66 @@
     for(const event of ['atlas:trade','atlas:restored','atlas:filing'])window.addEventListener(event,update,{signal:lifetime.signal});
     dialog.addEventListener('close',()=>lifetime.abort(),{once:true});
   }
+  function ownedChoice(filing,deck,card,print,onChange){
+    const copies=filing.candidates(deck,card);
+    if(!copies.length)return;
+    const homes=copies.map(c=>filing.bySerial.get(c.serial)?.deck).filter(Boolean);
+    const loose=copies.length-homes.length;
+    const full=homes.filter(d=>filing.count(d)===d.cards.length);
+    const button=action(undefined,()=>window.WikiFilingDialog.open({serial:print?.serial,deck,card,onChange}));
+    button.className='finder-owned';
+    const words=make('span');
+    words.append(make('strong',copies.length===1?'Your copy':'Your copies · '+copies.length));
+    const details=[];
+    if(loose)details.push(loose+' loose');
+    if(homes.length===1)details.push('Filed in '+homes[0].title);
+    else if(homes.length)details.push(homes.length+' filed');
+    if(full.length)details.push(homes.length===1?'Complete':full.length+' in complete binders');
+    const atRisk=!print && full.length===copies.length;
+    if(atRisk)details.push('Moving would leave a gap');
+    words.append(make('small',details.join(' · '),atRisk?'finder-lock':''));
+    button.append(words,make('b',print?'Manage':loose?'Choose':'Review'));
+    return button;
+  }
   function showCardRoutes(card,api,choosePack=window.WikiOpenShop,deck,returnToBinder) {
-    const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','Find '+card.title);
-    const head=make('div',undefined,'dialog-top');head.append(make('span','Card finder'),action('Close',()=>dialog.close()));
-    const body=make('section',undefined,'guide-inner');
+    const dialog=make('dialog',undefined,'guide-dlg atlas-browser card-finder');
+    dialog.setAttribute('aria-label','Find '+card.title);
+    const head=make('header',undefined,'finder-head');
+    const title=make('div'), status=make('span');
+    title.append(make('small','Card finder'),make('h2',card.title),status);
+    const close=action('×',()=>dialog.close());
+    close.setAttribute('aria-label','Close card finder');
+    close.className='finder-close';
+    close.autofocus=true;
+    function afterFiling(){
+      dialog.close();
+      returnToBinder();
+    }
+    const body=make('div',undefined,'finder-body');
+    const origin=returnToBinder && {deck,card,returnToBinder,closeFinder:()=>dialog.close()};
     function render(){
       const filing=deck ? window.WikiFiling.index(api.state) : null;
       const print=filing?.slot(deck,card);
-      const status=deck ? (print?'Filed in ':'Empty slot in ')+deck.title : api.owned(card.id)?'Collected':'Missing';
-      body.replaceChildren(make('h2',card.title),make('p',status),inspectAction(card,api,print));
-      if(filing?.candidates(deck,card).length){
-        body.append(action(print?'Manage filed copy':'Choose a copy you own',()=>
-          window.WikiFilingDialog.open({serial:print?.serial,deck,card})));
-      }
-      const origin=returnToBinder && {deck,card,returnToBinder,closeFinder:()=>dialog.close()};
-      body.append(routeList([card],api,id=>{dialog.close();choosePack(id);},origin));
+      const art=inspectAction(card,api,print);
+      art.className='finder-art';
+      art.setAttribute('aria-label',art.textContent);
+      art.setAttribute('aria-haspopup','dialog');
+      const previewEdition=!print && card.editionKeys ? window.WikiSpecialPrints.byKey(card.editionKeys[0]) : undefined;
+      const face=window.OddBinder.cardFace(print?.subject||card.id,print?.finish||(previewEdition?'Full Art':card.finish||'Standard'),
+        {interactive:false,compact:true,serial:print?.serial,condition:print?.grade,previewEdition});
+      face.inert=true;
+      art.replaceChildren(face,make('span','3D'));
+      head.replaceChildren(art,title,close);
+      status.textContent=deck ? deck.title+' · '+filing.count(deck)+'/'+deck.cards.length+' filed' : api.owned(card.id)?'Collected':'Missing';
+      const owned=filing && ownedChoice(filing,deck,card,print,origin && afterFiling);
+      body.replaceChildren(routeList([card],api,id=>{dialog.close();choosePack(id);},origin,owned));
     }
     refreshFinder(dialog,render);render();
     dialog.append(head,body);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
     document.body.append(dialog);dialog.showModal();
   }
   function routeLabel(card){
-    const n=catalogRoutes().routes.get(card.id)?.length||0;
-    return n?'See in '+n+' pack'+(n===1?'':'s'):'How to earn';
+    return catalogRoutes().routes.get(card.id)?.length?'Copies & packs':'Find card';
   }
   function findDeckPacks(api,choosePack,initialDeck=''){
     const all=collectingDecks().slice().sort((a,b)=>a.title.localeCompare(b.title));

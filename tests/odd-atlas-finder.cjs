@@ -28,6 +28,8 @@ test('Missing card links go directly to the chosen booster',async t=>{
       await page.goto(url+'#'+route);
       const slot=page.locator('[data-pocket="luna"] .hunt-card');
       await slot.waitFor();
+      const finder=page.locator('.card-finder[open]');
+      assert.equal(await slot.locator('.hunt-card-link').innerText(),'Copies & packs →');
       const origin=page.url();
       const binder=route.startsWith('binder');
       if(binder){
@@ -51,6 +53,22 @@ test('Missing card links go directly to the chosen booster',async t=>{
       }
       const balance=()=>page.evaluate(()=>[OddEngine.state.wallet.cents,OddEngine.state.packsOpened,OddEngine.stock().stock]);
       const expected=await balance();
+      if(binder)assert.equal(await page.locator('.binder-hunt-links :is(a,button)').count(),1);
+      await slot.tap();
+      assert.equal(await finder.locator('.finder-owned').count(),0);
+      await finder.getByText('Couldn’t load listings').waitFor();
+      const ids=await finder.locator('[data-route-pack]').evaluateAll(buttons=>buttons.map(b=>b.dataset.routePack));
+      assert.equal(ids[0],'midnight','the cheaper of two equally likely unlocked boosters comes first');
+      assert.ok(ids.indexOf('nightglass')>1,'a locked booster cannot outrank one available to buy');
+      await finder.getByRole('button',{name:'Preview in 3D'}).tap();
+      await page.locator('.wi-gallery[open] .wi-model [data-subject="luna"]').waitFor();
+      await page.locator('.wi-gallery[open] .wi-close').tap();
+      assert.match(await finder.locator('[data-route-pack="midnight"]').textContent(),/0.9% · 1 in 111.*\$0.25/);
+      assert.match(await finder.locator('[data-route-pack="nightsignals"]').innerText(),binder?/Mount first/:/Unlock at 16/);
+      assert.equal(await finder.evaluate(d=>d.scrollWidth-d.clientWidth),0);
+      assert.equal(await finder.evaluate(d=>d.querySelector('.finder-packs').offsetLeft>d.querySelector('.finder-single').offsetLeft),!binder);
+      await finder.getByRole('button',{name:'Close card finder'}).tap();
+      assert.deepEqual(await balance(),expected);
       for(const id of ['nightsignals','midnight']){
         if(binder&&id==='midnight')await page.locator('.binder-hunt-links button').tap();
         else await slot.tap();
@@ -119,4 +137,57 @@ test('Missing card links go directly to the chosen booster',async t=>{
       assert.deepEqual(errors,[]);
     });
   }
+});
+
+test('A protected copy, buyable listings and sealed packs stay together without moving the original',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:568},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  page.setDefaultTimeout(10000);
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  const listings=[1,125,240].map((ask,i)=>({subject:'luna',serial:String(i+1).repeat(20),mine:i===0,
+    finish:'Standard',grade:123456,ask,dealer:'Local Dealer',seller:'local'}));
+  await page.route('**/*',route=>{
+    const u=new URL(route.request().url());
+    if(u.host!=='localhost')return route.abort();
+    if(u.pathname.startsWith('/api/'))return route.fulfill({json:u.searchParams.get('op')==='save'?
+      {guest:true}:{listings,sales:[],notices:[],auctions:[]}});
+    const file=path.resolve(game,u.pathname.slice('/games/odd-atlas/'.length)||'index.html');
+    if(!file.startsWith(game+path.sep)||!existsSync(file))return route.abort();
+    return route.fulfill({path:file});
+  });
+  await page.goto(url+'#binder/natural-history');
+  const slot=page.locator('[data-pocket="luna"] .hunt-card');
+  await slot.waitFor();
+  const original=await page.evaluate(()=>{
+    const night=OddCatalogBrowser.collectingDecks().find(d=>d.id==='after-dark');
+    const s=OddEngine.state;
+    s.pinnedSets=[night.id,'natural-history'];
+    for(const c of night.cards)OddEngine.grant(c.id);
+    OddEngine.save();
+    for(const reward of [...Object.values(s.rewards),...Object.values(s.wallet.deckHonors)])reward.seen=true;
+    OddEngine.save();
+    window.dispatchEvent(new Event('atlas:restored'));
+    return s.story.binderFiles.books[night.rewardKey].luna;
+  });
+  assert.ok(original);
+  await slot.tap();
+  const finder=page.locator('.card-finder[open]');
+  await finder.getByText('2 copies for sale from $1.25').waitFor();
+  assert.match(await finder.locator('.finder-owned').innerText(),/After Dark · Complete · Moving would leave a gap/);
+  assert.equal(await finder.evaluate(d=>d.scrollWidth-d.clientWidth),0);
+  assert.ok(await finder.locator('[data-route-pack="midnight"]').isVisible());
+  assert.ok(await finder.locator('[data-shelf-pack="midnight"]').isVisible());
+  await finder.locator('.finder-owned').tap();
+  const picker=page.locator('.fd-dialog[open]');
+  await picker.locator('.fd-copy').tap();
+  assert.ok(await picker.locator('.fd-apply').isDisabled());
+  await picker.locator('.fd-close').tap();
+  await finder.getByRole('button',{name:'View listings'}).tap();
+  await page.locator('.collector-market-room[open] .store-close').tap();
+  await finder.getByRole('button',{name:'Close card finder'}).tap();
+  assert.equal(await page.evaluate(()=>OddEngine.state.story.binderFiles.books['set:after-dark'].luna),original);
+  assert.ok(await slot.isVisible());
+  assert.deepEqual(errors,[]);
 });

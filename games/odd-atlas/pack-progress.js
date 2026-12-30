@@ -74,7 +74,7 @@
       line.classList.toggle('wp-last',last);
       line.onclick=()=>{
         leave();
-        if (last) window.OddCatalogBrowser.showCardRoutes(missing[0],api,window.OddSelectPack,deck);
+        if (last) window.OddCatalogBrowser.showCardRoutes(missing[0],api,window.WikiOpenShop,deck);
         else location.hash=deck.campaign?'#binder/campaign':
           deck.binder?'#binder/'+deck.id:'#decks/'+encodeURIComponent(deck.rewardKey);
       };

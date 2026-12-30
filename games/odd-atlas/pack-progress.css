@@ -24,5 +24,3 @@
 .wp-run{display:block;margin:6px auto 0;padding:10px 16px;min-height:44px;color:#c3ecda;border:1px solid #709180;background:#192923;border-radius:99px;font:600 .85rem/1.2 system-ui;cursor:pointer;}
 .wp-group-label{margin:16px 0 4px;text-align:left;font-size:.83rem;color:#e3d6ab;}
 .finder-routes .wp-offer{max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px;}
-.hunt-options button[data-shelf-pack]{background:#233b34;color:#f7f3de;border-color:#80b7a4;grid-template-columns:1fr;white-space:normal;}
-.hunt-options button[data-shelf-pack] small{color:#c3ecda;grid-column:1;}

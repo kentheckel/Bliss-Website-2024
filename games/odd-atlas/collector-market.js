@@ -1360,11 +1360,10 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
 async function cardLink(parent,card,origin){
  const row=node('section',null,'finder-market');
  row.setAttribute('aria-label','Card Marketplace');
- const mark=node('span',null,'finder-market-mark');mark.setAttribute('aria-hidden','true');
  const copy=node('div',null,'finder-market-copy'),status=node('div',null,'finder-market-status');
  status.setAttribute('role','status');
  status.textContent='Checking listings…';
- copy.append(node('strong','Card Marketplace'),status);
+ copy.append(node('strong','Marketplace'),status);
  let target=card;
  const link=btn('Open market',()=>{
    const dialog=row.closest('dialog');
@@ -1372,13 +1371,14 @@ async function cardLink(parent,card,origin){
    open(refocus,target,false,undefined,null,null,{origin});
  });
  link.className='finder-market-link';
- row.append(mark,copy,link);parent.append(row,window.WikiMarketHistory.prices(card,card.editionKeys?'Full Art':card.campaignFinish?'Archive':'Standard'));
+ row.append(copy,link);parent.append(row,window.WikiMarketHistory.prices(card,card.editionKeys?'Full Art':card.campaignFinish?'Archive':'Standard'));
  try{
    const data=await book(true);
    if (window.OddAccount?.signedIn && Array.isArray(data.offers) &&
        !card.campaignFinish && !card.campaignCompanion && !['story','mastery'].includes(card.source) &&
        data.offers.filter(o=>o.mine&&!o.ready).length<e().gear.offerSlots(e().state.packsOpened)) {
-     const post=btn('Make an offer for '+card.title,()=>open(null,card,false,undefined,null,'offers',{origin}));
+     const post=btn('Make an offer',()=>open(null,card,false,undefined,null,'offers',{origin}));
+     post.setAttribute('aria-label','Make an offer for '+card.title);
      post.classList.add('wp-offer');
      row.after(post);
    }

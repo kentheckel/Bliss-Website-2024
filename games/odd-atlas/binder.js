@@ -712,7 +712,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         return filing.count(home)===home.cards.length;
       });
       const status=available?'Loose copy':protectedOnly?'In full binder':candidates.length?'Filed elsewhere':'Missing';
-      const cta=protectedOnly?'Review copies':available?'File a copy':candidates.length?'Move a copy':finder.routeLabel(card);
+      const cta=finder.routeLabel(card);
       cardback.setAttribute('aria-label',[card.title,card.editionLabel,status,cta].filter(Boolean).join(' · '));
       const cover=window.WikiDeckGallery.cover(card,card.title,card.atlas?.shelf||'WikiTCG');
       const middle=el('span','hunt-card-info');
@@ -722,13 +722,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         middle.prepend(el('span','edition-required',card.editionLabel));
       }
       cardback.append(cover,el('span','ob-back-number','№ '+serial(card)),middle);
-      const find=()=>findForBinder(slot,card,api,deck);
-      cardback.onclick=candidates.length?()=>window.WikiFilingDialog.open({deck,card}):find;
+      cardback.onclick=()=>findForBinder(slot,card,api,deck);
       slot.append(cardback);
-      if(candidates.length){
-        const more=el('button','mc-slot-action','Find another copy');
-        more.type='button';more.onclick=find;slot.append(more);
-      }
     }
     return slot;
   }
@@ -1430,16 +1425,14 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if(rewardDeck)heroCopy.append(prizeLine(rewardDeck));
     if(books.includes(rewardDeck))heroCopy.append(readButton(rewardDeck,api));
     if(group.length-acquired===1){
-      const last=group.find(c=>!filed(c)),finder=window.OddCatalogBrowser,options=finder.routeOptions([last],api);
+      const last=group.find(c=>!filed(c)),finder=window.OddCatalogBrowser;
       heroCopy.append(el('strong','binder-last','Last card · '+[last.title,last.editionLabel].filter(Boolean).join(' · ')));
       const line=el('div','binder-hunt-links');
-      if(options.length){
-        const best=options[0],link=el('a','btn btn-light',(best.guaranteed?'Guaranteed in ':'View ')+best.pack.title+' →');
-        link.href='#packs/store/'+best.pack.id;
-        link.onclick=event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();window.WikiOpenShop(best.pack.id);};
-        line.append(link);
-      }
-      const all=el('button','btn btn-line',finder.routeLabel(last));all.type='button';all.onclick=()=>findForBinder(all,last,api,selected.deck);line.append(all);heroCopy.append(line);
+      const find=el('button','btn btn-light',finder.routeLabel(last)+' →');
+      find.type='button';
+      find.onclick=()=>findForBinder(find,last,api,selected.deck);
+      line.append(find);
+      heroCopy.append(line);
     }
     hero.append(heroCopy);
     const stats=el('details','binder-stats');stats.append(el('summary','','Album & edition totals'),album,editions);

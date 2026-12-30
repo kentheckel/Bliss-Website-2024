@@ -41,12 +41,13 @@ test('the edition shelf, exact finish finder and interactive samples work on tou
   await page.locator('.finder-routes').waitFor();
   assert.match(await page.locator('.edition-need').textContent(),/Snow Globe/);
   assert.match(await page.locator('[data-route-pack]').first().textContent(),/1 in .*Snow Globe/);
+  assert.ok(await page.locator('.finder-art [data-press=snowglobe]').isVisible());
   await check('finder');
   await page.getByRole('button',{name:/Preview Snow Globe in 3D/}).tap();
   await page.locator('.wi-body [data-press=snowglobe]').first().waitFor();
   await check('preview');
   await page.keyboard.press('Escape');
-  await page.locator('.atlas-browser .dialog-top button').tap();
+  await page.getByRole('button',{name:'Close card finder'}).tap();
   await page.locator('.deck-back').tap();
   await page.locator('[data-edition-book=wood]').tap();
   await page.getByRole('button',{name:'Pin to My Sets'}).tap();
