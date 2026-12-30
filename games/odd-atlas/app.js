@@ -680,7 +680,15 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-30-binder-finder',title:'Copies & packs',date:'December 30, 2026',notes:[
+  const releases=[{id:'2026-12-30-merchant-matches',title:'Bring your binder to the shop',date:'December 30, 2026',
+    action:'Visit the traveling merchant',visit:()=>openShop(),notes:[
+    ['Shop → Boosters','Compare the weekly shelf with your pins or a featured binder. Tap a pack to see matches and odds per booster.'],
+    ['Daily finds','Open Within budget for up to three packs you can afford with uncollected subjects. Picks rotate at midnight UTC. Regular prices apply.'],
+    ['Collecting editions','Already have a Cello? The merchant still looks for the Woodcut if you pin All Woodcuts. One subject counts once per pack, even across several binders.']
+  ]},{id:'2026-12-30-receipts-and-cutouts',title:'Binder receipts and die-cuts',date:'December 30, 2026',notes:[
+    ['Binder rewards','The celebration shows your game cash, wallet balance and whether the reward was already credited.'],
+    ['Card viewer','Flip a die-cut card in 3D to see the cutouts through the back.']
+  ]},{id:'2026-12-30-binder-finder',title:'Copies & packs',date:'December 30, 2026',notes:[
     ['Binders','Tap any empty slot to check your own copies, compare marketplace prices and see the odds for each booster.'],
     ['Packs','Tap a price to go straight to that pack in the shop. Preview a sealed pack you already own without buying another.']
   ]},{id:'2026-12-29-edition-binders',title:'The $10,000 Animated binder',date:'December 29, 2026',notes:[
@@ -739,7 +747,26 @@
     ['Game feel','A tactile filing sound, smoother timer updates, and less background activity.'],
     ['Notifications','115+ honors Wikipedia’s birthday: January 15. The inbox still shows every sale.']
   ]}];
+  // Show one compact update in the pack room without trapping focus or
+  // covering controls. The full release history stays available in Menu.
+  function announceRelease(){
+    const last=releases[0];
+    if(localStorage.getItem('wikitcg.release.seen')===last.id)return;
+    const notice=document.createElement('aside');
+    notice.className='release-notice';
+    notice.setAttribute('aria-label','Game update');
+    const read=document.createElement('button'),dismiss=document.createElement('button');
+    read.type=dismiss.type='button';
+    read.innerHTML=`<small>What’s new</small><strong>${escapeHTML(last.title)} ›</strong>`;
+    read.onclick=openRelease;
+    dismiss.setAttribute('aria-label','Dismiss update');dismiss.textContent='×';
+    dismiss.onclick=()=>{notice.remove();main.focus({preventScroll:true});};
+    notice.append(read,dismiss);
+    main.querySelector('.pagehead').after(notice);
+    localStorage.setItem('wikitcg.release.seen',last.id);
+  }
   function openRelease(){
+    main.querySelector('.release-notice')?.remove();
     const dialog=document.createElement('dialog');
     dialog.className='weekly-release guide-dlg';
     dialog.setAttribute('aria-label','What’s new in WikiTCG');
@@ -754,6 +781,10 @@
         const item=document.createElement('div');item.className='weekly-release-note';
         const strong=document.createElement('strong');strong.textContent=label;
         const line=document.createElement('p');line.textContent=copy;item.append(strong,line);inner.append(item);
+      }
+      if(r===last&&r.visit){
+        const visit=document.createElement('button');visit.type='button';visit.className='btn btn-line';
+        visit.textContent=r.action;visit.onclick=()=>{dialog.close();r.visit();};inner.append(visit);
       }
     }
     const close=document.createElement('button');close.type='button';close.className='btn btn-light';close.textContent='Back to the game';close.onclick=()=>dialog.close();
@@ -1019,8 +1050,8 @@
   window.WikiSocial?.route(true);
   render();
   // Do not cover a recovery screen, reward, or an active pack reveal.
-  if(active!=='friends' && !engine.peekReward() && (state.packsOpened>0 || Object.keys(state.collection).length>0) && !['conflict','switched','error','offline'].includes(window.OddAccount.phase)){
-    try{if(localStorage.getItem('wikitcg.release.seen')!==releases[0].id && !document.querySelector('dialog[open]'))openRelease();}catch{}
+  if(active==='packs' && !engine.peekReward() && (state.packsOpened>0 || Object.keys(state.collection).length>0) && !['conflict','switched','error','offline'].includes(window.OddAccount.phase)){
+    if(!document.querySelector('dialog[open]'))try{announceRelease();}catch{ /* Storage may be disabled. */ }
   }
   if('serviceWorker' in navigator && location.protocol==='https:') {
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});

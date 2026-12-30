@@ -16,6 +16,39 @@
     return '--shop-paper:'+light+';--shop-ink:'+dark;
   }
 
+  // This is a shopping list, not a filing plan. Don't suggest buying a
+  // matching print the collector already owns, even if it's filed elsewhere.
+  function shoppingList(decks){
+    const targets=new Map();
+    for(const deck of decks)for(const card of deck.cards){
+      if(deck.edition){
+        const copies=engine.state.collection[card.id];
+        if(copies?.serials?.['Full Art']?.some((serial,i)=>i<copies['Full Art'] &&
+          window.WikiFiling.accepts(deck,card,{serial,subject:card.id,finish:'Full Art'})))continue;
+      }else if(window.WikiFiling.subjects(deck,card).some(engine.owned))continue;
+      if(!targets.has(card.id))targets.set(card.id,[]);
+      targets.get(card.id).push({card,deck});
+    }
+    return targets;
+  }
+
+  function matches(pack,pool,targets){
+    const hits=[];
+    for(const subject of pool){
+      const wants=targets.get(subject.id);
+      if(!wants)continue;
+      const routes=[];
+      for(const {card,deck} of wants){
+        const chance=engine.editionChance(pack.id,card);
+        if(chance>0)routes.push({deck,finish:card.editionLabel,chance});
+      }
+      // Count a subject once across overlapping binders. This score is only
+      // for sorting packs. The UI reports each print's individual odds.
+      if(routes.length)hits.push({subject,routes,score:Math.max(...routes.map(r=>r.chance))});
+    }
+    return hits;
+  }
+
   function open(dialog,topBar,refresh,initialId,actions){
     const body=dialog.querySelector('#guide-content');
     const editions=merch.editions;
@@ -27,6 +60,8 @@
     const tags=window.OddArticleSearchTags;
     const verifiedTags=tags && Object.keys(tags).length ? tags : null;
     let matchById=new Map();
+    const decks=window.OddCatalogBrowser.collectingDecks();
+    let pins=[],comparison='',visitorTargets=new Map(),source='',showFinds=false;
     const missing=id=>!filed.has(id);
     let filed=new Set();
     function inventory(){
@@ -34,15 +69,17 @@
       filed=new Set(window.ODD_CARDS.filter(c=>engine.owned(c.id)).map(c=>c.canonicalId||c.id));
       subjectCount=filed.size;
       const mounted=new Set((engine.stock().mounts||[{id:bag().equipped}]).filter(Boolean).flatMap(m=>engine.poolFor(m.id).map(c=>c.id)));
-      const targets=new Set(window.OddCatalogBrowser.collectingDecks().filter(d=>engine.state.pinnedSets.includes(d.id)||engine.state.pinnedSets.includes(d.rewardKey)).flatMap(d=>d.cards.map(c=>c.canonicalId||c.id)));
+      const keys=new Set(engine.state.pinnedSets);
+      pins=decks.filter(d=>keys.has(d.rewardKey)||(d.binder&&keys.has(d.id)));
+      const targets=shoppingList(pins);
       records=editions.map(pack=>{
         const pool=engine.poolFor(pack.id);
         const unfiled=pool.filter(card=>missing(card.id));
         const newGround=unfiled.filter(card=>!mounted.has(card.id)).length;
         const level=window.OddPocket.unlockAt[pack.id]||0;
         const available=bag().unlocked.includes(pack.id)||subjectCount>=level;
-        const hits=unfiled.filter(c=>targets.has(c.id));
-        const chance=hits.reduce((n,c)=>n+engine.pullChance(pack.id,c.id),0);
+        const hits=matches(pack,pool,targets);
+        const chance=hits.reduce((n,hit)=>n+hit.score,0);
         return {pack,pool,chance,hits:hits.length,missing:unfiled.length,newGround,level,available,topic:merch.topic(pack),
           samples:(unfiled.length?unfiled:pool).slice(0,3).map(c=>c.article||c.title),
           fields:search.fields(pack,merch.members(pack),merch.topic(pack)), subjects:pool.map(search.subject)};
@@ -71,6 +108,7 @@
     }
     function bindChoices(parent){
       parent.querySelectorAll('[data-product]').forEach(button=>button.onclick=()=>{
+        source=button.closest('.travel-wares')?(button.closest('[data-finds]')?'daily':'weekly'):'';
         scroll=dialog.scrollTop;product(button.dataset.product);
       });
     }
@@ -120,11 +158,11 @@
       const count=new Set(order.map(row=>row.topic)).size;
       const offset=day%count;
       const picks=order.slice(offset,count).concat(order.slice(0,offset),order.slice(count)).slice(0,3);
-      return `<details style="margin-top:12px">
-        <summary style="cursor:pointer;padding:10px 0;color:#f0c786;font-weight:600">Within budget · Daily finds</summary>
+      return `<details data-finds ${showFinds?'open':''}>
+        <summary>Within budget · Daily finds</summary>
         <p>Topics rotate at midnight UTC. Each pack can include subjects you’re missing. Pulls are random. Regular single-pack prices.</p>
-        <div class="travel-wares">${picks.map(({pack,missing})=>`<button type="button" data-product="${esc(pack.id)}">
-          ${wrap(pack)}<span><strong>${esc(pack.title)}</strong><small>${cash(exchange.buyPrice(pack,1))} · ${missing} uncollected</small></span>
+        <div class="travel-wares" aria-live="polite" aria-atomic="true">${picks.map(({pack,missing})=>`<button type="button" data-product="${esc(pack.id)}">
+          ${wrap(pack)}<span><strong>${esc(pack.title)}</strong><small>${cash(exchange.buyPrice(pack,1))} · ${missing} uncollected</small><b data-gap></b></span>
         </button>`).join('')}</div></details>`;
     }
     function traveler(){
@@ -138,7 +176,77 @@
       const week=Math.floor((Date.now()/86400000+3)/7)-first;
       const [title,...names]=routes[((week%routes.length)+routes.length)%routes.length];
       const picks=names.map(name=>editions.find(p=>p.title===name)).filter(Boolean);
-      return '<section class="travel-merchant" aria-label="Traveling merchant"><header><div><small>WEEKLY VISITOR · MONDAY UTC</small><h3>'+esc(title)+'</h3><p>A different collection of boosters every week. Regular shop prices.</p></div></header><div class="travel-wares">'+picks.map(p=>'<button type="button" data-product="'+esc(p.id)+'">'+wrap(p,'eager')+'<span><strong>'+esc(p.title)+'</strong><small>'+cash(exchange.buyPrice(p))+'</small></span></button>').join('')+'</div>'+dailyPicks()+'</section>';
+      // A guest can try the strongest checklist for each wrapper without
+      // changing pins. Coverage comes from the same pools as the actual deal.
+      const featured=new Set();
+      for(const pack of picks){
+        const ids=new Set(map.get(pack.id).pool.map(card=>card.id));
+        let best,coverage=0;
+        for(const deck of decks){
+          if(deck.edition||deck.cards.length<=coverage)continue;
+          let count=0;
+          for(const card of deck.cards)if(ids.has(card.id))count++;
+          if(count>coverage){best=deck;coverage=count;}
+        }
+        if(best)featured.add(best);
+      }
+      const choices=new Map();
+      if(pins.length)choices.set('pins',pins);
+      choices.set('featured',[...featured]);
+      for(const deck of new Set([...pins,...featured]))choices.set(deck.rewardKey,[deck]);
+      if(!choices.has(comparison))comparison=choices.keys().next().value;
+      const options=[...choices].map(([key,group])=>{
+        const label=key==='pins'?'My pinned binders':key==='featured'?'Featured binders':group[0].title;
+        return `<option value="${esc(key)}" ${key===comparison?'selected':''}>${esc(label)}</option>`;
+      });
+      const stock=engine.stock().stock;
+      const wares=picks.map(pack=>{
+        const row=map.get(pack.id);
+        const availability=!row.available?'Unlock at '+row.level+' subjects':
+          stock[pack.id]?stock[pack.id]+' on shelf':!pack.atlas&&!bag().unlocked.includes(pack.id)?'Mount first':'';
+        return `<button type="button" data-product="${esc(pack.id)}">
+          ${wrap(pack,'eager')}<span><strong>${esc(pack.title)}</strong>
+          <small>${cash(exchange.buyPrice(pack))}${availability?' · '+availability:''}</small><b data-gap></b></span></button>`;
+      });
+      return {choices,html:`<section class="travel-merchant" aria-label="Traveling merchant">
+        <header><div><small>WEEKLY VISITOR · MONDAYS 00:00 UTC</small><h3>${esc(title)}</h3></div>
+          <label>Match packs to<select data-compare>${options.join('')}</select></label>
+        </header>
+        <div class="travel-wares" aria-live="polite" aria-atomic="true">${wares.join('')}</div>
+        <p>Tap a pack for odds. Matches are possible pulls you don’t own. Regular prices in game cash.</p>
+        ${dailyPicks()}
+      </section>`};
+    }
+    function bindTraveler(choices){
+      const select=body.querySelector('[data-compare]');
+      const finds=body.querySelector('[data-finds]');
+      if(finds)finds.ontoggle=()=>{showFinds=finds.open;};
+      function update(){
+        comparison=select.value;
+        visitorTargets=shoppingList(choices.get(comparison));
+        for(const button of body.querySelectorAll('.travel-wares [data-product]')){
+          const {pack,pool}=map.get(button.dataset.product);
+          const count=matches(pack,pool,visitorTargets).length;
+          button.querySelector('[data-gap]').textContent=count?count+(count===1?' match':' matches'):'No matches';
+          button.classList.toggle('has-matches',count>0);
+        }
+      }
+      select.onchange=update;
+      update();
+    }
+    function matchDetails(row){
+      if(!source)return '';
+      const hits=matches(row.pack,row.pool,visitorTargets).sort((a,b)=>b.score-a.score);
+      if(!hits.length)return '<p class="travel-empty">This pack has no new matches for your selection.</p>';
+      const odds=n=>n>=1?'100%':n>=.9995?'&gt;99.9%':(n*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'%';
+      const lines=hits.map(({subject,routes})=>`<li><strong>${esc(subject.article||subject.title)}</strong>
+        ${routes.map(({deck,finish,chance})=>`<div><span>${esc(deck.title)}${finish?' · '+esc(finish):''}</span>
+          <b>${odds(chance)}</b></div>`).join('')}</li>`);
+      const special=hits.some(hit=>hit.routes.some(route=>route.finish));
+      return `<details class="travel-odds" open>
+        <summary>${hits.length} binder ${hits.length===1?'match':'matches'} · odds per booster</summary>
+        <small>Each subject counts once. One print fits one binder.${special?' Edition odds are estimates before bonus foils and surprise events.':''}</small>
+        <ul tabindex="0" aria-label="Matches and pull odds">${lines.join('')}</ul></details>`;
     }
     function daily(){
       const b=bag(),today=gear.pick(),held=gear.held(b);
@@ -251,7 +359,7 @@
     }
     function browse(focusId){
       inventory();
-      const rewards=gear.rewards();
+      const rewards=gear.rewards(),visitor=upgrades?null:traveler();
       body.innerHTML=mast(true)+`<section class="market">
         <div class="market-aisle" role="group" aria-label="Shop sections">
           <button type="button" data-aisle="1" aria-pressed="${!upgrades&&browseFormat===1}">Boosters</button>
@@ -260,7 +368,7 @@
           <button type="button" data-store-market aria-label="Card Marketplace">Market</button>
         </div>
         <div data-gear-status role="status" tabindex="-1"></div>
-        ${upgrades?desk(rewards):`<div data-deals>${traveler()}${daily()}</div><div class="market-search">
+        ${upgrades?desk(rewards):`<div data-deals>${visitor.html}${daily()}</div><div class="market-search">
           <input type="search" aria-label="Search the shop" data-search placeholder="Pack or subject">
           <select aria-label="Topic" data-topic><option value="">All topics</option>${topics.map(t=>'<option>'+esc(t)+'</option>').join('')}</select>
         </div><div data-listing></div>`}</section>`;
@@ -289,7 +397,7 @@
       body.querySelectorAll('[data-gear]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.unlock(b.dataset.gear),gear.rules[b.dataset.gear].title+' unlocked.'));
       body.querySelectorAll('[data-earned]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.claim(b.dataset.earned),'Collector’s Edition pack added to your pocket.'));
       body.querySelectorAll('[data-counter],[data-reserve]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.counter(b.dataset.packId,Number(b.dataset.reserve??b.dataset.counter),b.hasAttribute('data-reserve')),b.hasAttribute('data-reserve')?'Counter pick reserved.':'Pack added to your pocket.'));
-      body.querySelector('[data-store-market]').onclick=()=>{scroll=dialog.scrollTop;window.WikiMarket.open(()=>{
+      body.querySelector('[data-store-market]').onclick=()=>{source='';scroll=dialog.scrollTop;window.WikiMarket.open(()=>{
         if(dialog.open){refresh();browse();body.querySelector('[data-store-market]')?.focus({preventScroll:true});}
       },null,false,id=>product(id));};
       body.querySelectorAll('[data-aisle],[data-show-gear]').forEach(button=>button.onclick=()=>{
@@ -300,12 +408,17 @@
         body.querySelector('.market-aisle [aria-pressed=true]').focus({preventScroll:true});
       });
       if(upgrades){dialog.scrollTop=scroll;return;}
+      bindTraveler(visitor.choices);
       const search=body.querySelector('[data-search]'),filter=body.querySelector('[data-topic]');
       search.value=query;filter.value=topic;
       search.oninput=()=>{query=search.value;limit=12;grid();};
       filter.onchange=()=>{topic=filter.value;limit=12;grid();};
       grid();dialog.scrollTop=scroll;
-      if(focusId)body.querySelector('[data-product="'+focusId+'"]')?.focus({preventScroll:true});
+      if(focusId){
+        const origin=source==='daily'?'[data-finds]':source==='weekly'?'.travel-merchant > .travel-wares':'.market-grid';
+        const item=body.querySelector(origin+' [data-product="'+focusId+'"]');
+        (item||body.querySelector('[data-compare]')).focus({preventScroll:true});
+      }
     }
     function product(id,receipt='',preserve=false,justBought=false){
       const pack=merch.canonical(id);
@@ -336,8 +449,9 @@
         <div class="market-detail"><div class="market-showcase ${format===20?'is-box':''}" style="${ink(pack)}">${format===20?displayBox(pack,'eager'):wrap(pack,'eager')}</div>
         <div class="market-info"><small>${esc(row.topic)}</small><h2 id="guide-title">${esc(pack.title)}</h2>
         ${pack.fixedPool?'<p>'+esc(pack.description)+'</p>':''}
-        <p><strong>${row.missing} of ${row.pool.length}</strong> missing from your binder</p>
+        <p><strong>${row.missing} of ${row.pool.length}</strong> subjects uncollected</p>
         <p class="market-samples">${pack.focusSet ? esc("Four cards from "+window.ODD_SETS.find(s=>s.id===pack.focusSet).title+" per booster.") : evidence(pack)||esc(row.samples.join(" · "))}</p>
+        ${matchDetails(row)}
         <button type="button" class="market-text" data-store-pool>View possible pulls</button>
         ${(v.stock[pack.id]||0)>0?'<button type="button" class="btn btn-line" data-held-pack>View sealed pack · '+v.stock[pack.id]+' owned</button>':''}
         <div class="market-mount"><span><strong>Free refill</strong>One pack every ${esc(time(pack))}</span><div class="mount-options">${mountPicker(pack,locked)}</div></div>
