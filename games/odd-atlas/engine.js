@@ -812,9 +812,21 @@
   const epoch=18262;
   const packCodes=new Map();
   function code(id){return (hash(id,2166136261)>>>0).toString(36).padStart(7,'0').slice(-4);}
+  const nightTitles={
+    'night-rejects':'Factory Rejects','night-evidence':'The Evidence Bag','night-links':'See Also',
+    'night-wreck':'The Shipwreck','night-sheet':'The Uncut Sheet','night-regret':'The Dealer’s Regret',
+    'night-stock':'Dead Stock'
+  };
+  function identifyPulls(packId,drawn){
+      const prefix='p'+(Math.floor(Date.now()/86400000)-epoch).toString(36).padStart(3,'0')+code(packId);
+      for(const c of drawn){
+        const random=BigInt('0x'+crypto.randomUUID().replaceAll('-','').slice(-16));
+        c.serial=prefix+random.toString(36).padStart(12,'0').slice(-12)+c.serial.slice(20);
+      }
+  }
   function origin(serial){
     if(!/^p[a-z0-9]{19}(z[a-z0-9]+)?$/.test(serial))return null;
-    if(!packCodes.size)for(const p of packs.values()){
+    if(!packCodes.size)for(const p of [...packs.values(),...Object.entries(nightTitles).map(([id,title])=>({id,title}))]){
       const key=code(p.id);
       packCodes.set(key,packCodes.has(key)?null:p.title);
     }
@@ -874,11 +886,7 @@
         drawn[i].serial+='zcollectorfoil';
       }
       const event=state.packsOpened&&!type.collectorBase?surprise(drawn):'';
-      const prefix='p'+(Math.floor(Date.now()/86400000)-epoch).toString(36).padStart(3,'0')+code(packId);
-      for(const c of drawn){
-        const random=BigInt('0x'+crypto.randomUUID().replaceAll('-','').slice(-16));
-        c.serial=prefix+random.toString(36).padStart(12,'0').slice(-12)+c.serial.slice(20);
-      }
+      identifyPulls(packId,drawn);
       const pack = {
         ticket: crypto.randomUUID(), packType: packId, purchased,event,
         cards: drawn,
@@ -947,6 +955,7 @@
   }
 
   function creditPack(pack) {
+    if(Object.hasOwn(nightTitles,pack.packType))identifyPulls(pack.packType,pack.cards);
     // Only a local tear proves first ownership. An exchanged serial also has a
     // pack prefix. Never infer ownership from that prefix on existing saves.
     const kept=new Set(state.story.myPackPrints||[]);
