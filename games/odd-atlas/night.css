@@ -88,3 +88,11 @@
 .nr-initials{position:absolute;z-index:5;top:12%;right:5%;background:#ffd388;color:#2a180e;padding:1cqw 2cqw;font:600 5cqw var(--mono)}
 .ob-card[data-night=masterkey] .ob-art:after,.ob-card[data-night=hammer] .ob-art:after{content:"⚿";font:36cqw/1.2 var(--serif);color:#ffe79a;text-shadow:1cqw 2cqw 1cqw #3c260b;display:grid;place-items:center}
 .ob-card[data-night=hammer] .ob-art:after{content:"SOLD";font:900 19cqw var(--serif);transform:rotate(-14deg);color:#fae3c7}
+.nr-wanted{display:flex;flex-direction:column;gap:13px;text-align:left;background:#ead7b1;color:#39291c;padding:19px 17px;border-radius:4px;box-shadow:inset 0 0 25px #7c532342}
+.nr-wanted h3{font:600 25px var(--serif)}
+.nr-wanted p{font:16px/1.37 var(--serif)}
+.nr-wanted>.nr-btn{background:#23352f;color:#f6e9d1}
+.nr-wanted>.nr-btn:disabled{opacity:.79}
+.nr-prize{margin-top:auto;min-height:44px;padding:10px 8px;text-align:left;border:1px dashed #985337;background:#f5e3bf;color:#7e2818;font:600 14px/1.4 var(--serif)}
+.nr-give{display:grid;gap:7px;max-height:35dvh;overflow:auto}
+.nr-copy{font:13px/1.4 var(--mono);color:#e6d8bb;min-height:44px;padding:10px;border:1px solid #8e775b;text-align:left;background:#273630}
