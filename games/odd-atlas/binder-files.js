@@ -38,12 +38,26 @@
     return print?options.filter(t=>!t.deck.edition||accepts(t.deck,t.card,print)):options;
   };
   const pinKey=d=>d.binder?d.id:d.rewardKey;
+  const articles=new Map(window.ODD_CARDS.map(c=>[c.id,c]));
+  function nightSlots(state){
+    const books=state.story.redLink?.books;
+    if(!books)return new Map();
+    if(window.WikiNightBooks)return window.WikiNightBooks.assignments(state);
+    // Engine startup runs before the book UI. Keep its serials reserved
+    // during that very first automatic filing pass as well.
+    const map=new Map();
+    for(const book of Object.values(books))
+      for(const copy of Object.values(book?.slots||{}))if(copy?.serial)map.set(copy.serial,'Night binders');
+    return map;
+  }
   function index(state=window.OddEngine.state,purchase){
     const bySerial=new Map(),byDeck=new Map(),prints=new Map(),stock=new Map();
     const files=state.story.binderFiles;
+    const reserved=nightSlots(state);
+    const nights=new Map(),meta=reserved.size?window.WikiNightBooks?.progress?.(state):null;
     const loose=new Set(Array.isArray(files?.loose)?files.loose:[]);
     for(const [subject,c] of Object.entries(state.collection)){
-      if(!destinations.has(subject))continue;
+      if(!destinations.has(subject)&&!reserved.size&&!state.story.redLink?.club)continue;
       const copies=[];
       for(const finish of window.OddExchange.finishes){
         const ids=c.serials?.[finish]||[];
@@ -52,13 +66,21 @@
           if(!serial||prints.has(serial))continue;
           const print={serial,subject,finish,grade:c.prints?.[finish]?.[i]};
           prints.set(serial,print);
-          copies.push(print);
+          const half=serial.slice(20)==='zhalf';
+          const title=half?'The Other Half':reserved.get(serial);
+          if(title){
+            if(!nights.has(title)){
+              const info=meta?.get(title);
+              nights.set(title,{title,night:true,half,cards:Array(info?.total||1),filled:info?.filled||0,rewardKey:'night:'+title});
+            }
+            bySerial.set(serial,{...print,card:articles.get(subject),deck:nights.get(title)});
+          }else copies.push(print);
         }
       }
       if(copies.length)stock.set(subject,copies);
     }
     const slot=(deck,card)=>byDeck.get(deck?.rewardKey)?.get(card?.id);
-    const count=deck=>byDeck.get(deck.rewardKey)?.size||0;
+    const count=deck=>deck.night?deck.filled:byDeck.get(deck.rewardKey)?.size||0;
     const candidates=(deck,card)=>{
       const copies=subjects(deck,card).flatMap(id=>stock.get(id)||[]);
       return deck.edition?copies.filter(p=>accepts(deck,card,p)):copies;
@@ -129,12 +151,17 @@
       const stored=books[key]={};
       for(const [id,p] of page)stored[id]=p.serial;
     }
+    // Exchange validation already protects all serials in binderFiles.books.
+    // Keep custom pockets here too, including two copies of the same subject.
+    const night={};
+    for(const [id,p] of plan.bySerial)if(p.deck.night)night['p'+id]=id;
+    if(Object.keys(night).length)books['night:reserved']=night;
     const loose=Array.from(plan.loose).filter(id=>plan.prints.has(id));
     state.story.binderFiles={books,loose};
   }
   function change(state,serial,deck,card,expected){
     const plan=index(state),p=plan.prints.get(serial),from=plan.bySerial.get(serial);
-    if(!p)return false;
+    if(!p||from?.deck.night)return false;
     const target=deck&&targets(p.subject,p).find(t=>t.deck.rewardKey===deck.rewardKey&&t.card.id===card?.id);
     if(deck?!target:(!from||card))return false;
     const to=target&&plan.slot(target.deck,target.card);

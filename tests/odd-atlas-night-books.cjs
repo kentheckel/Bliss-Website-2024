@@ -1,0 +1,257 @@
+// node --test tests/odd-atlas-night-books.cjs
+// Execute the real game ledger and binder module with an in-memory dealer desk.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const {readFileSync}=require('node:fs');
+const read=name=>readFileSync(__dirname+'/../games/odd-atlas/'+name,'utf8');
+
+class Element {
+  constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.style={setProperty(){}};this.classList={add(){}};}
+  append(...items){for(const item of items){item.parent=this;this.children.push(item);}}
+  replaceWith(item){item.parent=this.parent;this.parent.children[this.parent.children.indexOf(this)]=item;}
+  addEventListener(){}
+  showModal(){this.open=true;}
+  focus(){}
+  scrollIntoView(){}
+  closest(){return this;}
+  add(item){this.append(item);}
+  replaceChildren(...items){this.children=items;}
+  setAttribute(key,val){this[key]=val;}
+  *walk(){yield this;for(const child of this.children)if(child instanceof Element)yield* child.walk();}
+}
+
+function guest(){
+  const data=new Map(),body=new Element('body');
+  let now=Date.UTC(2026,11,28);
+  class Clock extends Date {
+    constructor(...args){super(...(args.length?args:[now]));}
+    static now(){return now;}
+  }
+  const g=vm.createContext({
+    Date:Clock,console,crypto,structuredClone,TextEncoder,TextDecoder,Event,
+    navigator:{},addEventListener(){},dispatchEvent(){},Option:class {},OddAccount:{storageKey:'odd-atlas.guest',paused:false,changed(){}},
+    localStorage:{getItem:key=>data.get(key)??null,setItem:(key,v)=>data.set(key,v)},
+    document:{body,addEventListener(){},querySelector:()=>null,createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t)}
+  });
+  g.window=g;
+  for(const [,name] of read('index.html').matchAll(/data-game="([^"]+)"/g)){
+    if(name.startsWith('night-'))continue;
+    vm.runInContext(read(name),g,{filename:name});
+    if(name==='binder-sales.js')break;
+  }
+  const engine=g.OddEngine,state=engine.state;
+  let preview;
+  g.OddBinder.cardFace=(id,finish,opts)=>Object.assign(new Element('span'),{id,finish,...opts});
+  g.WikiInspectCard.open=(list,copy)=>{preview=copy;};
+  for(const file of ['night.js','night-books.js'])vm.runInContext(read(file),g,{filename:file});
+  state.story.redLink={found:true,trust:0};
+  const find=fn=>[...body.walk()].find(fn);
+  const button=label=>{
+    const b=find(el=>el.tag==='button'&&label.test(el.textContent||''));
+    assert.ok(b,'Missing button '+label);
+    return b;
+  };
+  const press=label=>button(label).onclick();
+  const select=i=>{
+    const nav=find(el=>el.className==='nk-jump');
+    const leaf=String(Math.floor(i/4));
+    if(nav.value!==leaf){nav.value=leaf;nav.onchange();}
+    find(el=>el.dataset.slot===String(i)).onclick();
+  };
+  function issue(subject,grade=240512,stamp='',loose=true,finish='Standard'){
+    const serial=crypto.randomUUID().replaceAll('-','').slice(0,20)+stamp;
+    assert.equal(engine.campaignTransaction((s,credit)=>{
+      credit(subject,finish,grade,false,serial);
+      if(loose)(s.story.binderFiles??={books:{},loose:[]}).loose.push(serial);
+      return true;
+    }),true);
+    return serial;
+  }
+  return {g,state,engine,open:g.WikiNightBooks.open,find,button,press,select,issue,day:n=>{now=Date.UTC(2026,11,28+n);},notice:()=>find(e=>e.className==='nr-status').textContent,preview:()=>preview};
+}
+
+test('Estate is a one-time purchase with 11 bound prints that never enter trade stock',()=>{
+  const {g,state,engine,open,find,button,press,select,preview}=guest();
+  open('estate');
+  assert.ok(button(/Need/).disabled);
+  state.wallet.cents=1000;
+  open('estate');
+  const buy=button(/Buy binder/);
+  buy.onclick();
+  buy.onclick(); // Double-tap or stale checkout.
+  assert.equal(state.wallet.cents,550);
+  assert.equal(state.story.redLink.trust,1);
+  const book=state.story.redLink.books.estate;
+  const originals=Object.values(book.starters);
+  assert.equal(originals.length,11);
+  assert.equal(new Set(originals.map(p=>p.serial)).size,11);
+  assert.ok(originals.every(p=>engine.drawable(p.subject)));
+  assert.equal(Object.keys(state.collection).length,0);
+  assert.equal(g.WikiNightBooks.assignments(state).size,0);
+  assert.deepEqual({...g.WikiNightBooks.progress(state).get('The Estate Sale')},{total:24,filled:11});
+  select(0);
+  press(/Inspect in 3D/);
+  assert.equal(preview().serial,originals[0].serial);
+  assert.ok(!find(e=>e.textContent==='Return to My Cards'));
+  const parsed=engine.parseSave(JSON.stringify(state));
+  assert.equal(parsed.story.redLink.books.estate.starters[0].serial,preview().serial);
+});
+
+test('Estate refuses missing or reserved serials and pays once, including after a refill',()=>{
+  const {g,state,engine,open,find,press,button,select,issue,notice}=guest();
+  state.wallet.cents=450;
+  open('estate');press(/Buy binder/);
+  // A regular binder already has the first Aurora.
+  const filed=issue('aurora',20000,'',false);
+  assert.ok(g.WikiFiling.index(state).bySerial.has(filed));
+  select(1);
+  assert.ok(button(/Manage/));
+  assert.ok(!find(e=>e.textContent==='File'));
+  const missing=issue('aurora');
+  open('estate');select(1);
+  const stale=button(/^File$/);
+  const c=state.collection.aurora;
+  c.Standard--;c.prints.Standard.pop();c.serials.Standard.pop();
+  assert.equal(engine.save(),true);
+  stale.onclick();
+  assert.match(notice(),/Couldn’t save/);
+  assert.ok(!g.WikiNightBooks.assignments(state).has(missing));
+  open('estate');
+  const needs={1:'aurora',3:'firefly',5:'sailingstones',6:'hotair',8:'nautilus',11:'greatwave',
+    13:'opal',15:'origami',16:'cyanotype',18:'chladni',20:'pulsar',21:'theremin',23:'voyager'};
+  for(const [i,subject] of Object.entries(needs)){
+    const serial=issue(subject);
+    select(+i);press(/^File$/);
+    assert.equal(g.WikiNightBooks.assignments(state).get(serial),'The Estate Sale');
+    assert.equal(g.WikiFiling.index(state).bySerial.get(filed).deck.night,undefined);
+  }
+  const paid=state.wallet.cents;
+  assert.equal(paid,5000);
+  assert.equal(state.story.redLink.trust,3);
+  assert.ok(find(e=>e.textContent?.includes?.('deposited')));
+  assert.equal(g.WikiNightBooks.assignments(engine.parseSave(JSON.stringify(state))).size,13);
+  const last=state.story.redLink.books.estate.slots[23].serial;
+  const filing=g.WikiFiling.index(state);
+  assert.equal(filing.count(filing.bySerial.get(last).deck),24);
+  assert.equal(state.story.binderFiles.loose.includes(last),false);
+  assert.equal(state.story.binderFiles.books['night:reserved']['p'+last],last);
+  assert.equal(g.WikiNightBooks.openPrint(last),true);
+  press(/Return to My Cards/);
+  assert.ok(!g.WikiNightBooks.assignments(state).has(last));
+  assert.ok(!g.WikiFiling.index(state).bySerial.has(last));
+  assert.deepEqual({...g.WikiNightBooks.progress(state).get('The Estate Sale')},{total:24,filled:23});
+  assert.ok(state.story.binderFiles.loose.includes(last));
+  assert.equal(state.story.binderFiles.books['night:reserved']['p'+last],undefined);
+  select(23);press(/^File$/);
+  assert.equal(state.wallet.cents,paid);
+  assert.equal(state.story.redLink.trust,3);
+  assert.ok(find(e=>e.textContent?.includes?.('already paid')));
+});
+
+test('Double Life checks both exact grade boundaries and a stale reputation quote',()=>{
+  const {g,state,open,button,press,select,issue}=guest();
+  const red=state.story.redLink;
+  red.trust=5;state.wallet.cents=1200;
+  open('twins');
+  const old=button(/Buy binder/);
+  red.trust=4;old.onclick();
+  assert.equal(state.wallet.cents,1200);
+  assert.ok(button(/trust required/).disabled);
+  state.story.redLink.trust=5;
+  open('twins');press(/Buy binder/);
+  const grades=[49999,50000,899999,900000];
+  const ids=grades.map(grade=>issue('paperclip',grade));
+  for(const i of [0,1]){select(i);press(/^File$/);}
+  const held=g.WikiNightBooks.assignments(state);
+  assert.deepEqual([...held.keys()],[ids[0],ids[3]]);
+  const s=structuredClone(state);
+  s.collection.paperclip.prints.Standard[0]++;
+  assert.equal(g.WikiNightBooks.assignments(s).size,1);
+});
+
+test('Three clues start the redacted book, filing reveals another, and the puzzle is optional',()=>{
+  const {g,state,open,button,press,select,issue,find}=guest();
+  state.wallet.cents=800;state.story.redLink.trust=5;
+  open('redacted');press(/Buy binder/);
+  assert.equal(find(e=>e.dataset.slot==='3')['aria-label'],'Pocket 04 · File 04 · Sealed');
+  const serial=issue('paperclip');
+  select(0);press(/^Paper Clip$/);press(/^File$/);
+  assert.ok(g.WikiNightBooks.assignments(state).has(serial));
+  assert.match(find(e=>e.dataset.slot==='3')['aria-label'],/Read clue/);
+  press(/Reveal checklist/);
+  assert.match(find(e=>e.dataset.slot==='3')['aria-label'],/Fortune Cookie/);
+  select(19);assert.ok(button(/Find copies/));
+});
+
+test('The Counterfeit Collection and The Black Book require the right issued stamps and distinct copies',()=>{
+  const {g,state,open,button,press,select,issue,find,engine}=guest();
+  state.wallet.cents=6500;state.story.redLink.trust=12;
+  const fake=issue('firefly',900000,'zmisprint');
+  const foil=issue('firefly',900000,'zmisprint',true,'Holographic');
+  const full=key=>issue('lighthouse',450000,'z'+key,true,'Full Art');
+  const struck=full('struck'),wrong=full('wrongback'),half=full('half');
+  open('errors');press(/Buy binder/);
+  select(0);press(/^File$/);
+  select(2);press(/^File$/);
+  const saved=state.story.redLink.books.errors;
+  assert.equal(saved.slots[0].serial,foil);
+  assert.notEqual(saved.slots[0].serial,fake);
+  assert.equal(saved.slots[2].serial,struck);
+  open('black');press(/Buy binder/);
+  select(0);press(/^File$/);
+  assert.equal(state.story.redLink.books.black.slots[0].serial,wrong);
+  assert.ok(engine.parseSave(JSON.stringify(state)));
+  assert.equal(g.WikiNightBooks.assignments(state).size,3);
+  const repeated=structuredClone(state);
+  repeated.story.redLink.books.black.slots[4]=saved.slots[2];
+  assert.equal(g.WikiNightBooks.assignments(repeated).size,3);
+  select(24);
+  assert.ok(button(/Manage/));
+  assert.equal(find(e=>e.textContent==='File'),undefined);
+  assert.equal(g.WikiFiling.index(state).bySerial.get(struck).deck.night,true);
+  assert.equal(engine.filePrint(struck,null,null),false);
+  assert.ok(g.WikiBinderSales.locks(state).blocks('lighthouse',struck,'Full Art'));
+  const copies=[saved.slots[2]],raw=JSON.stringify(state);
+  assert.throws(()=>g.WikiBinderSales.verify('list',{copies},null,raw),/protected/);
+  assert.throws(()=>g.WikiBinderSales.verify('friendTrade',{verb:'send',give:copies},null,raw),/protected/);
+  assert.ok(!g.WikiNightBooks.assignments(state).has(half));
+  // On startup the engine may index a save before the night UI runs.
+  delete g.WikiNightBooks;
+  assert.ok(g.WikiBinderSales.locks(state).blocks('lighthouse',struck,'Full Art'));
+});
+
+test('Daily counter and weekly pack supply can fill both error and black books without duplicate serials',()=>{
+  const {g,state,engine,open,press,select,find,day}=guest();
+  vm.runInContext(read('night-packs.js'),g,{filename:'night-packs.js'});
+  state.wallet.cents=100000;
+  state.story.redLink.trust=12;
+  // Four weeks include two Factory Rejects rotations and five full cycles of daily stock.
+  for(let n=0;n<28;n++){
+    day(n);
+    g.WikiNight.open('singles');
+    for(let j=0;j<3;j++){
+      press(/ · Review$/);
+      press(/^Buy for/);
+    }
+    if(n%7===0){
+      g.WikiNight.open('packs');
+      const rejects=find(e=>e.dataset.lot==='rejects');
+      if(rejects){rejects.onclick();press(/Buy & open/);}
+    }
+  }
+  // Simulate the owner choosing Remove on any copies that landed in retail sets.
+  for(const entry of g.WikiFiling.index(state).bySerial.values()){
+    if(!entry.deck.night)assert.ok(engine.filePrint(entry.serial,null,null));
+  }
+  for(const [id,size,prize] of [['errors',20,25000],['black',48,60000]]){
+    open(id);press(/^Buy binder/);
+    const cash=state.wallet.cents;
+    for(let i=0;i<size;i++){
+      select(i);press(/^File$/);
+    }
+    assert.equal(state.story.redLink.books[id].paid,prize);
+    assert.equal(state.wallet.cents,cash+prize);
+  }
+  assert.equal(g.WikiNightBooks.assignments(engine.parseSave(JSON.stringify(state))).size,68);
+});

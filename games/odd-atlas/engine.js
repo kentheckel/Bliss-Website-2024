@@ -448,6 +448,8 @@
     // A nearly full legacy save may not fit the optional auto-file map.
     // Preserve the old map and derive automatic slots until there is room.
     if (raw.length > 3_000_000) {
+      // Never publish new private book slots with an older exchange lock map.
+      if(requireUnchanged && state.story.redLink) return false;
       if(beforeFiles===undefined)delete state.story.binderFiles;
       else state.story.binderFiles=beforeFiles;
       raw=JSON.stringify(state);

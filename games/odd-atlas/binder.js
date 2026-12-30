@@ -777,7 +777,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const button=existing||el('button',tile?'mc-bookmark':'mc-book-link');
     const complete=assignment&&filing.count(assignment.deck)===assignment.deck.cards.length;
     const location=assignment?assignment.deck.title+(complete?' · Complete':''):'Loose in My Cards';
-    const action=assignment?'Change copy':'File in binder';
+    const action=assignment?.deck.night?'View in the Red Link':assignment?'Change copy':'File in binder';
     button.type='button';
     button.classList.toggle('mc-filed',!!assignment);
     button.dataset.serial=serial;
@@ -1454,7 +1454,12 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     }
     hero.append(heroCopy);
     const stats=el('details','binder-stats');stats.append(el('summary','','Album & edition totals'),album,editions);
-    book.append(top,window.WikiDeckGallery.editionDoor(filing),window.WikiNotebooks.entry(books),setNavigator,hero,page,stats);
+    book.append(top,window.WikiDeckGallery.editionDoor(filing),window.WikiNotebooks.entry(books));
+    if(window.WikiNight?.entered()&&window.WikiNightBooks){
+      const link=el('button','nr-bookmark','Night binders');
+      link.type='button';link.onclick=()=>window.WikiNightBooks.open();book.append(link);
+    }
+    book.append(setNavigator,hero,page,stats);
     container.replaceChildren(book);
     tabs.scrollLeft = previousTabScroll;
     if (revealSelection && tabs.querySelector('.is-current') && tabs.scrollWidth > tabs.clientWidth) {
