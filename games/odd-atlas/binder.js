@@ -1248,6 +1248,35 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     return [top,tabs];
   }
 
+  function yearEndSpotlight(book, filing, discover, now = Date.now()){
+    // Midnight Eastern on Jan 4 ends the feature, not the checklists.
+    if(now < Date.parse('2026-12-30T00:00:00-05:00') ||
+       now >= Date.parse('2027-01-04T00:00:00-05:00')) return;
+    const features=window.OddCatalogBrowser.collectingDecks().filter(d=>d.shelf==='2026 in Review');
+    if(!features.length)return;
+    const strip=el('section','year-end-spotlight');
+    strip.setAttribute('aria-label','2026 in Review');
+    strip.style.cssText='margin:12px 0;padding:14px;border:1px solid #c99c52;border-radius:16px;background:radial-gradient(ellipse at top right,#714027,transparent 60%),linear-gradient(115deg,#152b36,#211c32);color:#fff4d9;text-align:left';
+    const label=el('div','','✦  HAPPY NEW YEAR  ✦');
+    label.style.cssText='font:700 10px/1.4 system-ui;letter-spacing:2px;color:#ffda84';
+    const title=el('h2','','2026 in Review');
+    title.style.cssText='margin:3px 0 10px;font:500 27px/1.1 var(--ob-serif);color:inherit';
+    const grid=el('div','');
+    grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:5px';
+    strip.append(label,title,grid);
+    for(const deck of features){
+      const link=el('a','');
+      link.href=(discover?'#binder/discover/':'#binder/')+encodeURIComponent(deck.rewardKey);
+      link.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;padding:5px 10px;box-sizing:border-box;background:#ffffff10;border:1px solid #ffda843d;border-radius:9px;color:#fff6df;text-decoration:none;font:600 13px/1.25 system-ui';
+      const count=filing.count(deck);
+      const progress=el('span','',(count===deck.cards.length?'✓ ': '')+count+'/'+deck.cards.length+' ›');
+      progress.style.cssText='white-space:nowrap;color:#ffda84;font-variant-numeric:tabular-nums';
+      link.append(el('span','',deck.title.replace(/^2026 · /,'')),progress);
+      grid.append(link);
+    }
+    book.insertBefore(strip,book.lastElementChild);
+  }
+
   function render(container,api){
     if(location.hash==='#binder/my-cards')return myCards(container,api);
     const [,route='',item]=location.hash.split('/');
@@ -1270,6 +1299,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     }else if(completed){
       window.WikiNotebooks.shelf(panel,completedBooks(api,filing),deck=>openBook(deck,api));
     }else{
+      yearEndSpotlight(book,filing,discover);
       gallery.render(panel,api,filing,discover);
       if(!discover&&window.WikiNight?.entered()&&window.WikiNightBooks){
         const link=el('button','nr-bookmark','Night binders');
