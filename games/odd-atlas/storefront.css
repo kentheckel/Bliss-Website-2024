@@ -156,14 +156,61 @@ body:has(.collector-market-room[open]) .sale-row{background:#25332b;border:1px s
 .mount-entry+.mount-entry,.gear-row+.gear-row{border-top:1px solid #a89e7844}
 .mount-options,.gear-row>div{display:grid;gap:.35rem}
 [data-treatment="Collector Foil"] .ob-treatment{background:#18433d;color:#f9dca3;border:1px solid #e8c37b}
-.travel-merchant{margin:0 0 16px;padding:16px;background:linear-gradient(135deg,#39463a,#23352e);border:1px solid #71816e;border-radius:14px;color:#f6eedc}
-.travel-merchant header small{font:600 10px/1.2 var(--mono);letter-spacing:.1em;color:#f0c786}
-.travel-merchant h3{font:600 26px/1.1 Georgia,serif;color:#fff0d5;margin:5px 0}
-.market .travel-merchant p{font:400 12px/1.4 system-ui;color:#d5dfd2;margin:0 0 14px}
-.travel-wares{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.travel-wares button{display:flex;align-items:center;gap:9px;text-align:left;min-width:0;min-height:68px;background:#17251f;border:1px solid #81917e;border-radius:9px;color:#f3ebd8;padding:8px;cursor:pointer}
-.travel-wares img{width:38px;height:54px;object-fit:contain;flex:none}
-.travel-wares span{min-width:0;display:grid;gap:3px}
-.travel-wares strong{font-size:12px;line-height:1.2;overflow-wrap:anywhere}
-.travel-wares small{font-size:11px;color:#e2c588}
-@media(max-width:550px){.travel-wares{grid-template-columns:1fr}.travel-wares button{min-height:58px}.travel-wares img{height:40px;width:29px}}
+
+/* The visitor's counter */
+.travel-merchant {
+  margin:14px 0;padding:16px;background:linear-gradient(130deg,#364c40,#18342e);
+  border:1px solid #586d5b;border-radius:14px;color:#f6eedc
+}
+.travel-merchant header {display:grid;grid-template-columns:1fr minmax(0,39%);align-items:end;gap:10px;margin-bottom:12px}
+.travel-merchant header small {font:600 10px/1.2 var(--mono);letter-spacing:.08em;color:#f0c786}
+.travel-merchant h3 {font:500 27px/1.1 var(--serif);color:#fff0d5;margin:4px 0 0}
+.travel-merchant label {display:grid;gap:5px;min-width:0;font:600 12px/1.2 system-ui;color:#f3e6c9}
+.travel-merchant select {
+  min-width:0;width:100%;height:44px;padding:0 8px;cursor:pointer;
+  border-radius:7px;border:1px solid #d8c8a5;background:#f8f2e5;color:#193c31;font:500 16px system-ui
+}
+.guide-dlg .market .travel-merchant p {font:400 13px/1.4 system-ui;color:#e0e8dc;margin:10px 0 0}
+.travel-wares {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.travel-wares button {
+  display:flex;align-items:center;gap:12px;text-align:left;min-width:0;
+  background:#132a24;border:1px solid #718778;border-radius:9px;color:#fcf5e3;padding:12px;cursor:pointer
+}
+.travel-wares .has-matches {border-color:#cfb47e}
+.market .travel-merchant :is(button,select):focus-visible {outline:3px solid #ffe0a4;outline-offset:2px}
+.travel-wares img {width:48px;height:68px;object-fit:contain;flex:none}
+.travel-wares span {min-width:0;display:grid;gap:4px}
+.travel-wares strong {font:600 15px/1.22 system-ui;overflow-wrap:anywhere}
+.travel-wares small {font:500 12px/1.3 system-ui;color:#dfebdf}
+.travel-wares b {justify-self:start;font:600 12px/1.35 system-ui;color:#bccdc2}
+.travel-wares .has-matches b {color:#ffda96}
+.travel-odds {
+  grid-column:1/-1;min-width:0;margin:6px 0;background:#e6eddf;border-radius:8px;
+  color:#173e33;padding:0 12px;overflow-wrap:anywhere
+}
+.travel-odds summary {min-height:44px;align-content:center;cursor:pointer;font:650 14px/1.35 system-ui}
+.travel-odds small {display:block;font:400 13px/1.35 system-ui;padding-bottom:8px}
+.travel-odds ul {list-style:none;margin:0;padding:0 5px 0 0;max-height:min(28dvh,210px);overflow:auto}
+.travel-odds li {border-top:1px solid #afbfaa;padding:9px 0;font:500 14px/1.35 system-ui}
+.travel-odds li div {display:flex;gap:12px;justify-content:space-between;font-size:13px;margin-top:3px}
+.travel-odds li b {font:600 13px/1.35 var(--mono);white-space:nowrap}
+.travel-odds :focus-visible {outline:2px solid #225847;outline-offset:2px}
+@media(max-width:850px) {
+  .travel-wares button {gap:8px;padding:9px}
+  .travel-wares img {width:35px;height:54px}
+  .travel-wares strong {font-size:14px}
+}
+@media(max-width:660px) {
+  .travel-merchant {padding:12px}
+  .travel-merchant header,.travel-wares {grid-template-columns:minmax(0,1fr);gap:7px}
+  .travel-merchant header {margin-bottom:9px}
+  .travel-merchant h3 {font-size:24px}
+  .travel-merchant label {grid-template-columns:minmax(0,1fr);gap:3px}
+  .travel-wares button {padding:7px 10px;gap:11px}
+  .travel-wares img {height:45px;width:32px}
+  .travel-wares span {flex:1;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  .travel-wares b {grid-column:2;grid-row:1/3}
+}
+.travel-merchant [data-finds] {margin-top:10px;border-top:1px solid #718778}
+.travel-merchant [data-finds] summary {cursor:pointer;min-height:44px;align-content:center;color:#f0c786;font:600 15px/1.35 system-ui}
+.travel-merchant [data-finds] .travel-wares {margin-top:10px}
