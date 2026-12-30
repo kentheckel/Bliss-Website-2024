@@ -99,6 +99,7 @@
     const fingers=new Path2D('M589 688 Q615 608 686 590 L727 578 Q791 545 851 555 Q924 555 943 608 L912 598 L924 609 L890 604 Q870 608 843 606 Q958 608 959 673 L943 660 L948 673 Q909 657 918 688 Z');
 
     const sockets=[new Path2D(left),new Path2D(right)],tile=cardBack(art);
+    const lenses=new Path2D('M1021 265 C1024 230 1097 237 1090 271 C1086 305 1017 302 1021 265 Z M1154 285 C1157 252 1227 264 1220 296 C1214 329 1151 317 1154 285 Z');
     // A shirt sleeve and pinstriped waistcoat occupy the space behind the
     // open hand. They're revealed only during the cut.
     const under=surface(W,H),b=under.getContext('2d');
@@ -147,6 +148,12 @@
       });
       eye(c,art,false,sockets[0],blink,dx,dy,wide);
       eye(c,art,true,sockets[1],wink,dx,dy,wide);
+      // Reflections travel with the spectacle frames as the owl turns.
+      if(pose.shine>0&&pose.shine<1)layer(c,lenses,()=>{
+        const x=956+pose.shine*335;
+        c.fillStyle=tint(c.createLinearGradient(x,253,x+55,275),'#ffebae00','#ffdc8933','#fffdddac','#ffdc8933','#ffebae00');
+        c.fillRect(1010,232,220,96);
+      });
       c.restore();
       deal(c,tile,cut,lift);
       layer(c,fingers,()=>c.drawImage(art,576,534,393,165,576,534,393,165));
@@ -164,7 +171,8 @@
     const look=bell(0,.17,.91,t),lean=bell(.07,.32,.97,t);
     const nod=bell(.12,.31,.56,t)+.48*bell(.53,.65,.88,t);
     const blink=bell(.065,.12,.224,t);
-    const p={dx:0,dy:0,tilt:0,nod:0,blink,wink:blink,wide:0,cut,lift:0};
+    const shine=kind==='blink'||kind==='glance'?0:ease(.08,.59,t);
+    const p={dx:0,dy:0,tilt:0,nod:0,blink,wink:blink,wide:0,cut,lift:0,shine};
     switch(kind){
       case 'blink':
         p.blink=p.wink=bell(0,.28,.93,t);break;

@@ -67,8 +67,7 @@ dialog.nr-room {
 .nr-banner:before,.nr-banner:after{content:'';pointer-events:none;position:absolute;inset:0;z-index:-1}
 .nr-banner:before{background:linear-gradient(90deg,#07120f9c,transparent 52%),linear-gradient(0deg,#08110fec,#08110f40 14%,transparent 38%,transparent 83%,#040a0833)}
 .nr-banner:after{box-shadow:inset 0 0 45px #0004}
-.nr-glasses,.nr-glow,.nr-rain{position:absolute;pointer-events:none}
-.nr-glasses{inset:24% 31% 62% 55%;opacity:0;background:linear-gradient(112deg,transparent 28%,#ffdc8955 44%,#fffddcd9 50%,transparent 65%) 100% 0/190% 100%;clip-path:polygon(10% 16%,25% 11%,37% 21%,41% 41%,57% 42%,66% 18%,85% 16%,95% 31%,93% 58%,80% 78%,62% 70%,57% 42%,41% 41%,35% 63%,18% 65%,7% 51%,4% 31%)}
+.nr-glow,.nr-rain{position:absolute;pointer-events:none}
 .nr-glow{inset:21% -3% 20% 78%;background:radial-gradient(ellipse 54% 45% at 42% 38%,#ffe57148,#ffbc3033 24%,transparent 92%);mix-blend-mode:screen}
 .nr-rain{inset:0 0 69% 84%;background:repeating-linear-gradient(100deg,transparent 0 9px,#91eada35 10px,transparent 11px 23px);mask-image:linear-gradient(0deg,transparent,#000);clip-path:polygon(8% 0,100% 0,100% 90%,67% 66%,41% 84%,18% 100%)}
 .nr-room .nr-wordmark {
@@ -86,7 +85,7 @@ dialog.nr-room {
 .nr-speaker i{display:inline-flex}
 .nr-line{font:italic clamp(18px,1.7vw,26px)/1.22 var(--serif);text-wrap:pretty}
 .nr-away .nr-painting{filter:brightness(.42) saturate(.6)}
-.nr-away .nr-glow,.nr-away .nr-glasses{display:none}
+.nr-away .nr-glow{display:none}
 /* Keep the moving part registered to the printed illustration at every
    breakpoint, including in the smaller portrait on a receipt. */
 .nr-painting .nr-owl {

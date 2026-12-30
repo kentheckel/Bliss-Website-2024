@@ -275,7 +275,7 @@
     'A torn card is half a conversation. Bring a friend.',
     'I change the window at midnight. Greenwich time.'
   ];
-  function changeLine(banner,line,first,away,spoken=false){
+  function changeLine(line,first,away,spoken=false){
     const start=first?'Oh, good. You brought the bad stuff.':away?'The lamp is cold. Someone left a letter.':whispers[today()%whispers.length];
     const words=receipt&&!away?receipt:voice?whispers[(today()+voice)%whispers.length]:start;
     line.textContent='“'+words+'”';
@@ -283,7 +283,6 @@
       sound('paper');
       if(!window.matchMedia?.('(prefers-reduced-motion:reduce)').matches){
         line.animate?.([{opacity:.1,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:250});
-        banner.querySelector?.('.nr-glasses')?.animate?.([{opacity:0},{opacity:1},{opacity:0}],{duration:530});
       }
     }
   }
@@ -292,7 +291,7 @@
     if(away)banner.classList.add('nr-away');
     const painting=el('div','nr-painting');
     painting.setAttribute('aria-hidden','true');
-    painting.innerHTML='<i class="nr-glasses"></i><i class="nr-glow"></i><i class="nr-rain"></i>';
+    painting.innerHTML='<i class="nr-glow"></i><i class="nr-rain"></i>';
     const dust=el('div','nr-dust');dust.setAttribute('aria-hidden','true');
     for(let i=0;i<14;i++)dust.append(el('i'));
     const title=el('h2','nr-wordmark');
@@ -300,7 +299,7 @@
     const line=el('span','nr-line');line.setAttribute('aria-live','polite');
     const talk=button('',event=>{
       receipt=null;voice=voice%whispers.length+1;
-      changeLine(banner,line,!r.welcome,away,true);
+      changeLine(line,!r.welcome,away,true);
       // The same tap also asks for a tip. Aim at his hand to cut the deck.
       const box=event.detail&&painting.getBoundingClientRect?.();
       const x=box&&(event.clientX-box.left)/box.width,y=box&&(event.clientY-box.top)/box.height;
@@ -313,7 +312,7 @@
     if(!away)talk.title='Ask the Night Clerk for another tip';
     talk.append(label,line);banner.append(painting,dust,title,talk);
     if(away)voice=0;
-    changeLine(banner,line,!r.welcome,away);
+    changeLine(line,!r.welcome,away);
     content.append(banner);
     if(!away){
       speech=line;
