@@ -40,8 +40,8 @@
 .ob-card[data-press=sign] .ob-card-name {font:700 8.5cqw/1 system-ui;text-transform:uppercase}
 .ob-card[data-press=clear],.ob-card[data-press=window] {background:transparent;--stock:#283643;--paper:white}
 .ob-card[data-press=clear] .ob-print {background:linear-gradient(115deg,#45627c55,#b4e3ee29 43%,#fcffff65 44%,transparent 46%,#688d9b55);backdrop-filter:blur(1px)}
-.ob-card[data-press=window] {mask:linear-gradient(#000 0 0),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'%3E%3Cpath d='M50 17 76 31 76 61 50 75 24 61 24 31Z'/%3E%3C/svg%3E") center/100% 100%;mask-composite:exclude}
-.ob-card[data-press=window]:not([data-subject=cube]) {mask:radial-gradient(circle at 50% 34%,transparent 0 17%,#000 17.5%)}
+.ob-card[data-press=window],.wi-mirror[data-cut=window] {mask:linear-gradient(#000 0 0),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'%3E%3Cpath d='M50 17 76 31 76 61 50 75 24 61 24 31Z'/%3E%3C/svg%3E") center/100% 100%;mask-composite:exclude}
+.ob-card[data-press=window]:not([data-subject=cube]),.wi-mirror[data-cut=window]:not([data-subject=cube]) {mask:radial-gradient(circle at 50% 34%,transparent 0 17%,#000 17.5%)}
 .ob-card[data-press=inside] {--stock:#55424a;--tile-light:#fae5bd;--tile-mid:#d59865;--tile-dark:#69464c;--texture:repeating-linear-gradient(45deg,#ddd2 0 1px,transparent 1px 9px)}
 .ob-card[data-press=smoke] {--stock:#20192b;--paper:#e5c7ee;--texture:radial-gradient(ellipse at 5% 40%,#7a4186 0,transparent 29%),radial-gradient(ellipse at 95% 60%,#65586f,transparent 33%),linear-gradient(155deg,#0a0710,#32263a)}
 .ob-card[data-press=lights] {--stock:#183c34;--texture:radial-gradient(ellipse at 6% 22%,#ffe28c 0 1%,#ffa719aa 1.5%,transparent 5%),radial-gradient(ellipse at 91% 40%,#faada1 0 1%,#f1534ba0 1.5%,transparent 6%),radial-gradient(ellipse at 7% 69%,#9bf8ca 0 1%,#5cfa8ba0 1.5%,transparent 6%),repeating-linear-gradient(24deg,transparent 0 24%,#16291d 24.3% 25%,transparent 25.3% 39%)}

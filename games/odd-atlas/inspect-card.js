@@ -65,7 +65,10 @@
     }
     // These silhouettes are cut by the stock stylesheet instead of wear.
     const cut=press==='guitarcut'||press==='applecut';
-    if(cut)mirror.dataset.cut=press;
+    if(cut||press==='window'){
+      mirror.dataset.cut=press;
+      if(face.dataset.subject)mirror.dataset.subject=face.dataset.subject;
+    }
     face.append(layer('light'));
     back.append(layer('light'));
     mirror.append(back);
