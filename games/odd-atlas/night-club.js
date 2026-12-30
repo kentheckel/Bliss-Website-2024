@@ -3,16 +3,21 @@
 (() => {
   'use strict';
   const cards=new Map(ODD_CARDS.map(c=>[c.id,c]));
-  const subjects=['origami','camera','discoball','astrolabe','aurora','firefly','ammonite','nautilus','opal','hotair','greatwave','luna'];
-  const lots=['aurora','cube','greatwave','voyager','dodo','axolotl','pulsar','moai','theremin','nautilus','coelacanth','astrolabe'];
+  const subjects=['q184296','q214334','q972417','q48584','q2307829','q384071','q204221','q14371','q174923','q845304','q228039','q187483'];
+  const priorSubjects=['origami','camera','discoball','astrolabe','aurora','firefly','ammonite','nautilus','opal','hotair','greatwave','luna'];
+  const retired=['aurora','cube','greatwave','voyager','dodo','axolotl','pulsar','moai','theremin','nautilus','coelacanth','astrolabe'];
+  const lots=['q187483','q204221','q17023954','q219831','q184296','q384071','q182324','q226730','q691783','q942','q174923','q2620078'];
   const route=('luna nautilus camera bubblewrap hotair curling firefly opal astrolabe paperclip greatwave dodo '+
     'lighthouse ammonite orrery fortunecookie discoball theremin aurora amber cyanotype slinky funicular origami '+
     'pulsar coelacanth voyager cube sailingstones moai chladni axolotl labyrinth lavalamp wombat jackalope').split(' ');
+  const journey=('q182324 q313742 q14371 q2307829 q48584 q41207 q11254 q161258 q179430 q3387426 q37930 q581730 '+
+    'q376 q1172965 q46335 q510 q219803 q173350 q174923 q184296 q768575 q384071 q43010 q435 '+
+    'q179904 q204221 q972417 q16629185 q1078201 q1975704 q12004 q856 q446 q159964 q10464 q11469').split(' ');
   const today=()=>new Date().toISOString().slice(0,7);
   const label=issue=>new Date(issue+'-01T00:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
   const period=issue=>Number(issue.slice(0,4))*12+Number(issue.slice(5))-1;
   const foil='Full Art';
-  const issueCard=(issue,serial,grade=977000)=>({subject:subjects[period(issue)%12],finish:foil,serial,grade});
+  const issueCard=(subject,serial,grade=977000)=>({subject,finish:foil,serial,grade});
   const member=p=>p?.relation==='friend'&&/^[a-f0-9]{32}$/.test(p.id);
   const initial=p=>p.name?.match(/[A-Za-z]/)?.[0].toLowerCase()||'x';
   const side=half=>Number(half[19]);
@@ -30,18 +35,22 @@
   function mark(issue,me,friend){
     return code([issue,...[me.id,friend.id].sort()].join('/'));
   }
-  function partnerHalf(record,other){
-    const {half}=record;
-    return other.find(c=>c.subject===record.subject&&c.finish===foil&&c.grade===977000&&
+  function partnerHalf(issue,record,other){
+    // Friends who enrolled on opposite sides of the catalog change still
+    // share the same issue and partner mark. Restore each collector's edition.
+    const {half}=record,month=period(issue)%12;
+    const editions=[subjects[month],priorSubjects[month]];
+    const mate=other.find(c=>editions.includes(c.subject)&&c.finish===foil&&c.grade===977000&&
       /^t[a-z0-9]{18}[12]zhalf$/.test(c.serial)&&c.serial.slice(0,17)===half.slice(0,17)&&side(c.serial)!==side(half));
+    return mate&&issueCard(record.subject,mate.serial);
   }
-  function clerkHalf(issue,half){
+  function clerkHalf(subject,half){
     const pos=3-side(half);
-    return issueCard(issue,half.slice(0,17)+(pos===1?'c0':'0c')+pos+'zhalf');
+    return issueCard(subject,half.slice(0,17)+(pos===1?'c0':'0c')+pos+'zhalf');
   }
-  function restore(issue,half,mate){
+  function restore(subject,half,mate){
     const [left,right]=side(half)===1?[half,mate.serial]:[mate.serial,half];
-    return issueCard(issue,'r'+half.slice(1,17)+stamp(left,1)+stamp(right,2)+side(half)+'zrestored',13170);
+    return issueCard(subject,'r'+half.slice(1,17)+stamp(left,1)+stamp(right,2)+side(half)+'zrestored',13170);
   }
   function scan(state,subject){
     const counts=state.collection[subject];
@@ -56,7 +65,8 @@
     const other=new Map();
     for(const c of copies)if(!other.has(c.subject)&&!c.serial?.endsWith('zhalf'))other.set(c.subject,c);
     return Array.from({length:20},(_,i)=>{
-      const subject=route[(period(issue)*7+i)%route.length],mine=side(record.half)===i%2+1;
+      const itinerary=record.catalog?journey:route;
+      const subject=itinerary[(period(issue)*7+i)%itinerary.length],mine=side(record.half)===i%2+1;
       const copy=mine?scan(state,subject):record.clerk?
         {subject,finish:'Standard',preview:true,grade:4000+i*523}:other.get(subject);
       return {mine,subject,copy};
@@ -134,7 +144,7 @@
       }
       finally{busy=false;}
     }
-    const subject=subjects[period(issue)%12];
+    const subject=record?.subject||subjects[period(issue)%12];
     if(!record){
       if(tab==='book'){
         info.append(node('h3','Two collectors. One route.','title'),
@@ -142,7 +152,7 @@
           button('Find my partner',()=>{tab='pair';ctx.refresh();},'key'));
         return;
       }
-      const sample=issueCard(issue,'t0000000000000000x01zhalf');
+      const sample=issueCard(subject,'t0000000000000000x01zhalf');
       const art=display(ctx,{...sample,preview:true},nameOf(subject));
       info.append(art,node('h3',nameOf(subject)+' · a torn pair','title'),
         note('One free half each month. Choose each other here, then join the halves to earn two consecutive editions, one for each of you. The clerk can stand in.'),
@@ -158,10 +168,10 @@
         const series=clerk?ctx.mint(subject,foil,'half').slice(0,16):mark(issue,me,friend);
         const letter=initial({name:engraving.value||(!clerk&&me.name)||'x'});
         const half='t'+series+(pos===1?letter+'0':'0'+letter)+pos+'zhalf';
-        const copy=issueCard(issue,half);
+        const copy=issueCard(subject,half);
         save(ctx,(s,r,credit)=>{
           if((r.trust||0)<1||issue!==today()||r.club?.issues?.[issue]||owned(s,copy))return false;
-          ((r.club??={}).issues??={})[issue]={half,subject,clerk};
+          ((r.club??={}).issues??={})[issue]={half,subject,clerk,catalog:true};
           grant(credit,copy);
           return true;
         },'Filed your '+marks[pos].toLowerCase()+' half.');
@@ -188,7 +198,7 @@
     // Visual copies remain ephemeral. Access is checked again immediately
     // before a reward, including after an old spread was left open.
     async function readPartner(){
-      if(record.clerk)return {name:'Night clerk',copies:[],mate:clerkHalf(issue,record.half)};
+      if(record.clerk)return {name:'Night clerk',copies:[],mate:clerkHalf(subject,record.half)};
       if(!OddAccount.signedIn)throw Error('Sign in to check with your partner.');
       const {me,friends}=await WikiSocial.call('home');
       const friend=friends.find(p=>member(p)&&mark(issue,me,p)===record.half.slice(1,17));
@@ -196,16 +206,16 @@
       const profile=await WikiSocial.call('profile',{id:friend.id});
       if(!member(profile)||profile.id!==friend.id)throw Error('This collector is no longer connected.');
       const copies=profile.collection||profile.pins||[];
-      return {name:friend.name,copies,mate:partnerHalf(record,copies),private:!profile.collection,myCode:me.code};
+      return {name:friend.name,copies,mate:partnerHalf(issue,record,copies),private:!profile.collection,myCode:me.code};
     }
     function verify(fn){
-      if(record.clerk)fn({name:'Night clerk',copies:[],mate:clerkHalf(issue,record.half)});
+      if(record.clerk)fn({name:'Night clerk',copies:[],mate:clerkHalf(subject,record.half)});
       else return request(readPartner,fn);
     }
     function commit(check,success){
       save(ctx,(s,r,credit)=>{
         const live=r.club?.issues?.[issue];
-        if(!live||live.half!==record.half||live.clerk!==record.clerk||!owned(s,issueCard(issue,live.half)))return false;
+        if(!live||live.half!==record.half||live.clerk!==record.clerk||!owned(s,issueCard(subject,live.half)))return false;
         return check(s,r,credit,live);
       },success);
     }
@@ -213,7 +223,7 @@
       info.replaceChildren();
       if(tab==='pair'){
         if(record.restored){
-          const c=issueCard(issue,record.restored,13170);
+          const c=issueCard(subject,record.restored,13170);
           const art=display(ctx,c,nameOf(subject));
           art.classList.add('ncl-joined');
           info.append(art,node('h3','Restored · '+record.restored.slice(17,19).toUpperCase().split('').join(' + '),'title'),
@@ -221,7 +231,7 @@
             button('Open Traveling Binder',()=>{tab='book';ctx.refresh();},'key'));
         }else{
           const pair=node('div',null,'pair');
-          const half=issueCard(issue,record.half);
+          const half=issueCard(subject,record.half);
           for(const copy of side(record.half)===1?[half,mate]:[mate,half]){
             if(copy)pair.append(display(ctx,copy,marks[side(copy.serial)]+' half'));
             else pair.append(node('span','?','empty'));
@@ -232,7 +242,7 @@
             if(!fresh.mate){show(fresh);return;}
             commit((s,r,credit,live)=>{
               if(live.restored)return false;
-              const copy=restore(issue,live.half,fresh.mate);
+              const copy=restore(subject,live.half,fresh.mate);
               if(owned(s,copy))return false;
               grant(credit,copy);live.restored=copy.serial;r.trust+=1;return true;
             },record.clerk?'Restored print filed.':'Restored print filed. Your partner can claim theirs separately.');
@@ -262,7 +272,7 @@
         if(limited)info.append(note('Only your partner’s public pins are visible. The clerk can complete the other page.'));
       }
     }
-    if(record.clerk||tab==='pair'&&record.restored)show({name:'Night clerk',copies:[],mate:clerkHalf(issue,record.half)});
+    if(record.clerk||tab==='pair'&&record.restored)show({name:'Night clerk',copies:[],mate:clerkHalf(subject,record.half)});
     else verify(show);
     if(!record.clerk){
       const actions=row(),fallback=row();
@@ -366,7 +376,7 @@
   // An individual sealed-bid challenge. No public listing or player escrow.
   function sale(ctx,root,issue){
     if(ctx.rank<3){root.append(note('The auction opens at Insider · 12 trust.'));return;}
-    const last=ctx.red.club?.bids?.[issue],n=period(issue),subject=lots[n%12];
+    const last=ctx.red.club?.bids?.[issue],n=period(issue),subject=last?(last.subject||retired[n%12]):lots[n%12];
     const copy={subject,finish:foil,serial:last?.serial||ctx.mint(subject,foil,'hammer'),grade:1000+n%987};
     const offers=['Mrs. Vale','The Archivist','Room 6'].map((dealer,i)=>({dealer,
       price:250+parseInt(code(issue+'/'+i).slice(0,8),16)%1250}));
@@ -403,7 +413,7 @@
           if(issue!==today()||!(r.trust>=12)||r.club?.bids?.[issue]||s.wallet.cents<limit||owned(s,copy))return false;
           const won=limit>high,paid=won?high+1:0;
           if(won){s.wallet.cents-=paid;grant(credit,copy);}
-          ((r.club??={}).bids??={})[issue]={limit,won,paid,serial:copy.serial};
+          ((r.club??={}).bids??={})[issue]={limit,won,paid,serial:copy.serial,subject};
           return true;
         },limit>high?'Hammer fell at '+cash(high+1)+'. Print filed.':'Outbid. No charge.'),'key'));
     };

@@ -30,7 +30,7 @@ function guest(){
   }
   const g=vm.createContext({
     Date:Clock,console,crypto,structuredClone,TextEncoder,TextDecoder,Event,
-    navigator:{},addEventListener(){},dispatchEvent(){},Option:class {},OddAccount:{storageKey:'odd-atlas.guest',paused:false,changed(){}},
+    navigator:{},requestAnimationFrame:fn=>fn(),addEventListener(){},dispatchEvent(){},Option:class {},OddAccount:{storageKey:'odd-atlas.guest',paused:false,changed(){}},
     localStorage:{getItem:key=>data.get(key)??null,setItem:(key,v)=>data.set(key,v)},
     document:{body,addEventListener(){},querySelector:()=>null,createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t)}
   });
@@ -42,7 +42,11 @@ function guest(){
   }
   const engine=g.OddEngine,state=engine.state;
   let preview;
+  g.OddWorldAtlas.attachImage=(img,card)=>{assert.equal(card.source,'catalog');img.dataset.atlasArtId=card.id;};
+  const routes=[];
+  g.OddCatalogBrowser.showCardRoutes=(card,api,onPack,deck,back)=>routes.push({card,api,onPack,deck,back});
   g.OddBinder.cardFace=(id,finish,opts)=>Object.assign(new Element('span'),{id,finish,...opts});
+  g.WikiMarketHistory.prices=(card,finish,serial)=>Object.assign(new Element('div'),{quote:serial});
   g.WikiInspectCard.open=(list,copy)=>{preview=copy;};
   for(const file of ['night.js','night-books.js'])vm.runInContext(read(file),g,{filename:file});
   state.story.redLink={found:true,trust:0};
@@ -56,7 +60,7 @@ function guest(){
   const select=i=>{
     const nav=find(el=>el.className==='nk-jump');
     const leaf=String(Math.floor(i/4));
-    if(nav.value!==leaf){nav.value=leaf;nav.onchange();}
+    if(nav&&nav.value!==leaf){nav.value=leaf;nav.onchange();}
     find(el=>el.dataset.slot===String(i)).onclick();
   };
   function issue(subject,grade=240512,stamp='',loose=true,finish='Standard'){
@@ -68,7 +72,7 @@ function guest(){
     }),true);
     return serial;
   }
-  return {g,state,engine,open:g.WikiNightBooks.open,find,button,press,select,issue,day:n=>{now=Date.UTC(2026,11,28+n);},notice:()=>find(e=>e.className==='nr-status').textContent,preview:()=>preview};
+  return {g,state,engine,open:g.WikiNightBooks.open,find,all:fn=>[...body.walk()].filter(fn),button,press,select,issue,routes,day:n=>{now=Date.UTC(2026,11,28+n);},notice:()=>find(e=>e.className==='nr-status').textContent,preview:()=>preview};
 }
 
 test('Estate is a one-time purchase with 11 bound prints that never enter trade stock',()=>{
@@ -102,24 +106,24 @@ test('Estate refuses missing or reserved serials and pays once, including after 
   const {g,state,engine,open,find,press,button,select,issue,notice}=guest();
   state.wallet.cents=450;
   open('estate');press(/Buy binder/);
-  // A regular binder already has the first Aurora.
-  const filed=issue('aurora',20000,'',false);
+  // A regular binder already has the first Polar bear.
+  const filed=issue('q33609',20000,'',false);
   assert.ok(g.WikiFiling.index(state).bySerial.has(filed));
   select(1);
   assert.ok(button(/Manage/));
   assert.ok(!find(e=>e.textContent==='File'));
-  const missing=issue('aurora');
+  const missing=issue('q33609');
   open('estate');select(1);
   const stale=button(/^File$/);
-  const c=state.collection.aurora;
+  const c=state.collection.q33609;
   c.Standard--;c.prints.Standard.pop();c.serials.Standard.pop();
   assert.equal(engine.save(),true);
   stale.onclick();
   assert.match(notice(),/Couldn’t save/);
   assert.ok(!g.WikiNightBooks.assignments(state).has(missing));
   open('estate');
-  const needs={1:'aurora',3:'firefly',5:'sailingstones',6:'hotair',8:'nautilus',11:'greatwave',
-    13:'opal',15:'origami',16:'cyanotype',18:'chladni',20:'pulsar',21:'theremin',23:'voyager'};
+  const needs={1:'q33609',3:'q47568',5:'q45776',6:'q72751',8:'q223',11:'q26800',
+    13:'q104437',15:'q181388',16:'q44725',18:'q25587',20:'q5428',21:'q39624',23:'q69564'};
   for(const [i,subject] of Object.entries(needs)){
     const serial=issue(subject);
     select(+i);press(/^File$/);
@@ -161,27 +165,27 @@ test('Double Life checks both exact grade boundaries and a stale reputation quot
   state.story.redLink.trust=5;
   open('twins');press(/Buy binder/);
   const grades=[49999,50000,899999,900000];
-  const ids=grades.map(grade=>issue('paperclip',grade));
+  const ids=grades.map(grade=>issue('q753',grade));
   for(const i of [0,1]){select(i);press(/^File$/);}
   const held=g.WikiNightBooks.assignments(state);
   assert.deepEqual([...held.keys()],[ids[0],ids[3]]);
   const s=structuredClone(state);
-  s.collection.paperclip.prints.Standard[0]++;
+  s.collection.q753.prints.Standard[0]++;
   assert.equal(g.WikiNightBooks.assignments(s).size,1);
 });
 
 test('Three clues start the redacted book, filing reveals another, and the puzzle is optional',()=>{
-  const {g,state,open,button,press,select,issue,find}=guest();
+  const {g,state,open,button,press,select,issue,find,routes}=guest();
   state.wallet.cents=800;state.story.redLink.trust=5;
   open('redacted');press(/Buy binder/);
   assert.equal(find(e=>e.dataset.slot==='3')['aria-label'],'Pocket 04 · File 04 · Sealed');
-  const serial=issue('paperclip');
-  select(0);press(/^Paper Clip$/);press(/^File$/);
+  const serial=issue('q46335');
+  select(0);press(/^Typewriter$/);press(/^File$/);
   assert.ok(g.WikiNightBooks.assignments(state).has(serial));
   assert.match(find(e=>e.dataset.slot==='3')['aria-label'],/Read clue/);
   press(/Reveal checklist/);
-  assert.match(find(e=>e.dataset.slot==='3')['aria-label'],/Fortune Cookie/);
-  select(19);assert.ok(button(/Find copies/));
+  assert.match(find(e=>e.dataset.slot==='3')['aria-label'],/Binoculars/);
+  select(19);assert.equal(routes[0].card.id,'q601413');
 });
 
 test('The Counterfeit Collection and The Black Book require the right issued stamps and distinct copies',()=>{
@@ -278,7 +282,7 @@ test('Absent clerk leaves a skippable puzzle, with one free print and no lockout
   assert.ok(!letter());
   solve.onclick();
   assert.equal(state.story.redLink.trust,2);
-  assert.equal(state.collection.letterlocking['Full Art'],1);
+  assert.equal(state.collection.q401['Full Art'],1);
   market.open('singles');
   assert.ok(!find(n=>n.className==='nr-muted nr-advance'));
   state.story.redLink.trust=12;
@@ -290,4 +294,147 @@ test('Absent clerk leaves a skippable puzzle, with one free print and no lockout
   assert.equal(state.story.redLink.trust,12);
   market.open();assert.ok(!letter());
   assert.ok(engine.parseSave(JSON.stringify(state)));
+});
+
+test('Every preview has a full grid, including locked volumes. Unsolved files stay hidden',()=>{
+  const {open,state,all,find,select,press,preview}=guest();
+  for(const [id,total] of [['estate',24],['twins',24],['black',48],['errors',20],['redacted',20]]){
+    open(id);
+    assert.equal(all(e=>e.className==='ob-pocket').length,total);
+    assert.equal(all(e=>e.dataset.slot!=null).length,total);
+    assert.ok(!find(e=>e.className==='nk-paper'));
+  }
+  assert.ok(!find(e=>e.textContent==='Typewriter'));
+  assert.ok(!find(e=>e.src?.includes('q46335')));
+  press(/Reveal checklist/);
+  assert.ok(find(e=>e.textContent==='Typewriter'));
+  open('estate');
+  select(0);press(/Inspect in 3D/);
+  assert.equal(preview().preview,true);
+  assert.ok(!preview().serial);
+  assert.deepEqual(Object.keys(state.collection),[]);
+  assert.equal(state.story.redLink.books,undefined);
+});
+
+test('The grid preserves filters, opens the finder, offers page view and swaps exact prints without a second payment',()=>{
+  const {state,g,open,all,find,press,select,issue,routes,preview}=guest();
+  const size=()=>all(e=>e.className==='ob-pocket').length;
+  state.wallet.cents=450;
+  open('estate');press(/Buy binder/);
+  assert.equal(size(),24);
+  press(/^Missing$/);assert.equal(size(),13);
+  select(1);
+  assert.equal(routes[0].card.id,'q33609');
+  assert.equal(routes[0].deck.filled,11);
+  assert.equal(routes[0].deck.night,true);
+  assert.ok(routes[0].back);
+  const a=issue('q33609',10000),b=issue('q33609',18000);
+  select(1);press(/^File$/);
+  assert.equal(size(),12);
+  press(/^Collected$/);
+  assert.equal(size(),12);
+  assert.ok(find(e=>e.quote===a));
+  find(e=>e.dataset.serial===a).children[0].children[0].onclick();
+  assert.equal(preview().serial,a);
+  select(1);press(/^Swap copy$/);press(/^Swap$/);
+  assert.ok(!g.WikiFiling.index(state).bySerial.has(a));
+  assert.equal(g.WikiNightBooks.assignments(state).get(b),'The Estate Sale');
+  assert.equal(state.wallet.cents,0);
+  assert.equal(size(),12);
+  (state.story.printStars??={})[b]=true;
+  press(/Favorites/);assert.equal(size(),1);
+  press(/Flip through pages/);
+  assert.equal(all(e=>e.className==='nk-slot').length,4);
+  press(/Next ›/);
+  assert.ok(find(e=>e.dataset.slot==='7'));
+  press(/View all cards/);assert.equal(size(),1);
+  press(/^All$/);assert.equal(size(),24);
+});
+
+test('Double Life checkout tests the requested float and subject, including exact threshold values',()=>{
+  const {state,open,select,press,routes}=guest();
+  state.story.redLink.trust=5;state.wallet.cents=1200;
+  open('twins');press(/Buy binder/);
+  select(0);press(/Find copies/);
+  const line=routes[0].deck.previewLine;
+  assert.match(line({subject:'q753',grade:49999}),/Review and file/);
+  assert.match(line({subject:'q753',grade:50000}),/Doesn’t fit/);
+  assert.match(line({subject:'q33609',grade:100}),/Doesn’t fit/);
+  press(/Back to checklist/);
+  select(1);press(/Find copies/);
+  assert.match(routes[1].deck.previewLine({subject:'q753',grade:900000}),/Review and file/);
+  assert.match(routes[1].deck.previewLine({subject:'q753',grade:899999}),/Doesn’t fit/);
+});
+
+test('New volumes use drawable catalogue prints and unique covers. All regular slots have a real source',()=>{
+  const {open,state,all,find,press,engine,g}=guest();
+  state.wallet.cents=20000;state.story.redLink.trust=12;
+  const subjects=new Set(),covers=new Set();
+  for(const id of ['estate','twins','redacted','black','errors']){
+    open(id);
+    const art=find(e=>e.className==='nk-photo').dataset.atlasArtId;
+    assert.ok(engine.drawable(art));
+    covers.add(art);
+    if(id==='redacted')press(/Reveal checklist/);
+    for(const n of all(e=>e.className!=='nk-photo'&&e.dataset.atlasArtId||e.preview||e.id&&e.tag==='span')){
+      const subject=n.dataset.atlasArtId||n.id;
+      assert.match(subject,/^q\d+$/);
+      assert.ok(engine.drawable(subject));
+      assert.ok(g.OddWorldAtlas.sources.get(subject)?.length);
+      subjects.add(subject);
+    }
+    press(/Buy binder/);
+    assert.equal(state.story.redLink.books[id].version,2);
+  }
+  assert.equal(covers.size,5);
+  assert.equal(subjects.size,56);
+});
+
+test('An unversioned save keeps its bound prints, assignments, notes and awards beside new purchases',()=>{
+  const {open,issue,select,find,press,g,state,engine}=guest();
+  const ids='camera aurora lighthouse firefly funicular sailingstones hotair astrolabe nautilus coelacanth ammonite greatwave luna opal amber origami cyanotype labyrinth chladni orrery pulsar theremin discoball voyager'.split(' ');
+  const estate={starters:{},slots:{},paid:5000},books={estate};
+  const stored=[];
+  ids.forEach((subject,i)=>{
+    if([0,2,4,7,9,10,12,14,17,19,22].includes(i)){
+      estate.starters[i]={subject,finish:i===12?'Illustrator':'Standard',grade:34242,serial:crypto.randomUUID().replaceAll('-','').slice(0,20)};
+    }else{
+      const serial=issue(subject);
+      estate.slots[i]={serial,subject,finish:'Standard'};stored.push(serial);
+    }
+  });
+  for(const [id,subject] of [['twins','paperclip'],['redacted','paperclip']]){
+    const serial=issue(subject,10000);
+    books[id]={starters:{},slots:{0:{serial,subject,finish:'Standard'}},paid:0};
+    stored.push(serial);
+  }
+  state.story.redLink.books=books;state.story.redLink.trust=12;state.wallet.cents=3000;
+  assert.ok(engine.save());
+  const copy=engine.parseSave(JSON.stringify(state));
+  assert.ok(copy);
+  const before=JSON.stringify(books);
+  const shelf=g.WikiNightBooks.assignments(copy);
+  assert.equal(shelf.size,15);
+  for(const serial of stored)assert.ok(shelf.has(serial));
+  assert.deepEqual({...g.WikiNightBooks.progress(copy).get('The Estate Sale')},{total:24,filled:24});
+  open();
+  assert.ok(find(e=>e.src==='./assets/illustrator/aurora.webp'));
+  assert.ok(find(e=>e.src==='./assets/cards/opal.webp'));
+  assert.ok(find(e=>e.src==='./assets/cards/letterlocking.webp'));
+  open('estate');press(/Flip through pages/);
+  assert.ok(find(e=>e.textContent?.includes?.('Keep the Aurora')));
+  open('redacted');select(1);
+  assert.ok(find(e=>e.textContent==='Rings of glass that shine out to sea.'));
+  assert.equal(JSON.stringify(books),before);
+  open('errors');press(/Buy binder/);
+  assert.equal(state.story.redLink.books.errors.version,2);
+  assert.equal(state.wallet.cents,1500);
+  assert.equal(state.story.redLink.books.estate.version,undefined);
+  assert.equal(JSON.stringify(state.story.redLink.books.estate),JSON.stringify(estate));
+  assert.equal(g.WikiNightBooks.assignments(state).size,15);
+  open('estate');select(23);press(/Return to My Cards/);
+  select(23);press(/^File$/);
+  assert.ok(find(e=>e.textContent?.includes?.('already paid')));
+  assert.equal(state.wallet.cents,1500);
+  assert.equal(state.story.redLink.books.estate.slots[23].serial,stored[12]);
 });

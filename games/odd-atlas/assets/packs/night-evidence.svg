@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="642" height="1120" viewBox="0 0 642 1120" role="img">
+<title>WikiTCG · The Evidence Bag</title>
+<defs>
+<linearGradient id="gold" x2="1" y2=".3"><stop stop-color="#b7834e"/><stop offset=".23" stop-color="#fff1bf"/><stop offset=".47" stop-color="#d4a560"/><stop offset=".81" stop-color="#ffe6ac"/><stop offset="1" stop-color="#a86f49"/></linearGradient>
+<linearGradient id="gleam"><stop stop-color="#000" stop-opacity=".45"/><stop offset=".06" stop-color="#fff" stop-opacity=".12"/><stop offset=".12" stop-opacity=".06"/><stop offset=".42" stop-color="#fff" stop-opacity=".04"/><stop offset=".85" stop-opacity=".1"/><stop offset=".96" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-opacity=".36"/></linearGradient>
+<radialGradient id="ink" r=".72"><stop stop-color="#235968"/><stop offset="1" stop-color="#0b1e28"/></radialGradient>
+<pattern id="teeth" width="11" height="8" patternUnits="userSpaceOnUse"><path d="M0 0v8h4V0" opacity=".38"/><path d="M6 0v8" stroke="#fff" stroke-width="2" opacity=".65"/></pattern>
+<pattern id="h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><path d="M0 0V7" stroke="#ffe7b5" stroke-width="2"/></pattern>
+<path id="star" d="M0-19 4-4 17 0 4 4 0 19-4 4-17 0-4-4Z"/>
+<path id="band" d="M0 0h642v55H0zM0 1065h642v55H0z"/>
+<path id="leaf" d="M-55-219Q0-254 55-219Q0-206-55-219Z"/>
+<g id="lace"><use href="#leaf"/><use href="#leaf" transform="rotate(15)"/><use href="#leaf" transform="rotate(30)"/></g>
+<g id="l"><use href="#lace"/><use href="#lace" transform="rotate(45)"/></g>
+<style>.d{fill:#0b1e28}.p{fill:#235968}.a{fill:#96c8be}.g{fill:url(#gold)}.h{fill:url(#h)}.n{fill:none}.f{fill:#ffedc2}.s{stroke:#f2c887}.k{stroke:#0b1e28}text{text-anchor:middle;font-family:Georgia,serif}.m{font:700 21px monospace;letter-spacing:4px}</style>
+</defs>
+<path fill="url(#ink)" d="M0 0h642v1120H0z"/>
+<path class="h" opacity=".12" d="M0 0h642v1120H0z"/>
+<use href="#band" class="g"/><use href="#band" fill="url(#teeth)"/>
+<g class="n s"><path stroke-width="3" d="M0 61h642M0 1059h642M28 76h586v968H28Z"/><path d="M45 115q27 0 27-23h498q0 23 27 23v890q-27 0-27 23H72q0-23-27-23ZM67 183h508M67 914h508"/></g>
+<g class="f"><text x="321" y="159" font-size="58" font-weight="bold">WikiTCG</text>
+<text x="130" y="146" class="m">Nº 02</text><text x="512" y="146" class="m">RL 404</text>
+<text x="321" y="777" font-size="76" font-style="italic">The</text>
+<text x="321" y="876" font-weight="bold" font-size="80" letter-spacing="-3">Evidence Bag</text>
+<text x="321" y="961" class="m" style="letter-spacing:2px">EXHIBIT 07  /  ONE DIE-CUT</text>
+<text x="321" y="1004" class="m">✦  7 CARDS  ✦</text></g>
+<g transform="translate(321 445)">
+<g class="n s" stroke-width="2"><use href="#l"/><use href="#l" transform="rotate(90)"/><use href="#l" transform="rotate(180)"/><use href="#l" transform="rotate(270)"/>
+<circle r="215" class="d"/><circle r="209" stroke-dasharray="2 6" stroke-width="8"/><circle r="199" class="p"/></g>
+<circle r="197" class="h" opacity=".23"/>
+<g stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-10)">
+<path d="M-115-142H107L97-111L119 131L95 151H-97L-119 131L-97-111Z" class="a k"/>
+<path d="M-114-125H104M-97-110H97M-93 132H93" class="n k"/>
+<path d="M-95-97H95L108 129H-108Z" class="f"/><path d="M-61 87H72M-61 102H4" class="n k" stroke-width="6"/>
+</g>
+<g transform="rotate(-42) translate(-3 -41)">
+<path d="M-9 91H9V232H-9Z" class="g k"/>
+<rect x="-19" y="129" width="38" height="119" rx="14" class="d s"/>
+<path class="n s" d="M-14 145h28M-14 232h28M-8 160v51"/>
+<circle r="110" class="g k"/><circle r="98" class="d k"/>
+<g class="n" stroke="#a2d9c6" stroke-width="6" transform="rotate(27)">
+<path d="M-71 18Q-66-69 0-71Q54-72 70-18M-61 46C-49-7-54-53-2-56Q54-59 68 20M-49 58C-22 23-50-41 0-41C46-41 32 29 58 44M-35 68C-5 32-32-26 1-26C35-24 11 27 44 57M-19 74Q7 42 0-8M0 72L11 39Q14 58 29 66"/>
+</g>
+<path d="M-80-28Q-67-73-20-82" class="n s" stroke-width="8"/></g></g>
+</g>
+<path fill="url(#gleam)" d="M0 0h642v1120H0z"/>
+</svg>

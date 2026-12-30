@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const returnKey='wiki.social.return';
-  const match=hash=>/^#(?:friends(?:\/(?:[a-f0-9]{32}|activity|me|add))?|shared\/[a-f0-9-]{36})$/.test(hash);
+  const match=hash=>/^#(?:friends(?:\/(?:[a-f0-9]{32}|activity|me|add|envelope))?|shared\/[a-f0-9-]{36})$/.test(hash);
   async function call(op,input={}){
     if(!OddAccount.signedIn)throw Error('Sign in to use Friends.');
     if(['status','share','mark','privacy'].includes(op)&&OddAccount.phase!=='saved'&&!await OddAccount.syncNow())

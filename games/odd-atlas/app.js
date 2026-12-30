@@ -327,6 +327,7 @@
       shelf.scrollLeft+=offset-(shelf.clientWidth-selectedTile.offsetWidth)/2;
     }
     room.bindShelfFan(main,current,id=>{rememberWrapper(id);room.tick(main,id);});
+    window.WikiNightClues?.shelf(main);
     const shop=()=>openShop();
     main.querySelector('[data-shop]').onclick=shop;
     main.querySelector('[data-empty-shop]')?.addEventListener('click',shop);
@@ -422,6 +423,17 @@
   const topBar=label=>`<div class="dialog-top"><span class="overline">${escapeHTML(label)}</span><button type="button" class="close-icon" data-close aria-label="Close">${icon('close')}</button></div>`;
   let openingRequest;
   let waitingWrapper=null;
+  window.WikiOpenNightPack=(id,art,slip,replay)=>{
+    if(openingRequest||packDialog.open||engine.opening)return false;
+    const pack=engine.revealNight(id,slip,replay);
+    if(!pack)return false;
+    pack.art=art;
+    waitingWrapper=summary=null;
+    focusAfterPack=document.activeElement;
+    packDialog.showModal();
+    drawPack();
+    return true;
+  };
   async function startPack(id, tear) {
     if (openingRequest || engine.opening || window.OddAccount.paused) return;
     if (engine.peekReward()) {
@@ -499,8 +511,9 @@
     }
   }
   function packTopBar() {
-    return `<div class="dialog-top"><span class="overline">${escapeHTML(room.get(engine.opening?.packType || waitingWrapper?.packType).title)}</span><div class="pack-dialog-tools">
-      <span data-sealed-left role="status">${engine.stock().total} sealed</span>
+    const night=engine.opening?.night;
+    return `<div class="dialog-top"><span class="overline">${escapeHTML(night?engine.opening.title:room.get(engine.opening?.packType || waitingWrapper?.packType).title)}</span><div class="pack-dialog-tools">
+      ${night?'<span>'+(engine.opening.replay?'Replay':'Red Link')+'</span>':'<span data-sealed-left role="status">'+engine.stock().total+' sealed</span>'}
       <button type="button" class="icon-btn" data-sound aria-label="Turn sound on"></button>
       <button type="button" class="close-icon" data-close aria-label="Close pack opening">${icon('close')}</button></div></div>`;
   }
@@ -634,12 +647,13 @@
           waitingWrapper.packType=wrapper.id;
           packBody.querySelector('.dialog-top .overline').textContent=wrapper.title;
         },
-        seed:pack.ticket, sound:chime, art:room.get(pack.packType).art, title:room.get(pack.packType).title,
+        seed:pack.ticket, sound:chime, art:pack.art||room.get(pack.packType).art, title:pack.title||room.get(pack.packType).title,
         onTear(edge,direction) {
           if (!packDialog.open) return;
           if (waitingWrapper) { startPack(pack.packType,{edge,direction});return; }
           const current=engine.tear(pack.ticket,edge,direction);
           if (!current) {drawPack();return;}
+          if(pack.night)chime('paper');
           drawPack(true);
         }
       });
@@ -653,20 +667,29 @@
       if(!current) drawPack();
       return current;
     };
-    const {hints}=window.WikiPackProgress.changes(pack.cards,api);
+    const hints=pack.replay?[]:window.WikiPackProgress.changes(pack.cards,api).hints;
     cleanupOpening=window.OddStack.mount(surface,{
       progressHint:i=>window.WikiPackProgress.hint(hints[i]),
-      pack, animateEntry, sound:chime, cardFace:binder.cardFace, art:room.get(pack.packType).art,
-      onReveal:(pull,current,anchor)=>window.OddCelebration.newPull({
+      pack, animateEntry, sound:chime, cardFace:binder.cardFace, art:pack.art||room.get(pack.packType).art,
+      onReveal:(pull,current,anchor)=>!pack.replay&&window.OddCelebration.newPull({
         pull,pack:current,api,anchor,progress:hints[current.index]?.[0]
       }),
       onExtract:()=>advance(engine.extract),
       onFlip:()=>advance(engine.flip),
       onNext:()=>advance(engine.next),
-      onRead:(id,finish,index)=>binder.inspect(id,api,finish,{fromPack:true,serial:pack.cards[index].serial}),
+      onRead:(id,finish,index)=>{
+        if(!pack.night)return binder.inspect(id,api,finish,{fromPack:true,serial:pack.cards[index].serial});
+        const list=pack.cards.map(c=>({subject:c.id,finish:c.finish,grade:c.condition,serial:c.serial}));
+        window.WikiInspectCard.open(list,list[index],pack.title);
+      },
       onFile() {
         summary=engine.file(pack.ticket);
         if(!summary) {drawPack();return;}
+        if(pack.night){
+          chime('seal');
+          hidePack();
+          return;
+        }
         filedRun.push(summary);
         chime('seal');
         chime('file');

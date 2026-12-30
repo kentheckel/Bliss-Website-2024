@@ -73,7 +73,57 @@
     slots:['wrongback','struck','salt','deleted','invisible','splinter'].flatMap(key=>run(key,4)).concat(run('night',24))
   };
   const volumes=[estate,twins,redacted,errors,black];
-  const volume=id=>volumes.find(book=>book.id===id);
+  // First printings are immutable. Resolve the checklist from the individual
+  // purchase, including during startup, offline validation and account switches.
+  const reprints={
+    estate:{...estate,owner:'M. Bell  ·  Polar archive',art:'q132868',cover:'Midnight sun',
+      blurb:'The last expedition of a polar photographer. Eleven prints are bound into the diary. Track down the missing thirteen.',
+      slots:'q25322 q33609 q788 q47568 q25231 q45776 q72751 q26685 q223 q1542432 q132868 q26800 q797 q104437 q28997 q181388 q44725 q40994 q25587 q43262 q5428 q39624 q58767 q69564'.split(' ').map(subject=>({subject})),
+      notes:[
+        'Sold the bear portrait to pay for a second coat. A cold day for art. • M.',
+        'The puffin came back every morning. By Friday it was waiting for me to set up.',
+        'I followed the bird over Greenland. It kept going. My film ran out.',
+        'The dogs crossed the Yukon with six cameras and one very nervous passenger.',
+        'One set of tusks, two dark eyes. The only sitter who ever slept through my flash.',
+        'The railway was warm enough to thaw the shutter. By then the reindeer had gone.'
+      ]},
+    twins:{...twins,owner:'Materials  ·  Before & after',art:'q34095',
+      blurb:'From polished copper to chipped porcelain. Pair twelve materials in pristine condition below 0.050000 and in ruins at 0.900000 or higher.',
+      slots:'q753 q34095 q39782 q483269 q860451 q11427 q744 q758 q130693 q11469 q40861 q13085'.split(' ').flatMap(subject=>[{subject,wear:'Pristine'},{subject,wear:'Ruined'}])},
+    redacted:{...redacted,owner:'The darkroom  ·  File 20',art:'q601413',
+      blurb:'A spy left twenty leads in a darkroom. Three are legible. File prints to lift the censor’s ink, or reveal the checklist.',
+      slots:[
+        ['q46335','A crooked E gave away the machine that struck each letter through a ribbon.'],
+        ['q11472','The blank sheet still held the impression of the message above it.'],
+        ['q43812','A booklet of border stamps. The photograph has been replaced.'],
+        ['q102626','Two eyepieces watched the hotel from across the square.'],
+        ['q721587','Dots and dashes carried a message along a wire.'],
+        ['q165950','The profession of stealing secrets for another country.'],
+        ['q150758','A wartime German machine with rotors and a glowing alphabet.'],
+        ['q124425','A metal stage drape was the nickname for a divided Europe.'],
+        ['q5086','This barrier split a German city until 1989.'],
+        ['q128160','For thirteen days in 1962 the world watched an island south of Florida.'],
+        ['q177397','A Nevada test site with a two-digit name and a lot of sky watchers.'],
+        ['q47528','Reflected radio waves put a blip on the controller’s screen.'],
+        ['q26540','The camera circled Earth in orbit.'],
+        ['q34777','The radiograph showed a second key inside the case.'],
+        ['q8475','Police in different countries used this organization to coordinate the search.'],
+        ['q176763','What a court might admit to establish a disputed fact.'],
+        ['q221836','One burst of light betrayed the photographer in the alley.'],
+        ['q691823','A click let light into the camera for a fraction of a second.'],
+        ['q6293','A light-sensitive roll of negatives was hidden in the lining.'],
+        ['q601413','The last print developed under a dim red lamp in this room.']
+      ].map(([subject,clue])=>({subject,clue}))},
+    errors:{...errors,art:'q856'},
+    black:{...black,art:'q276548'}
+  };
+  function volume(id,state){
+    const original=volumes.find(book=>book.id===id);
+    if(!original)return;
+    const record=state.story?.redLink?.books?.[id];
+    return !record||record.version===2?reprints[id]:original;
+  }
+  const boundFinish=(book,i)=>book===estate&&i===12?'Illustrator':'Standard';
   const title=id=>cards.get(id)?.title||id;
   const stamp=copy=>copy.serial?.[20]==='z'?copy.serial.slice(21):'';
   function fits(slot,copy){
@@ -115,9 +165,10 @@
   function inventory(state){
     const locked=new Map(), pages=new Map();
     const books=state.story?.redLink?.books;
-    if(books)for(const book of volumes){
-      const record=books[book.id];
+    if(books)for(const {id} of volumes){
+      const record=books[id];
       if(!record)continue;
+      const book=volume(id,state);
       const page=book.slots.map((slot,i)=>{
         if(book.bound?.includes(i)){
           const p=record.starters?.[i];
@@ -140,47 +191,47 @@
   function progress(state){
     const result=new Map();
     for(const [id,page] of inventory(state).pages){
-      result.set(volume(id).title,{total:page.length,filled:page.filter(Boolean).length});
+      result.set(volume(id,state).title,{total:page.length,filled:page.filter(Boolean).length});
     }
     return result;
   }
 
   function purchase(ctx,book){
     return ctx.transact((state,red)=>{
-      if(red.books?.[book.id]||(red.trust||0)<book.trust||state.wallet.cents<book.price)return false;
+      if(red.books?.[book.id]||book!==reprints[book.id]||(red.trust||0)<book.trust||state.wallet.cents<book.price)return false;
       const starters={};
       for(const i of book.bound||[]){
-        const subject=book.slots[i].subject,finish=i===12?'Illustrator':'Standard';
+        const subject=book.slots[i].subject,finish=boundFinish(book,i);
         starters[i]={subject,finish,serial:ctx.mint(subject,finish),grade:146300+(i*73271)%775000};
       }
-      (red.books??={})[book.id]={slots:{},starters,paid:0};
+      (red.books??={})[book.id]={version:2,slots:{},starters,paid:0};
       state.wallet.cents-=book.price;
       red.trust=(red.trust||0)+1;
       return true;
     });
   }
 
-  function change(ctx,book,i,old,chosen){
+  function change(ctx,book,i,old,chosen,confirmed=false){
     let receipt='';
     const ok=ctx.transact((state,red)=>{
       const record=red.books?.[book.id],slot=book.slots[i];
-      if(!record||!slot||book.bound?.includes(i))return false;
+      if(!record||volume(book.id,state)!==book||!slot||book.bound?.includes(i))return false;
       const {pages,locked}=inventory(state),page=pages.get(book.id);
-      if(page[i]?.serial!==old?.serial)return false;
+      if(page[i]?.serial!==old?.serial||(!chosen&&!confirmed&&page.every(Boolean)))return false;
       const plan=WikiFiling.index(state),files=state.story.binderFiles;
       if(chosen){
         const {serial,subject,finish,grade}=chosen;
         const counts=state.collection[subject],n=counts?.serials?.[finish]?.indexOf(serial)??-1;
-        if(old||locked.has(serial)||plan.bySerial.has(serial)||n<0||n>=counts[finish]||
+        if(locked.has(serial)||plan.bySerial.has(serial)||n<0||n>=counts[finish]||
             counts.prints[finish][n]!==grade||!fits(slot,chosen))return false;
         record.slots[i]={subject,finish,serial};
         if(files)files.loose=files.loose.filter(id=>id!==serial);
       }else{
         if(!old)return false;
         delete record.slots[i];
-        if(files&&!files.loose.includes(old.serial))files.loose.push(old.serial);
       }
-      if(chosen&&page.every((p,j)=>p||i===j)){
+      if(old&&files&&!files.loose.includes(old.serial))files.loose.push(old.serial);
+      if(chosen&&!old&&page.every((p,j)=>p||i===j)){
         if(!record.paid){
           if(!Number.isSafeInteger(state.wallet.cents+book.prize))return false;
           state.wallet.cents+=book.prize;
@@ -193,12 +244,12 @@
     });
     if(!ok){ctx.refresh();ctx.notice('Couldn’t save this move. Check the latest copies and try again.');return;}
     if(receipt)view.receipt=receipt;
-    view.slot=null;
+    view.slot=null;view.anchor=i;view.swap=false;
     window.dispatchEvent(new Event('atlas:filing'));
     ctx.refresh();
   }
 
-  const start=(id='',slot=null)=>({id,leaf:Math.floor((slot||0)/4),slot,receipt:'',limit:10,solved:new Set()});
+  const start=(id='',slot=null)=>({id,leaf:Math.floor((slot||0)/4),slot,receipt:'',limit:10,solved:new Set(),filter:'all',flip:false});
   let view=start();
   function open(id=''){
     view=start(id);
@@ -221,7 +272,10 @@
     wrap.setAttribute('aria-hidden','true');
     if(earned)wrap.classList.add('nk-earned');
     const print=el('img','photo');
-    print.src='./assets/'+(earned&&book===estate?'illustrator':'cards')+'/'+book.art+'.webp';
+    if(book===reprints[book.id]){
+      wrap.dataset.print='2';
+      OddWorldAtlas.attachImage(print,cards.get(book.art));
+    }else print.src='./assets/'+(earned&&book===estate?'illustrator':'cards')+'/'+book.art+'.webp';
     print.alt='';
     wrap.append(el('span','spine'),print,el('span','emboss',book.title),el('span','imprint',earned?book.cover:book.owner));
     return wrap;
@@ -230,14 +284,15 @@
   function shelf(ctx,root){
     const {pages}=inventory(ctx.state);
     const list=el('div','shelf');
-    for(const book of volumes){
+    for(const {id} of volumes){
+      const book=volume(id,ctx.state);
       const page=pages.get(book.id),paid=ctx.red.books?.[book.id]?.paid;
       const b=button('',()=>{view=start(book.id);ctx.refresh();},'offer');
       b.dataset.book=book.id;
       const words=el('span','words');
       words.append(el('small','tag',page?(page.filter(Boolean).length+' / '+page.length+' filed'):book.owner),
         el('strong','title',book.title),el('span','sub',book.blurb),
-        el('b','link',page?'Open binder →':ctx.trust>=book.trust?'Review · '+ctx.cash(book.price)+' →':book.trust+' trust required'));
+        el('b','link',page?'Open binder →':'View '+book.slots.length+' cards · '+(ctx.trust>=book.trust?ctx.cash(book.price):book.trust+' trust')+' →'));
       b.append(cover(book,paid),words);list.append(b);
     }
     root.append(list);
@@ -252,17 +307,46 @@
     },'primary');
     buy.disabled=!canBuy;
     const details=el('div','preview');
-    details.append(cover(book,false),el('p','sub',book.blurb));
-    if(book.bound)details.append(el('div','note',book.notes[0]),el('p','sub','Bound prints stay inside this binder. You can inspect them in 3D, but they can’t be sold or traded.'));
-    details.append(el('strong','pay','First completion · '+ctx.cash(book.prize)+' + '+book.cover+' cover'),buy);
-    const contents=el('details','contents');
-    contents.append(el('summary',null,(book===redacted?'Spoilers · Reveal checklist':'Preview checklist')+' · '+book.slots.length));
-    book.slots.forEach((slot,i)=>contents.append(el('p','sub',number(i+1)+'   '+name(slot)+
-      (slot.wear?' · '+slot.wear:'')+(book.bound?.includes(i)?' · Bound':''))));
-    details.append(contents);root.append(details);
+    const words=el('div','words');
+    words.append(el('p','sub',book.blurb),el('strong','pay','First completion · '+ctx.cash(book.prize)+' + '+book.cover+' cover'));
+    details.append(cover(book,false),words);
+    if(book.bound)details.append(el('p','sub','Bound prints stay inside this binder. You can inspect them in 3D, but they can’t be sold or traded.'));
+    details.append(buy);root.append(details);
   }
 
-  function choices(ctx,book,i,root){
+  function finder(ctx,book,i,root){
+    const page=inventory(ctx.state).pages.get(book.id);
+    const slot=book.slots[i];
+    const deck=page?{night:true,title:book.title,filled:page.filter(Boolean).length,cards:book.slots,
+      rewardKey:'night:'+book.title,previewLine:listing=>fits(slot,listing)?
+        'Review and file this copy in '+book.title+' after checkout.':
+        'Doesn’t fit '+book.title+' · '+rule(slot)}:undefined;
+    const back=()=>{
+      if(!root.isConnected)return;
+      if(view.slot===null)view.anchor=i;
+      ctx.refresh();
+    };
+    OddCatalogBrowser.showCardRoutes(cards.get(book.slots[i].subject),OddEngine,id=>{
+      document.querySelector('#guide-dialog[open]')?.close();
+      window.WikiOpenShop(id);
+    },deck,deck?back:undefined);
+    document.querySelector('.card-finder[open]')?.addEventListener('close',back,{once:true});
+  }
+  function sources(ctx,book,i,root){
+    const slot=book.slots[i];
+    if(slot.subject){
+      root.append(button('Find copies & packs',()=>finder(ctx,book,i,root)));
+      return;
+    }
+    const visit=ctx.visit||WikiNight.open;
+    const factory=['double','misprint','struck'].includes(slot.key);
+    const pack=factory?'Factory Rejects':slot.key==='salt'?'The Shipwreck':'';
+    if(pack)root.append(el('small','sub','Look for '+pack+' on the weekly shelf.'),
+      button('Check forbidden packs',()=>visit('packs')));
+    if(!['misprint','double'].includes(slot.key))root.append(el('small','sub','The clerk rotates three individual prints every day.'),
+      button('Check daily prints',()=>visit('singles')));
+  }
+  function choices(ctx,book,i,root,old=null){
     const slot=book.slots[i],filing=WikiFiling.index(ctx.state);
     const matches=[];
     for(const subject of slot.subject?[slot.subject]:Object.keys(ctx.state.collection)){
@@ -272,7 +356,7 @@
       for(const finish of OddExchange.finishes){
         for(const [j,serial] of (c.serials?.[finish]||[]).entries()){
           const copy={serial,grade:c.prints[finish][j],finish,subject};
-          if(fits(slot,copy))matches.push(copy);
+          if(serial!==old?.serial&&fits(slot,copy))matches.push(copy);
         }
       }
     }
@@ -296,35 +380,17 @@
       const edition=OddBinder.editionLabel({...copy,kind:copy.finish,card});
       words.append(el('strong',null,card.title),el('small',null,edition+' · '+visibleGrade(copy)),
         el('small','serial','№ '+copy.serial.toUpperCase()));
-      if(home)words.append(el('small','where','Filed in '+home.title));
+      if(home)words.append(el('small','where','Filed in '+home.title+
+        (home.cards&&filing.count(home)===home.cards.length?' · Complete':'')));
       const action=home?button('Manage',()=>home.night?openPrint(copy.serial):WikiFilingDialog.open({serial:copy.serial,onChange:()=>ctx.refresh()})):
-        button('File',()=>change(ctx,book,i,null,copy),'primary');
-      action.setAttribute('aria-label',(home?'Manage ':'File ')+card.title+' · '+edition+' · '+visibleGrade(copy));
+        button(old?'Swap':'File',()=>change(ctx,book,i,old,copy),'primary');
+      action.setAttribute('aria-label',(home?'Manage ':old?'Swap ':'File ')+card.title+' · '+edition+' · '+visibleGrade(copy));
       row.append(inspect,words,action);
       list.append(row);
     }
     root.append(list);
     if(matches.length>view.limit)root.append(button('Show more',()=>{view.limit+=20;ctx.refresh();}));
-    if(slot.subject)root.append(button('Find copies & packs',()=>{
-      OddCatalogBrowser.showCardRoutes(cards.get(slot.subject),OddEngine,id=>{
-        // The shop may already be underneath the night market. Reopen it on
-        // top of the current pocket so its product detail is reachable.
-        document.querySelector('#guide-dialog[open]')?.close();
-        window.WikiOpenShop(id);
-      });
-      document.querySelector('.card-finder[open]')?.addEventListener('close',()=>{
-        if(root.isConnected)ctx.refresh();
-      },{once:true});
-    }));
-    else{
-      const factory=['double','misprint','struck'].includes(slot.key);
-      const pack=factory?'Factory Rejects':slot.key==='salt'?'The Shipwreck':'';
-      const singles=!['misprint','double'].includes(slot.key);
-      if(pack)root.append(el('small','sub','Look for '+pack+' on the weekly shelf.'),
-        button('Check forbidden packs',()=>WikiNight.open('packs')));
-      if(singles)root.append(el('small','sub','The clerk rotates three individual prints every day.'),
-        button('Check daily prints',()=>WikiNight.open('singles')));
-    }
+    sources(ctx,book,i,root);
   }
 
   function solve(ctx,book,page,i,root){
@@ -348,22 +414,141 @@
     root.append(button('Reveal answer',reveal,'back'));
   }
 
-  function pocket(ctx,book,page,root){
+  function pocket(ctx,book,page,root,owned){
     const i=view.slot,copy=page[i],slot=book.slots[i],bound=book.bound?.includes(i);
-    root.append(button('‹  Page '+(view.leaf+1),()=>{view.slot=null;ctx.refresh();},'back'),
+    root.append(button(view.flip?'‹  Page '+(view.leaf+1):'‹  Back to checklist',()=>{
+      view.slot=null;view.anchor=i;view.swap=false;ctx.refresh();
+    },'back'),
       el('div','tag','Pocket '+number(i+1)));
     if(concealed(slot,page,i)){solve(ctx,book,page,i,root);return;}
     root.append(el('h3','title',copy?title(copy.subject):name(slot)));
     if(slot.wear||slot.key&&copy)root.append(el('small','pay',rule(slot)));
+    if(!owned&&!copy){sources(ctx,book,i,root);return;}
     if(!copy){choices(ctx,book,i,root);return;}
     const inspect=button('',()=>ctx.inspect(copy,page.filter(Boolean)),'show');
     inspect.setAttribute('aria-label','Inspect '+title(copy.subject)+' in 3D');
     inspect.append(art(ctx,copy));
     root.append(inspect,button('Inspect in 3D',inspect.onclick));
     if(bound){root.append(el('p','sub','Original estate print · Permanently bound'));return;}
-    root.append(el('p','sub','This will leave an empty pocket here and return the exact print to your loose collection.'+
+    root.append(el('small','serial','№ '+copy.serial.toUpperCase()+' · '+visibleGrade(copy)));
+    if(view.swap){
+      root.append(el('p','sub','Swapping returns this copy to My Cards and keeps this pocket filled.'),
+        button('Cancel swap',()=>{view.swap=false;ctx.refresh();},'back'));
+      choices(ctx,book,i,root,copy);return;
+    }
+    root.append(button('Swap copy',()=>{view.swap=true;view.limit=10;ctx.refresh();},'primary'),
+      WikiFavorites.star(copy.serial,title(copy.subject)+' '+visibleGrade(copy)));
+    const complete=page.every(Boolean);
+    root.append(el('p',complete?'note':'sub',(complete?'This will reopen '+book.title+'. ':'')+
+      'Removing this copy leaves an empty pocket. The print returns to your loose collection.'+
       (ctx.red.books[book.id].paid?' You keep your first completion reward.':'')),
-      button('Return to My Cards',()=>change(ctx,book,i,copy,null)));
+      button('Return to My Cards',()=>change(ctx,book,i,copy,null,complete)));
+  }
+
+  // Only compute a filing plan once for a grid, including the 48 flexible
+  // pockets in The Black Book. An unfiled copy can qualify for several slots.
+  function availability(state){
+    const plan=WikiFiling.index(state),stats=new Map();
+    function add(key,code){if(code>(stats.get(key)||0))stats.set(key,code);}
+    for(const [subject,c] of Object.entries(state.collection)){
+      for(const finish of OddExchange.finishes){
+        for(const [j,serial] of (c.serials?.[finish]||[]).entries()){
+          if(!serial||serial.slice(20)==='zhalf')continue;
+          const grade=c.prints[finish][j],home=plan.bySerial.get(serial)?.deck;
+          const code=!home?3:plan.count(home)===home.cards.length?1:2;
+          add(subject,code);
+          if(grade<50000)add(subject+'/Pristine',code);
+          if(grade>=900000)add(subject+'/Ruined',code);
+          const copy={serial,subject,finish,grade},key=stamp(copy);
+          if(key&&fits({key},copy))add('stamp/'+key,code);
+          if(fits({key:'night'},copy))add('stamp/night',code);
+        }
+      }
+    }
+    return slot=>stats.get(slot.subject?slot.subject+(slot.wear?'/'+slot.wear:''):'stamp/'+slot.key)||0;
+  }
+  function grid(ctx,book,page,root,owned){
+    const sheet=el('section');sheet.className='ob-binder binder-detail nk-checklist';
+    sheet.setAttribute('aria-label',book.title+' checklist');
+    const filters=el('div');filters.className='ob-filters';
+    filters.setAttribute('role','group');filters.setAttribute('aria-label','Show pockets');
+    const list=el('div');list.className='ob-grid';
+    const status=availability(ctx.state);
+    const options=[['all','All'],['missing','Missing'],['owned','Collected'],['starred','★ Favorites']];
+    if(owned)for(const [id,label] of options){
+      const b=button(label,()=>{view.filter=id;ctx.refresh();});
+      b.className=id===view.filter?'is-current':'';
+      b.dataset.obFilter=id;b.setAttribute('aria-pressed',String(id===view.filter));filters.append(b);
+    }
+    if(owned)sheet.append(filters);
+    sheet.append(list);
+    root.append(sheet);
+    const visible=page.filter(copy=>copy&&(!owned||view.filter!=='starred'||WikiFavorites.has(copy.serial)));
+    let anchor;
+    book.slots.forEach((slot,i)=>{
+      const copy=page[i],bound=book.bound?.includes(i);
+      if(owned&&(view.filter==='missing'&&copy||view.filter==='owned'&&!copy||
+        view.filter==='starred'&&(!copy||!WikiFavorites.has(copy.serial))))return;
+      const cell=el('div');cell.className='ob-pocket';
+      cell.dataset.pocket=String(i);list.append(cell);
+      if(view.anchor!=null&&(!anchor||i<=view.anchor))anchor=cell;
+      const enter=()=>{view.slot=i;view.leaf=Math.floor(i/4);view.limit=10;view.swap=false;ctx.refresh();};
+      if(copy){
+        const caption=title(copy.subject);
+        cell.classList.add('is-filled');
+        if(copy.serial)cell.dataset.serial=copy.serial;
+        const stack=el('div');stack.className='ob-pocket-stack';
+        const inspect=button('',()=>ctx.inspect(copy,visible));inspect.className='ob-pocket-button';
+        inspect.setAttribute('aria-label','Inspect '+caption+' · '+(bound?'Bound':copy.finish)+' in 3D');
+        stack.append(inspect,art(ctx,copy));
+        if(copy.serial&&WikiFavorites.has(copy.serial)){
+          const star=el('span',null,'★');star.className='pocket-star';stack.append(star);
+        }
+        const manage=button(bound?'Bound print':'Change copy',enter);
+        manage.className='mc-slot-action';manage.dataset.slot=String(i);
+        manage.setAttribute('aria-label',(bound?'View bound print':'Change copy')+' · '+caption);
+        cell.append(stack,manage);
+        if(slot.wear||slot.key)cell.append(el('small','requirement',slot.wear?slot.wear+' · '+visibleGrade(copy):name(slot)));
+        if(!bound&&window.WikiMarket)cell.append(WikiMarketHistory.prices(cards.get(copy.subject),copy.finish,copy.serial,{grade:copy.grade}));
+        return;
+      }
+      const hidden=concealed(slot,page,i),ready=eligibleClue(page,i),code=hidden?0:status(slot);
+      const caption=hidden?'File '+number(i+1):name(slot);
+      const label=hidden?(ready?'Read clue':'Sealed'):['Missing','In full binder','Filed elsewhere','Loose copy'][code];
+      const action=hidden?label:code&&owned?'Choose copy':slot.subject?'Copies & packs':'Where to find';
+      const gap=button('',()=>{
+        // A purchase may have arrived after the grid was drawn.
+        const hasCopies=slot.subject&&OddExchange.finishes.some(f=>ctx.state.collection[slot.subject]?.[f]);
+        if(!hidden&&slot.subject&&!slot.wear&&!hasCopies)finder(ctx,book,i,root);
+        else enter();
+      });gap.className='ob-card-back hunt-card';
+      gap.dataset.slot=String(i);
+      gap.setAttribute('aria-label',['Pocket '+number(i+1),caption,slot.wear,label].filter(Boolean).join(' · '));
+      if(hidden)gap.classList.add('nk-secret');
+      else if(slot.subject)gap.append(WikiDeckGallery.cover(cards.get(slot.subject),caption,book===reprints[book.id]?'':'WikiTCG'));
+      else {
+        gap.dataset.edition=slot.key;
+        const seal=el('span','seal',({wrongback:'☾',struck:'Ⅱ',salt:'≈',deleted:'▰',invisible:'✧',splinter:'Ⅲ',misprint:'!',double:'◍'})[slot.key]||'404');
+        seal.setAttribute('aria-hidden','true');gap.append(seal);
+      }
+      const seq=el('span',null,'№ '+number(i+1));seq.className='ob-back-number';
+      const words=el('span');words.className='hunt-card-info';
+      if(!hidden)words.append(el('small',null,label));
+      words.append(el('strong',null,caption));
+      if(slot.wear)words.append(el('span','requirement',rule(slot)));
+      const cta=el('span',null,action+(hidden&&!ready?'':' →'));cta.className='hunt-card-link';
+      words.append(cta);
+      gap.append(seq,words);
+      cell.append(gap);
+    });
+    if(!list.children.length)sheet.append(el('p','sub',view.filter==='starred'?'No favorites here yet.':
+      view.filter==='missing'?'Every pocket is filled.':'No cards filed yet.'),button('Show all pockets',()=>{view.filter='all';ctx.refresh();}));
+    if(anchor)requestAnimationFrame(()=>{
+      if(!anchor.isConnected)return;
+      anchor.scrollIntoView({block:'center',behavior:'instant'});
+      anchor.querySelector('button')?.focus({preventScroll:true});
+    });
+    view.anchor=null;
   }
 
   function spread(ctx,book,page,root){
@@ -413,14 +598,14 @@
       paper.append(pick);
     }
     root.append(nav,paper);
-    if(book===twins)root.append(el('small','sub','Pristine below 0.050000 · Ruined at or above 0.900000'));
-    if(book===redacted)root.append(button(view.reveal?'Hide checklist':'Reveal checklist',()=>{view.reveal=!view.reveal;ctx.refresh();}));
+    if(book.id==='twins')root.append(el('small','sub','Pristine below 0.050000 · Ruined at or above 0.900000'));
     if(book.notes)root.append(el('div','note',leaf===0&&page[1]?
-      'There she is! Keep the Aurora. I found the negative tucked in my coat. • M.':book.notes[leaf]));
+      book===estate?'There she is! Keep the Aurora. I found the negative tucked in my coat. • M.':
+        'You found the bear! Keep the print. I still have the coat. • M.':book.notes[leaf]));
   }
 
   function render(ctx){
-    const root=el('div','books'),book=volume(view.id);
+    const root=el('div','books'),book=volume(view.id,ctx.state);
     ctx.body.replaceChildren(root);
     if(!book){shelf(ctx,root);return;}
     const page=inventory(ctx.state).pages.get(book.id),paid=ctx.red.books?.[book.id]?.paid;
@@ -429,7 +614,8 @@
     bar.append(button('‹  All binders',()=>{view=start();ctx.refresh();},'back'),
       el('small','tag',page?page.filter(Boolean).length+' / '+page.length+' filed':book.owner));
     root.append(bar,el('h2','title',book.title));
-    if(!page){preview(ctx,root,book);return;}
+    const contents=page||book.slots.map((s,i)=>book.bound?.includes(i)?
+      {preview:true,subject:s.subject,finish:boundFinish(book,i)}:null);
     if(view.receipt){
       const receipt=el('div','receipt');
       receipt.setAttribute('role','status');
@@ -437,10 +623,21 @@
         button('Open completed book',()=>{view.receipt='';ctx.refresh();},'primary'));
       root.append(receipt);return;
     }
-    if(view.slot!==null){pocket(ctx,book,page,root);return;}
-    root.append(el('small','pay',paid?ctx.cash(paid)+' paid · '+book.cover+' cover':
-      'Complete for '+ctx.cash(book.prize)+' + '+book.cover+' cover'));
-    spread(ctx,book,page,root);
+    if(view.slot!==null){pocket(ctx,book,contents,root,!!page);return;}
+    if(!page)preview(ctx,root,book);
+    else {
+      root.append(el('small','pay',paid?ctx.cash(paid)+' paid · '+book.cover+' cover':
+        'Complete for '+ctx.cash(book.prize)+' + '+book.cover+' cover'));
+      const meter=el('progress','progress');
+      meter.max=page.length;meter.value=page.filter(Boolean).length;
+      meter.setAttribute('aria-label',book.title+' progress');root.append(meter);
+      root.append(button(view.flip?'View all cards':'Flip through pages',()=>{
+        view.flip=!view.flip;ctx.refresh();
+      }));
+    }
+    if(book.id==='redacted')root.append(button(view.reveal?'Hide checklist':'Reveal checklist',()=>{view.reveal=!view.reveal;ctx.refresh();}));
+    if(view.flip&&page)spread(ctx,book,page,root);
+    else grid(ctx,book,contents,root,!!page);
   }
   window.WikiNightBooks={assignments,progress,open,openPrint};
   window.WikiNight.register('books',{title:'Night binders',description:'The estate shelf and the clerk’s private editions.',render});

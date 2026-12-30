@@ -16,7 +16,7 @@
   const letters = [
     ['I have a face you see almost every night. Turn me over and you might find Earth.', 'q405', 'One small step.'],
     ['The clerk sent me back for being too well made. Under my last layer is a message about ice.', 'q219803', 'Look for the grain.'],
-    ['A keeper climbs my stairs. My eye sweeps the sea, looking for ships.', 'lighthouse', 'A light on the coast.']
+    ['I keep the time of a port I left months ago. A sailor checks me against the sun.', 'q2307829', 'A clock for finding longitude.']
   ];
   const date = n => new Date(n*86400000).toISOString().slice(0,10);
   const el = (tag,cls,label) => {
@@ -62,19 +62,20 @@
     }else notice('Couldn’t save this change. Check your collection and try again.');
     return !!ok;
   }
+  let fromBook=false;
   function context(){
     return {body:content,state,red:state.story.redLink,cash,card,inspect,mint,notice,
       transact:fn=>transact(fn),creditPack:pack=>{
         if(!creditPack)throw Error('No transaction in progress');
         creditPack(pack);
       },
-      refresh:()=>render(page),home:()=>render('home'),rank:rank(),trust:trust()};
+      refresh:()=>render(page),home:()=>render('home'),visit:key=>{fromBook=page==='books';render(key);},rank:rank(),trust:trust()};
   }
   function roomShell(after){
     const d=room=el('dialog','nr-room');
     d.setAttribute('aria-label','The Red Link');
     const nav=el('header','nr-nav');
-    back=button('‹ Counter',()=>render('home'),'nr-back');
+    back=button('‹ Counter',()=>render(fromBook?'books':'home'),'nr-back');
     balance=el('strong','nr-cash',cash(state.wallet.cents));
     const close=button('×',()=>d.close(),'nr-close');
     close.setAttribute('aria-label','Leave the night market');
@@ -98,6 +99,8 @@
     page=entered()?key:'door';
     const next=el('section','nr-body');
     content.replaceWith(next);content=next;
+    if(page!=='packs'&&page!=='singles')fromBook=false;
+    back.textContent=fromBook?'‹ Binder':'‹ Counter';
     back.hidden=page==='home'||page==='door';
     notice('');
     if(page==='door')door();
@@ -108,6 +111,7 @@
     content.tabIndex=-1;content.focus({preventScroll:true});
   }
   function open(key='home',after){
+    fromBook=false;
     if(!room?.open)roomShell(after);
     render(key);
   }
@@ -151,7 +155,7 @@
     const week=weekNumber();
     if(!first && !away)return;
     function claim(){
-      const c={subject:first?'deadletter':'letterlocking',finish:'Full Art',grade:40404,serial:mint(first?'deadletter':'letterlocking','Full Art',first?'deleted':'invisible')};
+      const c={subject:first?'q37930':'q401',finish:'Full Art',grade:40404,serial:mint(first?'q37930':'q401','Full Art',first?'deleted':'invisible')};
       if(!transact((s,red,credit)=>{
         if(week!==weekNumber() || (first?red.welcome:(!red.welcome||red.letter>=week||week%4!==0)))return false;
         credit(c.subject,c.finish,c.grade,true,c.serial);
@@ -200,7 +204,7 @@
     content.append(progress);envelope(away);
     const shelves=el('div','nr-shelves');
     for(const [id,section] of sections){
-      const b=button('',()=>render(id),'nr-shelf');
+      const b=button('',()=>id==='books'?WikiNightBooks.open():render(id),'nr-shelf');
       b.dataset.shelf=id;
       b.append(el('i','',({singles:'♠',bounties:'◎',packs:'✧',books:'▤',club:'♣'})[id]||'◇'),
         el('strong','',section.title),el('span','',section.description),el('b','','›'));
@@ -212,6 +216,18 @@
         if(transact((s,red)=>{if(week!==weekNumber())return false;red.passed=week;return true;}))render('home');
       },'nr-drawer'));
     }else content.append(shelves,drawerButton);
+    if(!state.story.nightPost?.sent){
+      const post=el('div','nr-postscript');
+      if(r.requestedPost)post.append(el('p','nr-muted','“Check behind the seventh card in your next regular pack.”'));
+      else post.append(button('Slip an eighth card into my next regular pack',()=>{
+        if(transact((s,red)=>{
+          if(s.story.nightPost?.sent||red.requestedPost)return false;
+          red.requestedPost=true;
+          return true;
+        }))render('home');
+      },'nr-back'),el('small','','One invitation on the house · No trade value'));
+      content.append(post);
+    }
   }
   function drawer(){
     content.append(el('h2','nr-title','The bottom drawer'));
@@ -225,28 +241,63 @@
     const claimed=state.story.redLink.drawer;
     if(claimed){content.append(el('p','nr-muted','You own the master key. Look for the numbered plate in My Cards.'));return;}
     content.append(el('p','nr-note','A tiny brass drawer holds the key to the entire archive. The clerk has crossed out the price.'),button('Take the master key',()=>{
-      const serial=mint('cardcatalog','Full Art','masterkey');
+      const serial=mint('q228039','Full Art','masterkey');
       if(transact((s,r,credit)=>{
         if(r.drawer||rank()<4)return false;
-        r.drawer=serial;credit('cardcatalog','Full Art',404,true,serial);return true;
-      })){render('drawer');inspect({subject:'cardcatalog',finish:'Full Art',grade:404,serial});}
+        r.drawer=serial;credit('q228039','Full Art',404,true,serial);return true;
+      })){render('drawer');inspect({subject:'q228039',finish:'Full Art',grade:404,serial});}
     }));
   }
 
   // One shared window display per UTC day. The actual print is issued only at checkout.
+  // Each line is a proof with its own float, price and collector's story.
+  // Keep matching Wrong Backs on consecutive days. No starter pool fallback.
   const stock=[
-    ['q405','wrongback',465],['deadletter','deleted',175],['pennyblack','invisible',265],
-    ['q2','wrongback',465],['lighthouse','struck',325],['nautilus','salt',290],
-    ['voyager','deleted',380],['letterlocking','invisible',235],['cube','struck',540],
-    ['pigeonpost','deleted',155],['magiclantern','invisible',280],['greatwave','salt',450],
-    ['pneumatictube','struck',210],['q219803','splinter',725],['chladni','invisible',350]
+    ['q435','deleted',610,404404,'The only surviving entry in a library’s overdue ledger.'],
+    ['q313742','struck',325,200002,'Two exposures. The room in the second one has no door.'],
+    ['q3387426','salt',485,938217,'This jellyfish still glows through three layers of packing paper.'],
+    ['q405','wrongback',465,196907,'Filed under Earth. You’ll see why when you turn it over.'],
+    ['q384071','invisible',380,1679,'The message is there. Tilt it until the ink catches.'],
+    ['q239788','splinter',590,944701,'Smuggled out inside the lid of a humidor.'],
+    ['q2','wrongback',465,196920,'Yesterday’s Moon is missing a back. This is where it ended up.'],
+    ['q193663','deleted',270,52000,'Someone wiped the recording. The label reads “Take 52.”'],
+    ['q581730','struck',355,99999,'The inspector stamped the grade twice, then resigned.'],
+    ['q110283','salt',595,974301,'From a chart drawer that froze shut. Still smells of rope.'],
+    ['q11391','invisible',410,365,'The print inspector signed this one in ultraviolet.'],
+    ['q8355','splinter',560,901704,'I found the missing corner rattling inside the violin.'],
+    ['q3887','wrongback',510,8,'The sun vanished for eight seconds in the press room.','Lunar eclipse'],
+    ['q204221','deleted',715,80000,'The archivist numbered every page except this one.'],
+    ['q159964','struck',310,102102,'Look closely. The type moved between impressions.'],
+    ['q44235','wrongback',510,9,'The sun plate turned up behind this one.','Solar eclipse'],
+    ['q2307829','salt',525,871812,'This watch came back running eleven minutes slow.'],
+    ['q174923','invisible',440,101010,'An invisible drawing of something that was never there.'],
+    ['q337907','splinter',465,929901,'A knife mark continues past the picture into the border.'],
+    ['q179904','struck',305,60060,'The second impression landed one grain of sand late.'],
+    ['q464928','deleted',355,131313,'Somebody removed the ending. I prefer it this way.'],
+    ['q1975704','invisible',495,19,'Kill the desk lamp. The fish brought its own.'],
+    ['q182324','salt',825,992301,'The teeth of a bronze gear left an imprint in the sleeve.'],
+    ['q12004','splinter',335,914008,'Count the rings. There’s a year missing.'],
+    ['q227467','wrongback',535,1,'The atomic clock came back with a sundial warranty.','Sundial'],
+    ['q46335','struck',295,222222,'Every key typed twice. The clerk charged me for two.'],
+    ['q216798','invisible',545,7,'Seven flecks of blue beneath an apparently blank proof.'],
+    ['q80793','wrongback',535,120000,'Runs on sunlight. The instructions call for an atomic clock.','Atomic clock'],
+    ['q1078201','salt',625,956114,'We had to fold the fish to fit it through the hatch.'],
+    ['q305949','splinter',510,980007,'Stone on one side. Bark on the other. Don’t ask me how.'],
+    ['q20075','deleted',450,404,'An erased stop between two stations on the night line.'],
+    ['q11388','invisible',395,940,'Hold at an angle. The heat signature is faint but legible.'],
+    ['q670887','splinter',370,930818,'The tube was empty. The message was in the bamboo itself.'],
+    ['q510','salt',725,990911,'The pressure flattened the raised lettering.'],
+    ['q1172965','struck',385,24048,'Two frames slipped into the same second.'],
+    ['q59103','deleted',590,197203,'The final transmission was crossed out in black ink.']
   ];
+  const lotAt=(day,i)=>stock[(((day-20817)*3+i)%stock.length+stock.length)%stock.length];
+  const reverseName=id=>stock.find(l=>l[0]===id&&l[1]==='wrongback')?.[5];
   function singles(ctx){
     const day=today(),r=ctx.red;
     const lots=Array.from({length:3},(_,i)=>{
-      const [subject,key,cost]=stock[(day*3+i)%stock.length];
+      const [subject,key,cost,grade,note]=lotAt(day,i);
       const serial=mint(subject,'Full Art',key);
-      return {subject,key,cost,serial,finish:'Full Art',grade:(day*31337+i*371849)%1000000};
+      return {subject,key,cost,serial,finish:'Full Art',grade,note};
     });
     content.append(el('h2','nr-title','Under the counter'),el('p','nr-muted','Three prints · '+date(day)+' UTC · One of each per collector. Tap a print to inspect both sides.'));
     const grid=el('div','nr-lots');content.append(grid);
@@ -270,14 +321,17 @@
         bill.append(el('b','',confirm.disabled?'Need '+cash(c.cost-state.wallet.cents)+' more':'Keep '+cash(state.wallet.cents-c.cost)),confirm,button('Cancel',()=>bill.replaceWith(buy),'nr-back'));
         buy.replaceWith(bill);
       });buy.disabled=owned;
-      n.append(preview,el('strong','',cards.get(c.subject).title),el('span','',WikiSpecialPrints.byKey(c.key).name),buy);
+      const entry=state.collection[c.subject];
+      const count=entry?.serials?.['Full Art']?.filter(id=>WikiSpecialPrints.edition(id)?.key===c.key).length||0;
+      n.append(preview,el('strong','',cards.get(c.subject).title),el('span','',WikiSpecialPrints.byKey(c.key).name+' · '+(c.grade/1e6).toFixed(6)),
+        el('p','nr-scribble','“'+c.note+'”'),el('small','nr-copycount',count?count+' of this edition owned':engine.owned(c.subject)?'New edition for you':'Missing from My Cards'),buy);
       grid.append(n);
     }
     if(ctx.rank>=3){
       const preview=el('details','nr-muted nr-advance');
       preview.append(el('summary','','Insider · Tomorrow’s delivery'));
       for(let i=0;i<3;i++){
-        const [id,key,cost]=stock[((day+1)*3+i)%stock.length];
+        const [id,key,cost]=lotAt(day+1,i);
         preview.append(el('p','',cards.get(id).title+' · '+WikiSpecialPrints.byKey(key).name+' · '+cash(cost)));
       }
       content.append(preview);
@@ -300,5 +354,5 @@
       el('span','','Water damage preferred. Mint copies returned at your expense. Search the Booster Shop for 404. Ask for the night clerk.'));
     return ad;
   }
-  window.WikiNight={register:(key,section)=>sections.set(key,section),open,entered,bookmark,listing,classified};
+  window.WikiNight={reverseName,register:(key,section)=>sections.set(key,section),open,entered,bookmark,listing,classified};
 })();

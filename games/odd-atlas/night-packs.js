@@ -29,29 +29,32 @@
   const validRoute=path=>path.length===7 && path[0]==='q405' &&
     path.slice(1).every((id,i)=>links[i][path[i]]?.includes(id));
   const list=s=>s.split(' ');
-  const salvage=list('coelacanth nautilus messagebottle greatwave ammonite lighthouse q179643 q7372 q43518 q42196 q219329 q171446 q9430 q81214 q23384');
-  const exhibits=list('chladni bubblewrap paperclip camera astrolabe jackalope messagebottle cyanotype labyrinth fortunecookie amber slinky origami firefly opal');
-  const cuts=list('discoball pennyblack voyager q89');
+  // Only world catalog articles can enter new lots. Never refill from a starter wrapper.
+  const eligible=id=>cards.get(id)?.source==='catalog' && window.OddEngine.drawable(id);
+  const press=list('q972417 q6293 q173095 q46335 q185369 q159964 q11472 q856 q174923 q313742 q691783 q768575 q173350 q188651 q1172965 q16629185 q864135 q527628 q672506 q83213 q204221');
+  const salvage=list('q110283 q510 q3387426 q179430 q1975704 q1784207 q43518 q1078201 q1346261 q788 q102778 q11254 q7343 q25349 q30178 q161258');
+  const exhibits=list('q581730 q228039 q39782 q124695 q856 q464928 q46335 q179904 q173412 q37930 q7075 q446 q48584 q864135 q13698');
+  const cuts=list('q16629185 q768575 q41207 q89');
   const regrets=[
-    ['“I sold the whole sky for a desk lamp. Kept the lamp.”',list('aurora luna firefly pulsar voyager orrery hotair')],
-    ['“These went down with the mail boat. Don’t ask how they got back.”',list('pennyblack messagebottle origami paperclip greatwave coelacanth nautilus')],
-    ['“That drawer used to stick. I should have left it alone.”',list('slinky bubblewrap cube fortunecookie lavalamp paperclip jackalope')]
+    ['“I traded a whole observatory for this one blurry photograph.”',list('q652252 q201953 q845304 q14371 q313742 q10464 q23054')],
+    ['“These were in the return slot. Our library burned down years ago.”',list('q435 q213678 q204221 q1048694 q401 q1030940 q616272')],
+    ['“I kept the ticket. They confiscated every frame.”',list('q226730 q151599 q850159 q202548 q86427 q838149 q932586')]
   ];
-  const backIssues=['Mechanical Wonders','Image & Sound Archives','Midnight Archive','The Midnight Ocean','Off the Map','Messages Across Time'];
+  const backIssues=['Mechanical Wonders','Image & Sound Archives','Photography & Moving Images','The Midnight Ocean','Off the Map','Messages Across Time'];
   const atCounter=(lots,w)=>[0,1,2].map(i=>cycle(lots,w*3+i));
 
   function lotsFor(w) {
-    const base=window.OddEngine.poolFor('midnight').map(c=>c.id);
+    const base=press;
     const issue=window.ODD_PACKS.find(p=>p.title===cycle(backIssues,w) && p.previousArticles);
     const [quote,bundle]=cycle(regrets,w);
     const print=(id,finish='Standard',key='',grade=random(1000000))=>({id,finish,key,grade});
     const oneFoil=ids=>{const foil=random(7);return ids.map((id,i)=>print(id,i===foil?'Holographic':'Standard'));};
     return [
-      {id:'rejects',name:'Factory Rejects',price:650,ink:'#a93729',mark:'M8 18h36v40H8z M18 8h36v40H18z M2 32h16m28 0h16M32 2v18m0 28v14 M18 32a14 14 0 1 0 28 0a14 14 0 1 0-28 0',
+      {id:'rejects',name:'Factory Rejects',price:650,
         pitch:'Too much ink. Six bad foils and a double strike.',pool:base,
         terms:'Seven different subjects drawn evenly. Three Misprints, three Double Exposures and one Double Struck Full Art. Each subject has an equal chance at each slot.',
         open:()=>draw(base,7).map((id,i)=>i===6?print(id,'Full Art','struck'):print(id,'Holographic',i<3?'misprint':'double'))},
-      {id:'evidence',name:'The Evidence Bag',price:800,ink:'#235968',mark:'M9 6h46l-4 8 5 42-6 4H14l-6-4 5-42z M12 14h40 M16 9h32 M20 33a12 12 0 1 0 24 0a12 12 0 1 0-24 0M41 42l10 10M25 33c0-4 3-7 7-7',
+      {id:'evidence',name:'The Evidence Bag',price:800,
         pitch:'Hold it to the light. Spot the die-cut.',pool:[...cuts,...exhibits],
         terms:'One die-cut among six standard exhibits. The four die-cuts rotate by issue. This bag’s outline is exact. Six different exhibits are drawn evenly from the remaining list.',
         open:()=>{
@@ -60,32 +63,32 @@
           pulls.splice(cycle([1,5,3,6,0,4,2],Math.floor(w/7)+w),0,print(cut,'Full Art',cut==='q89'?'applecut':'window',random(50000)));
           return pulls;
         }},
-      {id:'links',name:'See Also',price:900,ink:'#3f437c',mark:'M29 5a20 20 0 1 0 23 23A22 22 0 0 1 29 5z M43 7v12m-6-6h12 M5 49h17l7 7h24m-8-7 8 7-8 7',
+      {id:'links',name:'See Also',price:900,
         pitch:'Start on the Moon. Follow six article links to build your pack.',
         terms:'Choose all seven subjects before paying. The landing card is a guaranteed Holographic. The first six cards are Standard.',
         open:path=>path.map((id,i)=>print(id,i===6?'Holographic':'Standard'))},
-      {id:'wreck',name:'The Shipwreck',price:750,ink:'#1e5a52',mark:'M32 3v40M27 6L10 35h17zM38 14l14 21H38z M4 41h56L49 51H15z M2 58q7-6 15 0t15 0t15 0t15 0',
+      {id:'wreck',name:'The Shipwreck',price:750,
         pitch:'Salt-crusted finds from the bottom of the sea.',pool:salvage,
         terms:'Seven different subjects drawn evenly. Six Salt Full Art prints with at least 0.800000 wear. The seventh has a 25% chance of being a mint Holographic. Otherwise it is another salt print.',
         open:()=>draw(salvage,7).map((id,i)=>i===6&&random(4)===0 ? print(id,'Holographic','',0):print(id,'Full Art','salt',800000+random(200000)))},
-      {id:'sheet',name:'The Uncut Sheet',price:325,ink:'#875128',mark:'M5 7h54v50H5zM23 7v50M41 7v50M5 32h54M1 13h8m46 0h8M1 51h8m46 0h8',
+      {id:'sheet',name:'The Uncut Sheet',price:325,
         pitch:'Still on the press sheet. Tear along the dotted lines.',pool:base,
         terms:'Seven different subjects drawn evenly. One Holographic in a random position. All seven are saved together, even if you leave the sheet intact.',
         open:()=>oneFoil(draw(base,7))},
-      {id:'regret',name:'The Dealer’s Regret',price:425,ink:'#79394b',mark:'M4 14h56v38H4z M4 14l28 23 28-23M4 52l21-21m14 0 21 21M26 34a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
+      {id:'regret',name:'The Dealer’s Regret',price:425,
         pitch:quote,pool:bundle,
         terms:'A fixed lot of seven. All subjects are listed below. One is Holographic, with an equal chance for each.',
         open:()=>oneFoil(bundle)},
       {id:'stock',name:'Dead Stock',price:250,ink:'#555337',issue,
         pitch:'An old wrapper from the back shelf. '+(issue?.title || 'Issue missing')+'.',
-        pool:issue?.previousArticles.map(c=>c.id) || [],
+        pool:issue?.previousArticles.map(c=>c.id).filter(eligible) || [],
         terms:'Seven different subjects drawn evenly from the original checklist. One Holographic in a random position. Red Link odds apply.',
         open(){return oneFoil(draw(this.pool,7));}}
     ];
   }
 
   function ready(lot) {
-    return !lot.pool || lot.pool.length>=7 && lot.pool.every(id=>cards.has(id) && window.OddEngine.drawable(id));
+    return !lot.pool || lot.pool.length>=7 && lot.pool.every(eligible);
   }
   function purchase(ctx,lot,w,path,bag) {
     if(ctx.rank<1 || !ready(lot) || (lot.id==='links'&&!validRoute(path)))return false;
@@ -96,12 +99,15 @@
         state.wallet.cents<lot.price || (red.trust||0)<1)return false;
       const prints=lot.id==='evidence'?bag:lot.open(path);
       if(prints.length!==7 || new Set(prints.map(p=>p.id)).size!==7 ||
-         !prints.every(p=>cards.has(p.id)&&window.OddEngine.drawable(p.id)))return false;
-      const pulls=prints.map(({id,finish,key,grade})=>({id,finish,condition:grade,serial:ctx.mint(id,finish,key)}));
+         !prints.every(p=>eligible(p.id)))return false;
+      const pulls=prints.map(({id,finish,key,grade})=>({
+        id,finish,condition:grade,serial:ctx.mint(id,finish,key),
+        isNew:!window.OddEngine.owned(id),isNewFinish:!state.collection[id]?.[finish]
+      }));
       state.wallet.cents-=lot.price;
       ctx.creditPack({packType:'night-'+lot.id,purchased:true,cards:pulls});
       if(!old)red.trust=(red.trust||0)+1;
-      book[lot.id]={week:w,cards:pulls};
+      book[lot.id]={week:w,cards:pulls,art:lot.issue?.art||'assets/packs/night-'+lot.id+'.svg'};
       return true;
     });
   }
@@ -119,20 +125,9 @@
     b.type='button';b.onclick=fn;return b;
   }
   function wrap(lot) {
-    if(lot.issue) {
-      const img=el('img','np-wrapper');
-      img.alt='';img.src='./'+lot.issue.art;return img;
-    }
-    const box=el('span','np-wrapper np-foil');
-    box.setAttribute('aria-hidden','true');
-    box.style.setProperty('--np-ink',lot.ink);
-    const ns='http://www.w3.org/2000/svg';
-    const svg=document.createElementNS(ns,'svg'),mark=document.createElementNS(ns,'path');
-    svg.setAttribute('viewBox','0 0 64 64');
-    mark.setAttribute('d',lot.mark);
-    svg.append(mark);
-    box.append(el('span','','№ 404'),svg,el('b','',lot.name),el('small','','7 PRINTS'));
-    return box;
+    const img=el('img','np-wrapper');
+    img.alt='';img.src='./'+(lot.issue?.art||'assets/packs/night-'+lot.id+'.svg');
+    return img;
   }
   const asCopy=p=>({subject:p.id,finish:p.finish,grade:p.condition,serial:p.serial});
   function render(ctx) {
@@ -222,16 +217,26 @@
         if(!purchase(ctx,lot,w,path,bag)){
           ctx.refresh();ctx.notice('Lot unavailable or save interrupted. Check your balance and try again.');return;
         }
-        receipt(lot,ctx.state.story.redLink.packs[lot.id]);
+        const saved=ctx.state.story.redLink.packs[lot.id];
+        receipt(lot,saved);
         ctx.notice(isNew?'New design · +1 trust':'Seven prints filed');
+        showWrapper(lot,saved,false);
       },'np-buy');
       buy.disabled=short>0;
-      host.append(buy,note('Game cash · seven purchased prints go straight to My Cards.'));
+      host.append(buy,note('Tear the wrapper and reveal seven cards. Your prints are saved at checkout, even if you close the pack.'));
     }
 
+    function showWrapper(lot,slip,replay){
+      const art=lot.id==='stock'?window.ODD_PACKS.find(p=>p.art===slip.art)?.art||lot.issue?.art:'assets/packs/night-'+lot.id+'.svg';
+      if(window.WikiOpenNightPack?.(lot.id,art,slip,replay)===false){
+        ctx.refresh();ctx.notice('Reopen the latest receipt to view this pack. Nothing else was charged.');
+      }
+    }
     function receipt(lot,slip) {
       page('Saved · 7 prints · '+ctx.cash(window.OddEngine.state.wallet.cents)+' left',lot.name,true);
       if(lot.id==='links')host.append(el('p','np-trail',slip.cards.map(c=>title(c.id)).join(' → ')));
+      if(window.WikiOpenNightPack)host.append(button('Open again · Replay for free',()=>showWrapper(lot,slip,true),'np-link np-replay'),
+        note('Same seven prints. No charge or new copies.'));
       const copies=slip.cards.map(asCopy);
       const sheet=lot.id==='sheet';
       const tip=note(sheet?'Tap a perforation to separate a card. Tap it again to inspect.':'Tap any print to turn it over in 3D.');

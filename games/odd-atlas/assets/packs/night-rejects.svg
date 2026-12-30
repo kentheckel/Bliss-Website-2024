@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="642" height="1120" viewBox="0 0 642 1120" role="img">
+<title>WikiTCG · Factory Rejects</title>
+<defs>
+<linearGradient id="gold" x2="1" y2=".3"><stop stop-color="#b7834e"/><stop offset=".23" stop-color="#fff1bf"/><stop offset=".47" stop-color="#d4a560"/><stop offset=".81" stop-color="#ffe6ac"/><stop offset="1" stop-color="#a86f49"/></linearGradient>
+<linearGradient id="gleam"><stop stop-color="#000" stop-opacity=".45"/><stop offset=".06" stop-color="#fff" stop-opacity=".12"/><stop offset=".12" stop-opacity=".06"/><stop offset=".42" stop-color="#fff" stop-opacity=".04"/><stop offset=".85" stop-opacity=".1"/><stop offset=".96" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-opacity=".36"/></linearGradient>
+<radialGradient id="ink" r=".72"><stop stop-color="#a93729"/><stop offset="1" stop-color="#351414"/></radialGradient>
+<pattern id="teeth" width="11" height="8" patternUnits="userSpaceOnUse"><path d="M0 0v8h4V0" opacity=".38"/><path d="M6 0v8" stroke="#fff" stroke-width="2" opacity=".65"/></pattern>
+<pattern id="h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><path d="M0 0V7" stroke="#ffe7b5" stroke-width="2"/></pattern>
+<path id="star" d="M0-19 4-4 17 0 4 4 0 19-4 4-17 0-4-4Z"/>
+<path id="band" d="M0 0h642v55H0zM0 1065h642v55H0z"/>
+<path id="leaf" d="M-55-219Q0-254 55-219Q0-206-55-219Z"/>
+<g id="lace"><use href="#leaf"/><use href="#leaf" transform="rotate(15)"/><use href="#leaf" transform="rotate(30)"/></g>
+<g id="l"><use href="#lace"/><use href="#lace" transform="rotate(45)"/></g>
+<style>.d{fill:#351414}.p{fill:#a93729}.a{fill:#75c1b3}.g{fill:url(#gold)}.h{fill:url(#h)}.n{fill:none}.f{fill:#ffedc2}.s{stroke:#f2c887}.k{stroke:#351414}text{text-anchor:middle;font-family:Georgia,serif}.m{font:700 21px monospace;letter-spacing:4px}</style>
+</defs>
+<path fill="url(#ink)" d="M0 0h642v1120H0z"/>
+<path class="h" opacity=".12" d="M0 0h642v1120H0z"/>
+<use href="#band" class="g"/><use href="#band" fill="url(#teeth)"/>
+<g class="n s"><path stroke-width="3" d="M0 61h642M0 1059h642M28 76h586v968H28Z"/><path d="M45 115q27 0 27-23h498q0 23 27 23v890q-27 0-27 23H72q0-23-27-23ZM67 183h508M67 914h508"/></g>
+<g class="f"><text x="321" y="159" font-size="58" font-weight="bold">WikiTCG</text>
+<text x="130" y="146" class="m">Nº 01</text><text x="512" y="146" class="m">RL 404</text>
+<text x="321" y="777" font-size="76" font-style="italic">Factory</text>
+<text x="321" y="876" font-weight="bold" font-size="108" letter-spacing="-3">Rejects</text>
+<text x="321" y="961" class="m" style="letter-spacing:2px">MISPRINTS  /  DOUBLE STRIKE</text>
+<text x="321" y="1004" class="m">✦  7 CARDS  ✦</text></g>
+<g transform="translate(321 445)">
+<g class="n s" stroke-width="2"><use href="#l"/><use href="#l" transform="rotate(90)"/><use href="#l" transform="rotate(180)"/><use href="#l" transform="rotate(270)"/>
+<circle r="215" class="d"/><circle r="209" stroke-dasharray="2 6" stroke-width="8"/><circle r="199" class="p"/></g>
+<circle r="197" class="h" opacity=".23"/>
+<g stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-14)">
+<rect x="-140" y="-130" width="221" height="287" rx="10" class="a k"/>
+<rect x="-112" y="-139" width="207" height="278" rx="7" class="p k"/>
+<rect x="-84" y="-151" width="207" height="278" rx="7" class="f k"/>
+<path class="d" d="M-69-136h177V76H-69Z"/><path class="h" opacity=".7" d="M-69-136h177V76H-69Z"/>
+<path d="M-65 93h88m10 0h69m-167 15H-4" class="k n" stroke-width="8"/>
+<path d="M44 108h58" stroke="#a93729" stroke-width="8"/>
+</g>
+<g class="n" stroke-width="11">
+<circle r="72" cx="-18" stroke="#67dad9"/>
+<circle r="72" cx="16" stroke="#f94f46"/>
+<circle r="72" stroke="#ffe9b2"/>
+<circle r="40" class="d s" stroke-width="3"/></g>
+<path d="M-125 0h250M0-128v256" class="k" stroke-width="13"/>
+<path d="M-125 0h250M0-128v256" stroke="#ffde94"/>
+<circle r="12" class="p s"/>
+<g class="g"><use href="#star" x="-158" y="-96"/><use href="#star" x="150" y="97"/></g></g>
+</g>
+<path fill="url(#gleam)" d="M0 0h642v1120H0z"/>
+</svg>

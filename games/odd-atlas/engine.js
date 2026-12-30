@@ -907,6 +907,8 @@
       if (purchased && --bag.purchased[packId] === 0) delete bag.purchased[packId];
       bag.stock[packId]--;
       creditPack(pack);
+      // A paper invitation rides in the stack but never enters the seven-card ledger.
+      if(window.WikiNightClues?.deal(state))pack.invitation=true;
       if (!persist(false, true)) {
         adopt(before);
         sync();
@@ -915,6 +917,22 @@
       opening = pack;
       return pack;
     });
+  }
+
+  // Purchased night prints already have a receipt, serials and wallet entry.
+  // Replaying them never draws, credits, charges or touches the pack shelf.
+  function revealNight(id,receipt,replay=false){
+    const packType='night-'+id;
+    if(opening||!Object.hasOwn(nightTitles,packType))return null;
+    sync();
+    const current=state.story.redLink?.packs?.[id];
+    if(!state.story.redLink?.found||current?.cards?.length!==7||receipt?.cards?.length!==7||
+       current.week!==receipt.week||!current.cards.every((c,i)=>byId.has(c.id)&&validFloat(c.condition)&&
+         typeof c.serial==='string'&&receipt.cards[i]?.serial===c.serial))return null;
+    opening={ticket:crypto.randomUUID(),packType,title:nightTitles[packType],night:true,replay,
+      index:0,torn:false,edge:null,direction:null,extracted:false,faceUp:false,purchased:true,
+      cards:current.cards.map(p=>({...p,isNew:!replay&&!!p.isNew,isNewFinish:!replay&&!!p.isNewFinish}))};
+    return opening;
   }
 
   function currentPack(ticket) {
@@ -1244,7 +1262,7 @@
   window.addEventListener('storage', event => {
     if (event.key === storageKey || event.key === null) sync();
   });
-  window.OddEngine = { state, save, campaignTransaction, filePrint, grant, owned, finish, deal, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
+  window.OddEngine = { state, save, campaignTransaction, filePrint, grant, owned, finish, deal, revealNight, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckDifficulty, deckRewardParts, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, editionChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     honorValue:key=>collectingDecks.has(key)?deckPrize(collectingDecks.get(key)):undefined,
     claimPress,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };

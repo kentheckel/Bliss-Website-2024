@@ -54,7 +54,12 @@
   }
 
   function mount(container, options) {
-    let pack = options.pack;
+    // Only the view has an eighth position. The engine's index remains on
+    // the seventh actual pull, so a note cannot affect filing or rewards.
+    const extra=options.pack?.invitation && window.WikiNightClues;
+    const note=extra?{letter:true,finish:'Standard'}:null;
+    const present=p=>extra?{...p,cards:[...p.cards,note]}:p;
+    let pack = present(options.pack),turned=false;
     if (!pack?.cards?.length) return () => {};
     const root = el('section', 'os-room');
     if(pack.event==='God Pack')root.classList.add('wkshop-god');
@@ -89,7 +94,8 @@
     const footer = el('div', 'os-controls');
     const progress = el('div', 'os-progress');
     progress.setAttribute('aria-hidden', 'true');
-    for (const ignored of pack.cards) progress.append(el('i', ''));
+    const expectedCount=options.pack.cards.length;
+    for (const ignored of options.pack.cards) progress.append(el('i', ''));
     const hint = el('p', 'os-hint');
     const primary = el('button', 'os-action');
     primary.type = 'button';
@@ -157,7 +163,7 @@
         live.textContent = hint.textContent;
         return false;
       }
-      pack = next;
+      pack = present(next);
       return true;
     }
 
@@ -201,7 +207,7 @@
       for (const [depth, item] of sheets.slice(0, 2).entries()) {
         if (!item.face.childElementCount) {
           const pull = pack.cards[item.index];
-          item.face.append(options.cardFace(pull.id, pull.finish, { interactive: false, condition:pull.condition, serial:pull.serial }));
+          item.face.append(pull.letter?extra.slip():options.cardFace(pull.id, pull.finish, { interactive: false, condition:pull.condition, serial:pull.serial }));
         }
         item.face.setAttribute('aria-hidden', String(depth > 0));
         item.face.inert = depth > 0;
@@ -269,20 +275,21 @@
       const last = remaining === 1;
       const step = viewedIndex + 1;
       count.hidden = !drawing;
-      count.textContent = pack.event==='God Pack'?'7 / 7 hits':drawing ? pack.cards.length + ' cards' : '';
-      title.textContent = pack.event ? pack.event : drawing ? 'Draw the stack' : pack.faceUp ? 'Card ' + step + ' of ' + pack.cards.length : 'Turn the deck';
+      count.textContent = pack.event==='God Pack'?'7 / 7 hits':drawing ? expectedCount + ' cards' : '';
+      title.textContent = pack.event ? pack.event : drawing ? 'Draw the stack' : pack.faceUp ? 'Card ' + step + ' of ' + expectedCount : 'Turn the deck';
       const pull=pack.cards[viewedIndex];
       const serial=pack.faceUp && pull.serial;
-      prices.hidden = !pack.faceUp;
+      const letter=pack.faceUp&&pull.letter;
+      prices.hidden = !pack.faceUp||!!letter;
       prices.replaceChildren();
-      if (pack.faceUp) {
+      if (pack.faceUp&&!letter) {
         const card = window.ODD_CARDS.find(c => c.id === pull.id);
         if (card) prices.append(window.WikiMarketHistory.prices(card,pull.finish,pull.serial),window.WikiMarket.revealBounty(pull));
       }
       favorite.replaceChildren();
       if(serial && window.WikiFavorites)favorite.append(window.WikiFavorites.star(serial,'this pull'));
       favorite.hidden=!favorite.childElementCount;
-      read.hidden = !pack.faceUp || typeof options.onRead !== 'function';
+      read.hidden = !pack.faceUp || typeof options.onRead !== 'function'||!!letter;
       if (document.activeElement === previous && viewedIndex === 0) primary.focus({ preventScroll: true });
       previous.hidden = !pack.faceUp || viewedIndex === 0;
       if (drawing) {
@@ -291,6 +298,12 @@
       } else if (!pack.faceUp) {
         hint.textContent = 'Drag across the stack or tap to turn it over.';
         primary.textContent = 'Flip deck';
+      } else if(letter){
+        title.textContent='Card 8 of 7';
+        if(progress.children.length===expectedCount)progress.append(el('i',''));
+        hint.classList.remove('wp-hit');
+        hint.textContent=turned?(window.WikiNight?.entered()?'A note from the Night Clerk.':'A note from the Night Clerk. Find it again in the Pack room.'):'Someone slipped you an extra card.';
+        primary.textContent=turned?(window.OddEngine.stock().total?'Next pack':'View pack summary'):'Flip invitation';
       } else {
         const item = pack.cards[viewedIndex];
         const discovery = item.isNew ? 'New article.' : item.isNewFinish ? 'New finish.' : 'Another copy.';
@@ -302,9 +315,9 @@
           const name=print.querySelector('.ob-card-name')?.textContent;
           hint.textContent=[name,print.dataset.wear,(item.condition/1e6).toFixed(6),hit].filter(Boolean).join(' · ');
         }
-        primary.textContent = last ? (window.OddEngine.stock().total ? 'Next pack' : 'View pack summary') : 'Next card';
+        primary.textContent = last ? (!pack.night && window.OddEngine.stock().total ? 'Next pack' : 'View pack summary') : 'Next card';
       }
-      stage.setAttribute('aria-label', drawing ? 'Opened wrapper with ' + remaining + ' face-down cards' : pack.faceUp ? 'Card ' + step + ' of ' + pack.cards.length + ', face up' : 'Face-down deck of ' + remaining + ' cards');
+      stage.setAttribute('aria-label', drawing ? 'Opened wrapper with ' + expectedCount + ' face-down cards' : pack.faceUp ? 'Card ' + step + ' of ' + expectedCount + ', face up' : 'Face-down deck of ' + expectedCount + ' cards');
       for (let i = 0; i < progress.children.length; i++) {
         progress.children[i].className = drawing ? '' : i === viewedIndex ? 'os-now' : i <= pack.index && pack.faceUp ? 'os-done' : '';
       }
@@ -364,6 +377,10 @@
     function announceCard(fresh) {
       const name = front.querySelector('.ob-card-name')?.textContent || 'Card';
       const pull = pack.cards[viewedIndex];
+      if(pull.letter){
+        live.textContent=turned?extra.message:'An extra card. Flip the invitation.';
+        return;
+      }
       // Only the visible face gets a finish treatment. Hidden cards stay hidden.
       stage.dataset.finish = pull.finish;
       if (fresh && pull.finish !== 'Standard' && !reducedMotion()) {
@@ -401,6 +418,12 @@
     function next(sign) {
       if (busy || !pack.faceUp || !pack.extracted) return;
       if (viewedIndex < pack.index) { review(viewedIndex + 1); return; }
+      if(pack.cards[viewedIndex].letter&&!turned){
+        turned=true;
+        front.firstElementChild.classList.add('turned');
+        audio('flip');updateControls();announceCard(false);
+        return;
+      }
       lock(true);
       const last = pack.index === pack.cards.length - 1;
       audio('slide');
@@ -411,7 +434,8 @@
           if (liveNodes()) lock(false);
           return;
         }
-        if (!commit(options.onNext)) return;
+        if(pack.cards[viewedIndex+1]?.letter)pack.index++;
+        else if (!commit(options.onNext)) return;
         viewedIndex = pack.index;
         syncDeck();
         geometry(1);

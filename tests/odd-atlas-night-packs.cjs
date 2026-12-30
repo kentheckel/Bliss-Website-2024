@@ -42,7 +42,7 @@ function guest(disk=new Map()){
   }
   g.OddBinder={cardFace(subject,finish,opts){return Object.assign(new Element('card'),{subject,finish,...opts});}};
   g.WikiInspectCard={open:(copies,copy)=>{inspected={copy,copies};}};
-  for(const file of ['night.js','night-packs.js'])vm.runInContext(read(file),g,{filename:file});
+  for(const file of ['night.js','night-clues.js','night-packs.js'])vm.runInContext(read(file),g,{filename:file});
   const engine=g.OddEngine,state=engine.state;
   if(!state.story.redLink){
     state.story.redLink={found:true,trust:1};
@@ -57,7 +57,7 @@ function guest(disk=new Map()){
     assert.ok(row,'Missing lot '+id);row.onclick();
   };
   return {g,disk,state,engine,all,find,pick,open:()=>g.WikiNight.open('packs'),
-    go:w=>{now=monday+w*604800000;},inspected:()=>inspected};
+    go:w=>{now=monday+w*604800000;},day:n=>{now=monday+n*86400000;},inspected:()=>inspected};
 }
 test('all seven weekly designs file seven bought cards, never double-charge and survive reload',()=>{
   const {state,disk,engine,go,pick,all,find,inspected}=guest();
@@ -73,6 +73,25 @@ test('all seven weekly designs file seven bought cards, never double-charge and 
     const before=state.wallet.cents;
     buy.onclick();buy.onclick();
     const slip=state.story.redLink.packs[id];
+    for(const pull of slip.cards)assert.match(pull.id,/^q[0-9]+$/);
+    const saved=JSON.stringify(state);
+    for(const replay of [false,true]){
+      const pack=engine.revealNight(id,JSON.parse(JSON.stringify(slip)),replay);
+      assert.ok(pack?.night&&pack.replay===replay);
+      assert.equal(engine.revealNight(id,slip),null);
+      assert.equal(engine.file(pack.ticket),null);
+      engine.tear(pack.ticket,'bottom','left');
+      engine.extract(pack.ticket);engine.flip(pack.ticket);
+      for(let index=0;index<7;index++){
+        assert.equal(pack.cards[pack.index].serial,slip.cards[index].serial);
+        if(index<6)engine.next(pack.ticket);
+      }
+      assert.equal(engine.file(pack.ticket),pack);
+      assert.equal(engine.opening,null);
+      assert.equal(JSON.stringify(state),saved);
+    }
+    assert.equal(engine.revealNight(id,{...slip,week:slip.week-1},true),null);
+    assert.equal(engine.revealNight(id,{...slip,cards:slip.cards.slice().reverse()},true),null);
     assert.equal(slip.cards.length,7);
     assert.equal(state.packsOpened,++total);
     assert.equal(state.story.redLink.trust,1+total);
@@ -115,7 +134,7 @@ test('all seven weekly designs file seven bought cards, never double-charge and 
 });
 test('See Also offers 64 free, distinct, valid seven-subject routes before checkout',()=>{
   const {g,pick,all,state,engine}=guest();
-  const names=new Set(g.ODD_CARDS.filter(c=>engine.drawable(c.id)).map(c=>c.title));
+  const names=new Set(g.ODD_CARDS.filter(c=>c.source==='catalog'&&engine.drawable(c.id)).map(c=>c.title));
   const routes=new Set(),before=JSON.stringify(state);
   for(let branch=0;branch<64;branch++){
     pick('links');
@@ -166,4 +185,73 @@ test('all 42 weekly rotations can be previewed without buying, including six ret
   assert.equal(cuts.size,4);
   assert.equal(state.packsOpened,0);
   assert.equal(state.story.redLink.packs,undefined);
+});
+
+test('36 singles use unique drawable catalog articles and named conditions across 12 days',()=>{
+  const {g,engine,find,day}=guest();
+  const catalog=new Set(g.ODD_CARDS.filter(c=>c.source==='catalog'&&engine.drawable(c.id)).map(c=>c.id));
+  const seen=new Set();
+  for(let i=0;i<12;i++){
+    day(i);g.WikiNight.open('singles');
+    const cards=find(e=>e.tag==='card');
+    assert.equal(cards.length,3);
+    const keys=new Set();
+    for(const card of cards){
+      assert.ok(catalog.has(card.subject),'Not an eligible print: '+card.subject);
+      assert.ok(!seen.has(card.subject));seen.add(card.subject);
+      keys.add(card.serial.slice(21));
+      assert.ok(Number.isInteger(card.condition)&&card.condition>=0&&card.condition<1e6);
+    }
+    assert.equal(keys.size,3);
+  }
+  assert.equal(seen.size,36);
+});
+test('extra paper is scheduled once, reaches light players by day six and never becomes an eighth inventory item',async()=>{
+  const {g,engine,state,day}=guest(),clues=g.WikiNightClues;
+  for(let seed=0;seed<13;seed++){
+    const s={story:{nightPost:{first:monday/86400000,draws:0,seed}}};
+    const hits=[];
+    for(let i=1;i<80;i++)if(clues.deal(s))hits.push(i);
+    assert.deepEqual(hits,[3+seed]);
+  }
+  const s={story:{nightPost:{first:monday/86400000,draws:0,seed:12}}};
+  day(4);assert.ok(!clues.deal(s));
+  day(5);assert.ok(clues.deal(s));
+  assert.ok(!clues.deal(state)); // Already inside.
+  state.story.redLink.requestedPost=true;
+  assert.ok(clues.deal(state));
+  assert.ok(!state.story.redLink.requestedPost);
+  assert.ok(!clues.deal(state));
+  delete state.story.redLink;
+  state.story.nightPost={first:monday/86400000,draws:2,seed:0};
+  g.navigator.locks={request:async(k,fn)=>fn()};
+  assert.ok(engine.save());
+  const before=state.packsOpened;
+  const pack=await engine.deal('midnight');
+  assert.ok(pack.invitation);
+  assert.equal(pack.cards.length,7);
+  assert.equal(state.story.myPackPrints.length,7);
+  assert.equal(state.packsOpened,before+1);
+  assert.ok(engine.parseSave(JSON.stringify(state)).story.nightPost.sent);
+  engine.dismissOpening();
+  assert.ok(!(await engine.deal('midnight')).invitation);
+});
+test('merchant and withdrawn listing have distinct weekly appearances, then retire',()=>{
+  const {g,state,day}=guest(),clues=g.WikiNightClues;
+  delete state.story.redLink;
+  let visits=0;
+  for(let i=0;i<7;i++){
+    day(i);
+    const host={querySelector(){return null;},prepend(n){visits++;assert.match(n.innerHTML,/404/);}};
+    clues.whisper(host);clues.dealer(host);
+  }
+  assert.equal(visits,2);
+  const hits=[];
+  for(let i=0;i<100;i++)clues.stamp({dataset:{},append:()=>hits.push(i)},String(i),950000);
+  assert.ok(hits.length>1&&hits.length<15);
+  state.story.redLink={found:true};
+  for(let i=0;i<7;i++){
+    day(i);clues.whisper({});clues.dealer({});
+    clues.stamp({},String(i),950000);
+  }
 });

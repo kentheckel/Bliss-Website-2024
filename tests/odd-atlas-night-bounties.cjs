@@ -138,7 +138,7 @@ test('47 matching commons are traded only with a 48th held back, preserving the 
   assert.match(rows()[0].textContent,/0\.900000/);
   submit.onclick();
   assert.deepEqual([...s.collection.paperclip.serials.Standard],[best]);
-  assert.ok(s.collection.paperclip.serials['Full Art'][0].endsWith('zstruck'));
+  assert.ok(s.collection.q159964.serials['Full Art'][0].endsWith('zstruck'));
   assert.equal(s.story.redLink.trust,4);
 });
 
@@ -166,4 +166,89 @@ test('a two-copy puck cannot fill both requirements if it would leave no puck',(
   assert.ok(offer('ice').disabled);
   issue([puck,20000]);
   assert.equal(offer('ice').disabled,false);
+});
+
+test('all six current Wanted rewards come from the catalog, with no starter prizes',()=>{
+  const {g,offer,find,preview,next}=guest(),seen=new Set();
+  for(let i=0;i<3;i++){
+    offer('wood');
+    for(const prize of find(n=>n.className==='nr-prize')){
+      prize.onclick();
+      const card=g.ODD_CARDS.find(c=>c.id===preview().subject);
+      assert.equal(card.source,'catalog',card.title);
+      assert.ok(g.OddEngine.drawable(card.id));
+      seen.add(card.id);
+    }
+    next();
+  }
+  assert.equal(seen.size,6);
+});
+
+test('protected reasons, binder location and loose serial are distinct before a trade',()=>{
+  const {g,s,issue,offer,review,find,rows}=guest();
+  const [bound,star,free]=issue(['luna',980001,{loose:false}],['luna',990001,{star:true}],['luna',900001],[wood,960001]);
+  const {deck}=g.WikiFiling.index(s).bySerial.get(bound);
+  offer('creases');
+  find(n=>n.dataset.protected==='creases')[0].onclick();
+  const reasons=find(n=>n.className==='nw-reason').map(n=>n.textContent).join(' ');
+  assert.ok(reasons.includes(deck.title));
+  assert.match(reasons,/Favorite/);
+  assert.match(reasons,/Last copy/);
+  let called;
+  g.WikiFilingDialog={open:request=>{called=request;return true;}};
+  find(n=>n.textContent==='Manage in binder')[0].onclick();
+  assert.equal(called.serial,bound);called.onChange();
+  const submit=review('creases');
+  const info=[...find(n=>n.className==='nw-safe')[0].walk()].map(e=>e.textContent).join(' ');
+  assert.ok(info.includes('Stays in '+deck.title));
+  assert.ok(info.includes('No binder loses a card.'));
+  assert.equal(rows().length,1);
+  assert.ok(rows()[0].textContent.includes(free.toUpperCase()));
+  submit.onclick();
+  assert.ok(g.WikiFiling.index(s).bySerial.has(bound));
+  assert.ok(s.collection.luna.serials.Standard.includes(star));
+  assert.ok(!s.collection.luna.serials.Standard.includes(free));
+});
+
+test('a loose serial filed after review is never traded, even if a second spare exists',()=>{
+  const {g,s,issue,review,engine}=guest();
+  const [free,second]=issue(['luna',981111],['luna',980001],['luna',400000]);
+  const submit=review('creases');
+  const place=g.WikiFiling.index(s).targets('luna')[0];
+  assert.ok(engine.filePrint(free,place.deck,place.card));
+  submit.onclick();
+  assert.ok(g.WikiFiling.index(s).bySerial.has(free));
+  assert.ok(s.collection.luna.serials.Standard.includes(second));
+  assert.equal(s.story.redLink.trust,0);
+});
+
+test('a completed binder and optional completed-book extra lock are explained',()=>{
+  const {g,s,issue,offer,find}=guest();
+  const deck=g.WikiFiling.index(s).targets('luna').find(t=>t.deck.binder&&t.deck.cards.every(c=>g.OddEngine.drawable(c.id))).deck;
+  s.pinnedSets=[deck.id];
+  issue(...deck.cards.map(c=>[c.id,930000,{loose:false}]),['luna',980000]);
+  assert.equal(g.WikiFiling.index(s).count(deck),deck.cards.length);
+  s.story.binderSalePolicy='all';
+  assert.ok(offer('creases').disabled);
+  find(n=>n.dataset.protected==='creases')[0].onclick();
+  for(const more of find(n=>n.textContent==='Show more'))while(!more.hidden)more.onclick();
+  const reasons=find(n=>n.className==='nw-reason').map(n=>n.textContent);
+  assert.ok(reasons.some(x=>x.includes(deck.title)&&x.includes(' · Complete')));
+  assert.ok(reasons.some(x=>x.includes('Protected extras')&&x.includes(deck.title)));
+});
+
+test('only twelve protected results render at once and a serial finds an off-screen print',()=>{
+  const {issue,find,offer}=guest();
+  const ids=issue(...Array.from({length:35},(_,i)=>[wood,910000+i,{star:true}]));
+  offer('wood');
+  find(n=>n.dataset.protected==='wood')[0].onclick();
+  const rows=()=>find(n=>n.className==='nr-copy');
+  assert.equal(rows().length,12);
+  const box=find(n=>n.className==='nw-search')[0];
+  box.value=ids[0].toUpperCase();box.oninput();
+  assert.equal(rows().length,1);
+  assert.ok(rows()[0].textContent.includes(box.value));
+  box.value='';box.oninput();
+  find(n=>n.textContent==='Show more')[0].onclick();
+  assert.equal(rows().length,24);
 });

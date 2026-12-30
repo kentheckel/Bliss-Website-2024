@@ -43,6 +43,9 @@
 .nr-room .nr-muted{margin:12px 0 18px;color:#e0d6c9;font:14px/1.5 system-ui}
 .nr-btn{display:block;min-height:44px;padding:10px 14px;background:#e9c48a;color:var(--nr-ink);font:650 14px system-ui;border-radius:6px;border:1px solid #f5dead}
 .nr-btn:not(:disabled):hover,.nr-shelf:hover,.nr-letter:hover,.nr-drawer:hover{filter:brightness(1.13)}
+.nr-postscript{margin:14px 0;text-align:center;color:#dcc6a4}
+.nr-postscript small{display:block;font:12px/1.5 var(--mono)}
+.nr-postscript button{text-decoration:underline dotted;text-underline-offset:4px}
 .nr-lots{grid-template-columns:repeat(3,minmax(0,1fr))}
 .nr-lot{min-width:0;display:flex;flex-direction:column;gap:9px;background:#0002;border:1px solid var(--nr-rule);padding:13px;border-radius:8px}
 .nr-print{border:0;background:transparent;padding:0;display:block;width:100%;aspect-ratio:5/7}
@@ -104,3 +107,27 @@
 .nr-hold .copy-star{position:static;min-height:44px;width:auto;color:#fcde9e;background:#28251e;border:1px solid #90774c;padding:8px}
 .nr-hold .copy-star[aria-pressed=true]{color:#25221a;background:#fcde9e}
 .nr-copy{font:13px/1.4 var(--mono);color:#e6d8bb;min-height:44px;padding:10px;border:1px solid #8e775b;text-align:left;background:#273630}
+/* The eighth card is correspondence, kept apart from paid and tradeable prints. */
+.nr-insert{width:100%;height:100%;position:relative;container-type:inline-size;perspective:1100px}
+.nr-insert>div{display:flex;box-sizing:border-box;position:absolute;inset:0;flex-direction:column;justify-content:space-evenly;align-items:center;padding:5cqw 9cqw;text-align:center;line-height:1.2;letter-spacing:.02em;border-radius:5% / 3.57%;color:#3b2816;background:repeating-linear-gradient(26deg,#eedbb7,#f4e8cf 2px,#f0dcb8 4px);box-shadow:inset 0 0 0 2cqw #d6b982,inset 0 0 0 2.5cqw #835b30,inset 0 0 22cqw #68432138;-webkit-backface-visibility:hidden;backface-visibility:hidden;transition:transform .56s ease}
+.nr-insert>div+div{transform:rotateY(180deg)}
+.nr-insert.turned>div:first-child{transform:rotateY(-180deg)}
+.nr-insert.turned>div+div{transform:rotateY(0)}
+.nr-insert small{font:600 4cqw var(--mono);letter-spacing:.1em}
+.nr-insert strong,.nr-insert>div+div b{font:25cqw/1 var(--serif);color:#822c21}
+.nr-insert b,.nr-insert em{font:italic 9cqw/1.14 var(--serif)}
+.nr-insert p{font:6.7cqw/1.3 var(--serif);margin:0}
+.nr-insert i{font:italic 13cqw/24cqw var(--serif);border:1.5cqw double #da805b;border-radius:50%;width:25cqw;height:25cqw;color:#f1c694;background:radial-gradient(#ad3925,#641717);box-shadow:1cqw 2cqw 2cqw #602a2455}
+.nr-whisper,.nr-mail,.nr-stranger{margin:10px 0;padding:0 14px;border:1px solid #bea67188;border-radius:8px;background:linear-gradient(107deg,#342922,#202220);color:#eed9ae;text-align:left}
+.nr-mail{margin:0;background:linear-gradient(100deg,#803028,#502c27)}
+.nr-mail summary,.nr-stranger summary,.nr-whisper summary{cursor:pointer;padding:14px 0;font:600 15px/1.3 var(--serif);min-height:44px}
+.nr-mail p,.nr-whisper p,.nr-stranger p{font:italic 17px/1.4 var(--serif);color:#f9e9cc;margin:0 0 12px}
+.nr-mail button{background:#eed6aa;border:0;border-radius:6px;min-height:44px;padding:10px 12px;color:#31231b;margin:0 0 12px}
+.nr-fragment{position:absolute;top:13%;right:4%;transform:rotate(-8deg);z-index:7;font:bold 4cqw var(--mono);padding:.7cqw 2cqw;background:#efd7ac;color:#782817;border:1cqw double #8e3425;clip-path:polygon(2% 0,97% 3%,100% 82%,70% 97%,35% 93%,5% 100%,0 84%);pointer-events:none}
+.ob-card[data-tear="bottom"] .nr-fragment{top:62%}
+@media(prefers-reduced-motion:reduce){.nr-insert>div{transition:none}}
+.nr-lot .nr-scribble{grid-column:1/-1;margin:2px 0 4px;padding:10px 12px;border-left:2px solid #ab8f65;color:#f2d9ac;background:#f0cd8710;font:italic 16px/1.25 var(--serif)}
+.nr-lot .nr-copycount{font:12px/1.4 system-ui;color:#c7d7ca;grid-column:1/-1}
+.wi-mirror>.nr-wrong[data-planet=proof] strong{font:700 7cqw var(--serif)}
+.wi-mirror>.nr-wrong[data-planet=proof]:before{background:repeating-conic-gradient(#dbba7f 0 2deg,#072128 2deg 10deg);border:2cqw double #dfc790;box-shadow:inset 0 0 0 10cqw #0d262d66}
+@media(max-width:565px){.nr-lot .nr-scribble,.nr-lot .nr-copycount{grid-column:2}.nr-lot .nr-print{grid-row:1/6}.nr-lot .nr-scribble{font-size:15px;padding:6px 8px}.nr-lot{grid-template-rows:auto}}

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="642" height="1120" viewBox="0 0 642 1120" role="img">
+<title>WikiTCG · The Shipwreck</title>
+<defs>
+<linearGradient id="gold" x2="1" y2=".3"><stop stop-color="#b7834e"/><stop offset=".23" stop-color="#fff1bf"/><stop offset=".47" stop-color="#d4a560"/><stop offset=".81" stop-color="#ffe6ac"/><stop offset="1" stop-color="#a86f49"/></linearGradient>
+<linearGradient id="gleam"><stop stop-color="#000" stop-opacity=".45"/><stop offset=".06" stop-color="#fff" stop-opacity=".12"/><stop offset=".12" stop-opacity=".06"/><stop offset=".42" stop-color="#fff" stop-opacity=".04"/><stop offset=".85" stop-opacity=".1"/><stop offset=".96" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-opacity=".36"/></linearGradient>
+<radialGradient id="ink" r=".72"><stop stop-color="#1e5a52"/><stop offset="1" stop-color="#082725"/></radialGradient>
+<pattern id="teeth" width="11" height="8" patternUnits="userSpaceOnUse"><path d="M0 0v8h4V0" opacity=".38"/><path d="M6 0v8" stroke="#fff" stroke-width="2" opacity=".65"/></pattern>
+<pattern id="h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><path d="M0 0V7" stroke="#ffe7b5" stroke-width="2"/></pattern>
+<path id="star" d="M0-19 4-4 17 0 4 4 0 19-4 4-17 0-4-4Z"/>
+<path id="band" d="M0 0h642v55H0zM0 1065h642v55H0z"/>
+<path id="leaf" d="M-55-219Q0-254 55-219Q0-206-55-219Z"/>
+<g id="lace"><use href="#leaf"/><use href="#leaf" transform="rotate(15)"/><use href="#leaf" transform="rotate(30)"/></g>
+<g id="l"><use href="#lace"/><use href="#lace" transform="rotate(45)"/></g>
+<style>.d{fill:#082725}.p{fill:#1e5a52}.a{fill:#9dddc4}.g{fill:url(#gold)}.h{fill:url(#h)}.n{fill:none}.f{fill:#ffedc2}.s{stroke:#f2c887}.k{stroke:#082725}text{text-anchor:middle;font-family:Georgia,serif}.m{font:700 21px monospace;letter-spacing:4px}</style>
+</defs>
+<path fill="url(#ink)" d="M0 0h642v1120H0z"/>
+<path class="h" opacity=".12" d="M0 0h642v1120H0z"/>
+<use href="#band" class="g"/><use href="#band" fill="url(#teeth)"/>
+<g class="n s"><path stroke-width="3" d="M0 61h642M0 1059h642M28 76h586v968H28Z"/><path d="M45 115q27 0 27-23h498q0 23 27 23v890q-27 0-27 23H72q0-23-27-23ZM67 183h508M67 914h508"/></g>
+<g class="f"><text x="321" y="159" font-size="58" font-weight="bold">WikiTCG</text>
+<text x="130" y="146" class="m">Nº 04</text><text x="512" y="146" class="m">RL 404</text>
+<text x="321" y="777" font-size="76" font-style="italic">The</text>
+<text x="321" y="876" font-weight="bold" font-size="99" letter-spacing="-3">Shipwreck</text>
+<text x="321" y="961" class="m" style="letter-spacing:2px">SALVAGE  /  SALT DAMAGE</text>
+<text x="321" y="1004" class="m">✦  7 CARDS  ✦</text></g>
+<g transform="translate(321 445)">
+<g class="n s" stroke-width="2"><use href="#l"/><use href="#l" transform="rotate(90)"/><use href="#l" transform="rotate(180)"/><use href="#l" transform="rotate(270)"/>
+<circle r="215" class="d"/><circle r="209" stroke-dasharray="2 6" stroke-width="8"/><circle r="199" class="p"/></g>
+<circle r="197" class="h" opacity=".23"/>
+<g stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><circle cx="71" cy="-68" r="81" class="g"/><circle cx="71" cy="-68" r="75" class="h"/>
+<g transform="rotate(15)">
+<path d="M-175 38L-119 47L-99 57H98L134 19L177 1L121 119H-98Z" class="d s"/>
+<path d="M-132 69H101L151 36M-118 83H107L149 50" class="n s"/>
+<path d="M-144 48L-182 9M-50 54V-168M50 54V-93M133 33V-49" class="n k" stroke-width="7"/>
+<path d="M-47-168Q-22-157-12-167L15-145L-47-147Z" fill="#d0593e" class="k"/>
+<g class="f k">
+<path d="M-58-112L-58 25L-151 0Q-85-34-58-112M-42-131Q-26-57 23-7L-44 6Q-26-48-42-131M41-85Q21-22 7 43L41 36Q28 1 41-85M57-74L120 9L59 27Q74-23 57-74"/>
+</g>
+<path d="M-59-92Q-77-17-111 9M-39-103L-5-5M67-52L96 11" class="n" stroke="#bb9158"/>
+</g>
+<g id="wave" class="a k"><path d="M-176 79Q-160 97-105 66Q-33 17-2 66Q-30 42-48 74Q-32 106 27 79T147 80L165 104Q70 199-116 146Z"/></g>
+<path d="M-138 124Q-111 150-64 109Q-37 86-9 106Q28 144 96 105Q122 91 148 116Q8 276-138 124Z" class="d"/>
+<path d="M-128 123Q-95 143-63 117Q-30 93 6 116Q58 148 121 106M-72 149Q-38 126-2 145T97 136" class="n s"/>
+<g class="f"><use href="#star" x="-94" y="-112"/><use href="#star" x="-154" y="-51"/></g></g>
+</g>
+<path fill="url(#gleam)" d="M0 0h642v1120H0z"/>
+</svg>

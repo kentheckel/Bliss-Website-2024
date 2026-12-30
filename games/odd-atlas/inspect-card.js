@@ -48,9 +48,9 @@
     const back = window.OddStack?.back?.(finish) || layer('fallback');
     if (back.classList.contains('wi-fallback')) back.textContent = 'WikiTCG';
     if(press==='wrongback'){
-      const earth=face.dataset.subject==='q405';
-      back.className='nr-wrong';back.dataset.planet=earth?'earth':'moon';
-      back.replaceChildren(Object.assign(document.createElement('strong'),{textContent:earth?'Earth':'Moon'}));
+      const earth=face.dataset.subject==='q405',other=window.WikiNight?.reverseName?.(face.dataset.subject);
+      back.className='nr-wrong';back.dataset.planet=other?'proof':earth?'earth':'moon';
+      back.replaceChildren(Object.assign(document.createElement('strong'),{textContent:other||(earth?'Earth':'Moon')}));
     }
     reverse.setAttribute('aria-hidden','true');
     if (serial) {

@@ -240,13 +240,70 @@
   }
 
   const latestPin=new Map();
+  const letterRoute='#friends/envelope';
+  function delivery(body){
+    const packet=box('delivery'),letter=button('',unseal,'wf-envelope');
+    const seal=node('span','R','wf-wax');seal.setAttribute('aria-hidden','true');
+    letter.append(node('small','AFTER HOURS   /   BY HAND'),seal,node('strong','Break the seal'));
+    function unseal(){
+      const slip=box('slip');
+      const visit=button(window.WikiNight.entered()?'Return to the counter':'Inspect the removed listing',
+        ()=>window.WikiNight.open(),'wf-btn');
+      slip.append(node('small','BOX 404   /   CLOSED TO THE PUBLIC'),
+        node('p','“Ask the Booster Shop for 404. If they tell you there’s nothing left, ask what they removed. Turn it over.”'),
+        node('em','— The night clerk'),visit);
+      packet.replaceChildren(slip);
+      visit.focus({preventScroll:true});
+    }
+    packet.append(letter);
+    body.append(packet,link('Back to the pack room','#packs'));
+  }
+  // Only the fixed route is shared. A receipt, player ID or sign-in query must
+  // never be forwarded and no Friends operation is needed to read the note.
+  function postbox(body){
+    if(!window.WikiNight?.entered())return;
+    const post=node('details',null,'wf-postbox');
+    const actions=box('actions'),message=note('');
+    message.setAttribute('role','status');
+    const url=location.origin+location.pathname+letterRoute;
+    if(navigator.share){
+      const share=button('Share envelope',async()=>{
+        if(share.disabled||!window.WikiNight.entered())return;
+        share.disabled=true;message.textContent='';
+        try{
+          await navigator.share({title:'WikiTCG',text:'Someone slipped you a sealed envelope. Look under the wax.',url});
+        }catch(error){
+          if(error.name!=='AbortError')message.textContent='Couldn’t open sharing. Copy the link instead.';
+        }finally{share.disabled=false;}
+      },'wf-btn wf-key');
+      share.prepend(glyph('share'));actions.append(share);
+    }
+    const copy=button('Copy envelope link',async()=>{
+      if(copy.disabled||!window.WikiNight.entered())return;
+      copy.disabled=true;
+      try{
+        await navigator.clipboard.writeText(url);
+        message.textContent='Link copied. Send it to a friend to pass on the clue.';
+      }catch{
+        const field=node('input',null,'wf-input');
+        field.value=url;field.readOnly=true;field.setAttribute('aria-label','Envelope link');
+        message.replaceChildren(node('span','Copy this link to share the envelope.'),field);
+        field.focus();field.select();
+      }finally{copy.disabled=false;}
+    });
+    copy.prepend(glyph('copy'));actions.append(copy);
+    post.append(node('summary','Slip a friend a sealed envelope'),
+      note('The night clerk left a clue. Choose who gets the link. It contains no profile or card details.'),actions,message);
+    body.append(post);
+  }
   let previous;
   function render(main){
     const current=main.querySelector('.wf-page');
-    if(current?.dataset.route===location.hash && current.dataset.account===String(window.OddAccount.signedIn))return;
+    if(current?.dataset.route===location.hash && current.dataset.account===String(window.OddAccount.signedIn)
+      && current.dataset.afterHours===String(!!window.WikiNight?.entered()))return;
     const key=location.hash.split('/')[1];
     const id=/^[a-f0-9]{32}$/.test(key)?key:null;
-    const tab=['me','activity','add'].includes(key)?key:'friends';
+    const tab=location.hash===letterRoute?'envelope':['me','activity','add'].includes(key)?key:'friends';
     open(id,null,tab,main);
   }
   function add(){
@@ -260,7 +317,12 @@
     if(main){
       d.dataset.route=location.hash;
       d.dataset.account=String(window.OddAccount.signedIn);
+      d.dataset.afterHours=String(!!window.WikiNight?.entered());
       scroll.scrollTop=0;
+    }
+    if(tab==='envelope'){
+      reset('A sealed envelope',null);
+      delivery(body);return d;
     }
     if(!window.OddAccount?.signedIn) {
       const welcome=box('welcome');
@@ -270,7 +332,7 @@
       const tools=box('actions'),sign=link('Sign in','./player/');
       sign.classList.add('wf-key');
       tools.append(sign,link('Create an account','./player/?mode=register'));
-      welcome.append(tools);body.append(welcome);return d;
+      welcome.append(tools);body.append(welcome);postbox(body);return d;
     }
     const inviteLink=p=>location.origin+location.pathname+'#friends/'+p.id;
     function copyText(value,label) {
@@ -412,6 +474,7 @@
         const line=box('line');line.append(sub('Your friend code'),codeButton(me));
         share.append(line,inviteButton(me));body.append(share);
       }
+      postbox(body);
     }
     function activity(data) {
       const books=decks();
@@ -473,7 +536,7 @@
         for(const e of data.events)if(e.kind==='pin' && !latestPin.has(e.person.id))latestPin.set(e.person.id,e.copy.serial);
         if(tab==='friends')directory(data);
         else if(tab==='activity')activity(data);
-        else if(adding)find(data.me);
+        else if(adding){find(data.me);postbox(body);}
         else visit(data.me.id);
         if(main && previous?.from===location.hash){
           scroll.scrollTop=previous.top;previous=null;
@@ -707,6 +770,7 @@
         if(window.WikiPrivateTrades)tools.append(button('Private trade',()=>window.WikiPrivateTrades.open(p)));
       } else intro.append(connections(p,()=>visit(p.id)));
       if(tools.childElementCount)intro.append(tools);
+      if(friend||self)postbox(intro);
       body.append(intro);
       function caseTitle(){
         const heading=box('line wf-group wf-display');

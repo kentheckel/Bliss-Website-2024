@@ -410,7 +410,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const holographic = finish === 'Holographic';
     const archive = finish === 'Archive' && (legacyArchiveIds.has(id) || exclusive(card));
     const night=finish==='Full Art'&&window.WikiSpecialPrints.edition(opts.serial)?.night;
-    const fullArt = finish === 'Full Art' && (night || fullArtIds.includes(id));
+    const fullArt = finish === 'Full Art' && (night || fullArtIds.includes(id) || ['window','applecut'].includes(window.WikiSpecialPrints.edition(opts.serial)?.key));
     const editionKey = fullArt ? 'Full Art' : illustrator ? 'Illustrator' : archive ? 'Archive' : holographic ? 'Holographic' : 'Standard';
     const set = sets().find(item => item.id === card.set);
     const name = set?.title || 'WikiTCG';
@@ -589,6 +589,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       }
       if(key==='restored')art.append(el('span','nr-initials',opts.serial.slice(17,19).toUpperCase()+' · '+opts.serial[19]+'/2'));
     }
+    window.WikiNightClues?.stamp(face,opts.serial,opts.condition);
     if (opts.interactive !== false) addTilt(face);
     return face;
   }

@@ -463,6 +463,7 @@
       });
       if(upgrades){dialog.scrollTop=scroll;return;}
       bindTraveler(visitor.choices);
+      window.WikiNightClues?.whisper(body.querySelector('.travel-merchant'));
       window.WikiNight?.bookmark(body.querySelector('.travel-merchant'),()=>{
         if(dialog.open){scroll=dialog.scrollTop;refresh();browse();body.querySelector('.nr-bookmark')?.focus({preventScroll:true});}
       });

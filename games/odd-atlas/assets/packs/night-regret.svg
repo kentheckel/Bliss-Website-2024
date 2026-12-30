@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="642" height="1120" viewBox="0 0 642 1120" role="img">
+<title>WikiTCG · The Dealer’s Regret</title>
+<defs>
+<linearGradient id="gold" x2="1" y2=".3"><stop stop-color="#b7834e"/><stop offset=".23" stop-color="#fff1bf"/><stop offset=".47" stop-color="#d4a560"/><stop offset=".81" stop-color="#ffe6ac"/><stop offset="1" stop-color="#a86f49"/></linearGradient>
+<linearGradient id="gleam"><stop stop-color="#000" stop-opacity=".45"/><stop offset=".06" stop-color="#fff" stop-opacity=".12"/><stop offset=".12" stop-opacity=".06"/><stop offset=".42" stop-color="#fff" stop-opacity=".04"/><stop offset=".85" stop-opacity=".1"/><stop offset=".96" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-opacity=".36"/></linearGradient>
+<radialGradient id="ink" r=".72"><stop stop-color="#79394b"/><stop offset="1" stop-color="#290f1e"/></radialGradient>
+<pattern id="teeth" width="11" height="8" patternUnits="userSpaceOnUse"><path d="M0 0v8h4V0" opacity=".38"/><path d="M6 0v8" stroke="#fff" stroke-width="2" opacity=".65"/></pattern>
+<pattern id="h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><path d="M0 0V7" stroke="#ffe7b5" stroke-width="2"/></pattern>
+<path id="star" d="M0-19 4-4 17 0 4 4 0 19-4 4-17 0-4-4Z"/>
+<path id="band" d="M0 0h642v55H0zM0 1065h642v55H0z"/>
+<path id="leaf" d="M-55-219Q0-254 55-219Q0-206-55-219Z"/>
+<g id="lace"><use href="#leaf"/><use href="#leaf" transform="rotate(15)"/><use href="#leaf" transform="rotate(30)"/></g>
+<g id="l"><use href="#lace"/><use href="#lace" transform="rotate(45)"/></g>
+<style>.d{fill:#290f1e}.p{fill:#79394b}.a{fill:#d49780}.g{fill:url(#gold)}.h{fill:url(#h)}.n{fill:none}.f{fill:#ffedc2}.s{stroke:#f2c887}.k{stroke:#290f1e}text{text-anchor:middle;font-family:Georgia,serif}.m{font:700 21px monospace;letter-spacing:4px}</style>
+</defs>
+<path fill="url(#ink)" d="M0 0h642v1120H0z"/>
+<path class="h" opacity=".12" d="M0 0h642v1120H0z"/>
+<use href="#band" class="g"/><use href="#band" fill="url(#teeth)"/>
+<g class="n s"><path stroke-width="3" d="M0 61h642M0 1059h642M28 76h586v968H28Z"/><path d="M45 115q27 0 27-23h498q0 23 27 23v890q-27 0-27 23H72q0-23-27-23ZM67 183h508M67 914h508"/></g>
+<g class="f"><text x="321" y="159" font-size="58" font-weight="bold">WikiTCG</text>
+<text x="130" y="146" class="m">Nº 06</text><text x="512" y="146" class="m">RL 404</text>
+<text x="321" y="777" font-size="76" font-style="italic">The Dealer’s</text>
+<text x="321" y="876" font-weight="bold" font-size="104" letter-spacing="-3">Regret</text>
+<text x="321" y="961" class="m" style="letter-spacing:2px">RETURNED  /  ONE FOIL</text>
+<text x="321" y="1004" class="m">✦  7 CARDS  ✦</text></g>
+<g transform="translate(321 445)">
+<g class="n s" stroke-width="2"><use href="#l"/><use href="#l" transform="rotate(90)"/><use href="#l" transform="rotate(180)"/><use href="#l" transform="rotate(270)"/>
+<circle r="215" class="d"/><circle r="209" stroke-dasharray="2 6" stroke-width="8"/><circle r="199" class="p"/></g>
+<circle r="197" class="h" opacity=".23"/>
+<g stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(17) translate(19 -57)">
+<rect x="-106" y="-104" width="204" height="215" class="f k"/>
+<rect x="-91" y="-88" width="174" height="161" class="d"/>
+<circle cx="-17" cy="-7" r="49" class="g"/>
+<circle cx="3" cy="-12" r="39" class="d"/>
+<use href="#star" class="f" x="41" y="-49"/>
+<use href="#star" class="f" x="-63" y="-51"/>
+</g>
+<g transform="rotate(-9) translate(0 34)">
+<path d="M-164-78H164V122H-164Z" class="f k"/>
+<path d="M-164-78L-32 15L-164 117M164-78L32 15L164 117" class="a k"/>
+<path d="M-164-78L-32 15L-164 117M164-78L32 15L164 117" class="h"/>
+<path d="M-165-78H165L13 40Q2 51-12 40Z" class="g k"/>
+<path d="M-126-68L1 30L126-68" class="n k" stroke-width="2"/>
+<path d="M-37 3Q-23-11-8-9Q8-20 24-9Q49-8 48 16Q64 35 48 50Q42 71 17 74Q-3 89-21 71Q-45 72-46 51Q-64 25-43 14Z" class="p k"/>
+<circle cy="32" r="32" class="d s"/>
+<path d="M0 22C-13 2-37 22 0 52C37 22 13 2 0 22Z" class="g"/>
+<path d="M5 16L-4 30L4 36L-1 51" class="n k"/>
+</g>
+<g class="f"><use href="#star" x="-147" y="-81"/><use href="#star" x="149" y="-95"/></g></g>
+</g>
+<path fill="url(#gleam)" d="M0 0h642v1120H0z"/>
+</svg>

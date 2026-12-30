@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="642" height="1120" viewBox="0 0 642 1120" role="img">
+<title>WikiTCG · See Also</title>
+<defs>
+<linearGradient id="gold" x2="1" y2=".3"><stop stop-color="#b7834e"/><stop offset=".23" stop-color="#fff1bf"/><stop offset=".47" stop-color="#d4a560"/><stop offset=".81" stop-color="#ffe6ac"/><stop offset="1" stop-color="#a86f49"/></linearGradient>
+<linearGradient id="gleam"><stop stop-color="#000" stop-opacity=".45"/><stop offset=".06" stop-color="#fff" stop-opacity=".12"/><stop offset=".12" stop-opacity=".06"/><stop offset=".42" stop-color="#fff" stop-opacity=".04"/><stop offset=".85" stop-opacity=".1"/><stop offset=".96" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-opacity=".36"/></linearGradient>
+<radialGradient id="ink" r=".72"><stop stop-color="#3f437c"/><stop offset="1" stop-color="#15152e"/></radialGradient>
+<pattern id="teeth" width="11" height="8" patternUnits="userSpaceOnUse"><path d="M0 0v8h4V0" opacity=".38"/><path d="M6 0v8" stroke="#fff" stroke-width="2" opacity=".65"/></pattern>
+<pattern id="h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><path d="M0 0V7" stroke="#ffe7b5" stroke-width="2"/></pattern>
+<path id="star" d="M0-19 4-4 17 0 4 4 0 19-4 4-17 0-4-4Z"/>
+<path id="band" d="M0 0h642v55H0zM0 1065h642v55H0z"/>
+<path id="leaf" d="M-55-219Q0-254 55-219Q0-206-55-219Z"/>
+<g id="lace"><use href="#leaf"/><use href="#leaf" transform="rotate(15)"/><use href="#leaf" transform="rotate(30)"/></g>
+<g id="l"><use href="#lace"/><use href="#lace" transform="rotate(45)"/></g>
+<style>.d{fill:#15152e}.p{fill:#3f437c}.a{fill:#aaa8d1}.g{fill:url(#gold)}.h{fill:url(#h)}.n{fill:none}.f{fill:#ffedc2}.s{stroke:#f2c887}.k{stroke:#15152e}text{text-anchor:middle;font-family:Georgia,serif}.m{font:700 21px monospace;letter-spacing:4px}</style>
+</defs>
+<path fill="url(#ink)" d="M0 0h642v1120H0z"/>
+<path class="h" opacity=".12" d="M0 0h642v1120H0z"/>
+<use href="#band" class="g"/><use href="#band" fill="url(#teeth)"/>
+<g class="n s"><path stroke-width="3" d="M0 61h642M0 1059h642M28 76h586v968H28Z"/><path d="M45 115q27 0 27-23h498q0 23 27 23v890q-27 0-27 23H72q0-23-27-23ZM67 183h508M67 914h508"/></g>
+<g class="f"><text x="321" y="159" font-size="58" font-weight="bold">WikiTCG</text>
+<text x="130" y="146" class="m">Nº 03</text><text x="512" y="146" class="m">RL 404</text>
+<text x="321" y="777" font-size="76" font-style="italic">See</text>
+<text x="321" y="876" font-weight="bold" font-size="119" letter-spacing="-3">Also</text>
+<text x="321" y="961" class="m" style="letter-spacing:2px">SIX HOPS  /  ONE HOLO</text>
+<text x="321" y="1004" class="m">✦  7 CARDS  ✦</text></g>
+<g transform="translate(321 445)">
+<g class="n s" stroke-width="2"><use href="#l"/><use href="#l" transform="rotate(90)"/><use href="#l" transform="rotate(180)"/><use href="#l" transform="rotate(270)"/>
+<circle r="215" class="d"/><circle r="209" stroke-dasharray="2 6" stroke-width="8"/><circle r="199" class="p"/></g>
+<circle r="197" class="h" opacity=".23"/>
+<g stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><circle r="183" class="d"/><circle r="160" class="n s" stroke-width="2" stroke-dasharray="1 16"/>
+<g transform="translate(-26 -7)">
+<circle r="110" class="g k"/>
+<path class="f" d="M-95-54A110 110 0 0 1 95 54Q10 153-74 75Q-130 23-95-54"/>
+<path class="p" opacity=".53" d="M-66-88Q94-78 94 56A110 110 0 0 0-66-88"/>
+<g fill="#b98d66"><circle cx="-28" cy="-19" r="34"/><circle cx="-62" cy="23" r="14"/><circle cx="4" cy="67" r="21"/><circle cx="-67" cy="-59" r="8"/><circle cx="40" cy="16" r="24"/><circle cx="12" cy="-42" r="10"/></g>
+<path d="M-58-10Q-49-48-21-47M24 22Q31 2 50-1M-14 68Q-10 50 2 50" class="n" stroke="#886256"/>
+<circle r="108" class="h" opacity=".35"/>
+</g>
+<ellipse rx="232" ry="46" transform="rotate(-26)" class="n" stroke="#171229" stroke-width="11"/>
+<ellipse rx="232" ry="46" transform="rotate(-26)" class="n s" stroke-width="3" stroke-dasharray="9 10"/>
+<g class="f k"><circle cx="-191" cy="115" r="10"/><circle cx="-133" cy="106" r="10"/><circle cx="-62" cy="80" r="10"/><circle cx="16" cy="43" r="10"/><circle cx="90" cy="2" r="10"/><circle cx="157" cy="-42" r="10"/></g>
+<g class="f"><use href="#star" transform="translate(196 -87) scale(1.6)"/><use href="#star" x="97" y="-99"/><use href="#star" x="-107" y="-111"/><use href="#star" x="60" y="111"/></g></g>
+</g>
+<path fill="url(#gleam)" d="M0 0h642v1120H0z"/>
+</svg>

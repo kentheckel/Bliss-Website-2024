@@ -1,5 +1,15 @@
 # Odd Atlas release log
 
+## 2026-12-30 · The eighth card
+
+A one-time paper invitation can appear behind card seven in packs 3–15. On day six after the first regular opening, the Pack room also holds a note for anyone still looking. Look for the merchant’s whisper, NightClerk404, a stamp on badly damaged paper or a sealed link from a friend. Collectors already inside can ask the clerk for the insert once at the foot of the counter.
+
+The clerk rotates three of 36 handpicked prints daily. New stock, Forbidden Packs, requests and new binder checklists skip starter subjects. Existing cards, receipts, bids and in-progress books keep their history. Open any Forbidden Pack with the usual tear and reveal. Replay the last opening of each design for free with the same seven prints.
+
+Wanted shows which physical copy would leave, where it is filed and what is protected. Only loose copies can be handed over. Tap a Night Binder for a full grid, progress filters and card inspection.
+
+Run `node --test tests/odd-atlas-night-*.cjs` for the offline regression suite.
+
 ## 2026-12-30 · Two ways to shop
 
 Shop puts Booster Shop and Card Market side by side. Tap either illustrated button to switch. Each keeps its search and filters until you close the shop. One close returns to the game. Shop and the cash balance reopen the last department you selected on that device. The Pack Room’s booster shortcut, mount slots and binder links still open their specific destinations.

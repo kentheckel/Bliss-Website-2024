@@ -1,0 +1,13 @@
+/* Matching stock stays separate from prints eligible for a trade. */
+.nr-wanted .nw-why{min-height:44px;text-align:left;font:600 14px/1.35 system-ui;color:#642915;border:0;border-bottom:1px dashed #8e6036;background:none;padding:6px 0}
+.nr-wanted .nw-hint{font:13px/1.4 system-ui}
+.nw-safe,.nw-protected{display:grid;gap:8px;margin:16px 0;font:14px/1.4 system-ui}
+.nw-safe{padding:14px;color:#edebd5;border:1px solid #648573;border-radius:8px;background:#253c33}
+.nw-safe strong,.nw-safe b{color:#c9f2d6}
+.nw-safe small,.nw-reason{color:#f3d6a3;font:13px/1.4 system-ui}
+.nw-safe small{padding-left:12px;border-left:2px solid #ae9060}
+.nw-row{display:grid;grid-template-columns:minmax(0,1fr);padding:12px;gap:8px;background:#242c28;border:1px solid #876e45;border-radius:6px}
+.nw-row .nr-back{text-align:left;padding-left:0;text-decoration:underline;text-underline-offset:3px}
+.nr-give .nr-copy,.nw-row .nr-copy{overflow-wrap:anywhere}
+.nw-search{width:100%;min-height:44px;padding:10px 12px;border-radius:6px;background:#151d19;color:#ffedce;border:1px solid #90774c;font-size:16px}
+.nw-search::placeholder{color:#d1c5ad}

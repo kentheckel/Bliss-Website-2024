@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="642" height="1120" viewBox="0 0 642 1120" role="img">
+<title>WikiTCG · The Uncut Sheet</title>
+<defs>
+<linearGradient id="gold" x2="1" y2=".3"><stop stop-color="#b7834e"/><stop offset=".23" stop-color="#fff1bf"/><stop offset=".47" stop-color="#d4a560"/><stop offset=".81" stop-color="#ffe6ac"/><stop offset="1" stop-color="#a86f49"/></linearGradient>
+<linearGradient id="gleam"><stop stop-color="#000" stop-opacity=".45"/><stop offset=".06" stop-color="#fff" stop-opacity=".12"/><stop offset=".12" stop-opacity=".06"/><stop offset=".42" stop-color="#fff" stop-opacity=".04"/><stop offset=".85" stop-opacity=".1"/><stop offset=".96" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-opacity=".36"/></linearGradient>
+<radialGradient id="ink" r=".72"><stop stop-color="#875128"/><stop offset="1" stop-color="#28190e"/></radialGradient>
+<pattern id="teeth" width="11" height="8" patternUnits="userSpaceOnUse"><path d="M0 0v8h4V0" opacity=".38"/><path d="M6 0v8" stroke="#fff" stroke-width="2" opacity=".65"/></pattern>
+<pattern id="h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><path d="M0 0V7" stroke="#ffe7b5" stroke-width="2"/></pattern>
+<path id="star" d="M0-19 4-4 17 0 4 4 0 19-4 4-17 0-4-4Z"/>
+<path id="band" d="M0 0h642v55H0zM0 1065h642v55H0z"/>
+<path id="leaf" d="M-55-219Q0-254 55-219Q0-206-55-219Z"/>
+<g id="lace"><use href="#leaf"/><use href="#leaf" transform="rotate(15)"/><use href="#leaf" transform="rotate(30)"/></g>
+<g id="l"><use href="#lace"/><use href="#lace" transform="rotate(45)"/></g>
+<style>.d{fill:#28190e}.p{fill:#875128}.a{fill:#ce9045}.g{fill:url(#gold)}.h{fill:url(#h)}.n{fill:none}.f{fill:#ffedc2}.s{stroke:#f2c887}.k{stroke:#28190e}text{text-anchor:middle;font-family:Georgia,serif}.m{font:700 21px monospace;letter-spacing:4px}</style>
+</defs>
+<path fill="url(#ink)" d="M0 0h642v1120H0z"/>
+<path class="h" opacity=".12" d="M0 0h642v1120H0z"/>
+<use href="#band" class="g"/><use href="#band" fill="url(#teeth)"/>
+<g class="n s"><path stroke-width="3" d="M0 61h642M0 1059h642M28 76h586v968H28Z"/><path d="M45 115q27 0 27-23h498q0 23 27 23v890q-27 0-27 23H72q0-23-27-23ZM67 183h508M67 914h508"/></g>
+<g class="f"><text x="321" y="159" font-size="58" font-weight="bold">WikiTCG</text>
+<text x="130" y="146" class="m">Nº 05</text><text x="512" y="146" class="m">RL 404</text>
+<text x="321" y="777" font-size="76" font-style="italic">The Uncut</text>
+<text x="321" y="876" font-weight="bold" font-size="112" letter-spacing="-3">Sheet</text>
+<text x="321" y="961" class="m" style="letter-spacing:2px">PERFORATED  /  ONE FOIL</text>
+<text x="321" y="1004" class="m">✦  7 CARDS  ✦</text></g>
+<g transform="translate(321 445)">
+<g class="n s" stroke-width="2"><use href="#l"/><use href="#l" transform="rotate(90)"/><use href="#l" transform="rotate(180)"/><use href="#l" transform="rotate(270)"/>
+<circle r="215" class="d"/><circle r="209" stroke-dasharray="2 6" stroke-width="8"/><circle r="199" class="p"/></g>
+<circle r="197" class="h" opacity=".23"/>
+<g stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-13)">
+<rect x="-144" y="-151" width="297" height="318" rx="8" class="d"/>
+<rect x="-153" y="-159" width="297" height="318" rx="7" class="f k"/>
+<g id="tile">
+<path class="d" d="M-40-60H40V60H-40Z"/>
+<path d="M-32-52H32V52H-32Z" class="n s" stroke-width="2"/>
+<path d="M-26 0L0-44L26 0L0 44Z" class="g"/>
+<use href="#star" class="d"/>
+</g>
+<g id="tiles"><use href="#tile" x="-98"/><use href="#tile" x="-4"/><use href="#tile" x="90"/></g>
+<use href="#tiles" y="-74"/><use href="#tiles" y="74"/>
+<path d="M-152 0H142M-51-158V157M43-158V157" class="n k" stroke-width="3" stroke-dasharray="5 9"/>
+</g>
+<g transform="translate(68 78) rotate(38)">
+<path class="f k" d="M-12 36Q-28-20-18-121Q6-103 12 27L12 61H-12Z"/>
+<path class="g k" d="M-18 31Q-6-109 19-118Q33-99 11 42H-18Z"/>
+<g fill="none" stroke-width="15" class="k">
+<ellipse cx="-35" cy="77" rx="28" ry="38"/><ellipse cx="35" cy="77" rx="28" ry="38"/>
+</g>
+<g fill="none" stroke-width="8" class="s"><ellipse cx="-35" cy="77" rx="28" ry="38"/><ellipse cx="35" cy="77" rx="28" ry="38"/></g>
+<circle cy="26" r="8" class="p k"/>
+</g></g>
+</g>
+<path fill="url(#gleam)" d="M0 0h642v1120H0z"/>
+</svg>

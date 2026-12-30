@@ -442,7 +442,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    else if(!window.OddAccount?.signedIn)box.append(signIn());
    else {
      const enough=e().state.wallet.cents>=l.ask;
-     const destination=fitsFinder(origin?.card,l) ? 'For '+origin.deck.title : 'Add this print to your collection.';
+     const destination=origin?.deck?.previewLine?.(l) || (fitsFinder(origin?.card,l) ? 'For '+origin.deck.title : 'Add this print to your collection.');
      const buy=btn('Review purchase',()=>confirmTrade('Buy for '+ex().cash(l.ask),destination,'buy',{serial:l.serial,ask:l.ask},l,()=>listing(l,back)));
      buy.disabled=!enough;box.append(buy);
      if(Array.isArray(data.swaps))box.append(btn('Offer a trade',()=>tradeDesk(l)));
@@ -893,6 +893,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      if(!mine&&!q&&!finish&&!onlyMissing&&!affordable&&sellerType!=='collector'&&order==='price'){
        const special=shown.filter(l=>l.dealer==='Collectors Cabinet'&&l.finish==='Full Art'&&window.WikiSpecialPrints.edition(l.serial));
        if(special.length)result.prepend(cabinetWindow(special));
+       window.WikiNightClues?.dealer(result);
      }
      if(!shown.length&&editionSearch){
        if(active)result.append(btn('Clear filters',()=>clear.click()));

@@ -85,7 +85,10 @@ function fixture(name='Ada',trust=1){
   const issue=()=>s.story.redLink.club.issues['2026-12'];
   function stock(){
     e.campaignTransaction((_,credit)=>{
-      for(const {id} of g.ODD_CARDS.slice(0,36))credit(id,'Standard',80000,false);
+      const checklist='q182324 q313742 q14371 q2307829 q48584 q41207 q11254 q161258 q179430 q3387426 q37930 q581730 q376 q1172965 q46335 q510 q219803 q173350 q174923 q184296 q768575 q384071 q43010 q435 q179904 q204221 q972417 q16629185 q1078201 q1975704 q12004 q856 q446 q159964 q10464 q11469'.split(' ');
+      for(const id of checklist){
+        assert.ok(e.drawable(id));credit(id,'Standard',80000,false);
+      }
       return true;
     });
   }
@@ -96,6 +99,8 @@ test('Solo issues survive reload, credit once, count real scans and preserve old
   a.refresh();
   const free=a.button(/^Play with/);
   free.onclick();free.onclick();
+  assert.ok(a.issue().catalog);
+  assert.equal(a.g.ODD_CARDS.find(c=>c.id===a.issue().subject).source,"catalog");
   const half=a.issue().half;
   assert.match(half,/^t[a-z0-9]{18}1zhalf$/);
   assert.equal(a.peer.copies().length,1);
@@ -201,4 +206,20 @@ test('Roughest spare scans a loose duplicate once per month without moving, payi
   a.tap(/^Stamp this scan/);
   assert.equal(a.s.story.redLink.club.stamps['2027-01'].serial,serial(3));
   assert.ok(a.e.parseSave(JSON.stringify(a.s)));
+});
+
+test('A friend holding the previous December half can finish a new pairing',async()=>{
+  const a=fixture(),b=fixture('Bea');
+  a.partner(b.peer);b.partner(a.peer);
+  a.refresh();b.refresh();await a.enroll();await b.enroll();
+  const half=b.peer.copies()[0];
+  b.peer.visible=false;
+  b.peer.pins=[{...half,subject:'origami'}]; // wrong month
+  a.refresh();await settle();
+  assert.ok(!a.has(/^Join the halves/));
+  b.peer.pins=[{...half,subject:'luna'}];
+  a.refresh();await settle();
+  await a.tap(/^Join the halves/);
+  assert.ok(a.issue().restored);
+  assert.equal(a.peer.copies().at(-1).subject,'q187483');
 });
