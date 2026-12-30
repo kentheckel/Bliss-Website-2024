@@ -155,7 +155,13 @@
       body.scrollTop=0;
       flight=expanded?window.WikiInspectCard.zoomIn(frame,from):null;
     }
-    function step(delta,offset){select((current+delta+n)%n,delta,offset);}
+    function step(delta,offset){
+      const to=current+delta;
+      // A rejected swipe tells the gesture handler to settle the current card.
+      if(to<0||to>=n)return false;
+      select(to,delta,offset);
+      return true;
+    }
     function select(i,dir,offset){
       if(model&&i===current)return;
       cancelGesture();
@@ -170,9 +176,16 @@
       tray.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
       choices[i]?.setAttribute('aria-pressed','true');
       if(n>1){
+        const focused=document.activeElement;
+        prev.disabled=i===0;
+        next.disabled=i===n-1;
+        if((focused===prev||focused===next)&&focused.disabled){
+          (i===0?next:prev).focus({preventScroll:true});
+        }
         other.forEach((wing,index)=>{
-          const neighbor=prints[(i+(index?1:-1)+n)%n];
-          wing.replaceChildren(miniPrint(neighbor));
+          const neighbor=prints[i+(index?1:-1)];
+          wing.hidden=!neighbor;
+          wing.replaceChildren(...(neighbor?[miniPrint(neighbor)]:[]));
         });
         center();
       }

@@ -184,6 +184,102 @@ test('My cards retains whole fans, loads early and resumes after listing',async 
   }
 });
 
+async function swipe(touch,target,dx,dy=0){
+  const box=await target.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+  const send=(type,touchPoints)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints});
+  await send('touchStart',[{x,y}]);
+  for(const part of [.25,.6,1])await send('touchMove',[{x:x+part*dx,y:y+part*dy}]);
+  // Hold the finger still so Chromium won't consume the next tap to stop a fling.
+  await target.page().waitForTimeout(150);
+  await send('touchEnd',[]);
+}
+
+test('My Cards fans and the viewer stop at both ends and share the selected copy',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  page.setDefaultTimeout(8000);
+  await openCollection(page,true,true);
+  const touch=await page.context().newCDPSession(page);
+  const fan=page.locator('.gallery-fan'),viewer=page.locator('.mc-viewer[open]'),stage=viewer.locator('.mc-stage');
+  await swipe(touch,fan.first(),4,-100);
+  await page.waitForFunction(()=>document.querySelector('#main').scrollTop>0);
+  assert.equal(await viewer.count(),0);
+  assert.match(await page.locator('.print-pager small').first().innerText(),/^1\//);
+  await page.locator('.copy-controls input').fill('Luna Moth');
+  await page.getByLabel('Sort by',{exact:true}).selectOption('low');
+  const [first,second,last]=await page.evaluate(()=>{
+    const ids=OddEngine.state.collection.luna.serials.Standard;
+    return [ids[0],ids[1],ids.at(-1)];
+  });
+  const front=()=>page.locator('.gallery-subject .copy-star').getAttribute('data-copy-star');
+  const selected=()=>viewer.locator('.mc-info .copy-star').getAttribute('data-copy-star');
+  await fan.scrollIntoViewIfNeeded();
+  assert.equal(await page.getByRole('button',{name:/Previous copy of/}).isDisabled(),true);
+  await swipe(touch,fan,60);
+  assert.equal(await front(),first);
+  await swipe(touch,fan,-60);
+  assert.equal(await viewer.count(),0);
+  assert.equal(await front(),second,'identically graded duplicates remain distinct');
+  await fan.tap();
+  assert.equal(await selected(),second);
+  await swipe(touch,stage,110);
+  assert.equal(await selected(),first);
+  assert.equal(await viewer.locator('.mc-prev').isDisabled(),true);
+  assert.equal(await viewer.locator('.mc-left').isVisible(),false);
+  await swipe(touch,stage,110);
+  assert.equal(await selected(),first);
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await selected(),first);
+
+  await viewer.locator('.mc-thumb').last().tap();
+  assert.equal(await selected(),last);
+  assert.equal(await viewer.locator('.mc-next').isDisabled(),true);
+  assert.equal(await viewer.locator('.mc-right').isVisible(),false);
+  await swipe(touch,stage,-110);
+  assert.equal(await selected(),last);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await selected(),last);
+  await viewer.locator('.ob-close').tap();
+  assert.equal(await front(),last);
+  assert.equal(await page.getByRole('button',{name:/Next copy of/}).isDisabled(),true);
+  await swipe(touch,fan,-60);
+  assert.equal(await front(),last);
+  await swipe(touch,fan,60);
+  assert.notEqual(await front(),last);
+  assert.equal(await viewer.count(),0);
+});
+
+test('Dragging a fan consumes the click and leaves wheel, keyboard and tap navigation available',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({reducedMotion:'reduce',serviceWorkers:'block'});
+  page.setDefaultTimeout(8000);
+  await openCollection(page,false,true);
+  await page.locator('.copy-controls input').fill('Luna Moth');
+  const fan=page.locator('.gallery-fan'),caption=page.locator('.print-pager small');
+  const box=await fan.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x-70,y,{steps:4});
+  await page.mouse.up();
+  assert.equal(await page.locator('.mc-viewer').count(),0);
+  assert.match(await caption.innerText(),/^2\/10/);
+  await page.mouse.wheel(80,0);
+  await caption.filter({hasText:'3/10'}).waitFor();
+  await fan.press('ArrowLeft');
+  assert.match(await caption.innerText(),/^2\/10/);
+  await page.getByRole('button',{name:/Previous copy of/}).click();
+  assert.equal(await fan.evaluate(el=>el===document.activeElement),true);
+  await page.keyboard.press('ArrowRight');
+  await fan.click();
+  assert.equal(await page.locator('.mc-index').textContent(),'Copy 2 / 10');
+  await page.locator('.mc-prev').click();
+  assert.equal(await page.locator('.mc-next').evaluate(el=>el===document.activeElement),true);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator('.mc-index').textContent(),'Copy 2 / 10');
+});
+
 test('My cards exposes every physical copy and trades the one selected in the viewer',async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
   t.after(()=>browser.close());
@@ -220,18 +316,10 @@ test('My cards exposes every physical copy and trades the one selected in the vi
         }),selector+' should be reachable without scrolling');
       }
       const initial=await selected();
-      assert.ok(initial>=0);
-      const box=await dialog.locator('.mc-stage').boundingBox();
+      assert.equal(initial,0);
       const touch=await page.context().newCDPSession(page);
-      const send=(type,touchPoints)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints});
-      const x=box.x+box.width/2,y=box.y+box.height/2;
-      await send('touchStart',[{x,y}]);
-      for(const distance of [25,65,110])await send('touchMove',[{x:x-distance,y}]);
-      // Hold the finger still at the end of the gesture. A synthetic fling
-      // makes Chromium consume the next tap to stop scrolling.
-      await page.waitForTimeout(150);
-      await send('touchEnd',[]);
-      await thumbs.nth((initial+1)%10).and(dialog.locator('[aria-pressed=true]')).waitFor();
+      await swipe(touch,dialog.locator('.mc-stage'),-110);
+      await thumbs.nth(initial+1).and(dialog.locator('[aria-pressed=true]')).waitFor();
       const swiped=await serial();
       assert.notEqual(swiped,original);
       // A swipe can suppress an immediate synthetic tap. Let the outgoing

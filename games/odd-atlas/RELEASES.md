@@ -1,5 +1,11 @@
 # Odd Atlas release log
 
+## 2026-12-30 · Browse copies in My Cards
+
+In Stacks, swipe or drag across a fan to browse your copies. You can also scroll horizontally or use the arrow keys with the fan focused. Tap to inspect the front copy. Both the fan and the viewer stop at the first and last copy. When you close the viewer, the copy you chose stays in front.
+
+Run `node --test tests/odd-atlas-my-cards.cjs` for touch, mouse, trackpad and keyboard checks.
+
 ## 2026-12-30 · The Night Clerk has a tell
 
 Watch his eyes when he cuts the deck. Tap the clerk for another tip or tap his cards to make him shuffle. He reacts to the print you chose, the binder or pack you bought, a winning auction bid and the spares you handed over. Try bringing him Plywood with almost nothing left.

@@ -800,6 +800,59 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     style:printStyle,estimate:printEstimate,pullRanks,matchesEdition,compare:comparePrints};
   let cardSort = 'priceDown';
   const galleryRefresh = new WeakMap();
+  function bindPrintFan(fan,step){
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    let drag,ignoreClick=false;
+    fan.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0||drag)return;
+      ignoreClick=false;
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,front:fan.lastElementChild};
+      fan.setPointerCapture(e.pointerId);
+    };
+    function track(e){
+      if(drag?.id!==e.pointerId)return;
+      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(!drag.axis&&Math.hypot(dx,dy)>=8)drag.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';
+      const {front,axis}=drag;
+      if(e.type==='pointermove'){
+        if(axis==='x'&&!reduced.matches)front.style.translate=Math.max(-48,Math.min(48,dx*.55))+'px';
+        return;
+      }
+      drag=null;
+      ignoreClick=!!axis||e.type!=='pointerup';
+      const from=front.style.translate;
+      front.style.removeProperty('translate');
+      const swipe=e.type==='pointerup'&&axis==='x'&&Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>=Math.min(42,fan.clientWidth*.18);
+      if(swipe&&step(-Math.sign(dx)))return;
+      if(from&&!reduced.matches)front.animate?.([{translate:from},{translate:'none'}],{duration:160});
+    }
+    fan.onpointermove=fan.onpointerup=fan.onpointercancel=fan.onlostpointercapture=track;
+    // A drag can still generate a click, even when it hits the end of the fan.
+    fan.addEventListener('click',e=>{
+      if(ignoreClick&&e.detail){e.preventDefault();e.stopImmediatePropagation();}
+    },true);
+    fan.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight');
+    fan.onkeydown=e=>{
+      if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+      e.preventDefault();
+      step(e.key==='ArrowRight'?1:-1);
+    };
+    // Keep vertical scrolling native. Count a trackpad swipe and its momentum once.
+    const threshold=30;
+    let lastWheel=0,distance=0;
+    fan.onwheel=e=>{
+      if(e.ctrlKey||e.metaKey||drag)return;
+      const dx=e.deltaX||(e.shiftKey?e.deltaY:0);
+      if(!dx||(!e.shiftKey&&Math.abs(dx)<=Math.abs(e.deltaY)))return;
+      e.preventDefault();
+      if(e.timeStamp-lastWheel>150||dx*distance<0)distance=0;
+      lastWheel=e.timeStamp;
+      if(Math.abs(distance)>=threshold)return;
+      distance+=e.deltaMode?Math.sign(dx)*threshold:dx;
+      if(Math.abs(distance)>=threshold)step(Math.sign(dx));
+    };
+  }
+
   function myCards(container,api) {
     // Trade and sync events call render again while the marketplace is still open.
     const refresh=galleryRefresh.get(container.firstElementChild);
@@ -865,17 +918,21 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const meta=el('div','gallery-meta'),name=el('h2','',card.title),line=el('div','gallery-stats');
       let position=0;
       const pager=el('div','print-pager'),previous=el('button','','‹'),nextCopy=el('button','','›'),caption=el('span');
+      function step(delta){
+        const copy=group[position+delta];
+        if(!copy)return false;
+        const leaf=leaves.get(copy);
+        const from=!matchMedia('(prefers-reduced-motion: reduce)').matches&&getComputedStyle(leaf).transform;
+        position+=delta;
+        show(copy);
+        window.AtlasFeedback?.play('slide');
+        if(from)leaf.animate?.([{transform:from},{transform:'translateY(-4%) scale(1.04)',offset:.65},{transform:'none'}],
+          {duration:280,easing:'cubic-bezier(.25,.7,.3,1)'});
+        return true;
+      }
       for(const [button,delta,title] of [[previous,-1,'Previous copy'],[nextCopy,1,'Next copy']]){
         button.type='button';button.setAttribute('aria-label',title+' of '+card.title);
-        button.onclick=()=>{
-          position=(position+delta+group.length)%group.length;
-          const copy=group[position],leaf=leaves.get(copy);
-          const from=!matchMedia('(prefers-reduced-motion: reduce)').matches&&getComputedStyle(leaf).transform;
-          show(copy);
-          window.AtlasFeedback?.play('slide');
-          if(from)leaf.animate?.([{transform:from},{transform:'translateY(-4%) scale(1.04)',offset:.65},{transform:'none'}],
-            {duration:280,easing:'cubic-bezier(.25,.7,.3,1)'});
-        };
+        button.onclick=()=>step(delta);
       }
       caption.setAttribute('aria-live','polite');pager.append(previous,caption,nextCopy);
       const tools=el('div','gallery-tools'),starSlot=el('span','gallery-star-slot');
@@ -892,6 +949,10 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         leaves.set(c,leaf);
       }
       function show(copy){
+        const focused=document.activeElement;
+        previous.disabled=position===0;
+        nextCopy.disabled=position===group.length-1;
+        if((focused===previous||focused===nextCopy)&&focused.disabled)fan.focus({preventScroll:true});
         binderMark(copy,shelf,tile);
         const label=editionLabel(copy);
         caption.replaceChildren(el('b','',label),el('small','',(position+1)+'/'+group.length+' · '+gradeLabel(copy)));
@@ -952,7 +1013,10 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const matchCount=editionCopies+' '+(finishNames[finish.value]||(editionCopies===1?'article section':'article sections'));
       const count=el('span','gallery-count',(finish.value?matchCount:editionCount)+' · '+group.length+' '+(group.length===1?'copy':'copies')+(finish.value?' total':''));
       if(spread)count.textContent=first.total===1?'Single copy':first.total+' copies owned';
-      if(group.length>1)slot.append(pager);
+      if(group.length>1){
+        slot.append(pager);
+        bindPrintFan(fan,step);
+      }
       else {
         const single=el('p','gallery-single');
         single.append(el('b','',editionLabel(first)),el('small','',gradeLabel(first)));
