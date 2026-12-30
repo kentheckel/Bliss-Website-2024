@@ -44,6 +44,16 @@
   // A sync can swap two copies without changing any counts or grades. Check
   // the exact serials against the revision the account is about to submit.
   function verify(action,input,reviewed,raw){
+    if(action==='friendTrade'){
+      if(!['send','accept'].includes(input.verb))return;
+      const copies=input.verb==='send'?input.give:[input.wanted];
+      const state=JSON.parse(raw),guard=locks(state);
+      if(!copies?.length||copies.some(c=>!c?.serial||guard.blocks(c.subject,c.serial)||
+        (state.story.excludePrintStars!==false && state.story.printStars?.[c.serial])||
+        !state.collection[c.subject]?.serials?.[c.finish]?.includes(c.serial)))
+        throw Error('A print changed or is protected. Review the trade again.');
+      return;
+    }
     if(!['list','auction','batchList','bulk','fillOffer','bounty','relist'].includes(action))return;
     const listed=action==='relist'||(action==='bounty'&&input.listed);
     const copies=action==='relist'?[reviewed?.lot]:input.copies;
