@@ -68,6 +68,12 @@
     for (const prop of ['clipPath','maskImage','maskSize','webkitMaskImage','webkitMaskSize']) {
       if (face.style[prop]) mirror.style[prop] = face.style[prop];
     }
+    if (face.dataset.tear) {
+      element.dataset.tear=face.dataset.tear;
+      mirror.dataset.tear=face.dataset.tear;
+      mirror.style.setProperty('--crease-angle',face.style.getPropertyValue('--crease-angle'));
+      mirror.append(face.querySelector('.copy-wear').cloneNode(true));
+    }
     // These silhouettes are cut by the stock stylesheet instead of wear.
     const cut=press==='guitarcut'||press==='applecut';
     if(cut||press==='window'){
@@ -79,8 +85,9 @@
     mirror.append(back);
     reverse.append(mirror);
     body.append(face, reverse);
-    // Split prints keep their open seam. The ice shell encases even torn paper.
-    if (!cut && (ice || !face.style.maskImage)) edges(body, ice ? '' : face.style.clipPath);
+    // Trace a surviving half right along the rip. Two loose pieces have no
+    // connecting rim. Ice keeps its existing clear outer case.
+    if (!cut && (ice || face.dataset.tear!=='split')) edges(body, ice ? '' : face.style.clipPath);
     if (ice) body.append(layer('frost'), layer('frost wi-far'));
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');

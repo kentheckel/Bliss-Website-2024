@@ -1,5 +1,13 @@
 # Odd Atlas release log
 
+## 2026-12-30 · Half a card still counts
+
+Open Menu → What’s new → Inspect four torn prints to turn the samples over. In My Cards, choose All copies and sort by Highest float to see your own.
+
+Of the 5,000 floats from 0.995000 through 0.999999, 1,749 leave only the top, 1,751 leave only the bottom, 1,001 get taped together and 499 show two loose pieces. Damage follows the float on existing and new prints. The reveal names the pull even when the title is missing. No changes to draws, prices, pocket eligibility or saved data.
+
+Run `node --test tests/odd-atlas-torn-prints.cjs` to check the outlines, 3D backs, die cuts and pack navigation.
+
 ## 2026-12-30 · One home for binders
 
 Binders replaces the separate Binder and Decks destinations. My Binders lists only pinned sets, including full ones. Discover searches every original, second printing, Atlas and edition checklist by binder, card or finish. Choose Unpinned only to narrow the results. Pinning is free. Completed opens the notebook shelf. The Full Art gallery and custom binders are in Tools.

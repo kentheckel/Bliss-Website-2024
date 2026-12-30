@@ -613,7 +613,7 @@
 .copy-thumb{width:48px;flex:none;pointer-events:none}.copy-thumb .ob-card{width:100%}
 .copy-name{display:grid;min-width:0;overflow-wrap:anywhere}.copy-name small{color:#c4bca8}
 .copy-grade{margin-left:auto;font:13px var(--mono);font-variant-numeric:tabular-nums}
-.ob-card .copy-wear{position:absolute;inset:0;z-index:5;border-radius:inherit;pointer-events:none;opacity:var(--wear);background:linear-gradient(128deg,#eadbbb 0 .7%,transparent 1.1%),linear-gradient(8deg,transparent 97%,#d2bd9d 97.5% 98%,transparent 98.5%)}
+.copy-wear{position:absolute;inset:0;z-index:5;border-radius:inherit;pointer-events:none;opacity:var(--wear,1);background:linear-gradient(128deg,#eadbbb 0 .7%,transparent 1.1%),linear-gradient(8deg,transparent 97%,#d2bd9d 97.5% 98%,transparent 98.5%)}
 .ob-card:is([data-wear="Worn corners"],[data-wear="Creased"],:is([data-wear="Folded"],[data-wear="Torn and folded"])) .copy-wear{box-shadow:inset 2px -2px 3px #c8b9a0,inset -2px 2px 2px #745e4a}
 .ob-card:is([data-wear="Creased"],:is([data-wear="Folded"],[data-wear="Torn and folded"])) .copy-wear:before,.ob-card:is([data-wear="Folded"],[data-wear="Torn and folded"]) .copy-wear:after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(var(--crease-angle,136deg),transparent 18%,#0005 19%,#fff9 19.3%,transparent 20%),linear-gradient(28deg,transparent 26%,#fff6 27%,#0005 27.4%,transparent 30%)}
 .ob-card:is([data-wear="Folded"],[data-wear="Torn and folded"]) .copy-wear:after{background:conic-gradient(from 15deg at 38% 58%,transparent,#fff4 36deg,#18130f44 39deg,transparent 60deg,#fff3 123deg,#2118 126deg,transparent 155deg,#fff5 226deg,#0004 228deg,transparent 260deg),linear-gradient(141deg,transparent 94%,#665b4e 94.5%,#d8ccb1 95%,#a49376)}
@@ -627,9 +627,27 @@
 .famous-checklist{padding:10px 0}.famous-checklist summary{cursor:pointer;padding:8px 0}.famous-checklist p{display:flex;flex-wrap:wrap;gap:5px}
 
 /* Paper stock exposed along tears and turned-back corners. */
-.ob-card .wear-flap,.ob-card .wear-fibres{position:absolute;inset:0;pointer-events:none}
-.ob-card .wear-flap{z-index:1;background:linear-gradient(var(--crease-angle),#877863,#e0d3b9 40%,#fff1d6 62%,#aa987a)}
-.ob-card .wear-fibres{background:repeating-linear-gradient(117deg,#eadfc9 0 1px,#ae9676 1px 2px,#fff3da 2px 3px)}
+.copy-wear :is(.wear-flap,.wear-fibres){position:absolute;inset:0;pointer-events:none}
+.copy-wear .wear-flap{z-index:1;background:linear-gradient(var(--crease-angle),#877863,#e0d3b9 40%,#fff1d6 62%,#aa987a)}
+.copy-wear .wear-fibres{background:repeating-linear-gradient(117deg,#eadfc9 0 1px,#ae9676 1px 2px,#fff3da 2px 3px)}
+.copy-wear .wear-rip{
+  background:repeating-linear-gradient(76deg,#fff9 0 .24cqw,transparent .3cqw .91cqw),
+    repeating-linear-gradient(114deg,#f9f0dd 0 .34cqw,#b19872 .38cqw .58cqw,#eee0c1 .7cqw 1.2cqw);
+}
+.copy-wear .wear-crack{background:#372719}
+/* Ragged dispenser teeth, trapped air and a glint that follows the viewer. */
+.wear-tape{
+  position:absolute;width:15%;height:24%;
+  clip-path:polygon(0 0,12% 1.9%,22% 0,34% 2%,45% 0,56% 2%,69% 0,78% 2%,88% 0,100% 2%,
+    100% 100%,90% 98%,79% 100%,68% 98%,56% 100%,44% 98%,32% 100%,21% 98%,10% 100%,0 98%);
+  background:
+    radial-gradient(ellipse 5% 2% at 23% 23%,#fffb,transparent),
+    radial-gradient(ellipse 6% 4% at 78% 79%,#fff8,transparent),
+    linear-gradient(113deg,transparent 38%,#fff9 42%,#fff3 45%,transparent 53%) var(--ob-gx,42%) 50%/230% 100%,
+    repeating-linear-gradient(88deg,#fff2 0 .25cqw,transparent .3cqw 1.7cqw),
+    linear-gradient(100deg,#ce9e4399,#ffe7a888 34%,#efc76f88 83%,#b77d2b99);
+  box-shadow:inset .35cqw 0 #fff9,inset -.45cqw 0 #6a4d2966,inset 0 0 1.2cqw #bc8e4b99;
+}
 .ob-card:is([data-wear="Creased"],[data-wear="Folded"],[data-wear="Torn and folded"]) .copy-wear:before{
   background:linear-gradient(var(--crease-angle),transparent calc(var(--crease-at) - 1.3%),#31292066 calc(var(--crease-at) - .25%),#fff9 var(--crease-at),transparent calc(var(--crease-at) + 1.2%));
 }
