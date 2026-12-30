@@ -8,7 +8,7 @@
       throw Error('Wait for your cards to finish syncing, then try again.');
     const response=await fetch('/api/odd-market',{method:'POST',credentials:'same-origin',cache:'no-store',
       headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(23000),
-      body:JSON.stringify({action:'social',input:{...input,op}})});
+      body:JSON.stringify(op==='friendOffers'?{action:op}:{action:'social',input:{...input,op}})});
     const data=await response.json().catch(()=>null);
     if(!response.ok||!data||data.error)throw Error(data?.error||'Could not open Friends. Check your connection.');
     return data;

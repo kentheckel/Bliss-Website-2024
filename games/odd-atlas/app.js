@@ -672,6 +672,10 @@
   const releases=[{id:'2026-12-29-card-purchases',title:'Straight back to your binder',date:'December 29, 2026',notes:[
     ['Buying a card','Compare available copies side by side. Your new print gets a quick gold stamp with the price and where it landed.'],
     ['Filling a pocket','Buy from a missing slot and that binder gets first pick. Tap × to return to the same binder, or keep browsing. The last card goes straight to the celebration.']
+  ]},{id:'2026-12-29-friend-trades',title:'Private trades',date:'December 29, 2026',notes:[
+    ['Mark an exact copy','In My Cards open Share or pin this copy and tap For trade. Only confirmed friends can request that print.'],
+    ['Make an offer','Choose a friend’s marked print. Review up to three of your own loose copies. These stay on hold for up to 24 hours while your friend decides.'],
+    ['Collect your cards','Open Friends → Private trades to accept, decline or withdraw. Collect received cards and returns there. Withdraw expired offers to reclaim your prints.']
   ]},{id:'2026-12-29-friend-comparison',title:'Compare collections',date:'December 29, 2026',notes:[
     ['Find a match','Visit a friend who shares their collection and tap Compare collections. See articles each of you needs, wishlist matches and the exact prints that could finish a binder.'],
     ['Look closer','Compare floats within the same edition or look for Full Art editions missing from your collection.']
@@ -953,7 +957,7 @@
     if(location.hash!=='#binder/campaign' && ['binder','binder/my-cards','decks','packs'].includes(active))render();
   });
   window.addEventListener('atlas:trade',event=>{
-    if(['buy','deliver','collectOffer','swap'].includes(event.detail?.action) && engine.peekReward()){
+    if(['buy','deliver','collectOffer','swap','friendTrade'].includes(event.detail?.action) && engine.peekReward()){
       window.OddCelebration.showRewards(api,{overMarket:true,after:()=>render()});
     }
     render();
