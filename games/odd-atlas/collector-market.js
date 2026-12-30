@@ -145,7 +145,11 @@ function fitsFinder(card,copy){
  return card?.id===copy.subject && (!card.editionKeys||
    window.WikiFiling.accepts({edition:true},card,copy));
 }
-function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenShop(id),initialPrint=null,startMode=null,{onListed,origin}={}){
+function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenShop(id),initialPrint=null,startMode=null,{onListed,origin,visit={}}={}){
+ // Finder, seller, and notification dialogs keep their own return paths.
+ const storefront=window.OddStore;
+ const shopping=storefront&&!origin&&!startMode&&!initialCard&&!initialPrint&&!settings&&!onClose;
+ const saved=shopping?visit.market:null;
  const protection=window.WikiBinderSales;
  const sourcePrint=initialPrint;
  const d=node('dialog',null,'guide-dlg counter-dlg collector-market-room');d.setAttribute('closedby','any');
@@ -164,14 +168,30 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  // The bell opens an inbox. Keep marketplace navigation for alerts reached via More.
  function updateHeader(){
    const inbox=startMode==='alerts'&&mode==='alerts';
-   heading.textContent=inbox?'Notifications':'Card Marketplace';
+   heading.textContent=inbox?'Notifications':shopping?'Shop':'Card Marketplace';
    d.setAttribute('aria-label',inbox?'Notifications':'Card marketplace');
    d.classList.toggle('mx-inbox',inbox);
    rail.hidden=wallet.hidden=inbox;
    return inbox;
  }
- let search=initialCard?.title||'', binderQuery='', order='price', finish='', onlyMissing=false, affordable=false, sellerType='';
- let marketPages=1,binderPages=1,mineSection='active', updateShelf,filtersOpen=false;
+ let {search=initialCard?.title||'',order='price',finish='',onlyMissing=false,affordable=false,sellerType='',
+   marketPages=1,filtersOpen=false}=saved||{};
+ let binderQuery='',binderPages=1,mineSection='active',updateShelf,lastPick;
+ if(shopping){
+   head.classList.add('shop-mast');
+   brand.insertAdjacentHTML('afterend',storefront.switcher(true));
+   const market=head.querySelector('[data-store-market]');
+   market.autofocus=true;
+   market.onclick=()=>{if(!working){if(mode!=='buy'||!section.querySelector('.mx-query'))navigate('buy');else d.scrollTop=0;}};
+   head.querySelector('[data-store-boosters]').onclick=()=>{
+     if(working)return;
+     if(mode==='buy')visit.market={search,order,finish,onlyMissing,affordable,sellerType,marketPages,filtersOpen,
+       scroll:section.querySelector('.mx-query')?d.scrollTop:resultPosition?.y||0};
+     storefront.remember('boosters');
+     d.close();
+     window.WikiOpenShop(undefined,undefined,visit);
+   };
+ }
  let alertPane='sales',saleLimit=24,loadNext=null,salesBack='mine';
  const report={group:'card',rank:'count',order:'new',days:'all',buyer:'all',q:'',limit:24,detail:null};
  function openSales(from){
@@ -195,7 +215,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(carousel)carousel.scrollLeft=resultPosition.x;
    const {y,index,top}=resultPosition;
    const items=section.querySelectorAll('.mx-cover,.mx-cabinet-print,.mx-featured-lot');
-   const target=items[Math.min(index,items.length-1)];
+   const target=resultPosition.lucky?section.querySelector('[data-lucky]'):items[Math.min(index,items.length-1)];
    function align(){
      // A new sale confirmation above the grid can change the row's absolute offset.
      if(mode==='list' && target)d.scrollTop+=target.getBoundingClientRect().top-top;
@@ -296,30 +316,35 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
          await window.OddAccount.trade('profile',{name:name.value,avatar,deckPins:[...deckPins]});mode='profile';await refresh('Public profile saved.');
        }catch(err){status.textContent=err.message;}finally{working=false;}
      }));
-     const search=node('input');search.type='search';search.placeholder='Find a card to pin';search.setAttribute('aria-label',search.placeholder);
-     const matches=node('div');
-     async function changePin(copy){
-       if(working)return;working=true;
-       try{await window.OddAccount.trade('showcase',{copies:[copy]});await refresh('Showcase updated.');}
-       catch(err){status.textContent=err.message;}finally{working=false;}
-     }
-     function searchPins(){matches.replaceChildren();const q=search.value.trim().toLowerCase();if(!q)return;
-       for(const card of cards.values()){if(!card.title.toLowerCase().includes(q))continue;
-         const owned=e().state.collection[card.id];if(!owned)continue;
-         for(const [finish,ids] of Object.entries(owned.serials||{})){ids.forEach((serial,i)=>{if(matches.childElementCount>=40||data.showcase?.some(s=>s.serial===serial))return;
-           matches.append(btn('Pin '+card.title+' · '+finish+' · '+fmt(owned.prints[finish][i]),()=>changePin({serial,subject:card.id,finish})));});}
-         if(matches.childElementCount>=40)break;
-       }}
-     search.oninput=searchPins;
-     section.append(node('p',pins.length+' prints displayed. Complete three decks for each additional three spaces, up to twelve.'));
-     if(pins.length<capacity)section.append(search,matches);
-     for(const c of (data.showcase||[]).filter(c=>c.seller===id))section.append(btn('Unpin '+(cards.get(c.subject)?.title||c.subject)+' · '+fmt(c.grade),()=>changePin(c)));
    }
-   section.append(node('h3','Collector’s display case · '+pins.length+' / '+Math.max(capacity,pins.length)));
-   if(pins.length){
-     const prices=c=>window.WikiMarketHistory.prices(cards.get(c.subject),c.finish,c.serial);
-     section.append(window.WikiInspectCard.showcase(pins,c=>window.WikiInspectCard.open(pins,c,'Display case',prices)));
-   }else section.append(node('p','No showcased prints yet.','mx-empty'));
+   // Keep unsaved name, photo and deck edits intact while choosing prints.
+   const display=node('div');section.append(display);
+   function renderCase(shown){
+     display.replaceChildren();
+     if(own&&editing){
+       display.append(node('p','Complete three decks for each additional three spaces, up to twelve.'));
+       display.append(btn('Pin a card',()=>{
+         if(working)return;
+         const picker=window.WikiFriends.open(null,null,'pin');
+         picker.addEventListener('case-update',({detail})=>{
+           if(!d.open||!display.isConnected)return;
+           data={...data,showcase:[...(data.showcase||[]).filter(c=>c.seller!==id),...detail.map(c=>({...c,seller:id}))]};
+           renderCase(detail);
+         });
+       }));
+       for(const c of shown)display.append(btn('Unpin '+(cards.get(c.subject)?.title||c.subject)+' · '+fmt(c.grade),async()=>{
+         if(working)return;working=true;
+         try{await window.OddAccount.trade('showcase',{copies:[c]});await refresh('Showcase updated.');}
+         catch(err){status.textContent=err.message;}finally{working=false;}
+       }));
+     }
+     display.append(node('h3','Collector’s display case · '+shown.length+' / '+Math.max(capacity,shown.length)));
+     if(shown.length){
+       const prices=c=>window.WikiMarketHistory.prices(cards.get(c.subject),c.finish,c.serial);
+       display.append(window.WikiInspectCard.showcase(shown,c=>window.WikiInspectCard.open(shown,c,'Display case',prices)));
+     }else display.append(node('p','No showcased prints yet.','mx-empty'));
+   }
+   renderCase(pins);
    section.append(node('h3','For sale'),shelf(data.listings.filter(l=>l.seller===id),listingTile,'No active listings.'));
 
  }
@@ -393,6 +418,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const caption=item.querySelector('.mx-caption');
    const ticket=node('div',null,'mx-ticket');
    ticket.append(caption.querySelector('h3'),node('strong',ex().cash(l.ask)));
+   caption.querySelector('span').append(node('span','Float '+fmt(l.grade),'mx-grade'));
    caption.prepend(ticket);
    caption.insertBefore(node('small',l.mine?'Your listing':l.dealer||(l.seller?sellerName(l.seller):'Collector'),'mx-seller'),caption.querySelector('.mh-prices'));
    item.querySelector('.mx-cover').setAttribute('aria-label','View listing · '+titleOf(l)+' · '+listingEdition(l)+' · '+ex().cash(l.ask));
@@ -742,16 +768,26 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      return icon;
    }
    const editions=[...new Set(available.flatMap(l=>[l.finish,edition(l)]))].sort();
+   if(finish&&!editions.includes(finish))editions.push(finish);
+   const quick=node('div',null,'mx-quick');
+   let lucky;
    const result=node('div');
    function restart(){marketPages=1;render();}
    bar.append(selectField('Edition',[['','All editions'],...editions.map(f=>[f,f])],finish,v=>{finish=v;restart();}),
      selectField('Sort by',[['price','Lowest price'],['high','Highest price'],['grade','Best float'],['new','Newest listing']],order,v=>{order=v;restart();}));
    if(!mine){
      bar.append(selectField('Seller',[['','All sellers'],['collector','Collectors'],['dealer','Game dealers']],sellerType,v=>{sellerType=v;restart();}));
-     for(const [key,label] of [['missing','Missing from my binders'],['afford','Within my balance']]){
-       const toggle=btn(label,()=>{if(key==='missing')onlyMissing=!onlyMissing;else affordable=!affordable;
+     for(const [key,label,short] of [['missing','Missing from my binders','Missing'],['afford','Within my balance','In budget']]){
+       const toggle=btn(short,()=>{if(key==='missing')onlyMissing=!onlyMissing;else affordable=!affordable;
          toggle.setAttribute('aria-pressed',String(key==='missing'?onlyMissing:affordable));restart();});
-       toggle.setAttribute('aria-pressed',String(key==='missing'?onlyMissing:affordable));filters.append(toggle);
+       toggle.dataset.quick=key;
+       toggle.title=label;
+       toggle.setAttribute('aria-label',label);
+       toggle.setAttribute('aria-pressed',String(key==='missing'?onlyMissing:affordable));quick.append(toggle);
+     }
+     if(storefront){
+       quick.insertAdjacentHTML('beforeend',storefront.luckyButton('card'));
+       lucky=quick.querySelector('[data-lucky]');
      }
    }
    const clear=btn('Reset filters',()=>{
@@ -806,6 +842,16 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        if(order==='new')return String(b.listed_at||'').localeCompare(String(a.listed_at||''))||a.serial.localeCompare(b.serial);
        return a.ask-b.ask||a.grade-b.grade;
      });
+     if(lucky){
+       const choices=shown.filter(copy=>!copy.mine);
+       lucky.disabled=!choices.length;
+       lucky.onclick=()=>{
+         if(!choices.length)return;
+         lastPick=storefront.draw(choices,lastPick);
+         resultPosition={lucky:true,y:d.scrollTop,x:0};
+         listing(lastPick);
+       };
+     }
      const active=Number(!!finish)+Number(order!=='price')+(mine?0:Number(onlyMissing)+Number(affordable)+Number(!!sellerType));
      total.textContent=active?String(active):'';
      clear.hidden=!active;
@@ -831,7 +877,13 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
              shelf(copies,c=>listingTile(c,compare),'No copies available.'));
            focusPanel();
          }
-         return tile(copies[0],copies.length+' copies · from '+ex().cash(cheapest.ask),'Compare copies',compare);
+         const stack=tile(copies[0],copies.length+' copies','Compare copies',compare);
+         const caption=stack.querySelector('.mx-caption');
+         const ticket=node('div',null,'mx-ticket');
+         ticket.append(caption.querySelector('h3'),node('strong','From '+ex().cash(cheapest.ask)));
+         caption.prepend(ticket);
+         stack.querySelector('.mx-cover').setAttribute('aria-label','Compare copies · '+titleOf(cheapest)+' · from '+ex().cash(cheapest.ask));
+         return stack;
        };
      }
      const editionSearch=!mine&&initialCard?.editionKeys&&search===initialCard.title;
@@ -848,7 +900,9 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        if(!available.length){navigate('list');return;}search=finish=sellerType='';onlyMissing=affordable=false;marketPages=1;paint();
      }));
    }
-   section.append(searchRow,line,result);render();
+   section.append(searchRow);
+   if(!mine)section.append(quick);
+   section.append(line,result);render();
    if(!mine)updateShelf=async()=>{
      if(!bar.isConnected||document.hidden||working||result.contains(document.activeElement))return;
      const turn=generation;
@@ -1355,7 +1409,10 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(purchased && origin)origin.returnToBinder();
    else onClose?.();
  },{once:true});
- refresh('',Boolean(origin && initialCard));
+ const firstLoad=refresh('',Boolean(origin && initialCard));
+ if(saved?.scroll)firstLoad.then(()=>{
+   if(d.open&&mode==='buy'&&section.querySelector('.mx-query'))d.scrollTop=saved.scroll;
+ });
 }
 async function cardLink(parent,card,origin){
  const row=node('section',null,'finder-market');

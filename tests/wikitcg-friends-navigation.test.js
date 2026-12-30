@@ -96,7 +96,7 @@ test('Friends tab stays reachable alongside the other game controls and opens ex
       };
     });
     const details=JSON.stringify({width,...layout});
-    assert.deepEqual(layout.links,['packs','binder/my-cards','binder','decks','story','friends']);
+    assert.deepEqual(layout.links,['packs','binder/my-cards','binder','story','friends']);
     assert.deepEqual(layout.clipped,[],details);
     assert.ok(layout.viewport<=width && layout.main<=width,details);
     assert.ok(layout.menu<=width-side && layout.logo<=layout.actions,details);
