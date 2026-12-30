@@ -70,28 +70,10 @@
     return book;
   }
 
-  function entry(books) {
-    const a = link('', '#binder/completed','nb-entry');
-    const stack = node('span','nb-stack');
-    stack.setAttribute('aria-hidden','true');
-    for (const name of ['fern','deco','moon']) {
-      const spine = node('i',null,'✦');
-      spine.dataset.binding = name;
-      stack.append(spine);
-    }
-    const copy = node('span');
-    copy.append(node('strong',null,'Completed binders'),node('small',null,books.length ?
-      books.length+(books.length===1?' notebook':' notebooks')+' on your shelf' : 'Finish a set to unlock its notebook'));
-    a.append(stack,copy,node('span','nb-entry-arrow','→'));
-    return a;
-  }
-
   function shelf(host,books,open) {
     const root = node('section','nb-shelf');
     const head = node('div','nb-shelf-head');
-    const name = node('div');
-    name.append(link('‹  Binder','#binder','nb-return'),node('h1',null,'Completed binders'));
-    head.append(name);
+    head.append(node('h2',null,books.length===1?'1 notebook':books.length+' notebooks'));
     const racks = node('div','nb-racks');
     const search = node('input');
     search.type = 'search';
@@ -119,7 +101,7 @@
         }));
         else empty.append(node('h2',null,'Your first shelf is waiting.'),
           node('p',null,'File a copy in every pocket to unlock a notebook. You keep the notebook if you move a card later.'),
-          link('Browse decks','#decks','btn btn-light'));
+          link('Discover binders','#binder/discover','btn btn-light'));
         racks.append(empty);
       }
     };
@@ -127,9 +109,6 @@
     draw();
     root.append(head,racks);
     host.replaceChildren(root);
-    host.scrollTop=0;
-    window.scrollTo({top:0,behavior:'instant'});
-    host.focus({preventScroll:true});
   }
 
   function sleeve(card,api,deck,filing) {
@@ -447,5 +426,5 @@
       animation.onfinish=()=>jacket.remove();
     }
   }
-  window.WikiNotebooks = {entry,shelf,open,cover,binding};
+  window.WikiNotebooks = {shelf,open,cover,binding};
 })();

@@ -43,7 +43,7 @@
     check:'<path d="m4 12 5 5L20 6"/>'
   };
   const icon = (name, size=19) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${marks[name] || ''}</svg>`;
-  const pages = [['packs','pack','Pack room'],['binder/my-cards','collection','My cards'],['binder','binder','Binder'],['decks','cards','Decks'],['story','story','Archives'],['friends','friends','Friends']];
+  const pages = [['packs','pack','Pack room'],['binder/my-cards','collection','My cards'],['binder','binder','Binders'],['story','story','Archives'],['friends','friends','Friends']];
   const menu = () => pages.map(([page,mark,label])=>`<a class="nav-link" href="#${page}" data-page="${page}">${icon(mark)}<span>${page==='packs'?'Pack<span class="room-word"> room</span><span class="pack-plural">s</span>':label}</span></a>`).join('');
   $('#desktop-nav').innerHTML = menu();
   $('#mobile-nav').innerHTML = menu();
@@ -270,11 +270,11 @@
     function tile({set,group,amount,pinned}) {
       const title = escapeHTML(set.title);
       const id = escapeHTML(set.id);
-      return `<div class="tracked-set"><a class="set-tile" data-set="${id}" href="#binder/${escapeHTML(encodeURIComponent(set.id))}" aria-label="${title}, ${amount} of ${group.length} collected. Open in My Sets."><strong>${title}</strong><span>${amount} / ${group.length}</span></a><button type="button" class="set-pin" data-set-pin="${id}" aria-label="${pinned?'Unpin':'Pin'} ${title}" aria-pressed="${pinned}">${pinned?'Unpin':'Pin'}</button></div>`;
+      return `<div class="tracked-set"><a class="set-tile" data-set="${id}" href="#binder/${escapeHTML(encodeURIComponent(set.id))}" aria-label="${title}, ${amount} of ${group.length} collected. Open in My Binders."><strong>${title}</strong><span>${amount} / ${group.length}</span></a><button type="button" class="set-pin" data-set-pin="${id}" aria-label="${pinned?'Unpin':'Pin'} ${title}" aria-pressed="${pinned}">${pinned?'Unpin':'Pin'}</button></div>`;
     }
     const progress = visible.map(tile).join('');
     const pinSummary = pins.length > visible.length ? `Showing the latest 9 of ${pins.length} active pins.` :
-      pins.length ? `${pins.length} active ${pins.length===1?'pin':'pins'}` : 'Pin a set to track it here.';
+      pins.length ? `${pins.length} active ${pins.length===1?'pin':'pins'}` : 'Pin a binder to track it here.';
     const campaign = window.AtlasClub.progress();
     const archived = finished.length ? `<details class="completed-set-list" ${expanded?'open':''}><summary data-set-completed>Completed sets (${finished.length})</summary><div class="set-tiles">${finished.map(tile).join('')}</div></details>` : '';
     main.innerHTML=`
@@ -290,7 +290,7 @@
             <h2>Open cases</h2><p>Daily games, eight mysteries and your exhibits.</p><a class="text-link" href="#story">${icon('story',16)} Explore the Archives</a></div>
           </section>
           <section class="side-panel fieldwork-card"><div><span class="overline">Fieldwork</span><h2>Field challenges</h2><p>Daily, weekly and monthly goals · ${boardStatus}</p></div><button type="button" class="btn btn-line" data-daily>All challenges</button><div class="field-postings"></div></section>
-          <section class="side-panel sets-panel"><div class="sets-head"><h2>My Sets</h2><a href="#binder">View all sets</a></div><p class="pin-summary">${pinSummary}</p>${!pins.length && progress ? '<h3 class="suggested-sets-title">Suggested sets</h3>' : ''}${progress ? '<div class="set-tiles">'+progress+'</div>' : ''}${!pins.length ? '<a class="text-link" href="#decks">Browse decks</a>' : ''}${archived}</section>
+          <section class="side-panel sets-panel"><div class="sets-head"><h2>My Binders</h2><a href="#binder">View pins</a></div><p class="pin-summary">${pinSummary}</p>${!pins.length && progress ? '<h3 class="suggested-sets-title">Suggested binders</h3>' : ''}${progress ? '<div class="set-tiles">'+progress+'</div>' : ''}${!pins.length ? '<a class="text-link" href="#binder/discover">Discover binders</a>' : ''}${archived}</section>
         </div>
       </div>
       <div class="home-foot"><button type="button" data-sell-cards>Sell cards</button><span aria-hidden="true">·</span>${icon('info',15)} <span>Your mounted wrapper determines the pack refill time.</span><button type="button" id="odds">How pulls work</button><span aria-hidden="true">·</span><button type="button" id="backup">Save &amp; backup</button></div>`;
@@ -359,9 +359,13 @@
     const button=main.querySelector('[data-fan-step="'+step+'"]');
     if(button){event.preventDefault();button.click();}
   });
-  let lastStoryRoute;
+  let lastStoryRoute, lastBinderRoute;
   function render() {
     updateLedger();
+    // Existing bookmarks and links in older pack receipts still use #decks.
+    if(/^#decks(?:\/|$)/.test(location.hash)){
+      history.replaceState(history.state,'',location.hash.replace('#decks','#binder/discover'));
+    }
     const route=location.hash==='#binder/my-cards'?'binder/my-cards':location.hash.slice(1).split('/')[0];
     const page=pages.some(p=>p[0]===route)?route:'packs';
     document.querySelectorAll('[data-page]').forEach(a=>{
@@ -383,14 +387,8 @@
     }
     else if(location.hash==='#binder/campaign') { main.onclick=null; window.OACampaignCollection.render(main,api); }
     else if(page==='friends'){main.onclick=null;window.WikiFriends.render(main);}
-    else if(page==='decks'){main.onclick=null;const deck=window.OddCatalogBrowser.collectingDecks().find(d=>location.hash==='#decks/'+encodeURIComponent(d.rewardKey));if(deck)binder.renderDeck(main,api,deck);else window.WikiDeckGallery.render(main,api);}
-    else if(page==='binder/my-cards') binder.render(main,api);
-    else if(page==='binder') {
-      const setRoute=location.hash.match(/^#binder\/([^/]+)$/);
-      if(setRoute){
-        const id=state.pinnedSets.find(key=>encodeURIComponent(key)===setRoute[1]) || setRoute[1];
-        if(binder.selectSet(id))history.replaceState(history.state,'','#binder');
-      }
+    else if(page==='binder' || page==='binder/my-cards') {
+      main.onclick=null;
       binder.render(main,api);
     }
     else {
@@ -402,7 +400,7 @@
     if(page==='friends'||page==='packs')window.WikiFriends.badge();
     syncSound();
     document.title=`${pages.find(p=>p[0]===page)[2]} · WikiTCG`;
-    if(active && active!==page) {main.scrollTop=0;window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});}
+    if(active && (active!==page || (page==='binder' && lastBinderRoute!==location.hash))) {main.scrollTop=0;window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});}
     if(page==='story' && lastStoryRoute!==location.hash) {
       if(location.hash==='#story/chapters') {
         const summary=main.querySelector('.cw-originals summary');
@@ -411,6 +409,7 @@
         main.scrollTop=0;window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});
       }
     }
+    lastBinderRoute=page==='binder' ? location.hash : undefined;
     lastStoryRoute=page==='story' ? location.hash : undefined;
     active=page;
     if(engine.peekReward()) queueMicrotask(showRewards);
@@ -577,7 +576,7 @@
     }
     if (!gains) offerNextHunt(pack);
     bindPackClose();
-    packBody.querySelector('[data-viewbinder]').onclick=()=>{binder.selectSet(byId.get(pack.cards[0].id).set);hidePack();navigate('binder');};
+    packBody.querySelector('[data-viewbinder]').onclick=()=>{const id=byId.get(pack.cards[0].id).set;hidePack();navigate(id?'binder/'+encodeURIComponent(id):'binder');};
     packBody.querySelector('[data-another]').onclick=()=>{
       const id=nextPackId(pack.packType);
       if(id) startPack(id);
@@ -681,7 +680,12 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-30-red-link',title:'A strange classified ad',date:'December 30, 2026',
+  const releases=[{id:'2026-12-30-binder-library',title:'One home for your binders',date:'December 30, 2026',
+    action:'Discover binders',visit:()=>navigate('binder/discover'),notes:[
+    ['My Binders','Find your pins here. Open any binder to see its cards, track down missing copies or check pack options.'],
+    ['Discover','Search by binder, card or finish. Pin any binder for free. Unpinning keeps your filed cards in place.'],
+    ['Completed','Revisit your notebooks and flip through the cards you collected.']
+  ]},{id:'2026-12-30-red-link',title:'A strange classified ad',date:'December 30, 2026',
     action:'Visit the traveling merchant',visit:()=>openShop(),notes:[
     ['The Atlas Gazette','Someone is looking for damaged goods. Check the classifieds or the small print on a booster receipt.'],
     ['After hours','A collector who finds the night clerk can return using a red bookmark. Bring your game cash. The first letter is free.']
@@ -697,8 +701,8 @@
     ['Binders','Tap any empty slot to check your own copies, compare marketplace prices and see the odds for each booster.'],
     ['Packs','Tap a price to go straight to that pack in the shop. Preview a sealed pack you already own without buying another.']
   ]},{id:'2026-12-29-edition-binders',title:'The $10,000 Animated binder',date:'December 29, 2026',notes:[
-    ['20 new editions','Turn a Snow Globe, catch a Meteor Shower or inspect the gold seams on Kintsugi. Preview all ten animated and ten material finishes in Decks → Full Art gallery.'],
-    ['Edition binders','Open Binder → Edition binders for 12 new checklists. Only the named Full Art prints fit. Matching copies file automatically when available. Anything already in another binder stays there.'],
+    ['20 new editions','Turn a Snow Globe, catch a Meteor Shower or inspect the gold seams on Kintsugi. Preview all ten animated and ten material finishes in Binders → Tools → Full Art gallery.'],
+    ['Edition binders','Open Binders → Discover → Edition binders for 12 new checklists. Only the named Full Art prints fit. Matching copies file automatically when available. Anything already in another binder stays there.'],
     ['Cube bonus','Pin All Woodcuts, All Ice or All Animated. Half of special Rubik’s Cube rolls target your most recently pinned binder with an empty Cube pocket.']
   ]},{id:'2026-12-29-inspect-prints',title:'Take a closer look',date:'December 29, 2026',notes:[
     ['Inspect before you buy','Drag a card to turn it, tap to flip it, or choose Inspect in 3D for a full-screen view. Close it to pick up right where you left off.'],
@@ -778,6 +782,7 @@
     const last=releases[0];
     const inner=document.createElement('section');inner.className='weekly-release-inner';
     const heading=document.createElement('h2');heading.textContent='What’s new';inner.append(heading);
+    const actions=new Set();
     for(const r of releases){
       const date=document.createElement('small');date.textContent=r.date;
       const title=document.createElement('h3');title.textContent=r.title;
@@ -787,7 +792,8 @@
         const strong=document.createElement('strong');strong.textContent=label;
         const line=document.createElement('p');line.textContent=copy;item.append(strong,line);inner.append(item);
       }
-      if(r===last&&r.visit){
+      if(r.visit&&!actions.has(r.action)){
+        actions.add(r.action);
         const visit=document.createElement('button');visit.type='button';visit.className='btn btn-line';
         visit.textContent=r.action;visit.onclick=()=>{dialog.close();r.visit();};inner.append(visit);
       }
@@ -806,11 +812,11 @@
       <p>Each booster holds seven different subjects. A focused pack reserves four slots for its set. Each card’s odds include every finish.</p>
       <p>Readership snapshot · December 2025–November 2026. Each card links to its article and Wikipedia’s page information.</p></details>
     <details><summary>Finishes and editions</summary>
-      <p>Your first pack includes a special finish. Eligible subjects can roll an Illustrator Edition (1 in 12) or a Full Art print (1 in 8 on the Full Art roll). Full Art can have original color, Black &amp; White, Gilded, Newspaper, or a special edition tied to its subject. Preview material, print, and animated editions in Decks → Full Art gallery. Illustrator editions feature alternate artwork inside the usual frame. Look in Collecting decks to see the editions available for a subject. Ordinary pulls that miss those treatments roll a 1 in 8 chance of a holographic finish.</p>
+      <p>Your first pack includes a special finish. Eligible subjects can roll an Illustrator Edition (1 in 12) or a Full Art print (1 in 8 on the Full Art roll). Full Art can have original color, Black &amp; White, Gilded, Newspaper, or a special edition tied to its subject. Preview material, print, and animated editions in Binders → Tools → Full Art gallery. Illustrator editions feature alternate artwork inside the usual frame. Look in the article index to see the editions available for a subject. Ordinary pulls that miss those treatments roll a 1 in 8 chance of a holographic finish.</p>
       <p>The Archives award exclusive foils. Night Inventory remains available under Original campaign. Completing any original set of six reveals another article. File all 36 original articles to finish the Midnight Index. Every article counts once, whichever finish you discover first.</p></details>
     <details ${tab==='save'?'open':''}><summary>Save or transfer your collection</summary><div data-account-panel></div>
       <p><strong>${engine.storageAvailable?'Device saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
-      <p>Every print you pull goes to My Cards. Each can fill one binder slot. Pin a deck to auto-file available copies. Your account keeps your binder, sealed packs, decks, and story together. Open this address with the same account on another device.</p>
+      <p>Every print you pull goes to My Cards. Each can fill one binder slot. Pin a binder in Discover to auto-file available copies. Your account keeps your binders, sealed packs and story together. Open this address with the same account on another device.</p>
       <p>Signed-in progress syncs automatically.</p>
       <details><summary>Optional backups and restore</summary><div data-backup-actions></div><label for="save-file">Choose a WikiTCG backup (.txt)</label><input type="file" id="save-file" accept=".txt,text/plain">
       <label for="save-code">Save code</label><textarea id="save-code" class="save-area" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Create a code or paste a saved one"></textarea>
@@ -1023,7 +1029,7 @@
     });
   });
   window.addEventListener('atlas:filing',()=>{
-    if(location.hash!=='#binder/campaign' && ['binder','binder/my-cards','decks','packs'].includes(active))render();
+    if(location.hash!=='#binder/campaign' && ['binder','binder/my-cards','packs'].includes(active))render();
   });
   window.addEventListener('atlas:trade',event=>{
     if(['buy','deliver','collectOffer','swap','friendTrade'].includes(event.detail?.action) && engine.peekReward()){

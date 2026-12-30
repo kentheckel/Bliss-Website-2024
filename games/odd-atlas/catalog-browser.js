@@ -269,22 +269,22 @@
   function findDeckPacks(api,choosePack,initialDeck=''){
     const all=collectingDecks().slice().sort((a,b)=>a.title.localeCompare(b.title));
     let filing,missing;
-    const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','Find packs for a deck');
+    const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','Find packs for a binder');
     const head=make('div',undefined,'dialog-top');head.append(make('span','Booster shop'),action('Close',()=>dialog.close()));
     const body=make('section',undefined,'guide-inner'),controls=make('div',undefined,'atlas-controls');
-    const input=make('input');input.type='search';input.placeholder='Deck, binder set or card name';
+    const input=make('input');input.type='search';input.placeholder='Binder or card name';
     const decks=make('select'),cards=make('select'),wanted=labeled('Wanted card',cards),results=make('div');
-    const change=action('‹  Choose another deck',()=>{input.value='';filter();input.focus();});controls.append(labeled('Search decks or cards',input),change,wanted);
-    body.append(make('h2','Find packs for a deck'),controls,results);dialog.append(head,body);document.body.append(dialog);
+    const change=action('‹  Choose another binder',()=>{input.value='';filter();input.focus();});controls.append(labeled('Search binders or cards',input),change,wanted);
+    body.append(make('h2','Find packs for a binder'),controls,results);dialog.append(head,body);document.body.append(dialog);
     let visible=[],current,limit=12;
     function show(){
       results.replaceChildren();wanted.hidden=!current;change.hidden=!current;
       if(!current){
-        const list=make('div',undefined,'atlas-results');results.append(make('p',visible.length?visible.length+' matching decks and sets':'No matching decks or cards.'),list);
+        const list=make('div',undefined,'atlas-results');results.append(make('p',visible.length?visible.length+' matching binders':'No matching binders or cards.'),list);
         for(const deck of visible.slice(0,limit)){
           const b=action(deck.title,()=>{decks.value=String(all.indexOf(deck));select();});b.prepend(finderCover(deck.cards[0],deck.title,deck.shelf));b.append(make('small',deck.cards.length+' cards · '+deck.shelf));list.classList.add('finder-tiles');list.append(b);
         }
-        if(limit<visible.length)results.append(action('Show more decks',()=>{limit+=24;show();}));
+        if(limit<visible.length)results.append(action('Show more binders',()=>{limit+=24;show();}));
         return;
       }
       const chosen=cards.value?missing.filter(c=>c.id===cards.value):missing;
@@ -295,7 +295,7 @@
         results.append(action('Choose a copy you own',()=>window.WikiFilingDialog.open({deck:current,card:chosen[0]})));
       }
       if(chosen.length)results.append(routeList(chosen,api,id=>{dialog.close();choosePack(id);}));
-      else results.append(make('strong','Deck complete'));
+      else results.append(make('strong','Binder complete'));
     }
     function select(){
       const previous=cards.value;
@@ -310,7 +310,7 @@
     function filter(preset){
       const q=input.value.trim().toLowerCase();limit=12;
       visible=all.filter(d=>!q||d.title.toLowerCase().includes(q)||d.cards.some(c=>c.article.toLowerCase().includes(q)));
-      decks.replaceChildren(new Option('All decks and sets',''),...visible.map(d=>new Option(d.title,String(all.indexOf(d)))));
+      decks.replaceChildren(new Option('All binders',''),...visible.map(d=>new Option(d.title,String(all.indexOf(d)))));
       const exact=visible.find(d=>preset?(d.rewardKey===preset||d.title===preset):q&&d.title.toLowerCase()===q);
       decks.value=exact?String(all.indexOf(exact)):'';select();
     }
@@ -323,7 +323,7 @@
     const body=make('section',undefined,'guide-inner');dialog.append(head,body);document.body.append(dialog);
     dialog.addEventListener('close',()=>{
       dialog.remove();
-      if(location.hash==='#binder')window.OddBinder.render(document.querySelector('#main'),api);
+      if(document.querySelector('#main .binder-library'))window.OddBinder.render(document.querySelector('#main'),api);
     },{once:true});
     const printsBySubject=new Map();
     for(const print of window.ODD_CARDS) {
@@ -343,14 +343,14 @@
       if(!card.atlas){showCardRoutes(card,api,id=>{dialog.close();selectPack(id);},deck);return;}
       detailCard=card;
       if(focus)window.OddEngine.inspected(card.id);
-      const back=action(mode==='decks'?'Back to deck':'Back to index',render);
+      const back=action(mode==='decks'?'Back to binder':'Back to index',render);
       const title=make('h2',card.article);
       const print=deck && filing.slot(deck,card);
       const status=deck ? (print?'Filed in ':'Empty slot in ')+deck.title : ownsSubject(card)?'Collected':'Missing';
       const info=make('p',[...new Set([card.atlas.shelf,card.atlas.category])].filter(Boolean).join(' · ')+' · Tier '+card.atlas.tier+' · '+status);
       const article=make('a','Read on Wikipedia','btn btn-line');article.href=card.url;article.target='_blank';article.rel='noopener noreferrer';
       const credit=make('a','Wikidata','btn btn-line');credit.hidden=!card.atlas.qid; if(card.atlas.qid)credit.href='https://www.wikidata.org/wiki/'+card.atlas.qid;credit.target='_blank';credit.rel='noopener noreferrer';
-      body.replaceChildren(back,title,info,make('p',card.desc||''),article,credit,make('h3','Collecting decks'),make('p',(world.decksById.get(card.id)||[]).join(' · ')));
+      body.replaceChildren(back,title,info,make('p',card.desc||''),article,credit,make('h3','Binders'),make('p',(world.decksById.get(card.id)||[]).join(' · ')));
       if(!print && deck && filing.candidates(deck,card).length){
         info.after(action('Choose a copy you own',()=>window.WikiFilingDialog.open({deck,card})));
       }
@@ -373,8 +373,8 @@
     }
     function render(){
       detailCard=null;
-      const decks=mode==='decks',title=make('h2',decks?'Collecting decks':'Find a card');
-      const switcher=action(decks?'Browse articles':'Browse decks',()=>{mode=decks?'index':'decks';query='';limit=40;render();});
+      const decks=mode==='decks',title=make('h2',decks?'Binders':'Find a card');
+      const switcher=action(decks?'Browse articles':'Browse binders',()=>{mode=decks?'index':'decks';query='';limit=40;render();});
       const controls=make('div',undefined,'atlas-controls'),summary=make('p'),rows=make('div',undefined,'atlas-results');
       const input=make('input');input.type='search';input.value=query;input.placeholder='Article name';const checkbox=make('input');checkbox.type='checkbox';checkbox.checked=missing;
       const more=action('Show more',()=>{limit+=40;update();});
@@ -386,18 +386,17 @@
         const edition=pick(within.map(d=>d.title),selected.title);
         family.onchange=()=>{shelf=family.value;query='';limit=40;render();};
         edition.onchange=()=>{selected=within.find(d=>d.title===edition.value);query='';limit=40;render();};
-        controls.append(labeled('Shelf',family),labeled('Deck',edition));
+        controls.append(labeled('Shelf',family),labeled('Binder',edition));
         const key=selected.binder?selected.id:selected.rewardKey;
         const saved=api.state.pinnedSets.includes(key);
-        const save=action(saved?'Unpin from My Sets':'Pin to My Sets',()=>{
+        const save=action(saved?'Unpin from My Binders':'Pin to My Binders',()=>{
           if(!window.OddEngine.setPinned(key,!saved)){api.toast?.('Could not save this change.');return;}
-          if(!saved)window.OddBinder.selectSet(key);
-          api.toast?.(selected.title+(saved?' unpinned.':' pinned to My Sets.'));
+          api.toast?.(selected.title+(saved?' unpinned.':' pinned to My Binders.'));
           render();
           body.querySelector('[data-save-deck]')?.focus({preventScroll:true});
         });
         save.dataset.saveDeck='';save.setAttribute('aria-pressed',String(saved));controls.append(save);
-        if(saved)controls.append(action('Open in My Sets',()=>{dialog.close();location.hash='#binder/'+encodeURIComponent(key);}));
+        if(saved)controls.append(action('Open in My Binders',()=>{dialog.close();location.hash='#binder/'+encodeURIComponent(key);}));
       }else{
         const pickShelf=pick(['All subjects',...new Set(sorted.map(c=>c.atlas.shelf).sort())],articleShelf||'All subjects');
         pickShelf.onchange=()=>{articleShelf=pickShelf.value==='All subjects'?'':pickShelf.value;limit=40;update();};

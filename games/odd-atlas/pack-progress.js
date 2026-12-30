@@ -76,7 +76,7 @@
         leave();
         if (last) window.OddCatalogBrowser.showCardRoutes(missing[0],api,window.WikiOpenShop,deck);
         else location.hash=deck.campaign?'#binder/campaign':
-          deck.binder?'#binder/'+deck.id:'#decks/'+encodeURIComponent(deck.rewardKey);
+          '#binder/'+encodeURIComponent(deck.binder?deck.id:deck.rewardKey);
       };
       return line;
     }
