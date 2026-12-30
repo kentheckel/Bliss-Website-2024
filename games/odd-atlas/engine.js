@@ -5,10 +5,10 @@
   const pocket = window.OddPocket;
   const exchange = window.OddExchange;
   // Keep this key stable: old open tabs protect versions they cannot read.
-  const version = 8;
+  const version = 9;
   const packSize = 7;
-  const backupPrefix = 'ODDATLAS8.';
-  const supportedPrefixes = [backupPrefix, 'ODDATLAS7.', 'ODDATLAS6.', 'ODDATLAS5.', 'ODDATLAS4.', 'ODDATLAS3.', 'ODDATLAS2.', 'ODDATLAS1.'];
+  const backupPrefix = 'ODDATLAS9.';
+  const supportedPrefixes = [backupPrefix, 'ODDATLAS8.', 'ODDATLAS7.', 'ODDATLAS6.', 'ODDATLAS5.', 'ODDATLAS4.', 'ODDATLAS3.', 'ODDATLAS2.', 'ODDATLAS1.'];
   const cards = window.ODD_CARDS;
   const isExclusive = card => card.source === 'story' || card.source === 'mastery';
   const baseCards = cards.filter(card => !card.source && !card.packOnly);
@@ -256,7 +256,7 @@
     if (typeof raw !== 'string' || raw.length > 3_000_000) return null;
     try {
       const parsed = JSON.parse(raw);
-      if (!isObject(parsed) || ![1, 2, 3, 4, 5, 6, 7, version].includes(parsed.version) || !isCount(parsed.packsOpened) || typeof parsed.sound !== 'boolean') return null;
+      if (!isObject(parsed) || ![1, 2, 3, 4, 5, 6, 7, 8, version].includes(parsed.version) || !isCount(parsed.packsOpened) || typeof parsed.sound !== 'boolean') return null;
       if (!isObject(parsed.collection) || !isObject(parsed.story) || !safeStoryValue(parsed.story)) return null;
       const collection = {};
       for (const [id, counts] of Object.entries(parsed.collection)) {
@@ -312,7 +312,7 @@
           inventory = pocket.starter(parsed.ink, Math.min(parsed.inkSince, Date.now()));
         } else {
           if (!pocket.valid(parsed.pocket)) return null;
-          inventory = parsed.pocket;
+          inventory = pocket.migrate(parsed.pocket);
         }
         hunt = parsed.hunt ?? null;
         if (hunt !== null && !drawableIds.has(hunt)) return null;
@@ -572,27 +572,11 @@
 
   function equip(id,slot=0) {
     sync();
-    if(packs.get(id)?.collectorBase)return false;
-    if(state.pocket.mounts)return gear.mount(id,slot);
-    if (!packs.has(id)) return false;
-    const bag=state.pocket;
-    if (!bag.unlocked.includes(id)) {
-      if (cards.filter(card=>owned(card.id)).length < pocket.unlockAt[id]) return false;
-      bag.unlocked.push(id);
-    }
-    pocket.settle(bag);
-    if (bag.equipped !== id) bag.since=Date.now();
-    bag.equipped=id;
-    return persist();
+    return gear.mount(id,slot);
   }
 
   function upgrade() {
-    sync();
-    const next=pocket.nextUpgrade(state.pocket);
-    if (!next || state.packsOpened<next.requirement) return false;
-    pocket.settle(state.pocket);
-    state.pocket.capacity=next.capacity;
-    return persist();
+    return gear.expand();
   }
 
   function award(id, key) {
@@ -834,11 +818,35 @@
     }
     return {date:new Date((epoch+parseInt(serial.slice(1,4),36))*86400000),pack:packCodes.get(serial.slice(4,8))};
   }
+  // Only change the finish of a subject actually drawn. Never add a card,
+  // roll extra subjects, or replace a rarer finish with an ordinary foil.
+  function enhance(drawn,source){
+    if(!source||!['foil','foundry','observatory'].includes(source.kind))return '';
+    const {kind,level}=source;
+    const chance=kind==='foil' ? .25+.025*(level-1) : kind==='foundry' ? .5 : 1;
+    if(Math.random()>=chance)return '';
+    const eligible=drawn.filter(c=>c.finish==='Standard');
+    if(!eligible.length)return '';
+    const special=eligible.filter(c=>fullArtIds.has(c.id)&&window.WikiSpecialPrints.pool(byId.get(c.id)).length);
+    const stamp=special.length&&Math.random()<(kind==='foil' ? .08+.01*level : kind==='observatory' ? .02*level : 0);
+    const pool=stamp?special:eligible, target=pool[Math.floor(Math.random()*pool.length)];
+    const card=byId.get(target.id), print=pull(card,stamp?'Full Art':'Holographic');
+    if(stamp){
+      const choices=window.WikiSpecialPrints.pool(card);
+      const preferred=choices.filter(item=>source.style==='motion'?item.group==='Animated':
+        source.style==='material'?item.group==='Materials'||['ice','wood','metal','stone','glass'].includes(item.key):false);
+      const list=preferred.length?preferred:choices;
+      print.serial=print.serial.slice(0,20)+'z'+list[Math.floor(Math.random()*list.length)].key;
+    }
+    drawn[drawn.indexOf(target)]=print;
+    return gear.specs[kind].name+(stamp?' · special edition':' · bonus foil');
+  }
   function surprise(drawn){
-    const roll=Math.floor(Math.random()*1000);
+    const ticket=Math.floor(Math.random()*100000);
+    const roll=ticket===0?0:1+Math.floor((ticket-1)/100);
     if(roll>6)return '';
     const names=['God Pack','Time Capsule · preserved pair','Misprint','Double Exposure','Golden Ticket','Factory Fresh','Lost Shipment · twin foils'];
-    if(roll===0)drawn.forEach((c,i)=>drawn[i]=pull(byId.get(c.id),'Holographic'));
+    if(roll===0)drawn.forEach((c,i)=>{if(c.finish==='Standard')drawn[i]=pull(byId.get(c.id),'Holographic');});
     // A surprise changes the print or condition, never the subject.
     if(roll===1)for(const c of drawn.slice(0,2))c.condition=0;
     if(roll===6)for(let i=0;i<2;i++)drawn[i]=pull(byId.get(drawn[i].id),'Holographic');
@@ -887,7 +895,9 @@
         drawn[i]=pull(byId.get(drawn[i].id),'Holographic');
         drawn[i].serial+='zcollectorfoil';
       }
-      const event=state.packsOpened&&!type.collectorBase?surprise(drawn):'';
+      const source=gear.take(bag,packId);
+      const bonus=enhance(drawn,source);
+      const event=state.packsOpened&&!type.collectorBase?surprise(drawn)||bonus:bonus;
       identifyPulls(packId,drawn);
       const pack = {
         ticket: crypto.randomUUID(), packType: packId, purchased,event,
@@ -1120,7 +1130,7 @@
     const now = Date.now();
     if (protectedSave || (!pack.atlas && !bag.unlocked.includes(id)) ||
         (bag.purchased?.[id] || 0) !== expectedPurchased || state.wallet.cents < price ||
-        bag.capacity - pocket.view(bag, now).total < quantity) return false;
+        !Number.isSafeInteger(pocket.view(bag,now).total+quantity)) return false;
     const before = clone(state);
     pocket.settle(bag, now);
     if (!bag.unlocked.includes(id)) bag.unlocked.push(id);
@@ -1221,7 +1231,7 @@
     return persist(true,false,purchase);
   }
 
-  const gear=window.createCollectorGear({state,pocket,packs,pools:packPools,editions:shopEditions,decks:collectingDecks,owned,
+  const gear=window.createCollectorGear({state,pocket,packs,pools:packPools,editionChance,editions:shopEditions,decks:collectingDecks,owned,
     change:action=>withPocketLock(()=>{
       sync();if(protectedSave)return false;
       const before=clone(state);

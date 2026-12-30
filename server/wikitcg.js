@@ -6,8 +6,8 @@ const edgeRoot = 'https://aupolmxluoewdcpamqqm.supabase.co/functions/v1/wikitcg-
 export function translateSnapshot(record,toStorage){
   if(typeof record?.snapshot!=='string')return record;
   const state=JSON.parse(record.snapshot);
-  if(toStorage && state?.version===8){state.version=7;state.collectorFormat=8;}
-  else if(!toStorage && state?.version===7 && state.collectorFormat===8){state.version=8;delete state.collectorFormat;}
+  if(toStorage && [8,9].includes(state?.version)){state.collectorFormat=state.version;state.version=7;}
+  else if(!toStorage && state?.version===7 && [8,9].includes(state.collectorFormat)){state.version=state.collectorFormat;delete state.collectorFormat;}
   else return record;
   return {...record,snapshot:JSON.stringify(state)};
 }

@@ -28,26 +28,51 @@ export function rotation(at = Date.now()) {
 function pocketAt(save, at) {
   const p = save.pocket, interval = catalog[p?.equipped]?.seconds*1000;
   if (!p?.stock || !p.unlocked?.includes(p.equipped) || !interval) fail('Sync your pack pocket before trading.');
+  const validCount=n=>Number.isSafeInteger(n)&&n>=0;
+  if (!validCount(p.since) || !validCount(p.capacity) || !p.capacity ||
+      !Object.values(p.stock).every(validCount)) fail('Check your pocket before trading.');
   const count = Object.values(p.stock).reduce((n,v) => n+v,0);
+  if (!Number.isSafeInteger(count)) fail('Check your pocket before trading.');
+  // Mounted timers are settled by the game. Applying an independent legacy
+  // timer here could duplicate production and discard Workshop bonuses.
+  if (p.mounts || p.workshop) return {count,minted:0,since:p.since};
   const elapsed = Math.max(0,at-p.since);
-  const minted = Math.min(p.capacity-count,Math.floor(elapsed/interval));
-  if (!Number.isSafeInteger(minted) || minted<0) fail('Check your pocket before trading.');
-  return {minted, free:p.capacity-count-minted, since:count+minted===p.capacity ? at : Math.min(at,p.since)+minted*interval};
+  const minted = Math.min(Math.max(0,p.capacity-count),Math.floor(elapsed/interval));
+  if (!validCount(minted)) fail('Check your pocket before trading.');
+  return {count:count+minted, minted, since:count+minted>=p.capacity ? at : Math.min(at,p.since)+minted*interval};
+}
+
+// A listing can transfer ordinary wrappers and their purchase provenance.
+// Machine output stays with its tray until opened, including when the owner
+// buys or lists ordinary copies of the same wrapper.
+function inventory(p,pack,view) {
+  const stock=(p.stock[pack]??0)+(pack===p.equipped?view.minted:0);
+  const paid=p.purchased?.[pack]??0;
+  const trays=p.workshop?p.workshop.trays:[];
+  if (!Array.isArray(trays) || !trays.every(Array.isArray)) fail('Check your Workshop before trading.');
+  const reserved=trays.flat().filter(item=>item?.id===pack).length;
+  if (!Number.isSafeInteger(stock) || !Number.isSafeInteger(paid) || paid<0 || paid+reserved>stock)
+    fail('Check your pocket before trading.');
+  return {stock,paid,reserved};
 }
 
 export function preparePack(save, action, input, at = Date.now()) {
   const {pack,qty,unit,lot} = input;
   if (!Object.hasOwn(catalog,pack) || !Number.isInteger(qty) || qty<1 || qty>1000) fail('Choose a pack and a whole quantity from 1 to 1,000.');
   const p = save.pocket, view = pocketAt(save,at);
+  const {stock,paid,reserved}=inventory(p,pack,view);
   const command = {pack,qty,unit,lot,at,balance:save.wallet.cents};
   if (action!=='packWithdraw' && (!Number.isInteger(unit) || unit<1 || unit>10000000)) fail('Enter a valid price per pack.');
   if (action==='packList') {
-    const stock = (p.stock[pack]||0) + (pack===p.equipped ? view.minted : 0);
     if (stock<qty) fail('There are fewer sealed packs on your shelf now.');
-    command.paid = Math.max(0, qty-(stock-(p.purchased?.[pack]||0)));
+    if (stock-reserved<qty) fail('Open Workshop packs in your own pack room. Only ordinary packs can be listed.');
+    command.paid = Math.max(0,qty-(stock-reserved-paid));
     return command;
   }
-  if (qty>view.free) fail('Make room on your pack shelf or choose fewer packs.');
+  if (!Number.isSafeInteger(view.count+qty)) fail('Check your pocket before trading.');
+  // Old clients reject saves above capacity. Wait for the game to migrate that
+  // pocket before issuing an over-limit receipt from the exchange.
+  if (!p.workshop && view.count+qty>p.capacity) fail('Open the updated pack room and sync before exceeding the old limit.');
   if (action==='packRetail') {
     const offer = rotation(at).find(row => row.pack===pack);
     if (!offer || offer.ends!==input.ends) fail('This shop rotation has changed.');
@@ -66,11 +91,15 @@ export function preparePack(save, action, input, at = Date.now()) {
 export function applyPack(save, effect) {
   const {pack,delta,paid,at} = effect;
   const p = save.pocket, view = pocketAt(save,at);
-  p.stock[p.equipped]=(p.stock[p.equipped]||0)+view.minted;
+  const before=inventory(p,pack,view);
+  const remaining=before.stock+delta, purchased=before.paid+paid;
+  if (!Number.isSafeInteger(remaining) || !Number.isSafeInteger(purchased) ||
+      purchased<0 || purchased+before.reserved>remaining) fail('Review the sealed pack inventory.');
+  if (view.minted) p.stock[p.equipped]=(p.stock[p.equipped]||0)+view.minted;
   p.since=view.since;
-  p.stock[pack]=(p.stock[pack]||0)+delta;
+  p.stock[pack]=remaining;
   if (!p.unlocked.includes(pack)) p.unlocked.push(pack);
-  (p.purchased??={})[pack]=(p.purchased[pack]||0)+paid;
+  (p.purchased??={})[pack]=purchased;
   // The opening queue is a viewing preference. Only packs still sealed can be listed.
   if (delta<0 && (p.batch?.id===pack || p.openAll?.[pack])) {
     p.batch=null;

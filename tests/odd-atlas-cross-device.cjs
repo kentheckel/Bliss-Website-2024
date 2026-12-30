@@ -33,7 +33,7 @@ async function launch(srv,{disk=new Map(),normalizes=false}={}){
     localStorage:{getItem:k=>disk.get(k)||null,setItem:(k,v)=>disk.set(k,v),removeItem:k=>disk.delete(k)},
     setTimeout:(fn,ms)=>{const t=setTimeout(fn,ms);t.unref();timers.add(t);return t;},clearTimeout:t=>{clearTimeout(t);timers.delete(t);},setInterval:()=>0,
     fetch:async(url,opts)=>{calls.push(opts.method);if(opts.method==='PUT'&&failPut)throw Error('connection suspended');return srv.fetch(url,opts);},
-    OddEngine:{storageAvailable:true,state:JSON.parse(disk.get(key)||raw(original)),parseSave:s=>{try{return JSON.parse(s);}catch{return null;}},
+    OddEngine:{storageAvailable:true,state:JSON.parse(disk.get(key)||raw(original)),parseSave:s=>{try{const v=JSON.parse(s);return v.version>9?null:v;}catch{return null;}},
       applySnapshot:s=>{ctx.OddEngine.state=JSON.parse(s);disk.set(key,s);return true;}},
     WikiBinderSales:{verify(){}},addEventListener:(type,f)=>events.set(type,f),dispatchEvent(){}};
   // Replicate storage initialization and optional normalization during engine startup, after last-sync metadata was read.
@@ -143,6 +143,97 @@ async function restartAfterLostAck(){
   assert.equal(reopened.account.conflict,null);
   reopened.close();
 }
+function workshopServer(){
+  const srv=server(), state=JSON.parse(srv.snapshot);
+  state.version=9;
+  Object.assign(state.pocket,{
+    since:100,stock:{midnight:1},unlocked:['midnight','transit'],purchased:{},capacity:10,batch:null,
+    workshop:{
+      machines:['observatory','foundry'],limits:[5,5],fuel:4,
+      trays:[[{id:'midnight',kind:'observatory',level:1}],[]],
+      xp:{observatory:1},levels:{press:1,observatory:1,foundry:1}
+    }
+  });
+  srv.snapshot=raw(state);
+  return srv;
+}
+function refill(state,pack='nightglass'){
+  const p=state.pocket,w=p.workshop;
+  // Other slots can produce first, and two machines can drop the same pack.
+  for(const [slot,id] of [[1,'workshop'],[0,pack],[1,pack]]){
+    const kind=w.machines[slot];
+    w.trays[slot].push({id,kind,level:1});
+    w.xp[kind]=(w.xp[kind]||0)+1;
+    if(kind==='foundry')w.fuel--;
+    if(!p.unlocked.includes(id))p.unlocked.push(id);
+    p.stock[id]=(p.stock[id]||0)+1;
+    p.mounts[slot].since+=1000;
+  }
+  p.since=p.mounts[0].since;
+}
+async function workshopReconciliation(){
+  async function compete(deviceEdit,cloudEdit,conflict=false){
+    const srv=workshopServer(), pad=await launch(srv);
+    const cloud=JSON.parse(srv.snapshot);
+    cloudEdit(cloud);srv.snapshot=raw(cloud);
+    pad.edit(deviceEdit);
+    const local=pad.disk.get(key);
+    await until(()=>['saved','conflict'].includes(pad.account.phase));
+    if(conflict){
+      assert.equal(pad.account.phase,'conflict');
+      assert.equal(pad.disk.get(key),local);
+      assert.equal(srv.snapshot,raw(cloud));
+    }else{
+      assert.equal(pad.account.phase,'saved');
+      assert.equal(srv.snapshot,pad.disk.get(key));
+    }
+    pad.close();
+    return JSON.parse(srv.snapshot);
+  }
+  const buy=s=>{
+    s.wallet.cents-=100;
+    s.pocket.stock.midnight+=20;
+    s.pocket.purchased.midnight=20;
+  };
+  const passive=s=>refill(s);
+  const two=await compete(passive,s=>refill(s,'detour'));
+  assert.deepEqual(two.pocket.stock,{midnight:1,workshop:1,detour:2});
+  assert.equal(two.pocket.workshop.fuel,2);
+  assert.deepEqual(two.pocket.workshop.xp,{observatory:2,foundry:2});
+  const spend=s=>{s.wallet.cents-=125;s.collection.example.Standard++;};
+  for(const pair of [[passive,spend],[spend,passive]]){
+    const result=await compete(...pair);
+    assert.equal(result.wallet.cents,375);
+    assert.equal(result.collection.example.Standard,2);
+    assert.equal(result.pocket.stock.nightglass,2);
+    assert.equal(result.pocket.workshop.fuel,2);
+  }
+  const purchase=await compete(passive,s=>{buy(s);s.wallet.marketStamp='new-trade';});
+  assert.equal(purchase.wallet.marketStamp,'new-trade');
+  assert.equal(purchase.wallet.cents,400);
+  assert.equal(purchase.pocket.purchased.midnight,20);
+  assert.equal(purchase.pocket.stock.midnight,21);
+  assert.equal(purchase.pocket.workshop.fuel,4);
+  const upgrade=await compete(s=>{s.wallet.cents-=250;s.pocket.workshop.levels.foundry++;},passive);
+  assert.equal(upgrade.wallet.cents,250);
+  assert.equal(upgrade.pocket.workshop.levels.foundry,2);
+  // Refilling during an actual edit must never hide that edit.
+  for(const change of [buy,s=>s.pocket.workshop.fuel++,s=>s.pocket.workshop.levels.foundry++,
+    s=>s.pocket.workshop.trays[0][0].level++,s=>s.pocket.stock.midnight++,
+    s=>s.pocket.workshop.xp.foundry++,s=>s.pocket.unlocked.push('detour'),
+    s=>s.pocket.mounts[0].id=s.pocket.equipped='workshop']){
+    await compete(s=>{refill(s);change(s);},spend,true);
+  }
+  const future=workshopServer(),pad=await launch(future),before=pad.disk.get(key);
+  future.snapshot=raw({...JSON.parse(before),version:10});
+  pad.focus();
+  await until(()=>pad.account.phase==='error');
+  assert.match(pad.account.message,/Update WikiTCG/);
+  assert.equal(pad.disk.get(key),before);
+  assert.equal(await pad.account.syncNow(),false);
+  assert.equal(JSON.parse(future.snapshot).version,10);
+  pad.close();
+}
 (async()=>{
   const srv=server();
   const ipad=await launch(srv);
@@ -202,5 +293,6 @@ async function restartAfterLostAck(){
   await independentEdits();
   await restartAfterLostAck();
   await binderRewardReceipt();
-  console.log('PASS: mount sync, resume during upload, independent edits, interrupted writes and lost acknowledgements, competing mount protection');
+  await workshopReconciliation();
+  console.log('PASS: mount sync, upload recovery, competing edits, Workshop production, purchase protection and future save safety');
 })().catch(e=>{console.error(e);process.exit(1)});

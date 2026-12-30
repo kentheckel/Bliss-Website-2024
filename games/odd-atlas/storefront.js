@@ -54,6 +54,7 @@
     const editions=merch.editions;
     const topics=[...new Set(editions.map(pack=>merch.topic(pack)))].sort();
     const bag=()=>engine.state.pocket;
+    const manual=i=>['press','foil'].includes(bag().workshop?.machines?.[i]||'press');
     let topic='',query='',limit=12,scroll=0,browseFormat=1,format=1,processing=false;
     let records=[],map=new Map(),subjectCount=0;
     const search=window.OddPackSearch;
@@ -68,7 +69,7 @@
       engine.stock();
       filed=new Set(window.ODD_CARDS.filter(c=>engine.owned(c.id)).map(c=>c.canonicalId||c.id));
       subjectCount=filed.size;
-      const mounted=new Set((engine.stock().mounts||[{id:bag().equipped}]).filter(Boolean).flatMap(m=>engine.poolFor(m.id).map(c=>c.id)));
+      const mounted=new Set((bag().mounts||[{id:bag().equipped}]).filter((m,i)=>m&&manual(i)).flatMap(m=>engine.poolFor(m.id).map(c=>c.id)));
       const keys=new Set(engine.state.pinnedSets);
       pins=decks.filter(d=>keys.has(d.rewardKey)||(d.binder&&keys.has(d.id)));
       const targets=shoppingList(pins);
@@ -114,38 +115,28 @@
     }
     const gear=engine.gear;
     let upgrades=false;
-    if(actions.mountSlot===2)topic=gear.theme();
     function desk(rewards){
       const b=bag(),opened=engine.state.packsOpened,honors=Object.keys(engine.state.wallet.deckHonors||{}).length;
-      const next=window.OddPocket.nextUpgrade(b);
-      const meter=n=>`<progress value="${opened}" max="${n}" aria-label="Packs filed"></progress><small>${opened} / ${n} packs filed</small>`;
-      const pocket=`<article><header><strong>Pack pocket</strong><b>${engine.stock().total} / ${b.capacity} held</b></header>
-        ${!next?'Maximum capacity':`Expand to ${next.capacity} slots for free.
-        ${opened>=next.requirement?`<button data-upgrade>Expand to ${next.capacity} slots</button>`:meter(next.requirement)}`}</article>`;
-      const desc={
-        reserve:'Save a daily deal through the next UTC day. Pay when you buy.',
-        second:'Both mounts automatically add sealed packs to your pocket.',
-        third:'A third automatic mount for a rotating topic. This week · '+gear.theme()
-      };
-      const rules=['reserve','second','third'].map(key=>{
-        const r=gear.rules[key],owned=gear.installed(key,b),needs=[];
-        if(honors<r.decks)needs.push(honors+' / '+r.decks+' decks completed');
-        if(key==='third'&&!b.mounts)needs.push('Requires second mount');
-        if(engine.state.wallet.cents<r.price)needs.push(cash(r.price-engine.state.wallet.cents)+' more game cash');
-        const ready=!owned&&!needs.length&&opened>=r.packs;
-        return `<article><header><strong>${r.title}</strong><b>${owned?'Owned':cash(r.price)}</b></header>
-          ${esc(desc[key])}
-          ${!owned&&opened<r.packs?meter(r.packs):''}
-          ${!owned&&needs.length?`<small>${needs.join(' · ')}</small>`:''}
-          ${ready?`<details><summary>Review purchase</summary>
-            <small>Balance after purchase · ${cash(engine.state.wallet.cents-r.price)}</small>
-            <button data-gear="${key}">Buy for ${cash(r.price)}</button>
-            <button data-cancel>Cancel</button></details>`:''}</article>`;
-      }).join('');
+      const next=window.OddPocket.nextUpgrade(b),slots=b.mounts?.length||1;
+      const meter=n=>`<progress value="${opened}" max="${n}" aria-label="Packs opened"></progress><small>${opened.toLocaleString()} / ${n.toLocaleString()} packs opened</small>`;
+      const workshop=`<article><header><strong>Workshop</strong><b>${b.capacity} refill slots</b></header>
+        <progress value="${slots}" max="3" aria-label="Machine slots unlocked"></progress>
+        <small>${slots} of 3 machine slots unlocked</small>
+        ${next?`<small>Next refill limit · ${next.capacity} packs</small>${meter(next.requirement)}`:''}
+        <button type="button" data-workshop>Open Workshop</button></article>`;
+      const r=gear.rules.reserve,owned=gear.installed('reserve',b),short=r.price-engine.state.wallet.cents;
+      const pass=`<article><header><strong>${r.title}</strong><b>${owned?'Owned':cash(r.price)}</b></header>
+        Save a daily deal through the next UTC day. Pay when you buy.
+        ${!owned&&opened<r.packs?meter(r.packs):''}
+        ${!owned&&short>0?`<small>${cash(short)} more game cash</small>`:''}
+        ${!owned&&short<=0&&opened>=r.packs?`<details><summary>Review purchase</summary>
+          <small>Balance after purchase · ${cash(engine.state.wallet.cents-r.price)}</small>
+          <button data-gear="reserve">Buy for ${cash(r.price)}</button>
+          <button data-cancel>Cancel</button></details>`:''}</article>`;
       const rewardRows=rewards.map(d=>`<div class="gear-row"><img src="./assets/packs/collector-edition.svg" alt=""><span><strong>${esc(gear.booster(d).title)}</strong><small>Earned from ${esc(d.title)} · 1 guaranteed Collector Foil</small></span><button data-earned="${esc(d.rewardKey)}" ${engine.stock().full?'disabled':''}>${engine.stock().full?'Pocket full':'Collect'}</button></div>`).join('');
       return `<div class="upgrade-desk">
         ${rewardRows?`<details class="earned"><summary>Claim earned packs · ${rewards.length}</summary>${rewardRows}</details>`:''}
-        <div class="upgrade-grid">${pocket}${rules}</div>
+        <div class="upgrade-grid">${workshop}${pass}</div>
         <small>Display case · ${gear.caseSize(honors)} spaces${honors<9?' · Complete '+(3-honors%3)+' more '+(honors%3===2?'deck':'decks')+' for 3 extra spaces':''}</small></div>`;
     }
     function dailyPicks(day=Math.floor(Date.now()/86400000)){
@@ -251,25 +242,33 @@
     function daily(){
       const b=bag(),today=gear.pick(),held=gear.held(b);
       const offerRows=(held&&held.day!==today.day?[held,today]:[today]).map(o=>{
-        const bought=b.counterDay===o.day,full=engine.stock().full,short=engine.state.wallet.cents<o.price;
-        return `<div class="gear-row daily-offer"><img src="./${esc(o.pack.art)}" alt=""><span><small>${o.day===held?.day?'Reserved · expires '+new Date((o.day+2)*86400000).toLocaleString():'Daily pick · one per player'}</small><strong>${esc(o.pack.title)}</strong><small><s>${cash(exchange.buyPrice(o.pack))}</s> ${cash(o.price)} · 20% off</small></span><div><button data-counter="${o.day}" data-pack-id="${o.pack.id}" ${bought||full||short?'disabled':''}>${bought?'Collected':full?'Pocket full':short?'Need '+cash(o.price-engine.state.wallet.cents):'Buy'}</button>${b.reservePass&&!held&&!bought?`<button data-reserve="${o.day}" data-pack-id="${o.pack.id}">Reserve</button>`:''}</div></div>`;
+        const bought=b.counterDay===o.day,short=engine.state.wallet.cents<o.price;
+        return `<div class="gear-row daily-offer"><img src="./${esc(o.pack.art)}" alt=""><span><small>${o.day===held?.day?'Reserved · expires '+new Date((o.day+2)*86400000).toLocaleString():'Daily pick · one per player'}</small><strong>${esc(o.pack.title)}</strong><small><s>${cash(exchange.buyPrice(o.pack))}</s> ${cash(o.price)} · 20% off</small></span><div><button data-counter="${o.day}" data-pack-id="${o.pack.id}" ${bought||short?'disabled':''}>${bought?'Collected':short?'Need '+cash(o.price-engine.state.wallet.cents):'Buy'}</button>${b.reservePass&&!held&&!bought?`<button data-reserve="${o.day}" data-pack-id="${o.pack.id}">Reserve</button>`:''}</div></div>`;
       }).join('');
       return offerRows;
     }
+    function refillLabel(pack,i){
+      const b=bag(),mounts=b.mounts.slice();
+      mounts[i]={id:pack.id};
+      const seconds=Math.ceil(gear.interval({...b,mounts},i)/1000);
+      const parts=[Math.floor(seconds/3600)+'h',Math.floor(seconds/60)%60+'m',seconds%60+'s'];
+      return gear.specs[b.workshop.machines[i]].name+' · '+parts.filter(part=>part[0]!=='0').join(' ');
+    }
     function mountPicker(pack,locked){
       const slots=bag().mounts||[{id:bag().equipped}];
-      const assigned=slots.findIndex(m=>m&&(merch.canonical(m.id)?.id||m.id)===pack.id);
-      if(assigned>=0)return 'Mounted'+(slots.length>1?' · Slot '+(assigned+1):'');
+      const choices=slots.map((m,i)=>{
+        const kind=bag().workshop?.machines?.[i]||'press';
+        return {m,i,kind,selectable:manual(i)};
+      });
+      const assigned=choices.find(({m,selectable})=>selectable&&m&&(merch.canonical(m.id)?.id||m.id)===pack.id);
+      if(assigned)return esc(refillLabel(pack,assigned.i))+' · Slot '+(assigned.i+1)+'<button type="button" data-workshop>Open Workshop</button>';
       if(locked)return 'Unlock this wrapper first';
-      const choices=slots.map((m,i)=>({
-        i,m,wrong:i===2&&gear.theme()!==pack.merchTopic,ready:bag().mounts&&m&&!gear.nowReady(m)
-      }));
-      const available=choices.filter(c=>!c.wrong&&!c.ready);
+      const available=choices.filter(c=>c.selectable);
       const selected=available.find(c=>c.i===actions.mountSlot)||available.find(c=>!c.m)||available[0];
-      if(!selected)return 'Waiting for pocket space or a compatible mount.';
-      const options=choices.map(({i,m,wrong,ready})=>{
-        const label=wrong?'Only '+gear.theme():m?gear.pack(m.id).title+(ready?' · Refill pending':''):'Empty';
-        return `<option value="${i}" ${selected.i===i?'selected':''} ${wrong||ready?'disabled':''}>Mount ${i+1} · ${esc(label)}</option>`;
+      if(!selected)return 'Equip a Printing Press or Foil Press.<button type="button" data-workshop>Open Workshop</button>';
+      const options=choices.map(({i,m,selectable,kind})=>{
+        const label=!selectable?'Manage in Workshop':(kind==='foil'?'Foil Press':'Printing Press')+' · '+(m?gear.pack(m.id).title:'Empty');
+        return `<option value="${i}" ${selected.i===i?'selected':''} ${selectable?'':'disabled'}>Slot ${i+1} · ${esc(label)}</option>`;
       });
       return `${slots.length>1?`<select data-slot aria-label="Refill mount">${options.join('')}</select>`:''}
         <small data-swap></small><button data-equip="${selected.i}">Mount pack</button>`;
@@ -280,9 +279,8 @@
       const picker=body.querySelector('[data-slot]'),warning=body.querySelector('[data-swap]');
       function choose(){
         if(picker)button.dataset.equip=picker.value;
-        const m=picker?bag().mounts[Number(picker.value)]:{id:bag().equipped};
-        warning.textContent=m?'Replacing '+gear.pack(m.id).title+' resets its timer.':'';
-        warning.hidden=!m;
+        const i=Number(button.dataset.equip),m=bag().mounts[i];
+        warning.textContent=refillLabel(pack,i)+(m?'. Replacing '+gear.pack(m.id).title+' resets its timer.':'');
         button.textContent=m?'Replace & reset':'Mount pack';
       }
       choose();
@@ -299,7 +297,7 @@
         const syncing=ok?window.OddAccount.syncNow():null;
         refresh();inventory();
         if(dialog.open&&body.contains(button)){
-          product(pack.id,ok?pack.title+' mounted on this device. Syncing to account…':'Check your shelf for ready packs before replacing a mount.',true);
+          product(pack.id,ok?pack.title+' mounted on this device. Syncing to account…':'Check your machine assignments in the Workshop.',true);
           if(ok){
             const receipt=body.querySelector('.market-receipt');
             const synced=await syncing;
@@ -388,7 +386,7 @@
         const earned=body.querySelector('.earned');
         if(earned&&button.hasAttribute('data-earned'))earned.open=true;
         const status=body.querySelector('[data-gear-status]');
-        status.textContent=ok?message:'Action unavailable. Check game cash and pocket space.';
+        status.textContent=ok?message:button.hasAttribute('data-earned')?'Check available refill slots.':'Check your balance and save.';
         status.focus();
       }
       body.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{
@@ -396,7 +394,6 @@
         panel.open=false;
         panel.querySelector('summary').focus();
       });
-      body.querySelector('[data-upgrade]')?.addEventListener('click',event=>useGear(event.currentTarget,()=>engine.upgrade(),'Pocket expanded.'));
       body.querySelectorAll('[data-gear]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.unlock(b.dataset.gear),gear.rules[b.dataset.gear].title+' unlocked.'));
       body.querySelectorAll('[data-earned]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.claim(b.dataset.earned),'Collector’s Edition pack added to your pocket.'));
       body.querySelectorAll('[data-counter],[data-reserve]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.counter(b.dataset.packId,Number(b.dataset.reserve??b.dataset.counter),b.hasAttribute('data-reserve')),b.hasAttribute('data-reserve')?'Counter pick reserved.':'Pack added to your pocket.'));
@@ -442,13 +439,12 @@
       }
       const row=map.get(pack.id);
       if(!preserve)format=browseFormat;
-      const v=engine.stock(),free=bag().capacity-v.total,unit=exchange.buyPrice(pack),price=exchange.buyPrice(pack,format);
+      const v=engine.stock(),unit=exchange.buyPrice(pack),price=exchange.buyPrice(pack,format);
       const box=exchange.buyPrice(pack,20);
       const locked=!row.available,needsMount=!pack.atlas&&!bag().unlocked.includes(pack.id);
       const blockers=[];
       if(locked)blockers.push('Collect '+row.level+' different subjects to unlock this wrapper.');
       else if(needsMount)blockers.push('Mount this original wrapper once to unlock purchases.');
-      if(free<format)blockers.push('Needs '+format+' free pocket '+(format===1?'slot':'slots')+'. You have '+free+'.');
       if(engine.state.wallet.cents<price)blockers.push('You need '+cash(price-engine.state.wallet.cents)+' more in game cash.');
       body.innerHTML=mast()+`<section class="market market-product">
         <button type="button" class="market-back" data-back>← Browse boosters</button>
@@ -460,13 +456,13 @@
         ${matchDetails(row)}
         <button type="button" class="market-text" data-store-pool>View possible pulls</button>
         ${(v.stock[pack.id]||0)>0?'<button type="button" class="btn btn-line" data-held-pack>View sealed pack · '+v.stock[pack.id]+' owned</button>':''}
-        <div class="market-mount"><span><strong>Free refill</strong>One pack every ${esc(time(pack))}</span><div class="mount-options">${mountPicker(pack,locked)}</div></div>
+        <div class="market-mount"><span><strong>Base refill</strong>One pack every ${esc(time(pack))}</span><div class="mount-options">${mountPicker(pack,locked)}</div></div>
 
         </div></div><div class="market-checkout"><h3>Buy sealed packs</h3>
         <div class="market-formats" role="group" aria-label="Choose booster quantity">
         <button type="button" data-qty="1" aria-pressed="${format===1}"><strong>Single booster</strong><span>7 cards</span><b>${cash(unit)}</b></button>
         <button type="button" data-qty="20" aria-pressed="${format===20}"><strong>Booster box</strong><span>20 packs · 15% off</span><b><s>${cash(unit*20)}</s> ${cash(box)}</b></button></div>
-        <div class="market-buy"><span>${free} / ${bag().capacity} pocket slots free</span><button type="button" data-buy="${pack.id}" ${blockers.length?'disabled':''}>Buy ${format===20?'box':'booster'} · ${cash(price)}</button></div>
+        <div class="market-buy"><span>${v.total} on shelf · Purchases can exceed your refill limit</span><button type="button" data-buy="${pack.id}" ${blockers.length?'disabled':''}>Buy ${format===20?'box':'booster'} · ${cash(price)}</button></div>
         <p class="market-help">${esc(blockers.join(' ')||'Purchased packs go straight to your shelf.')}</p></div>
         <div class="market-purchase-result"><p class="market-receipt" role="status">${esc(receipt)}</p>${justBought?'<button type="button" class="btn btn-light" data-open-purchase>'+esc('Open '+pack.title)+'</button>':''}</div></section>`;
       launchDialog();
@@ -498,7 +494,7 @@
           const ok=await engine.buy(pack.id,count);
           if(ok)actions.purchased(pack.id,count);
           refresh();inventory();
-          if(dialog.open&&body.contains(clicked))product(pack.id,ok?count+' sealed '+(count===1?'pack':'packs')+' added to your shelf.':'Purchase could not be completed. Check game cash and pocket space.',true,ok);
+          if(dialog.open&&body.contains(clicked))product(pack.id,ok?count+' sealed '+(count===1?'pack':'packs')+' added to your shelf.':'Purchase could not be completed. Check your balance and save.',true,ok);
         }catch{if(dialog.open&&body.contains(clicked))product(pack.id,'Could not confirm the purchase. Check your shelf before trying again.',true);}
         finally{processing=false;}
       };

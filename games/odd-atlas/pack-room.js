@@ -42,13 +42,12 @@
       return `<button type="button" data-stock-pack="${id}" data-open="${id}" aria-label="Open ${esc(pack.title)}, ${quantity} sealed" data-stock="${quantity}" aria-current="${id===current.id}"><img src="./${pack.art}" alt=""><span>${esc(pack.title)}</span><b aria-label="${quantity} sealed">×${quantity}</b></button>`;
     }).join('');
     const header=`<section class="hero shop-hero" aria-label="Pack shelf">
-      <div class="shop-header"><h2>Your packs</h2><button type="button" class="shop-ink" data-shop>${icon('pack',17)} <b>Booster shop · <span data-stock-total>${stock.total}</span>/${bag.capacity}</b></button></div>
-      ${bag.mounts?'<div class="mount-rack">'+bag.mounts.map((m,i)=>`<div class="mount-entry"><span><small>${i===2?'Specialty · '+esc(engine.gear.theme()):'Mount '+(i+1)}</small><b>${m?esc(get(m.id).title):'Empty mount'}</b></span>${m?`<span role="timer" data-mount-slot="${i}"></span><button type="button" data-mount-shop="${i}">Change</button>`:'<button type="button" data-mount-shop="'+i+'">Choose pack</button>'}</div>`).join('')+'</div>':`<div class="mounted-wrapper"><span>Mounted · <strong data-mounted-name>${esc(get(bag.equipped).title)}</strong></span><b data-mounted-time role="timer"></b></div>`}
+      <div class="shop-header"><h2>Your packs · <span data-stock-total>${stock.total}</span></h2><button type="button" class="shop-ink" data-shop>${icon('pack',17)} <b>Booster shop</b></button></div>
+      ${window.WikiWorkshop.door()}
       <div class="shop-shelf" data-owned-shelf role="group" aria-label="Your sealed packs">${tiles}</div>`;
     if(!stock.total){
-      const mounted=get(bag.equipped);
       return header+`<div class="hero-scene shop-scene shelf-rest"><div class="chart" aria-hidden="true"></div>
-        <div class="refill-exhibit"><img src="./${esc(mounted.art)}" alt=""><div><span class="overline">Next free pack</span><h3>${esc(mounted.title)}</h3><span class="refill-clock" data-refill-clock></span></div></div>
+        <div class="refill-exhibit"><div><span class="overline">Workshop · Tray 1</span><h3>${esc(window.WikiWorkshop.label(0))}</h3><span class="refill-clock" data-w-clock="0"></span></div></div>
         </div><div class="shelf-rest-actions"><span>Your shelf is empty.</span><button type="button" class="btn btn-light" data-empty-shop>Browse boosters</button></div></section>`;
     }
     return header+`
@@ -141,20 +140,11 @@
         tiles.some(tile=>Number(tile.dataset.stock)!==v.stock[tile.dataset.stockPack]))){refresh();return;}
     if(Number(count.textContent)!==v.total && refresh){refresh();return;}
     if(count.textContent!==String(v.total))count.textContent=v.total;
-    const timer=root.querySelector('[data-mounted-time]');
-    const hours=Math.floor(v.seconds/3600),minutes=Math.floor(v.seconds/60)%60;
-    const time=(hours?hours+':':'')+(hours?String(minutes).padStart(2,'0'):minutes)+':'+String(v.seconds%60).padStart(2,'0');
-    for(const b of root.querySelectorAll('[data-mount-slot]')){
-      const m=bag.mounts?.[Number(b.dataset.mountSlot)];if(!m){refresh?.();return;}
-      const left=engine.gear.nowReady(m);
-
-      b.textContent=left?Math.floor(left/3600)+'h '+Math.floor(left/60)%60+'m '+left%60+'s':v.full?'Pocket full':'Refilling…';
-    }
+    window.WikiWorkshop.tick(root);
     const setText=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value;};
-    setText(timer,v.full?'Paused · shelf full':'Next pack in '+time);
-    const clock=root.querySelector('[data-refill-clock]');setText(clock,bag.mounts&&!v.seconds?"Refilling…":time);
     const line=root.querySelector('[data-pocket-line]');
-    setText(line,n+' of this type · '+v.total+' sealed in total');
+    const next=bag.workshop.trays.flat().find(t=>t.id===id);
+    setText(line,n+' of this type · '+v.total+' sealed'+(next?' · '+engine.gear.specs[next.kind].name:''));
   }
   function duration(seconds) {
     if(seconds>=3600 && seconds%3600===0)return (seconds/3600)+' h';

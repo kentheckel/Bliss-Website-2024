@@ -110,6 +110,11 @@
     });
   }
   window.WikiOpenShop=openShop;
+  function workshop(){
+    if(guideDialog.open)guideDialog.close();
+    window.WikiWorkshop.open(()=>{updateLedger();if(active==='packs')home();});
+  }
+  document.addEventListener('click',ev=>{if(ev.target.closest('[data-workshop]'))workshop();});
   shopButton.onclick=()=>window.WikiOpenShop();
   $('#settings').innerHTML = icon('bookOpen',19);
   const edition = finish => finish === 'Illustrator' ? 'Illustrator Edition' : finish === 'Archive' ? 'Archive Edition' : finish;
@@ -547,14 +552,14 @@
       (updates.length ? updates.join(' · ') : pulls.length + ' additional copies');
     const upgrade = window.OddPocket.nextUpgrade(state.pocket);
     const threshold = upgrade && state.packsOpened === upgrade.requirement ?
-      `<button type="button" class="oc-upgrade" data-pocket-upgrade>${icon('pack',16)} <span>${upgrade.capacity}-slot pocket upgrade available</span></button>` : '';
+      `<button type="button" class="oc-upgrade" data-pocket-upgrade>${icon('pack',16)} <span>${upgrade.capacity}-slot refill upgrade available</span></button>` : '';
     const rows = pack.cards.map((pull,index) => {
       const card = byId.get(pull.id);
       const treatment = window.WikiPrintTreatment(pull.id,pull.finish,pull.condition,pull.serial);
       const tag = pull.isNew ? 'New' : pull.isNewFinish ? 'New finish' : '';
       return `<button type="button" class="summary-row" style="--oc-order:${index}" data-inspect="${pull.id}" data-treatment="${escapeHTML(treatment)}" data-finish="${escapeHTML(pull.finish)}" data-print-serial="${escapeHTML(pull.serial||'')}"><img src="${art(pull)}" alt=""><span class="oc-row-copy"><strong>${escapeHTML(card.title)}</strong><small>${escapeHTML(card.rarity)} · ${escapeHTML([edition(pull.finish),treatment].filter(Boolean).join(' · '))}${Number.isInteger(pull.condition)?' · '+(pull.condition/1e6).toFixed(6):''}</small></span>${tag ? `<span class="sum-new">${tag}</span>` : ''}</button>`;
     }).join('');
-    packBody.innerHTML = topBar(room.get(pack.packType).title) + `<div class="reveal-wrap oc-receipt"><div class="oc-receipt-head"><div class="oc-file-seal" aria-hidden="true">${icon('binder',25)}</div><div><h2 id="reveal-title" class="reveal-title">Added to My Cards</h2><p class="reveal-tip">${changes}</p></div></div>${threshold}
+    packBody.innerHTML = topBar(room.get(pack.packType).title) + `<div class="reveal-wrap oc-receipt"><div class="oc-receipt-head"><div class="oc-file-seal" aria-hidden="true">${icon('binder',25)}</div><div><h2 id="reveal-title" class="reveal-title">${pack.event?escapeHTML(pack.event):'Added to My Cards'}</h2><p class="reveal-tip">${changes}</p></div></div>${threshold}
       <div class="summary-list">${rows}</div>
       <div class="reveal-actions"><button class="btn btn-line" data-viewbinder>View binder</button><button class="btn btn-light" data-another>${nextLabel}</button></div></div>`;
     const rowsByOrder=packBody.querySelectorAll('.summary-row');
@@ -589,9 +594,7 @@
     }
     packBody.querySelector('[data-pocket-upgrade]')?.addEventListener('click', () => {
       hidePack();
-      openShop();
-      const upgradePocket=guideDialog.querySelector(".market-pocket");if(upgradePocket)upgradePocket.open=true;
-      guideDialog.querySelector('[data-upgrade]')?.focus({preventScroll:false});
+      workshop();
     });
     packBody.querySelectorAll('[data-inspect]').forEach(button => {
       const card = byId.get(button.dataset.inspect);
@@ -680,7 +683,12 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-30-binder-library',title:'One home for your binders',date:'December 30, 2026',
+  const releases=[{id:'2026-12-30-workshop',title:'Your Workshop is open',date:'December 30, 2026',
+    action:'Explore the Workshop',visit:workshop,notes:[
+    ['Packs → Workshop','Collect seven machines. Tap a machine to pick its job, level it up or switch slots. Your existing mounts become presses.'],
+    ['Smaller trays','The old 50-pack upgrade now gives 15 free spaces. You keep every sealed pack and every unlocked slot. Purchases always fit. Set a smaller limit or pause any tray.'],
+    ['Rare finds','Watch for a numbered Misprint or a golden God Pack with seven hits.']
+  ]},{id:'2026-12-30-binder-library',title:'One home for your binders',date:'December 30, 2026',
     action:'Discover binders',visit:()=>navigate('binder/discover'),notes:[
     ['My Binders','Find your pins here. Open any binder to see its cards, track down missing copies or check pack options.'],
     ['Discover','Search by binder, card or finish. Pin any binder for free. Unpinning keeps your filed cards in place.'],

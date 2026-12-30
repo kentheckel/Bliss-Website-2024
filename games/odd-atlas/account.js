@@ -153,6 +153,47 @@
     if (saved) remember(remote.revision,remote.snapshot);
     return saved;
   }
+  // Reconstruct only the effects of production on the disposable ancestor.
+  // An appended tray item must account for one pack, one XP and (in the
+  // Foundry) one fuel. Never classify an upgrade, purchase or tray removal
+  // as a refill just because the clock advanced in the same save.
+  function matchProduction(rack,after) {
+    const w=rack.workshop, next=after?.workshop;
+    if(!next || !rack.mounts || !after.mounts || !w.trays || !next.trays)return false;
+    const stock=new Map(Object.entries(rack.stock)), xp=new Map(Object.entries(w.xp));
+    const unlocks=new Set(),now=Date.now();
+    for(const [i,m] of rack.mounts.entries()){
+      const tray=w.trays[i], additions=next.trays[i]?.slice(tray.length);
+      if(!additions?.length)continue;
+      const n=after.mounts[i],kind=w.machines[i];
+      if(!m || !kind || n?.id!==m.id || !(n.since>m.since) || n.since>now)return false;
+      for(const item of additions){
+        if(item.kind!==kind)return false;
+        stock.set(item.id,(stock.get(item.id)||0)+1);
+        if(!rack.unlocked.includes(item.id))unlocks.add(item.id);
+        xp.set(kind,(xp.get(kind)||0)+1);
+        if(kind==='foundry'){
+          if(!w.fuel)return false;
+          w.fuel--;
+        }
+        tray.push(item);
+      }
+      m.since=n.since;
+      if(!i)rack.since=n.since;
+    }
+    // Different slots can finish interleaved, including identical pack IDs.
+    // Compare each count independently of insertion order.
+    const matches=(expected,actual)=>actual && expected.size===Object.keys(actual).length &&
+      Object.entries(actual).every(([k,n])=>expected.get(k)===n);
+    if(!matches(stock,after.stock) || !matches(xp,next.xp))return false;
+    rack.stock=after.stock;
+    w.xp=next.xp;
+    for(const id of after.unlocked.slice(rack.unlocked.length)){
+      if(!unlocks.delete(id))return false;
+      rack.unlocked.push(id);
+    }
+    return !unlocks.size;
+  }
   // Replay independent preferences on the branch with gameplay. Inventory,
   // spending, rewards and the trade stamp always travel together. Even two
   // positive cash deltas can represent the very same deposit or bounty.
@@ -182,7 +223,12 @@
       // Two active screens may both refill the same mounted wrapper. A
       // branch with *only* clock-generated stock can be recomputed next tick.
       const rack=original.pocket,after=light.pocket;
-      if(rack?.mounts && after?.mounts && rack.stock && after.stock && after.since>=rack.since){
+      if(rack?.workshop){
+        if(!matchProduction(rack,after))return null;
+        // Keep the exact rolls when the active device didn't touch the rack.
+        // Otherwise let its clocks settle, without adding the same pack twice.
+        if(same(base.pocket,game.pocket))out.pocket=after;
+      }else if(rack?.mounts && after?.mounts && rack.stock && after.stock && after.since>=rack.since){
         for(const [i,m] of rack.mounts.entries()){
           const n=after.mounts[i];
           if(!m || n?.id!==m.id || !(n.since>m.since))continue;
@@ -222,7 +268,7 @@
     if (remote.snapshot && !window.OddEngine.parseSave(remote.snapshot)) {
       enabled=false;
       const v=parse(remote.snapshot)?.version;
-      display(v>8?'Update WikiTCG to read this save.':'Account save could not be verified. Both copies have been kept.','error');return false;
+      display(v>9?'Update WikiTCG to read this save.':'Account save could not be verified. Both copies have been kept.','error');return false;
     }
     if (remote.snapshot===local) {bootCopy=null;remember(remote.revision,local);return true;}
     if(fresh && remote.snapshot){
