@@ -11,6 +11,13 @@
   const rank = () => levels.filter(n => trust() >= n).length - 1;
   const entered = () => state.story.redLink?.found === true;
   const today = () => Math.floor(Date.now()/86400000);
+  const weekNumber = () => Math.floor((today()+3)/7);
+  // Every fourth Monday the clerk leaves a puzzle instead of working the desk.
+  const letters = [
+    ['I have a face you see almost every night. Turn me over and you might find Earth.', 'q405', 'One small step.'],
+    ['The clerk sent me back for being too well made. Under my last layer is a message about ice.', 'q219803', 'Look for the grain.'],
+    ['A keeper climbs my stairs. My eye sweeps the sea, looking for ships.', 'lighthouse', 'A light on the coast.']
+  ];
   const date = n => new Date(n*86400000).toISOString().slice(0,10);
   const el = (tag,cls,label) => {
     const n=document.createElement(tag);
@@ -26,14 +33,19 @@
       throw Error('Unrecognized print');
     return crypto.randomUUID().replaceAll('-','').slice(0,20)+(key?'z'+key:'');
   };
-  const card = c => OddBinder.cardFace(c.subject,c.finish,{condition:c.grade,serial:c.serial,compact:true,interactive:false});
+  const card = c => {
+    const face=OddBinder.cardFace(c.subject,c.finish,{condition:c.grade,serial:c.serial,compact:true,interactive:false});
+    face.inert=true;
+    return face;
+  };
   const inspect = (c,all=[c]) => WikiInspectCard.open(all,c,'The Red Link');
   let room, content, status, page, balance, back, creditPack, changed=false;
   function notice(text){
     if(status)status.textContent=text;
   }
   function transact(fn,discover=false){
-    if(OddAccount.paused || (!discover && !entered()))return false;
+    if(OddAccount.paused){notice('Saving is paused. Check your account before continuing.');return false;}
+    if(!discover && !entered())return false;
     const ok=engine.campaignTransaction((s,credit,file)=>{
       if(!discover && !entered())return false;
       const red=s.story.redLink??={found:true,trust:0};
@@ -134,30 +146,50 @@
     surface.append(model.element);WikiInspectCard.bind(surface,()=>turn);
     entry.append(surface,el('p','','Drag to turn · Tap to inspect'),flip);content.append(entry);
   }
-  function envelope(){
+  function envelope(away){
     const r=state.story.redLink, first=!r.welcome;
-    const week=Math.floor((today()+3)/7);
-    if(!first && (week%4!==0 || r.letter>=week))return;
-    const b=button('',()=>{
+    const week=weekNumber();
+    if(!first && !away)return;
+    function claim(){
       const c={subject:first?'deadletter':'letterlocking',finish:'Full Art',grade:40404,serial:mint(first?'deadletter':'letterlocking','Full Art',first?'deleted':'invisible')};
       if(!transact((s,red,credit)=>{
-        if(first?red.welcome:(!red.welcome||red.letter>=week||week!==Math.floor((today()+3)/7)))return false;
+        if(week!==weekNumber() || (first?red.welcome:(!red.welcome||red.letter>=week||week%4!==0)))return false;
         credit(c.subject,c.finish,c.grade,true,c.serial);
-        if(first)red.welcome=true;
+        if(first){red.welcome=true;red.box=c.serial.slice(0,5).toUpperCase();}
         red.letter=week;red.trust++;
         return true;
       }))return;
       render('home');notice('Letter filed in My Cards · +1 trust');inspect(c);
-    },'nr-letter');
-    b.append(el('i','', 'R'),el('strong','',first?'A letter addressed to you':'The clerk is out. A note remains.'),el('span','','Break the seal · Free print'));
+    }
+    function puzzle(){
+      const [clue,answer,hint]=letters[(week/4)%letters.length];
+      const slip=el('article','nr-wanted nr-riddle');
+      slip.append(el('small','nr-label','PRIVATE   /   BOX '+(r.box||'404')),el('h3','','Which print am I?'),el('p','',clue));
+      const help=el('p','','Solve this for a free Invisible Ink print.');
+      help.setAttribute('role','status');
+      for(const [,id] of letters){
+        const pick=button(cards.get(id).title,()=>{
+          if(id===answer)return claim();
+          pick.disabled=true;help.textContent='A pencilled hint · '+hint;
+        });
+        pick.dataset.answer=id;slip.append(pick);
+      }
+      slip.append(help);
+      b.replaceWith(slip);
+      slip.tabIndex=-1;slip.focus({preventScroll:true});
+    }
+    const b=button('',first?claim:puzzle,'nr-letter');
+    b.append(el('i','', 'R'),el('strong','',first?'A letter addressed to you':'Private delivery · Box '+(r.box||'404')),el('span','',first?'Break the seal · Free print':'A riddle in invisible ink'));
     content.append(b);
   }
   function home(){
-    const r=state.story.redLink,level=rank(),week=Math.floor((today()+3)/7);
+    const r=state.story.redLink,level=rank(),week=weekNumber();
+    const away=r.welcome&&week%4===0&&!(r.letter>=week);
     const banner=el('div','nr-banner');
     banner.innerHTML='<div class="nr-light" aria-hidden="true"><i></i></div><small class="nr-label">AFTER HOURS &nbsp; / &nbsp; THE NIGHT CLERK</small><h2>The Red Link</h2>';
     const lines=['“The good stuff’s upstairs. What did you ruin?”','“I had a perfectly good Moon. Then they printed Earth on the back.”','“Once I sold the same man forty-seven identical cards. He came back for one more.”','“Fetch me a board with a split in it. I’m fixing a drawer.”'];
-    const line=!r.welcome?'“Oh, good. You brought the bad stuff.”':week%4===0?'A coffee ring, a note and the honesty box. Back on Monday.':lines[today()%lines.length];
+    const line=!r.welcome?'“Oh, good. You brought the bad stuff.”':away?'The lamp is cold. Someone left an envelope under your name.':lines[today()%lines.length];
+    if(away)banner.classList.add('nr-away');
     banner.append(el('p','',line));content.append(banner);
     const progress=el('div','nr-trust');
     progress.append(el('b','',names[level]),el('span','',trust()+' trust'));
@@ -165,7 +197,7 @@
       const p=el('progress');p.max=levels[level+1];p.value=trust();p.setAttribute('aria-label','Trust');
       progress.append(p,el('span','',names[level+1]+' at '+p.max));
     }
-    content.append(progress);envelope();
+    content.append(progress);envelope(away);
     const shelves=el('div','nr-shelves');
     for(const [id,section] of sections){
       const b=button('',()=>render(id),'nr-shelf');
@@ -174,11 +206,16 @@
         el('strong','',section.title),el('span','',section.description),el('b','','›'));
       shelves.append(b);
     }
-    content.append(shelves,button(level===4?'◆   Open the bottom drawer':'⚿   Locked drawer   ·   24 trust',()=>render('drawer'),'nr-drawer'));
+    const drawerButton=button(level===4?'◆   Open the bottom drawer':'⚿   Locked drawer   ·   24 trust',()=>render('drawer'),'nr-drawer');
+    if(away&&r.passed!==week){
+      content.append(button('Browse the counter · Save the puzzle for later',()=>{
+        if(transact((s,red)=>{if(week!==weekNumber())return false;red.passed=week;return true;}))render('home');
+      },'nr-drawer'));
+    }else content.append(shelves,drawerButton);
   }
   function drawer(){
     content.append(el('h2','nr-title','The bottom drawer'));
-    for(const [i,label] of ['Daily prints','Special orders','Private stock','First refusal','A key to the drawer'].entries()){
+    for(const [i,label] of ['Prints, Wanted and Estate Sale','Packs and The Other Half','Three private binders','Auction, Black Book and early preview','A key to the drawer'].entries()){
       const item=el('div','nr-rank');
       item.append(el('b','',names[i]),el('span','',label),el('b','',rank()>=i?'✓':levels[i]));
       content.append(item);
@@ -235,6 +272,15 @@
       });buy.disabled=owned;
       n.append(preview,el('strong','',cards.get(c.subject).title),el('span','',WikiSpecialPrints.byKey(c.key).name),buy);
       grid.append(n);
+    }
+    if(ctx.rank>=3){
+      const preview=el('details','nr-muted nr-advance');
+      preview.append(el('summary','','Insider · Tomorrow’s delivery'));
+      for(let i=0;i<3;i++){
+        const [id,key,cost]=stock[((day+1)*3+i)%stock.length];
+        preview.append(el('p','',cards.get(id).title+' · '+WikiSpecialPrints.byKey(key).name+' · '+cash(cost)));
+      }
+      content.append(preview);
     }
   }
   sections.set('singles',{title:'Under the counter',description:'Three prints · Changes daily',render:singles});

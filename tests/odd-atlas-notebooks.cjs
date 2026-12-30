@@ -107,7 +107,7 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
   assert.equal(await page.locator('.ob-inspector').count(),0);
   await swipe(55,300,true);
   await waitAt(0);
-  await page.locator('.nb-change').tap();
+  await page.getByRole('button',{name:'Cover',exact:true}).tap();
   await page.getByRole('button',{name:'Blueprint'}).tap();
   assert.equal(await page.locator('.nb-reader').getAttribute('data-binding'),'plan');
   await page.locator('.nb-jump').selectOption('3');

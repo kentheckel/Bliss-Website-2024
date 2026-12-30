@@ -10,6 +10,18 @@ Lucky find previews a random pack or another seller’s print from the current r
 
 Run `node --test tests/odd-atlas-{shop,menus,merchant,purchases,finder,sale-alerts,weekly-release,night}.cjs tests/wikitcg-edition-market.test.js` with Playwright Chromium. Fixtures intercept traffic and use disposable collections. Set `SHOP_SHOTS` to capture both departments at five viewport sizes. To roll back, revert this release and set a fresh edition in `sw.js`.
 
+## 2026-12-30 · The Red Link
+
+Look for the damaged Plywood ad in the Gazette or the hint on a shop receipt. Search the Booster Shop for `404`, open the removed listing and turn it over. Open the door once to keep a bookmark. Break the seal on the clerk’s letter for a free Deleted Article print and one trust.
+
+The counter has three singles per UTC day. Wanted trades consume only the reviewed spares and recheck their serials before settlement. Set a match aside by making it a favorite. Keep the favorite exclusion on for bulk sales. The Monday shipment rotates three of seven pack designs, with each design limited to one purchase per collector per issue. See Also uses a curated tree of 64 routes starting on the Moon.
+
+The Estate Sale costs $4.50 in game cash. Eleven prints stay bound to that book. File thirteen more to receive $50 and the Northern lights cover once. Double Life, The Redacted Files and The Counterfeit Collection open at five trust. The Black Book and tomorrow’s single preview open at twelve. Look for the clerk’s sealed riddle every fourth week and the bottom drawer at twenty-four trust.
+
+The Other Half and the Traveling Binder use Friends visibility or a solo clerk. Both players keep their cards. The monthly auction uses three simulated bidders. The Roughest Spare window holds a private scan. A pair of inverse Wrong Back prints in the display case hides another surprise.
+
+Run `node --test tests/odd-atlas-night-*.cjs tests/odd-atlas-issued-print.cjs tests/odd-atlas-binder-sales.test.js tests/odd-atlas-campaign.test.js` for inventory, checkout, save and account fixtures. Run `node --test tests/odd-atlas-night.cjs` with Playwright installed for the entrance walkthrough.
+
 ## 2026-12-30 · Half a card still counts
 
 Open Menu → What’s new → Inspect four torn prints to turn the samples over. In My Cards, choose All copies and sort by Highest float to see your own.

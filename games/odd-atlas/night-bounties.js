@@ -125,7 +125,27 @@
         body.closest('dialog').scrollTop=0;
       });
       review.disabled=done||picks.length!==job.n;
-      offer.append(el('h3',job.name),el('p',job.note),prize,review);grid.append(offer);
+      offer.append(el('h3',job.name),el('p',job.note),prize);
+      if(!done&&picks.length){
+        const hold=button('Set aside matches',()=>{
+          const rows=el('div','','nr-give');
+          for(const p of picks){
+            const row=el('div','','nr-hold');
+            const label=title(p)+' · '+p.finish+' · '+(p.grade/1e6).toFixed(6);
+            row.append(button(label+' · № '+p.serial.slice(0,12).toUpperCase(),()=>ctx.inspect(p,picks),'nr-copy'),
+              WikiFavorites.star(p.serial,label));
+            rows.append(row);
+          }
+          const tip=ctx.state.story.excludePrintStars===false?
+            'You currently allow sales of favorites. Turn on “Exclude favorites from selling” to protect them in a bulk sale.':
+            'Favorite a print to keep it out of bulk sales. Remove the star in My Cards to offer it to the clerk again.';
+          body.replaceChildren(el('h2',job.name,'nr-title'),el('p',tip,'nr-muted'),rows,button('Done',ctx.refresh));
+          body.closest('dialog').scrollTop=0;
+        },'nr-prize');
+        hold.dataset.hold=job.id;
+        offer.append(hold);
+      }
+      offer.append(review);grid.append(offer);
     }
   }
   WikiNight.register('bounties',{title:'Wanted',description:'Trade loose spares for special prints',render});

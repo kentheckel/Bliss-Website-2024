@@ -169,3 +169,36 @@ test('The auction validates balance, rolls UTC issues, settles once and never ch
   assert.match(a.peer.copies()[0].serial,/zhammer$/);
   assert.ok(a.e.parseSave(JSON.stringify(a.s)));
 });
+
+test('Roughest spare scans a loose duplicate once per month without moving, paying or filing it',()=>{
+  const a=fixture('Ada',12);
+  const serial=i=>String(i).padStart(20,'0');
+  a.e.campaignTransaction((s,credit)=>{
+    s.story.printStars={[serial(2)]:true};
+    credit('luna','Standard',990000,false,serial(1)); // Automatic binder pocket.
+    credit('luna','Standard',980000,false,serial(2)); // Favorite.
+    credit('luna','Standard',920000,false,serial(3));
+    credit('luna','Standard',900000,false,serial(4));
+    credit('luna','Standard',899999,false,serial(5));
+    credit('opal','Standard',999999,false,serial(6)); // Only copy, held loose.
+    (s.story.binderFiles??={books:{},loose:[]}).loose.push(...[2,3,4,5,6].map(serial));return true;
+  });
+  a.refresh();a.tap(/^Auction/);
+  const picker=()=>a.find(el=>el['aria-label']==='Choose a battered spare');
+  assert.equal(picker().children.length,2);
+  const stale=a.button(/^Stamp this scan/);
+  a.s.story.printStars[serial(3)]=true;a.e.save();stale.onclick();
+  assert.equal(a.s.story.redLink.club?.stamps,undefined);
+  delete a.s.story.printStars[serial(3)];a.e.save();a.refresh();
+  const before=JSON.stringify(a.s.collection);
+  picker().selectedIndex=1;picker().onchange();
+  const stamp=a.button(/^Stamp this scan/);stamp.onclick();stamp.onclick();
+  assert.equal(a.s.story.redLink.club.stamps['2026-12'].serial,serial(4));
+  assert.equal(a.s.story.redLink.trust,12);assert.equal(a.s.wallet.cents,5000);
+  assert.equal(JSON.stringify(a.s.collection),before);
+  assert.ok(a.has(/Battered & proud/));assert.ok(!a.has(/^Stamp this scan/));
+  a.clock.now='2027-01-01T00:00:00Z';a.refresh();
+  a.tap(/^Stamp this scan/);
+  assert.equal(a.s.story.redLink.club.stamps['2027-01'].serial,serial(3));
+  assert.ok(a.e.parseSave(JSON.stringify(a.s)));
+});

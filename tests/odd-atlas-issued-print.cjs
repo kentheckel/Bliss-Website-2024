@@ -37,5 +37,20 @@ async function wait(test){for(let i=0;i<500;i++){if(test())return;await new Prom
   await wait(()=>writes>start && second.OddAccount.phase==='saved');
   assert.equal(JSON.parse(snapshot).story.testAutosave,1);
   assert.equal(JSON.parse(snapshot).collection[card.id].serials['Full Art'][0],'a'.repeat(32));
+  const serial='01234567890123456789zdeleted';
+  const previous=writes;
+  assert.ok(e.campaignTransaction((s,credit)=>{
+    s.story.redLink={found:true,welcome:true,letter:2974,trust:1,box:'01234'};
+    credit('deadletter','Full Art',40404,true,serial);
+    return true;
+  },true));
+  await wait(()=>writes>previous && second.OddAccount.phase==='saved');
+  const third=device(server);
+  await wait(()=>third.OddAccount.phase==='saved');
+  vm.runInContext(read('night.js'),third,{filename:'night.js'});
+  assert.ok(third.WikiNight.entered());
+  assert.equal(third.OddEngine.state.story.redLink.trust,1);
+  assert.equal(third.OddEngine.state.collection.deadletter.serials['Full Art'][0],serial);
+  assert.equal(third.WikiSpecialPrints.edition(serial).name,'Deleted Article');
   console.log('PASS: real catalog, issued print, invalid serial rejection, automatic server save and fresh device');
 })().catch(e=>{console.error(e);process.exit(1)});
