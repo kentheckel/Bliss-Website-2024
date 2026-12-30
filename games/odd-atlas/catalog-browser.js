@@ -106,7 +106,7 @@
     const oneIn=(1/chance).toLocaleString(undefined,{maximumFractionDigits:chance>.1?1:0});
     return chance>.95?percent+'%':percent+'% · 1 in '+oneIn;
   }
-  function packChoices(card,api,options,choosePack){
+  function packChoices(card,api,options,choosePack,hunt){
     const engine=window.OddEngine, exchange=window.OddExchange;
     const section=make('section',undefined,'finder-packs');
     const packs=options.filter(row=>row.score>0);
@@ -171,11 +171,13 @@
       // Collector boosters replace a random slot with foil, changing Full Art odds.
       const rowId=card.editionKeys?id:(pack.collectorBase||id);
       const box=wrappers.get(rowId)||wrapper(pack,engine.editionChance(id,card));
+      wrappers.set(rowId,box);
       box.append(preview(pack));
     }
+    if(hunt)WikiFinalHunt.recommendations(section,card,retail,wrappers,wrapper);
     return section;
   }
-  function routeList(cards,api,choosePack,origin,owned){
+  function routeList(cards,api,choosePack,origin,owned,hunt){
     const options=routeOptions(cards,api);
     if(cards.length===1){
       const routes=make('div',undefined,'finder-routes'), single=make('section',undefined,'finder-single');
@@ -183,7 +185,7 @@
       if(cards[0].editionKeys)single.append(make('p','Required print · Full Art · '+cards[0].editionLabel,'edition-need'));
       if(owned)single.append(owned);
       window.WikiMarket.cardLink(single,cards[0],origin);
-      routes.append(single,packChoices(cards[0],api,options,choosePack));
+      routes.append(single,packChoices(cards[0],api,options,choosePack,hunt));
       return routes;
     }
     const box=make('div',undefined,'atlas-results hunt-options');
@@ -238,10 +240,11 @@
     close.autofocus=true;
     function afterFiling(){
       dialog.close();
-      returnToBinder();
+      goBack();
     }
     const body=make('div',undefined,'finder-body');
-    const origin=returnToBinder && {deck,card,returnToBinder,closeFinder:()=>dialog.close()};
+    const goBack=returnToBinder||(()=>{location.hash='binder/'+encodeURIComponent(WikiDeckGallery.keyOf(deck));});
+    const origin=deck && {deck,card,returnToBinder:goBack,closeFinder:()=>dialog.close()};
     function render(){
       const filing=deck ? window.WikiFiling.index(api.state) : null;
       const print=filing?.slot(deck,card);
@@ -257,7 +260,11 @@
       head.replaceChildren(art,title,close);
       status.textContent=deck ? deck.title+' · '+filing.count(deck)+'/'+deck.cards.length+' filed' : api.owned(card.id)?'Collected':'Missing';
       const owned=filing && ownedChoice(filing,deck,card,print,origin && afterFiling);
-      body.replaceChildren(routeList([card],api,id=>{dialog.close();choosePack(id);},origin,owned));
+      const hunt=!!window.WikiFinalHunt?.final(deck,card,filing);
+      dialog.classList.toggle('fh-dialog',hunt);
+      title.firstChild.textContent=hunt?'Final Card Hunt':'Card finder';
+      body.replaceChildren(routeList([card],api,id=>{dialog.close();choosePack(id);},origin,owned,hunt));
+      if(hunt)WikiFinalHunt.decorate(body,deck,card,filing,api);
     }
     refreshFinder(dialog,render);render();
     dialog.append(head,body);dialog.addEventListener('close',()=>dialog.remove(),{once:true});

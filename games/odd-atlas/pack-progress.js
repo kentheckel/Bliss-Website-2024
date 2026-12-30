@@ -5,10 +5,10 @@
     // progress, including a duplicate that filled a different binder.
     const filing=window.WikiFiling.index(api.state);
     const order=new Map(), touched=new Set();
-    pulls.forEach(({id,serial},i)=>{
+    pulls.forEach(({id,serial,finish},i)=>{
       if(!serial || order.has(serial))return;
       const print=filing.bySerial.get(serial);
-      if(!print || print.subject!==id)return;
+      if(!print || print.subject!==id || (finish && print.finish!==finish) || print.deck.night)return;
       order.set(serial,i);
       touched.add(print.deck);
     });
@@ -27,7 +27,8 @@
       const row = { deck, missing, gain:added.length, total:deck.cards.length,
         pinned:pins.has(deck.binder ? deck.id : deck.rewardKey) };
       added.sort((a,b)=>a-b);
-      for (const i of added) hints[i].push({...row,count:++count});
+      for (const i of added) hints[i].push({...row,count:++count,serial:pulls[i].serial});
+      if(count===row.total)row.lastPull=pulls[added.at(-1)];
       rows.push({...row,count});
     }
     const priority = r => r.count === r.total ? 4 : r.pinned ? 3 :
@@ -51,6 +52,22 @@
     if (text!=null) node.textContent=text;
     return node;
   }
+  function reveal(event) {
+    const {pull,pack,anchor,progress}=event;
+    if(pack.replay || !pack.faceUp || pack.cards[pack.index]?.serial!==pull.serial)return;
+    if(progress && progress.serial!==pull.serial)return;
+    // Keep the existing reward queue and its timing. The stack removes this
+    // label on every turn, including backtracking and the hidden eighth card.
+    window.OddCelebration.newPull(event);
+    if(!progress || progress.count!==progress.total)return;
+    const label=anchor.closest('.os-room')?.querySelector('.os-hint .oc-pull-count');
+    if(!label)return;
+    const book=el('span','wp-final-book');
+    book.setAttribute('aria-hidden','true');
+    book.append(el('i',''));
+    label.classList.add('wp-final-pull');
+    label.prepend(book);
+  }
   function receipt(run,api,leave) {
     const {rows}=changes(run.flatMap(pack=>pack.cards),api);
     const box=el('section','wp-gains');
@@ -60,18 +77,20 @@
     box.append(el('h3','',n+' binder'+(n===1?'':'s')+' advanced'+(run.length>1?' in '+run.length+' packs':'')));
     const rest=el('details','wp-rest');
     rest.append(el('summary','','Show '+(n-3)+' more'));
-    function show({deck,count,total,gain,missing,pinned}) {
+    function show({deck,count,total,gain,missing,pinned,lastPull}) {
       const line=el('button','wp-gain');
       line.type='button';
       const last=missing.length===1 && !deck.campaign;
       const words=el('span','wp-words');
+      const finisher=lastPull && window.ODD_CARDS.find(c=>c.id===lastPull.id);
       words.append(el('strong','',(pinned?'★ ':'')+title(deck)),el('small','',
-        !missing.length?'Complete ✓':last?'Find my last card · '+missing[0].title:'+'+gain+' filled · '+missing.length+' left'));
+        finisher?'Complete ✓ · Final card · '+finisher.title:last?'Find my last card · '+missing[0].title:'+'+gain+' filled · '+missing.length+' left'));
       const meter=el('progress','');
       meter.max=total; meter.value=count;
       meter.setAttribute('aria-label',title(deck)+' collected');
       line.append(words,el('b','',count+' / '+total),meter);
       line.classList.toggle('wp-last',last);
+      line.classList.toggle('wp-finished',Boolean(finisher));
       line.onclick=()=>{
         leave();
         if (last) window.OddCatalogBrowser.showCardRoutes(missing[0],api,window.WikiOpenShop,deck);
@@ -89,5 +108,5 @@
     }
     return box;
   }
-  window.WikiPackProgress={changes,hint,receipt};
+  window.WikiPackProgress={changes,hint,reveal,receipt};
 })();

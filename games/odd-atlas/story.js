@@ -220,7 +220,7 @@
   const originals = ['The Last Showing','The Night Post','Return to Sender'];
   function chapterNav(selected,api){
     const delivery=Object.values(api.state.rewards||{}).some(v=>v&&!v.seen);
-    return `<nav class="os-chapters" aria-label="Original story navigation"><a class="cw-back" href="#story/chapters">← Original stories</a>${delivery?'<button type="button" class="os-reward-link" data-os-delivery>Open your archive delivery</button>':''}</nav>`;
+    return `<nav class="os-chapters" aria-label="Original story navigation"><a class="cw-back" href="#story">← The Archives</a><a class="cw-back" href="#story/chapters">Original stories</a>${delivery?'<button type="button" class="os-reward-link" data-os-delivery>Open your archive delivery</button>':''}</nav>`;
   }
   function render(container, api, selected) {
     const state = api.state.story;

@@ -54,18 +54,15 @@
     return items[index]===last?items[(index+1)%items.length]:items[index];
   }
 
-  // This is a shopping list, not a filing plan. Don't suggest buying a
-  // matching print the collector already owns, even if it's filed elsewhere.
+  // A loose print can fill a gap for free. A filed print cannot be used twice.
   function shoppingList(decks){
-    const targets=new Map();
+    const targets=new Map(),filing=window.WikiFiling.index(engine.state);
     for(const deck of decks)for(const card of deck.cards){
-      if(deck.edition){
-        const copies=engine.state.collection[card.id];
-        if(copies?.serials?.['Full Art']?.some((serial,i)=>i<copies['Full Art'] &&
-          window.WikiFiling.accepts(deck,card,{serial,subject:card.id,finish:'Full Art'})))continue;
-      }else if(window.WikiFiling.subjects(deck,card).some(engine.owned))continue;
+      if(filing.slot(deck,card))continue;
+      const copies=filing.candidates(deck,card);
+      if(copies.some(p=>!filing.bySerial.has(p.serial)))continue;
       if(!targets.has(card.id))targets.set(card.id,[]);
-      targets.get(card.id).push({card,deck});
+      targets.get(card.id).push({card,deck,another:copies.length>0});
     }
     return targets;
   }
@@ -76,9 +73,9 @@
       const wants=targets.get(subject.id);
       if(!wants)continue;
       const routes=[];
-      for(const {card,deck} of wants){
+      for(const {card,deck,another} of wants){
         const chance=engine.editionChance(pack.id,card);
-        if(chance>0)routes.push({deck,finish:card.editionLabel,chance});
+        if(chance>0)routes.push({deck,finish:card.editionLabel,chance,another});
       }
       // Count a subject once across overlapping binders. This score is only
       // for sorting packs. The UI reports each print's individual odds.
@@ -245,7 +242,7 @@
           <label>Match packs to<select data-compare>${options.join('')}</select></label>
         </header>
         <div class="travel-wares" aria-live="polite" aria-atomic="true">${wares.join('')}</div>
-        <p>Matches are possible pulls you don’t own. Tap for odds.</p>
+        <p>Matches fill empty pockets, including ones that need a second copy. Tap for odds.</p>
         ${dailyPicks()}
       </section>`};
     }
@@ -272,7 +269,7 @@
       if(!hits.length)return '<p class="travel-empty">This pack has no new matches for your selection.</p>';
       const odds=n=>n>=1?'100%':n>=.9995?'&gt;99.9%':(n*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'%';
       const lines=hits.map(({subject,routes})=>`<li><strong>${esc(subject.article||subject.title)}</strong>
-        ${routes.map(({deck,finish,chance})=>`<div><span>${esc(deck.title)}${finish?' · '+esc(finish):''}</span>
+        ${routes.map(({deck,finish,chance,another})=>`<div><span>${esc(deck.title)}${finish?' · '+esc(finish):''}${another?' · Need another copy':''}</span>
           <b>${odds(chance)}</b></div>`).join('')}</li>`);
       const special=hits.some(hit=>hit.routes.some(route=>route.finish));
       return `<details class="travel-odds" open>
