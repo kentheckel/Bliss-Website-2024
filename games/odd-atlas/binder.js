@@ -878,6 +878,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
           fragment.append(leaf);
         }
         fan.replaceChildren(fragment);
+        fan.classList.toggle('show-scrap',['top','bottom','split'].includes(tearKind(copy.grade)));
         tile.style.setProperty('--rarity-ink',leaves.get(copy).firstChild.style.getPropertyValue('--ob-rarity')||'#bca971');
         fan.setAttribute('aria-label','View '+card.title+', '+label+', '+gradeLabel(copy));
         fan.onclick=detail.onclick=event=>{
@@ -1045,6 +1046,15 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     window.addEventListener('hashchange',()=>window.removeEventListener('atlas:market',onMarket),{once:true});
   }
 
+  // The saved float travels with the print, including in views without a serial.
+  // Spread the four outcomes throughout the top 0.5% without rerolling on view.
+  const tearLabels={top:'Bottom half missing',bottom:'Top half missing',taped:'Taped together',split:'Ripped in half'};
+  function tearKind(grade){
+    if(!Number.isInteger(grade)||grade<995000||grade>999999)return '';
+    const roll=(Math.imul(grade,0x9e3779b1)>>>0)/4294967296;
+    return roll<.35?'top':roll<.70?'bottom':roll<.90?'taped':'split';
+  }
+
   function wearLabel(grade){
     if(!Number.isInteger(grade)||grade<0||grade>999999)return '';
     if(grade<70000)return 'Pristine';
@@ -1052,7 +1062,54 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if(grade<550000)return 'Worn corners';
     if(grade<800000)return 'Creased';
     if(grade<920000)return 'Folded';
-    return grade>=998000?'Ripped in half':'Torn and folded';
+    return tearLabels[tearKind(grade)]||'Torn and folded';
+  }
+
+  // Trace the two paper edges from the same rip. Points are in card percentages,
+  // so the cut, exposed stock and repair stay registered at thumbnail size.
+  function ripPaper(face,overlay,kind,random,upper,lower,dieCut){
+    face.dataset.tear=kind;
+    const taped=kind==='taped',gap=kind==='split'?1.6:0;
+    const mid=kind==='bottom'?50.5:kind==='top'?46:43+random()*13;
+    const slope=(random()-.5)*(kind==='bottom'?4:15),phase=random()*6;
+    const seam=Array.from({length:45},(_,i)=>{
+      const t=i/44;
+      const y=mid+slope*(t-.5)+1.1*Math.sin(11*t+phase)+(random()-.5)*2.7;
+      // Keep the whole illustration off a text-only scrap.
+      return [100*t,kind==='bottom'?Math.max(48,y):y];
+    });
+    const row=(offset,fuzz=0)=>seam.map(([x,y])=>
+      x.toFixed(2)+'% '+(y+offset+(fuzz?random()*fuzz:0)).toFixed(2)+'%');
+    function strip(cls,a,b){
+      const node=el('i',cls);
+      node.style.clipPath='polygon('+a.concat(b.reverse()).join(',')+')';
+      overlay.append(node);
+    }
+    strip('wear-fibres wear-rip',row(-gap-.55,-1.15),row(gap+.55,1.15));
+    if(taped){
+      strip('wear-fibres wear-crack',row(-.12,-.24),row(.12,.18));
+      for(const index of [9,34]){
+        const tape=el('i','wear-tape'),[x,y]=seam[index];
+        tape.style.left=x+'%';tape.style.top=y+'%';
+        tape.style.transform='translate(-50%,-50%) rotate('+((index===9?1:-1)*(8+random()*21))+'deg)';
+        overlay.append(tape);
+      }
+      return;
+    }
+    const pieces=[];
+    if(kind!=='bottom')pieces.push([...upper,...row(-gap).reverse()]);
+    if(kind!=='top')pieces.push([...row(gap),...lower]);
+    if(dieCut){
+      // Preserve the apple/guitar clip-path. Only the remaining paper is opaque.
+      const shapes=pieces.map(p=>'<polygon points="'+p.join(' ').replaceAll('%','')+'"/>').join('');
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">'+shapes+'</svg>';
+      face.style.maskImage='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
+      face.style.maskSize='100% 100%';
+    }else{
+      // Both paths meet at the left edge. A clip also keeps window-stock masks intact.
+      face.style.clipPath='polygon('+pieces.flat().join(',')+')';
+    }
+    if(kind==='top')face.querySelectorAll('.ob-bottom a,.oc-face-foot a').forEach(link=>link.inert=true);
   }
 
   function applyWear(face,id,grade){
@@ -1077,20 +1134,12 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       scratch.style.cssText='left:'+(8+random()*78)+'%;top:'+(8+random()*82)+'%;width:'+(3+random()*9)+'%;transform:rotate('+(random()*165)+'deg)';
       overlay.append(scratch);
     }
-    if(grade>=998000){
-      const start=32+random()*30,slope=(random()-.5)*21;
-      const seam=Array.from({length:24},(_,i)=>[i*100/23,start+i*slope/23+(random()-.5)*5]);
-      const path=(row,offset)=>row.map(([x,y])=>x.toFixed(2)+','+(y+offset).toFixed(2)).join(' ');
-      const top='0,0 100,0 '+path([...seam].reverse(),-1.25);
-      const bottom=path(seam,1.25)+' 100,100 0,100';
-      const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="'+top+'"/><polygon points="'+bottom+'"/></svg>';
-      const mask='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
-      face.style.maskImage=mask;face.style.webkitMaskImage=mask;face.style.maskSize='100% 100%';face.style.webkitMaskSize='100% 100%';
-      const fibres=el('i','wear-fibres');
-      const border=[...seam.map(([x,y])=>[x,y-2]),...[...seam].reverse().map(([x,y])=>[x,y+2])];
-      fibres.style.clipPath='polygon('+border.map(([x,y])=>x.toFixed(2)+'% '+y.toFixed(2)+'%').join(',')+')';overlay.append(fibres);
-    }
     if(grade<800000)return;
+    const kind=tearKind(grade);
+    if(['guitarcut','applecut'].includes(face.dataset.press||face.dataset.cut)){
+      if(kind)ripPaper(face,overlay,kind,random,['0% 0%','100% 0%'],['100% 100%','0% 100%'],true);
+      return;
+    }
 
     // Walk the perimeter clockwise. Each side uses the same along-edge / inward coordinates.
     function point(side,along,inward){
@@ -1098,6 +1147,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         .map(n=>n.toFixed(2)+'%').join(' ');
     }
     const outline=[];
+    let lowerStart;
     function patch(kind,points){
       const paper=el('i',kind);paper.style.clipPath='polygon('+points.join(',')+')';overlay.append(paper);
     }
@@ -1107,6 +1157,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     for(let i=0;i<count;i++)cuts[(first+i)%4].push(26+random()*48);
     const size=6+random()*4+(grade-800000)/45000;
     for(let side=0;side<4;side++){
+      if(side===2)lowerStart=outline.length;
       const prev=(side+3)%4;
       if(side===fold){
         const a=point(prev,100-size,0),b=point(side,size,0);
@@ -1116,6 +1167,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         const rim=[point(prev,100-bite,0),point(side,1,bite*.77),point(side,2.4,bite*.81),point(side,bite*.52,bite*.25),point(side,bite*.65,bite*.32),point(side,bite,0)];
         outline.push(...rim);patch('wear-fibres',[...rim,point(side,bite+1,0),point(side,1,bite+1),point(prev,99-bite,0)]);
       }else outline.push(point(side,0,0));
+      // Keep vertical edges clear where the rip meets them.
+      if(kind&&kind!=='taped'&&side%2)continue;
       for(const at of cuts[side]){
         const depth=2+random()*3+(grade-880000)/19000;
         const rim=[point(side,at-2,0),point(side,at-.8,depth*.45),point(side,at+.1,depth*.38),point(side,at+1.8,depth),point(side,at+.9,depth*.29),point(side,at+2,0)];
@@ -1123,6 +1176,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       }
     }
     face.style.clipPath='polygon('+outline.join(',')+')';
+    if(kind)ripPaper(face,overlay,kind,random,outline.slice(0,lowerStart),outline.slice(lowerStart),false);
   }
 
   function prizeLine(deck) {
@@ -1603,5 +1657,5 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if(!list.childElementCount)list.append(el('p','','Open a pocket to see where to find that card.'));
     routes.append(list);
   }
-  window.OddBinder = { applyWear, render, inspect, cardFace, setProgress, completedBooks, editionLabel };
+  window.OddBinder = { applyWear, tearKind, wearLabel, render, inspect, cardFace, setProgress, completedBooks, editionLabel };
 })();

@@ -16,44 +16,6 @@
     return '--shop-paper:'+light+';--shop-ink:'+dark;
   }
 
-  // Only the department is remembered per player on this device. Queries
-  // and scroll positions live for one visit and never enter a cloud save.
-  const shopKey=()=>window.OddAccount.storageKey+'.shop';
-  function remember(dept){
-    try{localStorage.setItem(shopKey(),dept);}catch{} // Private browsing
-  }
-  function enter(){
-    let cards=false;
-    try{cards=localStorage.getItem(shopKey())==='market';}catch{}
-    if(cards)window.WikiMarket.open();
-    else window.WikiOpenShop();
-  }
-  function switcher(cards){
-    const fan=(left,center,right)=>`<span class="shop-fan" aria-hidden="true">
-      ${[left,right,center].map(file=>`<img alt="" draggable="false" src="./assets/${file}">`).join('')}</span>`;
-    return `<div class="shop-switch" role="group" aria-label="Shop departments">
-      <button type="button" data-store-boosters aria-pressed="${!cards}" aria-label="Booster Shop">
-        ${fan('packs/detour.webp','pack-wikitcg.svg','packs/nightglass.webp')}
-        <span>Booster Shop<small>Packs, boxes &amp; upgrades</small></span>
-      </button>
-      <button type="button" data-store-market aria-pressed="${cards}" aria-label="Card Market">
-        ${fan('cards/opal.webp','cards/greatwave.webp','cards/aurora.webp')}
-        <span>Card Market<small>Buy, sell &amp; bid</small></span>
-      </button>
-    </div>`;
-  }
-  const dice=`<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-    <g transform="rotate(-15 12 12)"><rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.7" fill="none"/>
-    <circle cx="8" cy="8" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="16" cy="16" r="1.6"/></g></svg>`;
-  function luckyButton(type){
-    return `<button type="button" data-lucky title="Preview a random ${type} from these results for free" aria-label="Lucky find · Preview a random ${type}">${dice}Lucky find</button>`;
-  }
-  function draw(items,last){
-    if(items.length<2)return items[0];
-    const index=Math.floor(Math.random()*items.length);
-    return items[index]===last?items[(index+1)%items.length]:items[index];
-  }
-
   // This is a shopping list, not a filing plan. Don't suggest buying a
   // matching print the collector already owns, even if it's filed elsewhere.
   function shoppingList(decks){
@@ -93,17 +55,14 @@
     const topics=[...new Set(editions.map(pack=>merch.topic(pack)))].sort();
     const bag=()=>engine.state.pocket;
     const manual=i=>['press','foil'].includes(bag().workshop?.machines?.[i]||'press');
-    const visit=actions.visit||{};
-    const saved=visit.packs||{};
-    let {topic='',query='',limit=12,scroll=0,browseFormat=1,upgrades=false,comparison='',showFinds=false}=saved;
-    let format=1,processing=false,lastPick;
+    let topic='',query='',limit=12,scroll=0,browseFormat=1,format=1,processing=false;
     let records=[],map=new Map(),subjectCount=0;
     const search=window.OddPackSearch;
     const tags=window.OddArticleSearchTags;
     const verifiedTags=tags && Object.keys(tags).length ? tags : null;
     let matchById=new Map();
     const decks=window.OddCatalogBrowser.collectingDecks();
-    let pins=[],visitorTargets=new Map(),source='';
+    let pins=[],comparison='',visitorTargets=new Map(),source='',showFinds=false;
     const missing=id=>!filed.has(id);
     let filed=new Set();
     function inventory(){
@@ -155,7 +114,7 @@
       });
     }
     const gear=engine.gear;
-
+    let upgrades=false;
     function desk(rewards){
       const b=bag(),opened=engine.state.packsOpened,honors=Object.keys(engine.state.wallet.deckHonors||{}).length;
       const next=window.OddPocket.nextUpgrade(b),slots=b.mounts?.length||1;
@@ -191,10 +150,10 @@
       const offset=day%count;
       const picks=order.slice(offset,count).concat(order.slice(0,offset),order.slice(count)).slice(0,3);
       return `<details data-finds ${showFinds?'open':''}>
-        <summary>Daily finds · Within budget</summary>
+        <summary>Within budget · Daily finds</summary>
         <p>Topics rotate at midnight UTC. Each pack can include subjects you’re missing. Pulls are random. Regular single-pack prices.</p>
         <div class="travel-wares" aria-live="polite" aria-atomic="true">${picks.map(({pack,missing})=>`<button type="button" data-product="${esc(pack.id)}">
-          ${wrap(pack)}<span><strong>${esc(pack.title)}</strong><small>${cash(exchange.buyPrice(pack,1))}</small><em>${missing} uncollected</em><b data-gap></b></span>
+          ${wrap(pack)}<span><strong>${esc(pack.title)}</strong><small>${cash(exchange.buyPrice(pack,1))} · ${missing} uncollected</small><b data-gap></b></span>
         </button>`).join('')}</div></details>`;
     }
     function traveler(){
@@ -238,14 +197,14 @@
           stock[pack.id]?stock[pack.id]+' on shelf':!pack.atlas&&!bag().unlocked.includes(pack.id)?'Mount first':'';
         return `<button type="button" data-product="${esc(pack.id)}">
           ${wrap(pack,'eager')}<span><strong>${esc(pack.title)}</strong>
-          <small>${cash(exchange.buyPrice(pack))}</small>${availability?'<em>'+availability+'</em>':''}<b data-gap></b></span></button>`;
+          <small>${cash(exchange.buyPrice(pack))}${availability?' · '+availability:''}</small><b data-gap></b></span></button>`;
       });
       return {choices,html:`<section class="travel-merchant" aria-label="Traveling merchant">
-        <header><div><small>Weekly visitor · Every Monday UTC</small><h3>${esc(title)}</h3></div>
+        <header><div><small>WEEKLY VISITOR · MONDAYS 00:00 UTC</small><h3>${esc(title)}</h3></div>
           <label>Match packs to<select data-compare>${options.join('')}</select></label>
         </header>
         <div class="travel-wares" aria-live="polite" aria-atomic="true">${wares.join('')}</div>
-        <p>Matches are possible pulls you don’t own. Tap for odds.</p>
+        <p>Tap a pack for odds. Matches are possible pulls you don’t own. Regular prices in game cash.</p>
         ${dailyPicks()}
       </section>`};
     }
@@ -267,7 +226,7 @@
       update();
     }
     function matchDetails(row){
-      if(!source||source==='lucky')return '';
+      if(!source)return '';
       const hits=matches(row.pack,row.pool,visitorTargets).sort((a,b)=>b.score-a.score);
       if(!hits.length)return '<p class="travel-empty">This pack has no new matches for your selection.</p>';
       const odds=n=>n>=1?'100%':n>=.9995?'&gt;99.9%':(n*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'%';
@@ -284,7 +243,7 @@
       const b=bag(),today=gear.pick(),held=gear.held(b);
       const offerRows=(held&&held.day!==today.day?[held,today]:[today]).map(o=>{
         const bought=b.counterDay===o.day,short=engine.state.wallet.cents<o.price;
-        return `<div class="gear-row daily-offer"><img src="./${esc(o.pack.art)}" alt=""><span><small>${o.day===held?.day?'Reserved · expires '+new Date((o.day+2)*86400000).toLocaleString():'Daily pick · one per player'}</small><strong>${esc(o.pack.title)}</strong><small><s>${cash(exchange.buyPrice(o.pack))}</s> ${cash(o.price)} · 20% off</small></span><div><button data-counter="${o.day}" data-pack-id="${o.pack.id}" ${bought||short?'disabled':''}>${bought?'Collected':short?'Need '+cash(o.price-engine.state.wallet.cents):'Buy · '+cash(o.price)}</button>${b.reservePass&&!held&&!bought?`<button data-reserve="${o.day}" data-pack-id="${o.pack.id}">Reserve</button>`:''}</div></div>`;
+        return `<div class="gear-row daily-offer"><img src="./${esc(o.pack.art)}" alt=""><span><small>${o.day===held?.day?'Reserved · expires '+new Date((o.day+2)*86400000).toLocaleString():'Daily pick · one per player'}</small><strong>${esc(o.pack.title)}</strong><small><s>${cash(exchange.buyPrice(o.pack))}</s> ${cash(o.price)} · 20% off</small></span><div><button data-counter="${o.day}" data-pack-id="${o.pack.id}" ${bought||short?'disabled':''}>${bought?'Collected':short?'Need '+cash(o.price-engine.state.wallet.cents):'Buy'}</button>${b.reservePass&&!held&&!bought?`<button data-reserve="${o.day}" data-pack-id="${o.pack.id}">Reserve</button>`:''}</div></div>`;
       }).join('');
       return offerRows;
     }
@@ -348,8 +307,7 @@
       };
     }
     function mast(browsing=false){
-      return '<header class="store-head'+(browsing?' shop-mast':'')+'">'+
-        (browsing?'<h2 id="guide-title">Shop</h2>'+switcher(false):'<h2>Booster Shop</h2>')+
+      return '<header class="store-head"><h2 '+(browsing?'id="guide-title"':'')+'>Booster shop</h2>'+
         '<div class="mx-wallet"><span>Game cash</span><strong>'+cash(engine.state.wallet.cents)+'</strong></div>'+
         '<button type="button" class="store-close" data-close aria-label="Close">×</button></header>';
     }
@@ -364,8 +322,7 @@
       return `<button class="market-tile" type="button" data-product="${pack.id}" style="${ink(pack)}">
         <span class="market-plate">${browseFormat===20?displayBox(pack):wrap(pack)}<span class="market-rate">${browseFormat===20?'Save 15%':esc(time(pack))+' refill'}</span></span>
         <span class="market-caption"><small>${esc(row.topic)}</small><strong>${esc(pack.title)}</strong>
-        ${row.hits?'<b>'+row.hits+' missing from pins</b>':''}${evidence(pack)}<span>${row.available ? (row.pool.length-row.missing)+' / '+row.pool.length+' collected' : 'Unlock at '+row.level+' subjects'}</span>
-        ${row.available?'<progress aria-label="Subjects collected" value="'+(row.pool.length-row.missing)+'" max="'+row.pool.length+'"></progress>':''}
+        ${row.hits?'<b>'+row.hits+' missing from pins</b>':''}${evidence(pack)}<span>${row.available ? row.missing+' of '+row.pool.length+' uncollected' : 'Unlock at '+row.level+' subjects'}</span>
         <b>${cash(exchange.buyPrice(pack,browseFormat))}${browseFormat===20?' / box':''}</b></span></button>`;
     }
     function grid(){
@@ -387,7 +344,7 @@
       } else if(!topic&&!rows.some(row=>row.chance)) rows=varied(rows);
       const feature=!topic&&!needle && rows[0]?.available && rows[0].newGround>0 ? rows[0] : null;
       const dest=body.querySelector('[data-listing]');
-      dest.innerHTML='<div class="market-section"><h3>'+(needle?'Search results':esc(topic||(browseFormat===20?'Booster boxes':'All boosters')))+'</h3><span>'+rows.length+' '+(rows.length===1?'edition':'editions')+'</span>'+(rows.length?luckyButton('pack'):'')+'</div>'+
+      dest.innerHTML='<div class="market-section"><h3>'+(needle?'Search results':esc(topic||(browseFormat===20?'Booster boxes':'All boosters')))+'</h3><span>'+rows.length+' editions</span></div>'+
         (rows.length?'<div class="market-grid">'+rows.slice(0,limit).map(productCard).join('')+'</div>':'<p>No matching packs. Try a subject, a person, or another topic.</p>')+
         (rows.length>limit?'<button class="market-more" type="button" data-more>Show more packs</button>':'');
       if(feature){
@@ -398,11 +355,6 @@
         tag.title=feature.newGround+' missing subjects outside your mounted pack';
         tile.querySelector('.market-plate').append(tag);
       }
-      dest.querySelector('[data-lucky]')?.addEventListener('click',()=>{
-        // Preview only. Use the whole filtered shelf, including later pages.
-        const pick=draw(rows.map(row=>row.pack.id),lastPick);
-        lastPick=pick;source='lucky';scroll=dialog.scrollTop;product(pick);
-      });
       bindChoices(dest);
       dest.querySelector('[data-more]')?.addEventListener('click',()=>{const old=limit;limit+=12;grid();dest.querySelectorAll('.market-tile')[old]?.focus({preventScroll:true});});
     }
@@ -414,13 +366,13 @@
           <button type="button" data-aisle="1" aria-pressed="${!upgrades&&browseFormat===1}">Boosters</button>
           <button type="button" data-aisle="20" aria-pressed="${!upgrades&&browseFormat===20}">Boxes <span>−15%</span></button>
           <button type="button" data-show-gear aria-pressed="${upgrades}">Upgrades${rewards.length?'<span>'+rewards.length+'</span>':''}</button>
-          <span class="shop-capacity">${engine.stock().total} on shelf</span>
+          <button type="button" data-store-market aria-label="Card Marketplace">Market</button>
         </div>
         <div data-gear-status role="status" tabindex="-1"></div>
-        ${upgrades?desk(rewards):`<div class="market-search">
+        ${upgrades?desk(rewards):`<div data-deals>${visitor.html}${daily()}</div><div class="market-search">
           <input type="search" aria-label="Search the shop" data-search placeholder="Pack or subject">
           <select aria-label="Topic" data-topic><option value="">All topics</option>${topics.map(t=>'<option>'+esc(t)+'</option>').join('')}</select>
-        </div><div data-deals>${visitor.html}${daily()}</div><div data-listing></div>`}</section>`;
+        </div><div data-listing></div>`}</section>`;
       launchDialog();
       bindChoices(body.querySelector('[data-deals]')||document.createElement('div'));
       async function useGear(button,action,message){
@@ -443,17 +395,11 @@
         panel.querySelector('summary').focus();
       });
       body.querySelectorAll('[data-gear]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.unlock(b.dataset.gear),gear.rules[b.dataset.gear].title+' unlocked.'));
-      body.querySelectorAll('[data-earned]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.claim(b.dataset.earned),'Collector’s Edition pack added to your shelf.'));
-      body.querySelectorAll('[data-counter],[data-reserve]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.counter(b.dataset.packId,Number(b.dataset.reserve??b.dataset.counter),b.hasAttribute('data-reserve')),b.hasAttribute('data-reserve')?'Counter pick reserved.':'Pack added to your shelf.'));
-      body.querySelector('[data-store-boosters]').onclick=()=>{dialog.scrollTop=0;};
-      body.querySelector('[data-store-market]').onclick=()=>{
-        if(processing)return;
-        visit.packs={topic,query,limit,scroll:dialog.scrollTop,browseFormat,upgrades,comparison,showFinds};
-        remember('market');
-        dialog.close();
-        body.replaceChildren();
-        window.WikiMarket.open(null,null,false,undefined,null,null,{visit});
-      };
+      body.querySelectorAll('[data-earned]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.claim(b.dataset.earned),'Collector’s Edition pack added to your pocket.'));
+      body.querySelectorAll('[data-counter],[data-reserve]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.counter(b.dataset.packId,Number(b.dataset.reserve??b.dataset.counter),b.hasAttribute('data-reserve')),b.hasAttribute('data-reserve')?'Counter pick reserved.':'Pack added to your pocket.'));
+      body.querySelector('[data-store-market]').onclick=()=>{source='';scroll=dialog.scrollTop;window.WikiMarket.open(()=>{
+        if(dialog.open){refresh();browse();body.querySelector('[data-store-market]')?.focus({preventScroll:true});}
+      },null,false,id=>product(id));};
       body.querySelectorAll('[data-aisle],[data-show-gear]').forEach(button=>button.onclick=()=>{
         upgrades=button.hasAttribute('data-show-gear');
         if(!upgrades)browseFormat=Number(button.dataset.aisle);
@@ -471,9 +417,7 @@
       search.oninput=()=>{query=search.value;limit=12;grid();};
       filter.onchange=()=>{topic=filter.value;limit=12;grid();};
       grid();dialog.scrollTop=scroll;
-      if(focusId && source==='lucky'){
-        body.querySelector('[data-lucky]')?.focus({preventScroll:true});
-      }else if(focusId){
+      if(focusId){
         const origin=source==='daily'?'[data-finds]':source==='weekly'?'.travel-merchant > .travel-wares':'.market-grid';
         const item=body.querySelector(origin+' [data-product="'+focusId+'"]');
         (item||body.querySelector('[data-compare]')).focus({preventScroll:true});
@@ -556,12 +500,8 @@
       };
       if(!preserve){dialog.scrollTop=0;const title=body.querySelector('#guide-title');title.tabIndex=-1;title.focus({preventScroll:true});}
     }
-    if(initialId){inventory();product(initialId);}
-    else {
-      browse();
-      body.querySelector('[data-store-boosters]').focus({preventScroll:true});
-    }
+    if(initialId){inventory();product(initialId);}else browse();
   }
-  window.OddStore={open,enter,remember,switcher,luckyButton,draw};
+  window.OddStore={open};
 })();
 

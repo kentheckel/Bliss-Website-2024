@@ -1,14 +1,12 @@
 # Odd Atlas release log
 
-## 2026-12-30 · Two ways to shop
+## 2026-12-30 · Half a card still counts
 
-Shop puts Booster Shop and Card Market side by side. Tap either illustrated button to switch. Each keeps its search and filters until you close the shop. One close returns to the game. Shop and the cash balance reopen the last department you selected on that device. The Pack Room’s booster shortcut, mount slots and binder links still open their specific destinations.
+Open Menu → What’s new → Inspect four torn prints to turn the samples over. In My Cards, choose All copies and sort by Highest float to see your own.
 
-Search packs above the weekly visitor, check subject progress on the wrappers and see the daily discount before spending. The market puts Missing and In budget beside the results. Each listing shows its asking price, edition, float and seller. Multiple copies show a starting price and open a comparison.
+Of the 5,000 floats from 0.995000 through 0.999999, 1,749 leave only the top, 1,751 leave only the bottom, 1,001 get taped together and 499 show two loose pieces. Damage follows the float on existing and new prints. The reveal names the pull even when the title is missing. No changes to draws, prices, pocket eligibility or saved data.
 
-Lucky find previews a random pack or another seller’s print from the current results. The preview is free. It does not reserve an item or change the results of an opening. Prices, sale protections, rewards, wallet and cloud saves are unchanged.
-
-Run `node --test tests/odd-atlas-{shop,menus,merchant,purchases,finder,sale-alerts,weekly-release,night}.cjs tests/wikitcg-edition-market.test.js` with Playwright Chromium. Fixtures intercept traffic and use disposable collections. Set `SHOP_SHOTS` to capture both departments at five viewport sizes. To roll back, revert this release and set a fresh edition in `sw.js`.
+Run `node --test tests/odd-atlas-torn-prints.cjs` to check the outlines, 3D backs, die cuts and pack navigation.
 
 ## 2026-12-30 · One home for binders
 

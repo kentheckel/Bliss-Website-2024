@@ -38,6 +38,9 @@
 .gallery-leaf:empty {aspect-ratio:5/7;background:linear-gradient(100deg,#a5b6b8,#4a4e4b,#e2dac6);border-radius:5%;border:1px solid #0d161450}
 .gallery-leaf:empty[data-edge="Full Art"] {background:linear-gradient(120deg,#ffdc8c,#8ca8bc,#a08db6)}
 .gallery-leaf:last-child .ob-card {box-shadow:0 4px 16px #020d0bae,0 1px 2px #0007}
+.gallery-fan.show-scrap .gallery-leaf:not(:last-child) {visibility:hidden}
+.gallery-fan.show-scrap .ob-card[data-tear="top"] {translate:0 25%}
+.gallery-fan.show-scrap .ob-card[data-tear="bottom"] {translate:0 -25%}
 .mc-solo .gallery-leaf {width:51%;left:24.5%;bottom:6%}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
   .gallery-fan:hover .gallery-leaf:last-child {transform:translateY(-5%) scale(1.055)}

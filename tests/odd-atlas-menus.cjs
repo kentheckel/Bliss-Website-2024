@@ -177,8 +177,7 @@ test('WikiTCG menus work with a local account and market', async t=>{
       await byText('Review listing');
       await page.waitForSelector('.mx-offer h3');
       assert.equal(await page.innerText('.mx-offer h3'),'Review auction');
-      await click('.collector-market-room .store-close');
-      assert.equal(await page.locator('dialog[open]').count(),0);
+      await click('.collector-market-room .store-close');await click('#guide-dialog .store-close');
       await page.evaluate(()=>location.hash='binder');
       await click('.binder-more summary');await checkWidth();
       const rect=await page.locator('.binder-more .menu-sheet').boundingBox();

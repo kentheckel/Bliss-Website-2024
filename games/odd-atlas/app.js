@@ -48,8 +48,8 @@
   $('#desktop-nav').innerHTML = menu();
   $('#mobile-nav').innerHTML = menu();
   const shopButton=document.createElement('button');
-  shopButton.type='button';shopButton.className='icon-btn mast-shop';shopButton.title='Shop · Boosters & Card Market';
-  shopButton.setAttribute('aria-label','Shop');shopButton.innerHTML=icon('shop',20)+'<span>Shop</span>';
+  shopButton.type='button';shopButton.className='icon-btn mast-shop';shopButton.title='Booster shop';
+  shopButton.setAttribute('aria-label','Booster shop');shopButton.innerHTML=icon('shop',20)+'<span>Shop</span>';
   $('.mast-actions').prepend(shopButton);
   const utilities=document.createElement('details'),trigger=document.createElement('summary'),tray=document.createElement('div');
   utilities.className='mast-more game-menu';trigger.textContent='Menu';tray.className='mast-tray menu-sheet';
@@ -93,7 +93,7 @@
   });
   const ledger=document.createElement('div');ledger.className='mast-ledger';
   const inventory=document.createElement('a');inventory.href='#binder/my-cards';
-  const balance=document.createElement('button');balance.type='button';balance.onclick=()=>window.OddStore.enter();
+  const balance=document.createElement('button');balance.type='button';balance.onclick=()=>openShop();
   ledger.append(account,inventory,balance);document.querySelector('.mast').append(ledger);
   function updateLedger(){
     const n=Object.values(state.collection).reduce((sum,h)=>sum+Object.values(h).reduce((v,x)=>v+(Number.isSafeInteger(x)?x:0),0),0);
@@ -101,9 +101,9 @@
     for(const total of document.querySelectorAll('.mx-wallet strong'))total.textContent=window.OddExchange.cash(state.wallet.cents);
   }
   window.addEventListener('atlas:ledger',updateLedger);updateLedger();
-  function openShop(id,mountSlot,visit) {
+  function openShop(id,mountSlot) {
     room.openStore(guideDialog,topBar,render,id,{
-      mountSlot,visit,
+      mountSlot,
       prepareAudio,
       purchased(packId,quantity) { rememberWrapper(packId); chime(quantity===20?'box':'checkout'); },
       openPack:packId=>selectPack(packId,{preview:true})
@@ -115,7 +115,7 @@
     window.WikiWorkshop.open(()=>{updateLedger();if(active==='packs')home();});
   }
   document.addEventListener('click',ev=>{if(ev.target.closest('[data-workshop]'))workshop();});
-  shopButton.onclick=()=>window.OddStore.enter();
+  shopButton.onclick=()=>window.WikiOpenShop();
   $('#settings').innerHTML = icon('bookOpen',19);
   const edition = finish => finish === 'Illustrator' ? 'Illustrator Edition' : finish === 'Archive' ? 'Archive Edition' : finish;
   function escapeHTML(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -682,12 +682,21 @@
       }
     });
   }
+  function showTornPrints(){
+    const samples=[['cube',999999],['luna',999997],['axolotl',999998],['aurora',999987]]
+      .map(([subject,grade])=>({subject,grade,finish:'Standard',preview:true}));
+    window.WikiInspectCard.open(samples,samples[0],'Half a card · Samples',copy=>{
+      const note=document.createElement('p');
+      note.className='wi-grade';
+      note.textContent=binder.wearLabel(copy.grade)+' · '+(copy.grade/1e6).toFixed(6);
+      return note;
+    });
+  }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-30-shop',title:'Two ways to shop',date:'December 30, 2026',
-    action:'Open the shop',visit:()=>window.OddStore.enter(),notes:[
-    ['Shop','Jump between Booster Shop and Card Market at the top. Shop remembers which side you picked on this device.'],
-    ['Lucky find','Tap the die to preview a random pack or listing from your results for free.'],
-    ['Card Market','Filter for missing cards and prices within your balance in one tap. Tap a card to inspect it in 3D.']
+  const releases=[{id:'2026-12-30-half-a-card',title:'Half a card still counts',date:'December 30, 2026',
+    action:'Inspect four torn prints',visit:showTornPrints,notes:[
+    ['Lost and found','At 0.995000 float and up, you might pull just the picture or just the fine print. Sometimes you get both halves and a couple of strips of tape.'],
+    ['My Cards','Choose All copies and sort by Highest float. Even half a card fills a binder pocket.']
   ]},{id:'2026-12-30-workshop',title:'Your Workshop is open',date:'December 30, 2026',
     action:'Explore the Workshop',visit:workshop,notes:[
     ['Packs → Workshop','Collect seven machines. Tap a machine to pick its job, level it up or switch slots. Your existing mounts become presses.'],
