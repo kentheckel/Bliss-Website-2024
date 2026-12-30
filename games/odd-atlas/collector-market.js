@@ -296,30 +296,35 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
          await window.OddAccount.trade('profile',{name:name.value,avatar,deckPins:[...deckPins]});mode='profile';await refresh('Public profile saved.');
        }catch(err){status.textContent=err.message;}finally{working=false;}
      }));
-     const search=node('input');search.type='search';search.placeholder='Find a card to pin';search.setAttribute('aria-label',search.placeholder);
-     const matches=node('div');
-     async function changePin(copy){
-       if(working)return;working=true;
-       try{await window.OddAccount.trade('showcase',{copies:[copy]});await refresh('Showcase updated.');}
-       catch(err){status.textContent=err.message;}finally{working=false;}
-     }
-     function searchPins(){matches.replaceChildren();const q=search.value.trim().toLowerCase();if(!q)return;
-       for(const card of cards.values()){if(!card.title.toLowerCase().includes(q))continue;
-         const owned=e().state.collection[card.id];if(!owned)continue;
-         for(const [finish,ids] of Object.entries(owned.serials||{})){ids.forEach((serial,i)=>{if(matches.childElementCount>=40||data.showcase?.some(s=>s.serial===serial))return;
-           matches.append(btn('Pin '+card.title+' · '+finish+' · '+fmt(owned.prints[finish][i]),()=>changePin({serial,subject:card.id,finish})));});}
-         if(matches.childElementCount>=40)break;
-       }}
-     search.oninput=searchPins;
-     section.append(node('p',pins.length+' prints displayed. Complete three decks for each additional three spaces, up to twelve.'));
-     if(pins.length<capacity)section.append(search,matches);
-     for(const c of (data.showcase||[]).filter(c=>c.seller===id))section.append(btn('Unpin '+(cards.get(c.subject)?.title||c.subject)+' · '+fmt(c.grade),()=>changePin(c)));
    }
-   section.append(node('h3','Collector’s display case · '+pins.length+' / '+Math.max(capacity,pins.length)));
-   if(pins.length){
-     const prices=c=>window.WikiMarketHistory.prices(cards.get(c.subject),c.finish,c.serial);
-     section.append(window.WikiInspectCard.showcase(pins,c=>window.WikiInspectCard.open(pins,c,'Display case',prices)));
-   }else section.append(node('p','No showcased prints yet.','mx-empty'));
+   // Keep unsaved name, photo and deck edits intact while choosing prints.
+   const display=node('div');section.append(display);
+   function renderCase(shown){
+     display.replaceChildren();
+     if(own&&editing){
+       display.append(node('p','Complete three decks for each additional three spaces, up to twelve.'));
+       display.append(btn('Pin a card',()=>{
+         if(working)return;
+         const picker=window.WikiFriends.open(null,null,'pin');
+         picker.addEventListener('case-update',({detail})=>{
+           if(!d.open||!display.isConnected)return;
+           data={...data,showcase:[...(data.showcase||[]).filter(c=>c.seller!==id),...detail.map(c=>({...c,seller:id}))]};
+           renderCase(detail);
+         });
+       }));
+       for(const c of shown)display.append(btn('Unpin '+(cards.get(c.subject)?.title||c.subject)+' · '+fmt(c.grade),async()=>{
+         if(working)return;working=true;
+         try{await window.OddAccount.trade('showcase',{copies:[c]});await refresh('Showcase updated.');}
+         catch(err){status.textContent=err.message;}finally{working=false;}
+       }));
+     }
+     display.append(node('h3','Collector’s display case · '+shown.length+' / '+Math.max(capacity,shown.length)));
+     if(shown.length){
+       const prices=c=>window.WikiMarketHistory.prices(cards.get(c.subject),c.finish,c.serial);
+       display.append(window.WikiInspectCard.showcase(shown,c=>window.WikiInspectCard.open(shown,c,'Display case',prices)));
+     }else display.append(node('p','No showcased prints yet.','mx-empty'));
+   }
+   renderCase(pins);
    section.append(node('h3','For sale'),shelf(data.listings.filter(l=>l.seller===id),listingTile,'No active listings.'));
 
  }
