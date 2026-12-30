@@ -61,7 +61,7 @@
       <button type="button" class="shop-find" data-hunt>${icon('search',17)} <span>${activeHunt?esc((engine.owned(activeHunt.id)?'Found · ':'Hunting · ')+activeHunt.title):'Find a card to hunt'}</span></button>
     </section>`;
   }
-  function bindShelfFan(main,current,onSelect){
+  function bindShelfFan(main,current,onSelect,entering){
     const stage=main.querySelector('.pack-fan');
     if(!stage)return;
     const strip=stage.querySelector('.fan-strip');
@@ -74,17 +74,26 @@
     let index=Math.max(0,first+Math.min(2,Math.floor((count-1)/2)));
     const clamp=i=>Math.max(0,Math.min(i,layers.length-1));
     const pitch=()=>strip.firstElementChild.offsetWidth;
-    function select(i){
+    const motion=window.matchMedia('(prefers-reduced-motion: no-preference)');
+    const flights=[];
+    function stopFlights(){
+      for(const flight of flights)flight.cancel();
+      flights.length=0;
+    }
+    let scrolling=false;
+    function select(i,audible=false){
       const old=layers[index], front=layers[i];
       old.tabIndex=-1;
       old.classList.remove('fan-front');
       index=i;
       front.tabIndex=0;
       front.classList.add('fan-front');
+      front.classList.toggle('fan-picked',audible || (old===front && entering));
       if(document.activeElement===old)front.focus({preventScroll:true});
       prev.disabled=i===0;
       next.disabled=i===layers.length-1;
       counter.textContent=(i+1)+' / '+layers.length;
+      if(audible && old!==front)window.AtlasFeedback?.play('shuffle');
       if(old.dataset.open===front.dataset.open)return;
       const pack=get(front.dataset.open),group=base(pack);
       const scene=stage.closest('.shop-scene');
@@ -96,28 +105,48 @@
       for(const tile of main.querySelectorAll('[data-stock-pack]'))tile.setAttribute('aria-current',String(tile.dataset.stockPack===pack.id));
       onSelect(pack.id);
     }
-    function pose(){
+    function pose(deal=false,shift=0){
       const step=pitch();
       if(!step)return;
       const position=strip.scrollLeft/step;
       const center=clamp(Math.round(position));
-      if(center!==index)select(center);
+      if(center!==index)select(center,scrolling);
       // Only update the visible part of a shelf holding up to 1,000 packs.
       const radius=Math.ceil(strip.clientWidth/(2*step))+4;
       for(let i=clamp(center-radius);i<=clamp(center+radius);i++){
         const node=layers[i], delta=i-position, depth=Math.min(5,Math.abs(delta));
         node.style.zIndex=String(100-Math.round(depth*15));
+        const before=node.style.transform;
         node.style.transform='translate(-50%,'+(depth*2.5)+'%) rotate('+Math.max(-18,Math.min(18,delta*5))+'deg) scale('+(1-depth*.04)+')';
+        // The scroll position and snap targets are final immediately. Move only
+        // the visible wrappers from their prior positions on button/keyboard steps.
+        if((deal || shift) && node.animate && motion.matches){
+          const from=deal ? 'translate(-50%,12%) translateX('+(-delta*step)+'px) scale(.85)' :
+            'translateX('+shift+'px) '+before;
+          flights.push(node.animate([{transform:from},{transform:node.style.transform}],{
+            duration:deal?420:210,delay:deal?depth*26:0,fill:'backwards',easing:'cubic-bezier(.2,.78,.25,1)'
+          }));
+        }
       }
     }
     select(index);
     strip.scrollLeft=index*pitch();
-    pose();
-    strip.addEventListener('scroll',pose,{passive:true});
-    for(const button of [prev,next])button.onclick=()=>{
-      select(clamp(index+Number(button.dataset.fanStep)));
-      strip.scrollLeft=index*pitch();
+    pose(entering);
+    // Native snap can also move when a phone rotates or a shelf is restored.
+    // Only play a rustle for input-driven steps.
+    for(const type of ['pointerdown','wheel'])strip.addEventListener(type,()=>{scrolling=true;},{passive:true});
+    strip.addEventListener('scrollend',()=>{scrolling=false;});
+    strip.addEventListener('scroll',()=>{
+      if(scrolling)stopFlights();
       pose();
+    },{passive:true});
+    for(const button of [prev,next])button.onclick=()=>{
+      stopFlights();
+      scrolling=false;
+      const before=strip.scrollLeft;
+      select(clamp(index+Number(button.dataset.fanStep)),true);
+      strip.scrollLeft=index*pitch();
+      pose(false,strip.scrollLeft-before);
     };
   }
   function openPool(p, dialog, topBar) {

@@ -48,11 +48,15 @@
         const scope=mode;
         const claim=action(claimed?'Claimed':full?'Open a pack to make room':'Claim reward',async()=>{
           claim.disabled=true;
+          let success;
           try {
-            const success=await e.claimChallenge(goal.key,period.day,scope);
+            success=await e.claimChallenge(goal.key,period.day,scope);
             notice=success?prize+' received.':'This reward has changed or could not be saved.';
           }catch{notice='This reward could not be saved. Try again.';}
-          if(dialog.isConnected && mode===scope)paint();
+          if(dialog.open && mode===scope){
+            paint();
+            if(success)window.AtlasFeedback?.reward(body.querySelector('.counter-cash'));
+          }
         },'btn btn-light');
         claim.disabled=claimed||full||value<goal.n;
         row.dataset.state=claimed?'claimed':value>=goal.n?'ready':'active';row.append(copy);
@@ -175,8 +179,14 @@
         const confirm=action('Sell for '+ex.cash(gross),async()=>{
           if(salePending)return;
           salePending=true;actions.querySelectorAll('button').forEach(b=>b.disabled=true);
-          try{const earned=await window.WikiMarket.bulk(policy,items);selection.clear();notice=earned?'Sold. '+ex.cash(earned)+' added to your game balance.':'Sale could not be saved. Review the quantities.';}
-          catch(err){notice=err.message;}salePending=false;hasQuote=false;if(dialog.isConnected)sale();
+          let earned;
+          try{earned=await window.WikiMarket.bulk(policy,items);selection.clear();notice=earned?'Sold. '+ex.cash(earned)+' added to your game balance.':'Sale could not be saved. Review the quantities.';}
+          catch(err){notice=err.message;}
+          salePending=false;hasQuote=false;
+          if(dialog.open){
+            sale();
+            if(earned)window.AtlasFeedback?.reward(body.querySelector('.counter-cash'));
+          }
         },'btn btn-light');
         const actions=el('div',undefined,'counter-tabs');actions.append(action('Back',sale),confirm);body.append(actions);dialog.scrollTop=0;
       }

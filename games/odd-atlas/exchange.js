@@ -271,9 +271,20 @@
     function paint(){const on=has(id);b.textContent=on?'★ Favorited':'☆ Favorite';b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',(on?'Unfavorite ':'Favorite ')+label);}
     b.addEventListener('printstar',paint);
     b.onclick=()=>{
+      const scope=b.closest('dialog')||document;
       const ok=change(story=>{if(!story.printStars||typeof story.printStars!=='object')story.printStars={};if(has(id))delete story.printStars[id];else story.printStars[id]=true;});
       if(!ok){b.textContent='Could not save · retry';return;}
       document.querySelectorAll('[data-copy-star]').forEach(other=>other.dispatchEvent(new Event('printstar')));
+      const on=has(id);
+      window.AtlasFeedback?.play(on?'favorite':'unfavorite');
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      // A save can redraw the row. Only pulse the star in the active view.
+      const target=b.isConnected?b:scope.querySelector('[data-copy-star="'+CSS.escape(id)+'"]');
+      target?.animate?.(on?[
+        {transform:'scale(.94)',boxShadow:'0 0 0 0 #f4cf8380'},
+        {transform:'scale(1.08)',boxShadow:'0 0 0 2px #f4cf8380',offset:.32},
+        {transform:'none',boxShadow:'0 0 0 7px #f4cf8300'}
+      ]:[{transform:'scale(.92)'},{transform:'none'}],{duration:on?360:180,easing:'ease-out'});
     };
     paint();return b;
   }

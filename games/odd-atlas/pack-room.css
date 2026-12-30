@@ -77,3 +77,13 @@
 
 
 .pack-fan .fan-nav {z-index:12}
+@media(prefers-reduced-motion:no-preference){
+  .fan-front.fan-picked::before {
+    content:"";position:absolute;inset:2% 3%;z-index:1;pointer-events:none;
+    background:linear-gradient(114deg,transparent 39%,#fff4ca30 48%,#fffbe673 50%,#ffe6a016 54%,transparent 60%) 100% 0 / 350% 100%;
+    animation:fan-gloss .68s .1s ease-out backwards;
+  }
+  .fan-front.fan-picked .fan-tag {z-index:2;animation:fan-label .25s ease-out}
+  @keyframes fan-gloss {to{background-position:0 0}}
+  @keyframes fan-label {from{opacity:.5;translate:0 5px}}
+}

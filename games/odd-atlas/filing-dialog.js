@@ -63,6 +63,7 @@
         return;
       }
       dialog.close();
+      window.AtlasFeedback?.play(deck?'seal':'draw');
       onChange?.({serial:copy.serial,deck,card});
     });
     allow.onchange=()=>{apply.disabled=!choice || (choice.breaksFull&&!allow.checked);};

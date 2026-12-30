@@ -313,7 +313,7 @@ button.wi-trigger,.wi-case .wi-pin {
 .club button.wi-trigger,.atlas-browser .guide-inner>button.wi-trigger {margin:0;padding:0;border:none;background:none}
 
 @media(prefers-reduced-motion:no-preference) {
-  .wi-layout .wi-frame,.wf-detail .wi-frame {animation:wi-lift .36s cubic-bezier(.2,.8,.28,1)}
+  .wi-layout .wi-frame,.wf-detail .wi-frame,.mc-stage .ob-face-frame {animation:wi-lift .36s cubic-bezier(.2,.8,.28,1)}
   @keyframes wi-lift {
     from {transform:translateY(8%) scale(.84) rotate(-5deg)}
     68% {transform:translateY(-1%) scale(1.012) rotate(.7deg)}
