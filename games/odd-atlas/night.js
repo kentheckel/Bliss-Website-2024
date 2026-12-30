@@ -72,15 +72,36 @@
       },
       refresh:()=>render(page),home:()=>render('home'),visit:key=>{fromBook=page==='books';render(key);},rank:rank(),trust:trust()};
   }
+  // Keep the native top layer for keyboard navigation, nested card inspection
+  // and the pack opener. The market itself owns the full viewport and scroll.
+  let returnTo,voice=0;
+  const sound=kind=>window.AtlasFeedback?.play(kind);
+  const glyph=(path,cls='')=>{
+    const n=el('i',cls);
+    n.setAttribute('aria-hidden','true');
+    n.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
+    return n;
+  };
+  const emblem='<svg viewBox="0 0 144 40" fill="none" stroke="currentColor" aria-hidden="true">'+
+    '<path d="M0 20h42m-30-4h21m-21 8h21m69-4h42m-33-4h21m-21 8h21M72 1v5m-8-3 2 5m14-5-2 5M56 6l4 5m28-5-4 5M72 39v-5m-8 3 2-5m14 5-2-5m-22 2 4-5m28 5-4-5"/>'+
+    '<path d="M46 20l4-4 4 4-4 4zm44 0 4-4 4 4-4 4z" fill="currentColor"/>'+
+    '<g class="nr-eye"><path d="M55 20Q72 0 89 20Q72 40 55 20Z" stroke-width="1.6"/><circle cx="72" cy="20" r="7"/><circle fill="currentColor" cx="72" cy="20" r="3"/></g></svg>';
   function roomShell(after){
     const d=room=el('dialog','nr-room');
+    returnTo=null;fromBook=false;page='';voice=0;
     d.setAttribute('aria-label','The Red Link');
     const nav=el('header','nr-nav');
-    back=button('‹ Counter',()=>render(fromBook?'books':'home'),'nr-back');
+    back=button('‹ Counter',()=>{sound('slide');render(fromBook?'books':'home');},'nr-back');
+    const mark=el('span','nr-mark','Nº 404');
+    const eye=el('span','nr-sign');eye.innerHTML=emblem;
     balance=el('strong','nr-cash',cash(state.wallet.cents));
-    const close=button('×',()=>d.close(),'nr-close');
+    balance.setAttribute('aria-live','polite');
+    const wallet=el('span','nr-wallet');
+    wallet.append(glyph('<ellipse cx="12" cy="6" rx="8" ry="3.25"/><path d="M4 6v11c0 4.6 16 4.6 16 0V6M4 11.5c0 4.6 16 4.6 16 0"/>'),balance);
+    const close=button('',()=>d.close(),'nr-close');
+    close.append(el('span','','Leave'),glyph('<path d="M10 4H5v16h5M9 12h12m-5-5 5 5-5 5"/>'));
     close.setAttribute('aria-label','Leave the night market');
-    nav.append(back,el('span','nr-mark','Nº 404'),balance,close);
+    nav.append(back,mark,eye,wallet,close);
     status=el('p','nr-status');status.setAttribute('role','status');
     content=el('section','nr-body');
     d.append(nav,content,status);document.body.append(d);
@@ -92,28 +113,43 @@
         after?.();
       }
     },{once:true});
-    d.addEventListener('click',e=>{if(e.target===d && !d.contains(document.elementFromPoint(e.clientX,e.clientY)))d.close();});
     d.showModal();
   }
   function render(key,route='other'){
     if(!room?.open)return;
-    page=entered()?key:'door';
+    const previous=page;
+    page=entered()?(sections.has(key)||key==='drawer'?key:'home'):'door';
+    const returning=page==='home'&&previous!=='home'&&returnTo;
     const next=el('section','nr-body');
+    room.dataset.page=page;
+    next.dataset.arrival=!previous||previous==='door'?'first':returning?'return':previous===page?'refresh':'forward';
     content.replaceWith(next);content=next;
     if(page!=='packs'&&page!=='singles')fromBook=false;
-    back.textContent=fromBook?'‹ Binder':'‹ Counter';
+    back.textContent=fromBook?'‹ Binders':'‹ Counter';
     back.hidden=page==='home'||page==='door';
     notice('');
     if(page==='door')door(route);
     else if(page==='drawer')drawer();
-    else if(page==='home'||!sections.has(page))home();
-    else sections.get(page).render(context());
-    room.scrollTop=0;
-    content.tabIndex=-1;content.focus({preventScroll:true});
+    else if(page==='home')home();
+    else {
+      sections.get(page).render(context());
+      if(['books','club','packs'].includes(page)){
+        const head=el('h2','nr-dept',sections.get(page).title);
+        content.prepend?.(head);
+      }
+    }
+    content.tabIndex=-1;
+    const target=returning&&content.querySelector(returning.selector);
+    (target||content).focus({preventScroll:true});
+    room.scrollTop=returning?returning.top:0;
+    if(returning)returnTo=null;
   }
   function open(key='home',after,route='other'){
     fromBook=false;
-    if(!room?.open)roomShell(after);
+    if(!room?.open){
+      roomShell(after);
+      if(entered())sound('deskBell');
+    }
     render(key,route);
   }
   window.addEventListener('atlas:restored',()=>room?.close());
@@ -121,7 +157,7 @@
 
   function door(route){
     const entry=el('div','nr-entry');
-    entry.append(el('small','nr-label','Removed listing   /   404'));
+    entry.append(el('small','nr-label','Removed listing   /   404'),el('h2','nr-title','Nothing to see here.'));
     const face=el('div','ob-card nr-ticket');
     face.dataset.finish='Standard';
     face.innerHTML='<small>ATLAS PRINT WORKS</small><b>DO NOT<br>TURN OVER</b><span>VOID &nbsp; · &nbsp; 404</span>';
@@ -143,6 +179,7 @@
     const flip=button('Flip card',()=>model.flip());
     function side(){
       const behind=model.element.dataset.side==='back';
+      entry.dataset.side=behind?'back':'front';
       flip.textContent=behind?'Open the red door':'Flip card';
       flip.onclick=behind?enter:()=>model.flip();
       surface.setAttribute('aria-label',behind?'Knock to enter':'Turn the removed card over');
@@ -168,7 +205,7 @@
         red.letter=week;red.trust++;
         return true;
       }))return;
-      render('home');notice('Letter filed in My Cards · +1 trust');inspect(c);
+      sound('seal');render('home');notice('Letter filed in My Cards · +1 trust');inspect(c);
     }
     function puzzle(){
       const [clue,answer,hint]=letters[(week/4)%letters.length];
@@ -188,39 +225,99 @@
       slip.tabIndex=-1;slip.focus({preventScroll:true});
     }
     const b=button('',first?claim:puzzle,'nr-letter');
-    b.append(el('i','', 'R'),el('strong','',first?'A letter addressed to you':'Private delivery · Box '+(r.box||'404')),el('span','',first?'Break the seal · Free print':'A riddle in invisible ink'));
+    b.append(el('i','', 'R'),el('strong','',first?'A letter addressed to you':'Private delivery · Box '+(r.box||'404')),el('span','',first?'Break the seal · Free print':'A riddle in invisible ink'),el('b','','›'));
     content.append(b);
+  }
+  const whispers=[
+    'Keep your voice down. The cards are listening.',
+    'I had a perfectly good Moon. Then they printed Earth on the back.',
+    'Once I sold a man forty-seven identical cards. He came back for one more.',
+    'The worse the Plywood, the better the price. Long story.',
+    'Try tilting the invisible ink into the light.',
+    'The last owner of that binder left notes in the margins.',
+    'A torn card is half a conversation. Bring a friend.',
+    'I change the window at midnight. Greenwich time.'
+  ];
+  function changeLine(banner,line,first,away,spoken=false){
+    const start=first?'Oh, good. You brought the bad stuff.':away?'The lamp is cold. Someone left a letter.':whispers[today()%whispers.length];
+    const words=voice?whispers[(today()+voice)%whispers.length]:start;
+    line.textContent='“'+words+'”';
+    if(spoken){
+      sound('paper');
+      if(!window.matchMedia?.('(prefers-reduced-motion:reduce)').matches){
+        line.animate?.([{opacity:.1,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:250});
+        banner.querySelector?.('.nr-glasses')?.animate?.([{opacity:0},{opacity:1},{opacity:0}],{duration:530});
+      }
+    }
+  }
+  function scene(r,away){
+    const banner=el('div','nr-banner');
+    if(away)banner.classList.add('nr-away');
+    const painting=el('div','nr-painting');
+    painting.setAttribute('aria-hidden','true');
+    painting.innerHTML='<i class="nr-glasses"></i><i class="nr-glow"></i><i class="nr-rain"></i>';
+    const dust=el('div','nr-dust');dust.setAttribute('aria-hidden','true');
+    for(let i=0;i<14;i++)dust.append(el('i'));
+    const title=el('h2','nr-wordmark');
+    title.innerHTML='<small>The</small> <em>Red</em> Link';
+    const line=el('span','nr-line');line.setAttribute('aria-live','polite');
+    const talk=button('',()=>{voice=voice%whispers.length+1;changeLine(banner,line,!r.welcome,away,true);},'nr-talk');
+    const label=el('span','nr-speaker',away?'Out for the evening':'The Night Clerk');
+    if(!away)label.append(glyph('<path d="M5 6h14q2 0 2 2v7q0 2-2 2h-7l-5 4v-4H5q-2 0-2-2V8q0-2 2-2Z"/><path d="M8 11.5h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.2"/>'));
+    talk.disabled=!!away;
+    if(!away)talk.title='Ask the Night Clerk for another tip';
+    talk.append(label,line);banner.append(painting,dust,title,talk);
+    if(away)voice=0;
+    changeLine(banner,line,!r.welcome,away);
+    content.append(banner);
+  }
+  function visit(id,selector='[data-shelf="'+id+'"]'){
+    returnTo={selector,top:room.scrollTop};
+    sound('slide');
+    if(id==='books')WikiNightBooks.open();
+    else render(id);
+  }
+  function rankStrip(level){
+    const progress=button('',()=>visit('drawer','.nr-trust'),'nr-trust');
+    const current=trust(),max=levels[level+1];
+    progress.append(glyph('<path d="m12 2 2.9 6.1L22 9l-5 4.8 1.2 7L12 17.6l-6.2 3.2 1.2-7L2 9l7.1-.9Z"/>'),el('b','',names[level]));
+    const p=el('progress');p.max=max||levels.at(-1);p.value=current;p.setAttribute('aria-label','Trust');
+    progress.append(p,el('span','',current+' trust'),el('small','',max?names[level+1]+' at '+max:'Highest rank'),el('i','','›'));
+    content.append(progress);
   }
   function home(){
     const r=state.story.redLink,level=rank(),week=weekNumber();
     const away=r.welcome&&week%4===0&&!(r.letter>=week);
-    const banner=el('div','nr-banner');
-    banner.innerHTML='<div class="nr-light" aria-hidden="true"><i></i></div><small class="nr-label">AFTER HOURS &nbsp; / &nbsp; THE NIGHT CLERK</small><h2>The Red Link</h2>';
-    const lines=['“The good stuff’s upstairs. What did you ruin?”','“I had a perfectly good Moon. Then they printed Earth on the back.”','“Once I sold the same man forty-seven identical cards. He came back for one more.”','“Fetch me a board with a split in it. I’m fixing a drawer.”'];
-    const line=!r.welcome?'“Oh, good. You brought the bad stuff.”':away?'The lamp is cold. Someone left an envelope under your name.':lines[today()%lines.length];
-    if(away)banner.classList.add('nr-away');
-    banner.append(el('p','',line));content.append(banner);
-    const progress=el('div','nr-trust');
-    progress.append(el('b','',names[level]),el('span','',trust()+' trust'));
-    if(level<4){
-      const p=el('progress');p.max=levels[level+1];p.value=trust();p.setAttribute('aria-label','Trust');
-      progress.append(p,el('span','',names[level+1]+' at '+p.max));
-    }
-    content.append(progress);envelope(away);
+    scene(r,away);
+    rankStrip(level);
+    envelope(away);
     const shelves=el('div','nr-shelves');
-    for(const [id,section] of sections){
-      const b=button('',()=>id==='books'?WikiNightBooks.open():render(id),'nr-shelf');
+    const available=[0,1,2].filter(i=>!(r.buys?.[lotAt(today(),i)[1]]>=today())).length;
+    const count=Object.keys(r.books||{}).length;
+    const hints={
+      singles:available?available+' left today':'Sold out today',
+      bounties:'Trade loose spares',
+      packs:level?'Three weekly lots':'Unlock at 1 trust',
+      books:count?count+' of 5 owned':'Preview five books',
+      club:level?'Pair up or bid':'Unlock at 1 trust',
+      drawer:level===4?(r.drawer?'Master key filed':'Claim the key'):'Unlock at 24 trust'
+    };
+    const options=[...sections,['drawer',{title:level===4?'Bottom drawer':'Locked drawer'}]];
+    for(const [id,section] of options){
+      const b=button('',()=>visit(id),id==='drawer'?'nr-shelf nr-drawer':'nr-shelf');
       b.dataset.shelf=id;
-      b.append(el('i','',({singles:'♠',bounties:'◎',packs:'✧',books:'▤',club:'♣'})[id]||'◇'),
-        el('strong','',section.title),el('span','',section.description),el('b','','›'));
+      const object=el('i','nr-object');object.setAttribute('aria-hidden','true');
+      const copy=el('span','nr-caption');
+      copy.append(el('strong','',section.title),el('span','',hints[id]||section.description));
+      const arrow=el('b','nr-arrow','›');arrow.setAttribute('aria-hidden','true');
+      b.append(object,copy,arrow);
       shelves.append(b);
     }
-    const drawerButton=button(level===4?'◆   Open the bottom drawer':'⚿   Locked drawer   ·   24 trust',()=>render('drawer'),'nr-drawer');
     if(away&&r.passed!==week){
       content.append(button('Browse the counter · Save the puzzle for later',()=>{
         if(transact((s,red)=>{if(week!==weekNumber())return false;red.passed=week;return true;}))render('home');
-      },'nr-drawer'));
-    }else content.append(shelves,drawerButton);
+      },'nr-btn nr-pass'));
+    }else content.append(shelves);
     if(!state.story.nightPost?.sent){
       const post=el('div','nr-postscript');
       if(r.requestedPost)post.append(el('p','nr-muted','“Check behind the seventh card in your next regular pack.”'));
@@ -235,9 +332,10 @@
     }
   }
   function drawer(){
-    content.append(el('h2','nr-title','The bottom drawer'));
+    content.append(el('i','nr-object'),el('h2','nr-title','The bottom drawer'));
     for(const [i,label] of ['Prints, Wanted and Estate Sale','Packs and The Other Half','Three private binders','Auction, Black Book and early preview','A key to the drawer'].entries()){
       const item=el('div','nr-rank');
+      if(rank()===i)item.dataset.current='true';
       item.append(el('b','',names[i]),el('span','',label),el('b','',rank()>=i?'✓':levels[i]));
       content.append(item);
     }
@@ -308,6 +406,7 @@
     const grid=el('div','nr-lots');content.append(grid);
     for(const c of lots){
       const n=el('article','nr-lot'),owned=r.buys?.[c.key]>=day;
+      n.dataset.lot='Lot 0'+(lots.indexOf(c)+1);
       const preview=button('',()=>inspect(c,lots),'nr-print');
       preview.setAttribute('aria-label','Inspect '+cards.get(c.subject).title);
       preview.append(card(c));

@@ -101,6 +101,12 @@
         case 'shuffle': strike(480,.023,.052,0,190); break;
         case 'turn': strike(320,.034,.082,.025,115); break;
         case 'inspect': strike(245,.036,.12,.042,125); break;
+        case 'deskBell':
+          // Brass service bell. A spring click, then two overlapping partials.
+          strike(285,.022,.055,0,103);
+          strike(1155,.032,.74,.028);
+          strike(2718,.007,.32,.028);
+          break;
         case 'discover':
           strike(880,.024,.23);
           strike(1760,.008,.16,.012);

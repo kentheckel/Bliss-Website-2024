@@ -1,5 +1,13 @@
 # Odd Atlas release log
 
+## 2026-12-30 · The Night Clerk’s counter
+
+The Red Link fills the screen. Open the red doors, tap the owl for a tip and choose one of six illustrated trays. Tap your rank to see the drawer and trust requirements. Counter brings you back to your place. Leave returns you to the game.
+
+The desk bell and paper sounds follow the sound switch. The doors, rain, drifting specks and shelf motion follow reduced motion. This update keeps the original clue schedule, prices, rewards, purchases and card assignments.
+
+Run `node --test tests/odd-atlas-night-*.cjs` for the offline suite. The browser suite is `node --test tests/odd-atlas-night.cjs`.
+
 ## 2026-12-30 · Final Card Hunt and the Archives
 
 Open My Binders to see pinned sets with one empty pocket. Any eligible binder also has a Final Card Hunt on its cover and in its last slot. Track one pocket from the Pack Room. The next eligible unassigned pull goes there. Filed prints, deliberately loose copies and purchases directed to a different binder stay put.

@@ -94,3 +94,10 @@ test('rapid swipes and flips limit repeated sounds independently',()=>{
   advance(55);
   check('turn',true);
 });
+
+test('the brass desk bell follows mute and visibility settings',()=>{
+  const {feedback,starts,state,document}=game();
+  feedback.play('deskBell');assert.equal(starts(),0);
+  state.sound=true;feedback.play('deskBell');assert.equal(starts(),3);
+  document.hidden=true;feedback.play('deskBell');assert.equal(starts(),3);
+});

@@ -21,7 +21,7 @@ function guest(){
   let clock=Date.UTC(2026,11,28),preview;
   class Clock extends Date {static now(){return clock;}}
   const g=vm.createContext({
-    Date:Clock,console,crypto,structuredClone,TextEncoder,TextDecoder,Event,navigator:{},
+    Date:Clock,console,crypto,structuredClone,TextEncoder,TextDecoder,Event,navigator:{},matchMedia:()=>({matches:true}),
     addEventListener(){},dispatchEvent(){},OddAccount:{paused:false,changed(){}},
     localStorage:{getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v)},
     document:{body,addEventListener(){},querySelector:()=>null,createElement:t=>new Element(t)}
