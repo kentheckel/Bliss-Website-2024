@@ -674,7 +674,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       anchor?.scrollIntoView({block:'center',behavior:'instant'});
       anchor?.querySelector('button,a')?.focus({preventScroll:true});
     }
-    window.OddCatalogBrowser.showCardRoutes(card,api,window.OddSelectPack,deck,returnToBinder);
+    window.OddCatalogBrowser.showCardRoutes(card,api,window.WikiOpenShop,deck,returnToBinder);
   }
 
   function pocket(card, api,deck,filing) {

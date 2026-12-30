@@ -92,7 +92,7 @@
       const take=action('On your shelf · '+pack.title,()=>{
         const dialog=take.closest('dialog');
         dialog?.close();
-        window.OddSelectPack(held.id);
+        window.OddSelectPack(held.id,{preview:true});
       });
       take.dataset.shelfPack=held.id;
       take.append(make('small',(held.score*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'% per pack · '+stock[held.id]+' sealed'));
