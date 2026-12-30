@@ -1,0 +1,157 @@
+// node --test tests/odd-atlas-night-bounties.cjs
+// Exercise the real dealer, filing rules, collection and save validator offline.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const read=f=>require('node:fs').readFileSync(__dirname+'/../games/odd-atlas/'+f,'utf8');
+class Element {
+  constructor(tag){this.tag=tag;this.children=[];this.dataset={};}
+  append(...items){for(const item of items){item.parent=this;this.children.push(item);}}
+  replaceChildren(...items){this.children=[];this.append(...items);}
+  replaceWith(item){item.parent=this.parent;this.parent.children[this.parent.children.indexOf(this)]=item;}
+  showModal(){this.open=true;}
+  setAttribute(k,v){this[k]=v;}
+  closest(){return this;}
+  addEventListener(){} focus(){}
+  *walk(){yield this;for(const child of this.children)yield* child.walk();}
+}
+const wood='q219803',puck='q508918';
+function guest(){
+  const body=new Element('body'),disk=new Map();
+  let clock=Date.UTC(2026,11,28),preview;
+  class Clock extends Date {static now(){return clock;}}
+  const g=vm.createContext({
+    Date:Clock,console,crypto,structuredClone,TextEncoder,TextDecoder,Event,navigator:{},
+    addEventListener(){},dispatchEvent(){},OddAccount:{paused:false,changed(){}},
+    localStorage:{getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v)},
+    document:{body,addEventListener(){},querySelector:()=>null,createElement:t=>new Element(t)}
+  });
+  g.window=g;
+  const load=file=>vm.runInContext(read(file),g,{filename:file});
+  for(const [,name] of read('index.html').matchAll(/data-game="([^"]+)"/g)){
+    if(!name.startsWith('night'))load(name);
+    if(name==='binder-sales.js')break;
+  }
+  g.WikiInspectCard.open=(list,copy)=>{preview=copy;};
+  load('night.js');load('night-bounties.js');
+  const engine=g.OddEngine,s=engine.state;
+  s.story.redLink={found:true,trust:0};
+  const find=fn=>[...body.walk()].filter(fn);
+  function issue(...rows){
+    const ids=[];
+    assert.ok(engine.campaignTransaction((state,credit)=>{
+      for(const [subject,grade,{finish='Standard',purchased=false,stamp='',loose=true,star=false}={}] of rows){
+        const serial=crypto.randomUUID().replaceAll('-','').slice(0,20)+stamp;
+        credit(subject,finish,grade,purchased,serial);ids.push(serial);
+        if(loose)(state.story.binderFiles??={books:{},loose:[]}).loose.push(serial);
+        if(star)(state.story.printStars??={})[serial]=true;
+        (state.story.myPackPrints??=[]).push(serial);
+      }
+      return true;
+    },true));
+    return ids;
+  }
+  function offer(id){
+    g.WikiNight.open('bounties');
+    return find(n=>n.dataset.job===id)[0].children.at(-1);
+  }
+  function review(id){
+    const button=offer(id);assert.ok(!button.disabled,button.textContent);button.onclick();
+    return find(n=>n.tag==='button' && /^Trade /.test(n.textContent))[0];
+  }
+  return {g,s,engine,issue,offer,review,rows:()=>find(n=>n.className==='nr-copy'),
+    preview:()=>preview,next:()=>{clock+=604800000;}};
+}
+
+test('last copy, assigned, favorite and below-threshold copies stay protected',()=>{
+  const {g,s,issue,offer}=guest();
+  issue([wood,999999]);assert.ok(offer('wood').disabled);
+  const [assigned,star]=issue(['luna',980001,{loose:false}],['luna',990001,{star:true}],['luna',799999]);
+  assert.ok(g.WikiFiling.index(s).bySerial.has(assigned));
+  assert.ok(s.story.printStars[star]);
+  assert.match(offer('creases').textContent,/^0 \/ 1/);
+  issue(['luna',800000]);assert.match(offer('creases').textContent,/^1 \/ 1/);
+});
+
+test('exact reviewed serial, float, purchased tail and first-owner tracking survive a single redemption',()=>{
+  const {s,issue,offer,review,rows,preview,engine}=guest();
+  const [earned,bought,spare]=issue([wood,899999],[wood,960001,{purchased:true}],[wood,900000,{purchased:true}]);
+  const submit=review('wood');
+  assert.equal(rows().length,1);
+  assert.ok(rows()[0].textContent.includes('0.960001'));
+  assert.ok(rows()[0].textContent.includes(bought.slice(0,12).toUpperCase()));
+  rows()[0].onclick();assert.equal(preview().serial,bought);
+  submit.onclick();
+  const gift=preview().serial;
+  assert.ok(gift.endsWith('zsplinter'));
+  submit.onclick();
+  const c=s.collection[wood];
+  assert.equal(c.Standard,2);
+  assert.deepEqual([...c.serials.Standard],[earned,spare]);
+  assert.deepEqual([...c.prints.Standard],[899999,900000]);
+  assert.equal(c.purchased.Standard,1);
+  assert.equal(c.purchased['Full Art'],1);
+  assert.deepEqual([...c.serials['Full Art']],[gift]);
+  assert.deepEqual([...s.story.myPackPrints],[earned,spare]);
+  assert.ok(offer('wood').disabled);
+  assert.equal(s.story.redLink.trust,3);
+  assert.ok(engine.parseSave(JSON.stringify(s)));
+});
+
+test('a changed selection, changed grade, rollover or failed save cancels the entire trade',()=>{
+  const {g,s,issue,review,engine,next}=guest();
+  const [a]=issue([wood,990000],[wood,940000],[wood,100000]);
+  const stale=review('wood');
+  s.story.printStars={[a]:true};engine.save();
+  stale.onclick();
+  const changed=review('wood');
+  s.collection[wood].prints.Standard[1]=940001;engine.save();
+  changed.onclick();
+  const expired=review('wood');next();expired.onclick();
+  const failed=review('wood');
+  g.localStorage.setItem=()=>{throw Error('Disk full');};
+  failed.onclick();
+  assert.equal(s.story.redLink.trust,0);
+  assert.equal(s.story.redLink.bounties,undefined);
+  assert.equal(s.collection[wood].Standard,3);
+  assert.equal(s.collection[wood]['Full Art'],0);
+});
+
+test('47 matching commons are traded only with a 48th held back, preserving the best copy',()=>{
+  const {s,issue,offer,review,rows}=guest();
+  const [best]=issue(...Array.from({length:47},(_,i)=>['paperclip',i*10000]));
+  assert.match(offer('stack').textContent,/^46 \/ 47/);
+  issue(['paperclip',900000]);
+  const submit=review('stack');assert.equal(rows().length,47);
+  assert.match(rows()[0].textContent,/0\.900000/);
+  submit.onclick();
+  assert.deepEqual([...s.collection.paperclip.serials.Standard],[best]);
+  assert.ok(s.collection.paperclip.serials['Full Art'][0].endsWith('zstruck'));
+  assert.equal(s.story.redLink.trust,4);
+});
+
+test('ice bounty needs three distinct stamped subjects and a worn puck',()=>{
+  const {s,issue,offer,review,rows,engine}=guest();
+  const ice={finish:'Full Art',stamp:'zice'};
+  issue(['curling',10000],['curling',950000,ice],['curling',905000,ice],['q23392',10],['q23392',910000,ice],
+    [puck,799999],[puck,800000]);
+  assert.match(offer('ice').textContent,/^3 \/ 4/);
+  issue(['cube',25000],['cube',890000,ice]);
+  const submit=review('ice');assert.equal(rows().length,4);
+  submit.onclick();
+  assert.deepEqual([...s.collection.curling.prints['Full Art']],[905000]);
+  assert.deepEqual([...s.collection[puck].prints.Standard],[799999]);
+  assert.ok(s.collection[puck].serials['Full Art'][0].endsWith('zinvisible'));
+  assert.equal(s.story.redLink.trust,5);
+  assert.ok(engine.parseSave(JSON.stringify(s)));
+});
+
+test('a two-copy puck cannot fill both requirements if it would leave no puck',()=>{
+  const {issue,offer}=guest();
+  const ice={finish:'Full Art',stamp:'zice'};
+  issue(['curling',10000],['curling',980000,ice],['cube',12000],['cube',910000,ice],
+    [puck,970000,ice],[puck,860000]);
+  assert.ok(offer('ice').disabled);
+  issue([puck,20000]);
+  assert.equal(offer('ice').disabled,false);
+});
