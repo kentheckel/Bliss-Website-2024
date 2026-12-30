@@ -29,7 +29,7 @@
   const subjects=(deck,card)=>eligible.get(deck?.rewardKey)?.get(card?.id)||[];
   const targets=subject=>destinations.get(subject)||[];
   const pinKey=d=>d.binder?d.id:d.rewardKey;
-  function index(state=window.OddEngine.state){
+  function index(state=window.OddEngine.state,purchase){
     const bySerial=new Map(),byDeck=new Map(),prints=new Map(),stock=new Map();
     const files=state.story.binderFiles;
     const loose=new Set(Array.isArray(files?.loose)?files.loose:[]);
@@ -72,6 +72,15 @@
           (!files&&id===print.subject&&targets(id).find(t=>t.deck===deck));
         if(target&&!slot(deck,target.card))put(deck,target.card,print);
       }
+    }
+
+    // Reserve only this newly purchased serial for the pocket that opened
+    // checkout. A saved placement, a loose choice or an occupied slot wins.
+    if(purchase){
+      const {serial,key,id}=purchase,print=prints.get(serial);
+      const target=print && targets(print.subject).find(t=>t.deck.rewardKey===key && t.card.id===id);
+      if(target && !bySerial.has(serial) && !loose.has(serial) && !slot(target.deck,target.card))
+        put(target.deck,target.card,print);
     }
 
     // Existing placements never move automatically. Fill only open pockets

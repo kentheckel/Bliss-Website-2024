@@ -82,7 +82,7 @@
     }
     return [...totals.values()].sort((a,b)=>Number(b.ready)-Number(a.ready)||Number(b.guaranteed)-Number(a.guaranteed)||b.score-a.score||a.pack.title.localeCompare(b.pack.title));
   }
-  function routeList(cards,api,choosePack) {
+  function routeList(cards,api,choosePack,origin) {
     const box=make('div',undefined,'atlas-results hunt-options'), options=routeOptions(cards,api);
     const stock=window.OddEngine.stock().stock;
     const held=options.flatMap(row=>[row.pack.id,'ce-'+row.pack.id]
@@ -113,7 +113,7 @@
     }
     if(cards.length!==1)return box;
     const routes=make('div',undefined,'finder-routes');
-    window.WikiMarket.cardLink(routes,cards[0]);
+    window.WikiMarket.cardLink(routes,cards[0],origin);
     if(options.length)routes.append(make('h3','Booster packs','finder-pack-heading'));
     routes.append(box);
     return routes;
@@ -124,7 +124,7 @@
     for(const event of ['atlas:trade','atlas:restored','atlas:filing'])window.addEventListener(event,update,{signal:lifetime.signal});
     dialog.addEventListener('close',()=>lifetime.abort(),{once:true});
   }
-  function showCardRoutes(card,api,choosePack=window.WikiOpenShop,deck) {
+  function showCardRoutes(card,api,choosePack=window.WikiOpenShop,deck,returnToBinder) {
     const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','Find '+card.title);
     const head=make('div',undefined,'dialog-top');head.append(make('span','Card finder'),action('Close',()=>dialog.close()));
     const body=make('section',undefined,'guide-inner');
@@ -137,7 +137,8 @@
         body.append(action(print?'Manage filed copy':'Choose a copy you own',()=>
           window.WikiFilingDialog.open({serial:print?.serial,deck,card})));
       }
-      body.append(routeList([card],api,id=>{dialog.close();choosePack(id);}));
+      const origin=returnToBinder && {deck,card,returnToBinder,closeFinder:()=>dialog.close()};
+      body.append(routeList([card],api,id=>{dialog.close();choosePack(id);},origin));
     }
     refreshFinder(dialog,render);render();
     dialog.append(head,body);dialog.addEventListener('close',()=>dialog.remove(),{once:true});

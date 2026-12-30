@@ -672,7 +672,10 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-29-friend-trades',title:'Private trades',date:'December 29, 2026',notes:[
+  const releases=[{id:'2026-12-29-card-purchases',title:'Straight back to your binder',date:'December 29, 2026',notes:[
+    ['Buying a card','Compare available copies side by side. Your new print gets a quick gold stamp with the price and where it landed.'],
+    ['Filling a pocket','Buy from a missing slot and that binder gets first pick. Tap × to return to the same binder, or keep browsing. The last card goes straight to the celebration.']
+  ]},{id:'2026-12-29-friend-trades',title:'Private trades',date:'December 29, 2026',notes:[
     ['Mark an exact copy','In My Cards open Share or pin this copy and tap For trade. Only confirmed friends can request that print.'],
     ['Make an offer','Choose a friend’s marked print. Review up to three of your own loose copies. These stay on hold for up to 24 hours while your friend decides.'],
     ['Collect your cards','Open Friends → Private trades to accept, decline or withdraw. Collect received cards and returns there. Withdraw expired offers to reclaim your prints.']

@@ -120,10 +120,10 @@
     }).catch(()=>{if(accepted===update) write(metaKey,JSON.stringify(update));});
   }
   function snapshot() {return read(key) || JSON.stringify(window.OddEngine.state);}
-  function install(raw,eventName='atlas:restored',action) {
+  function install(raw,eventName='atlas:restored',action,purchase) {
     applying=true;
     try{
-      if (!window.OddEngine.applySnapshot(raw)) throw Error('This save needs a newer game edition.');
+      if (!window.OddEngine.applySnapshot(raw,purchase)) throw Error('This save needs a newer game edition.');
     }finally{applying=false;}
     if (initialized) window.dispatchEvent(new CustomEvent(eventName,{detail:{action}}));
   }
@@ -356,7 +356,14 @@
       if(result.remote?.owner===owner){
         if(action==='claim'){
           if(!compare(result.remote))throw Error('Sync your account to see the updated balance.');
-        }else if(before===snapshot()){install(result.remote.snapshot,'atlas:trade',action);remember(result.remote.revision,result.remote.snapshot);}
+        }else if(before===snapshot()){
+          // A rejected trade can also carry an updated account. Only a
+          // successful buy may choose a pocket before rewards are calculated.
+          const purchase=action==='buy' && response.ok && !result.error && reviewed?.pocket
+            ? {...reviewed.pocket,serial:input.serial} : undefined;
+          install(result.remote.snapshot,'atlas:trade',action,purchase);
+          remember(result.remote.revision,result.remote.snapshot);
+        }
         else if(!compare(result.remote)){
           throw Error(result.error || 'A trade and device progress overlap. Both saves have been kept for review.');
         }
