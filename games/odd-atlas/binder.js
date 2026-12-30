@@ -409,7 +409,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const illustrator = finish === 'Illustrator' && illustratorIds.has(id);
     const holographic = finish === 'Holographic';
     const archive = finish === 'Archive' && (legacyArchiveIds.has(id) || exclusive(card));
-    const night=window.WikiSpecialPrints.edition(opts.serial)?.night;
+    const night=finish==='Full Art'&&window.WikiSpecialPrints.edition(opts.serial)?.night;
     const fullArt = finish === 'Full Art' && (night || fullArtIds.includes(id));
     const editionKey = fullArt ? 'Full Art' : illustrator ? 'Illustrator' : archive ? 'Archive' : holographic ? 'Holographic' : 'Standard';
     const set = sets().find(item => item.id === card.set);
@@ -708,10 +708,14 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
   }
 
   const gradeLabel=c=>Number.isInteger(c.grade)?(c.grade/1e6).toFixed(6):'Ungraded';
-  function editionLabel(c){
+  function printStyle(c){
     const finish=c.card.campaignFinish||c.kind;
     const stamped=finish==='Full Art'&&window.WikiSpecialPrints.edition(c.serial);
-    const style=stamped?.name||(finish==='Full Art'&&c.card.featurePrint)||window.WikiPrintTreatment(c.card.id,finish,c.grade,c.serial);
+    return stamped?.name||(finish==='Full Art'&&c.card.featurePrint)||window.WikiPrintTreatment(c.card.id,finish,c.grade,c.serial);
+  }
+  function editionLabel(c){
+    const style=printStyle(c);
+    const finish=c.card.campaignFinish||c.kind;
     return [finishNames[finish]||finish,style].filter(Boolean).join(' · ');
   }
 
@@ -762,6 +766,37 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
   }
 
   const cardSortKey = (window.OddAccount?.storageKey || 'odd-atlas') + '.my-cards-sort';
+  // Shared by My Cards and the profile browser. Always compare exact prints,
+  // even when My Cards later groups them into stacks.
+  const printEditions=[['','All editions'],...Object.entries(finishNames),['section','Article sections']];
+  const printSorts=[['recent','Most recent pulls'],['low','Lowest float'],['high','Highest float'],['market','Highest market est.'],['priceDown','Highest buyback'],['priceUp','Lowest buyback'],['copies','Most copies'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']];
+  const printTier=card=>card.atlas?.tier||({Common:1,Uncommon:4,Rare:7,Mythic:10}[card.rarity]||0);
+  const printEstimate=(c,data)=>window.WikiCollectionValue.estimate(c.card,c.kind,c.grade,c.serial,data)?.center||0;
+  function pullRanks(story){
+    // Only known pack serials are chronological. Untracked prints follow them.
+    const history=story?.myPackPrints;
+    return new Map(Array.isArray(history)?history.map((serial,i)=>[serial,i+1]):[]);
+  }
+  function matchesEdition(c,edition){
+    if(edition==='section'){
+      const section=wikiSectionPrints[c.card.id];
+      return !!section && window.WikiPrintTreatment(c.card.id,c.kind,c.grade,c.serial)===section.edition;
+    }
+    return !edition || c.kind===edition || c.card.campaignFinish===edition;
+  }
+  const comparePrints=order=>(a,b)=>{
+    if(order==='recent'&&a.pullOrder!==b.pullOrder)return b.pullOrder-a.pullOrder;
+    if(order==='market'&&a.market!==b.market)return b.market-a.market;
+    if(order==='copies'&&a.total!==b.total)return b.total-a.total;
+    if(order==='title'&&a.card.title!==b.card.title)return a.card.title.localeCompare(b.card.title);
+    if(order.startsWith('price')&&a.price!==b.price)return (order==='priceDown'?-1:1)*(a.price-b.price);
+    if(order.startsWith('rare')&&a.tier!==b.tier)return (order==='rareDown'?-1:1)*(a.tier-b.tier);
+    if(order==='kind'&&a.kind!==b.kind)return a.kind.localeCompare(b.kind);
+    const graded=Number.isInteger(b.grade)-Number.isInteger(a.grade);
+    return graded||(order==='high'?b.grade-a.grade:a.grade-b.grade)||a.card.title.localeCompare(b.card.title);
+  };
+  const printSearch={editions:printEditions,sorts:printSorts,sortKey:cardSortKey,tier:printTier,
+    style:printStyle,estimate:printEstimate,pullRanks,matchesEdition,compare:comparePrints};
   let cardSort = 'priceDown';
   const galleryRefresh = new WeakMap();
   function myCards(container,api) {
@@ -783,8 +818,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       for(const [value,title] of items)select.add(new Option(title,value));
       controls.append(select);return select;
     }
-    const finish=picker('Edition',[['','All editions'],...Object.entries(finishNames),['section','Article sections']]);
-    const sort=picker('Sort by',[['recent','Most recent pulls'],['low','Lowest float'],['high','Highest float'],['market','Highest market est.'],['priceDown','Highest buyback'],['priceUp','Lowest buyback'],['copies','Most copies'],['rareDown','Rarest first'],['rareUp','Most common first'],['kind','Card type'],['title','Card name']]);
+    const finish=picker('Edition',printEditions);
+    const sort=picker('Sort by',printSorts);
     const status=el('p'),list=el('div','print-gallery'),bar=el('div','mc-bar');
     const view=el('div','mc-views'),viewKey=cardSortKey+'-view';
     view.setAttribute('role','group');view.setAttribute('aria-label','Display cards');
@@ -807,13 +842,10 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     function readCollection(){
       shelf=window.WikiFiling.index(api.state);
       copies=[];
-      // The engine records each pack's physical serials in pull order. Do not
-      // infer dates from random serials or from the subject's insertion order.
-      const history=api.state.story.myPackPrints;
-      const pullOrder=new Map(Array.isArray(history)?history.map((serial,i)=>[serial,i+1]):[]);
+      const pullOrder=pullRanks(api.state.story);
       for(const [id,holding] of Object.entries(api.state.collection)){
         const card=cardById(id);if(!card)continue;
-        const tier=card.atlas?.tier||({Common:1,Uncommon:4,Rare:7,Mythic:10}[card.rarity]||0);
+        const tier=printTier(card);
         const owned=printsOf(card,holding);
         for(const copy of owned){
           copy.tier=tier;
@@ -942,19 +974,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       view.lastChild.setAttribute('aria-pressed',String(spread));
       if(order==='market'){
         const data=window.WikiMarket.cachedBook();
-        for(const c of copies)if(c.market==null)c.market=window.WikiCollectionValue.estimate(c.card,c.kind,c.grade,c.serial,data)?.center||0;
+        for(const c of copies)if(c.market==null)c.market=printEstimate(c,data);
       }
-      const compare=(a,b)=>{
-        if(order==='recent'&&a.pullOrder!==b.pullOrder)return b.pullOrder-a.pullOrder;
-        if(order==='market'&&a.market!==b.market)return b.market-a.market;
-        if(order==='copies'&&a.total!==b.total)return b.total-a.total;
-        if(order==='title'&&a.card.title!==b.card.title)return a.card.title.localeCompare(b.card.title);
-        if(order.startsWith('price')&&a.price!==b.price)return (order==='priceDown'?-1:1)*(a.price-b.price);
-        if(order.startsWith('rare')&&a.tier!==b.tier)return (order==='rareDown'?-1:1)*(a.tier-b.tier);
-        if(order==='kind'&&a.kind!==b.kind)return a.kind.localeCompare(b.kind);
-        const graded=Number.isInteger(b.grade)-Number.isInteger(a.grade);
-        return graded||(order==='high'?b.grade-a.grade:a.grade-b.grade)||a.card.title.localeCompare(b.card.title);
-      };
+      const compare=comparePrints(order);
       // Only matches determine inclusion and order. All other owned copies follow them.
       const bySubject=new Map();
       let matches=0;
@@ -962,9 +984,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         const id=c.card.id;
         if(!bySubject.has(id))bySubject.set(id,{id,prints:[],others:[],editionCopies:0});
         const group=bySubject.get(id);
-        const eligible=edition==='section'
-          ? wikiSectionPrints[id] && window.WikiPrintTreatment(id,c.kind,c.grade,c.serial)===wikiSectionPrints[id].edition
-          : !edition || c.kind===edition || c.card.campaignFinish===edition;
+        const eligible=matchesEdition(c,edition);
         if(eligible)group.editionCopies++;
         if(eligible && (!q||c.card.title.toLowerCase().includes(q)||editionLabel(c).toLowerCase().includes(q))){
           group.prints.push(c);matches++;
@@ -1657,5 +1677,5 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if(!list.childElementCount)list.append(el('p','','Open a pocket to see where to find that card.'));
     routes.append(list);
   }
-  window.OddBinder = { applyWear, tearKind, wearLabel, render, inspect, cardFace, setProgress, completedBooks, editionLabel };
+  window.OddBinder = { applyWear, tearKind, wearLabel, render, inspect, cardFace, setProgress, completedBooks, editionLabel, printSearch };
 })();

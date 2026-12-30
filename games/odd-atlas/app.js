@@ -693,7 +693,10 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-30-half-a-card',title:'Half a card still counts',date:'December 30, 2026',
+  const releases=[{id:'2026-12-30-profile-picker',title:'Find a print for your display case',date:'December 30, 2026',notes:[
+    ['Friends → My profile → Pin a card','Tap Full Art, Special editions or Animated to see those prints. Choose an exact finish like Woodcut or Ice under Edition.'],
+    ['Sort like My Cards','Sort by recent pulls, market estimate, float and more. Your filters stay in place while you pin cards.']
+  ]},{id:'2026-12-30-half-a-card',title:'Half a card still counts',date:'December 30, 2026',
     action:'Inspect four torn prints',visit:showTornPrints,notes:[
     ['Lost and found','At 0.995000 float and up, you might pull just the picture or just the fine print. Sometimes you get both halves and a couple of strips of tape.'],
     ['My Cards','Choose All copies and sort by Highest float. Even half a card fills a binder pocket.']
