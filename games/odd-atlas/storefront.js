@@ -110,6 +110,23 @@
         <div class="upgrade-grid">${pocket}${rules}</div>
         <small>Display case · ${gear.caseSize(honors)} spaces${honors<9?' · Complete '+(3-honors%3)+' more '+(honors%3===2?'deck':'decks')+' for 3 extra spaces':''}</small></div>`;
     }
+    function dailyPicks(day=Math.floor(Date.now()/86400000)){
+      const eligible=records.filter(row=>row.available && row.missing>0 &&
+        (row.pack.atlas || bag().unlocked.includes(row.pack.id)) &&
+        exchange.buyPrice(row.pack,1)<=engine.state.wallet.cents);
+      if(!eligible.length)return '';
+      // Cycle through topics, taking one highly ranked pack per topic first.
+      const order=varied(ranked(eligible));
+      const count=new Set(order.map(row=>row.topic)).size;
+      const offset=day%count;
+      const picks=order.slice(offset,count).concat(order.slice(0,offset),order.slice(count)).slice(0,3);
+      return `<details style="margin-top:12px">
+        <summary style="cursor:pointer;padding:10px 0;color:#f0c786;font-weight:600">Within budget · Daily finds</summary>
+        <p>Topics rotate at midnight UTC. Each pack can include subjects you’re missing. Pulls are random. Regular single-pack prices.</p>
+        <div class="travel-wares">${picks.map(({pack,missing})=>`<button type="button" data-product="${esc(pack.id)}">
+          ${wrap(pack)}<span><strong>${esc(pack.title)}</strong><small>${cash(exchange.buyPrice(pack,1))} · ${missing} uncollected</small></span>
+        </button>`).join('')}</div></details>`;
+    }
     function traveler(){
       const routes=[
         ['The instrument case','String Theory','Music Around the World','Instruments'],
@@ -121,7 +138,7 @@
       const week=Math.floor((Date.now()/86400000+3)/7)-first;
       const [title,...names]=routes[((week%routes.length)+routes.length)%routes.length];
       const picks=names.map(name=>editions.find(p=>p.title===name)).filter(Boolean);
-      return '<section class="travel-merchant" aria-label="Traveling merchant"><header><div><small>WEEKLY VISITOR · MONDAY UTC</small><h3>'+esc(title)+'</h3><p>A different collection of boosters every week. Regular shop prices.</p></div></header><div class="travel-wares">'+picks.map(p=>'<button type="button" data-product="'+esc(p.id)+'">'+wrap(p,'eager')+'<span><strong>'+esc(p.title)+'</strong><small>'+cash(exchange.buyPrice(p))+'</small></span></button>').join('')+'</div></section>';
+      return '<section class="travel-merchant" aria-label="Traveling merchant"><header><div><small>WEEKLY VISITOR · MONDAY UTC</small><h3>'+esc(title)+'</h3><p>A different collection of boosters every week. Regular shop prices.</p></div></header><div class="travel-wares">'+picks.map(p=>'<button type="button" data-product="'+esc(p.id)+'">'+wrap(p,'eager')+'<span><strong>'+esc(p.title)+'</strong><small>'+cash(exchange.buyPrice(p))+'</small></span></button>').join('')+'</div>'+dailyPicks()+'</section>';
     }
     function daily(){
       const b=bag(),today=gear.pick(),held=gear.held(b);
