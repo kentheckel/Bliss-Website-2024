@@ -156,6 +156,8 @@
     dialog.append(head,node('p','Tap any sample to turn it in 3D. Choose a named card to compare its finishes.'),filter,grid);
     document.body.append(dialog);show();dialog.showModal();
   }
+  // Two catalogs use different capitalization for the same shelf.
+  const shelfOf=deck=>deck.shelf==='Everyday life'?'Everyday Life':deck.shelf;
   const keyOf=deck=>deck.binder?deck.id:deck.rewardKey;
   function jacket(deck){
     if(deck.edition)return editionCover(deck);
@@ -208,11 +210,11 @@
     const door=discover?editionDoor(filing):null;
     if(discover){
       const tools=node('div',null,'deck-tools');
-      filter.type='search';filter.placeholder='Binder, card or finish';filter.value=view.query;
+      filter.type='search';filter.placeholder='Binder or card';filter.value=view.query;
       filter.setAttribute('aria-label','Search binders, cards or finishes');
-      shelf.setAttribute('aria-label','Binder category');shelf.add(new Option('All categories',''));
-      for(const name of [...new Set(catalog.map(d=>d.shelf))].sort())
-        shelf.add(new Option(name==='Edition binders'?'Editions':name,name));
+      shelf.setAttribute('aria-label','Binder category');shelf.add(new Option('All topics',''));
+      for(const name of [...new Set(catalog.map(shelfOf))].sort())
+        shelf.add(new Option(name==='Edition binders'?'Editions':name==='Binder sets'?'Originals':name,name));
       if(location.hash==='#binder/discover/editions'){
         view.shelf='Edition binders';view.query=filter.value='';view.onlyNew=false;
         history.replaceState(history.state,'','#binder/discover');
@@ -238,7 +240,7 @@
       open.href=(discover?'#binder/discover/':'#binder/')+encodeURIComponent(key);
       const art=node('span',null,'binder-art');
       art.append(jacket(deck));
-      const category=deck.edition?'Full Art only':deck.shelf==='Binder sets'?'Originals':deck.shelf;
+      const category=deck.edition?'Full Art only':deck.shelf==='Binder sets'?'Originals':shelfOf(deck);
       const meta=node('span',category,'binder-category');
       const title=node('strong',deck.title);
       const progress=node('progress');progress.max=deck.cards.length;progress.value=amount;
@@ -287,7 +289,7 @@
     const matches=(card,q)=>[card.article,card.title,card.editionLabel].some(v=>v?.toLowerCase().includes(q));
     function update(){
       const q=filter.value.trim().toLowerCase();
-      const found=entries.filter(({deck,order})=>(!fresh.checked||!order)&&(!shelf.value||deck.shelf===shelf.value)&&
+      const found=entries.filter(({deck,order})=>(!fresh.checked||!order)&&(!shelf.value||shelfOf(deck)===shelf.value)&&
         (!q||deck.title.toLowerCase().includes(q)||deck.cards.some(card=>matches(card,q))));
       if(door)door.hidden=!!(q||shelf.value||fresh.checked);
       hint.hidden=view.sort!=='value';

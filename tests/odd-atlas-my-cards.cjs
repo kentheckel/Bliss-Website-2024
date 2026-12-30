@@ -407,7 +407,7 @@ test('Deck pockets keep prices intact and sales history tappable at phone and ta
   page.setDefaultTimeout(10000);
   await openCollection(page,true,true);
   await page.evaluate(()=>{location.hash='decks/'+encodeURIComponent('set:after-dark');});
-  const prices=page.locator('.deck-spread [data-pocket="luna"] .mc-prices');
+  const prices=page.locator('.binder-detail [data-pocket="luna"] .mc-prices');
   const history=prices.getByRole('button',{name:/Last sold/});
   await history.getByText('No sales',{exact:true}).waitFor();
   async function checkPrices(width){
