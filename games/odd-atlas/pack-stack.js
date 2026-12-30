@@ -207,6 +207,10 @@
         item.face.inert = depth > 0;
         item.sheet.setAttribute('aria-hidden', String(depth > 0));
       }
+      // Keep a second subject from filling the space left by a missing half.
+      const tear=front.firstElementChild?.dataset.tear;
+      if(tear&&tear!=='taped')root.dataset.tear=tear;
+      else delete root.dataset.tear;
     }
 
     function syncDeck() {
@@ -217,7 +221,16 @@
           const sheet = el('div', 'os-sheet');
           const reverse = el('div', 'os-side os-reverse');
           reverse.setAttribute('aria-hidden', 'true');
-          reverse.append(back(pack.cards[i].finish, i === pack.cards.length - 1));
+          const pull=pack.cards[i],engraving=back(pull.finish, i === pack.cards.length - 1);
+          if(window.OddBinder?.tearKind(pull.condition)){
+            // Cut the back before the flip without mounting any unrevealed art.
+            const mirror=el('div','wi-mirror');
+            const stock=pull.finish==='Full Art'&&window.WikiSpecialPrints.edition(pull.serial);
+            if(stock){mirror.dataset.cut=stock.key;mirror.dataset.subject=pull.id;}
+            mirror.append(engraving);
+            window.OddBinder.applyWear(mirror,pull.id,pull.condition);
+            reverse.append(mirror);
+          }else reverse.append(engraving);
           const face = el('div', 'os-side os-front');
           face.setAttribute('aria-hidden', 'true');
           face.inert = true;
@@ -226,7 +239,8 @@
           edge.setAttribute('aria-hidden', 'true');
           const farEdge = el('i', 'os-sheet-edge os-edge-right');
           farEdge.setAttribute('aria-hidden', 'true');
-          sheet.append(reverse, edge, farEdge, face);
+          if(reverse.firstElementChild.dataset.tear)sheet.append(reverse,face);
+          else sheet.append(reverse, edge, farEdge, face);
           pile.append(sheet);
           allSheets.push({ index: i, sheet, face });
         }
@@ -283,6 +297,11 @@
         const hit=options.progressHint?.(viewedIndex);
         hint.classList.toggle('wp-hit',Boolean(hit));
         hint.textContent = hit || discovery + ' ' + (last ? 'Last card in this pack.' : 'Swipe it aside for the next card.');
+        const print=front.firstElementChild;
+        if(print?.dataset.tear){
+          const name=print.querySelector('.ob-card-name')?.textContent;
+          hint.textContent=[name,print.dataset.wear,(item.condition/1e6).toFixed(6),hit].filter(Boolean).join(' · ');
+        }
         primary.textContent = last ? (window.OddEngine.stock().total ? 'Next pack' : 'View pack summary') : 'Next card';
       }
       stage.setAttribute('aria-label', drawing ? 'Opened wrapper with ' + remaining + ' face-down cards' : pack.faceUp ? 'Card ' + step + ' of ' + pack.cards.length + ', face up' : 'Face-down deck of ' + remaining + ' cards');

@@ -682,8 +682,22 @@
       }
     });
   }
+  function showTornPrints(){
+    const samples=[['cube',999999],['luna',999997],['axolotl',999998],['aurora',999987]]
+      .map(([subject,grade])=>({subject,grade,finish:'Standard',preview:true}));
+    window.WikiInspectCard.open(samples,samples[0],'Half a card · Samples',copy=>{
+      const note=document.createElement('p');
+      note.className='wi-grade';
+      note.textContent=binder.wearLabel(copy.grade)+' · '+(copy.grade/1e6).toFixed(6);
+      return note;
+    });
+  }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-30-workshop',title:'Your Workshop is open',date:'December 30, 2026',
+  const releases=[{id:'2026-12-30-half-a-card',title:'Half a card still counts',date:'December 30, 2026',
+    action:'Inspect four torn prints',visit:showTornPrints,notes:[
+    ['Lost and found','At 0.995000 float and up, you might pull just the picture or just the fine print. Sometimes you get both halves and a couple of strips of tape.'],
+    ['My Cards','Choose All copies and sort by Highest float. Even half a card fills a binder pocket.']
+  ]},{id:'2026-12-30-workshop',title:'Your Workshop is open',date:'December 30, 2026',
     action:'Explore the Workshop',visit:workshop,notes:[
     ['Packs → Workshop','Collect seven machines. Tap a machine to pick its job, level it up or switch slots. Your existing mounts become presses.'],
     ['Smaller trays','The old 50-pack upgrade now gives 15 free spaces. You keep every sealed pack and every unlocked slot. Purchases always fit. Set a smaller limit or pause any tray.'],
