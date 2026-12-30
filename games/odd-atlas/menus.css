@@ -590,8 +590,28 @@ body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
   .market .mount-options {max-width:none}
 }
 
-/* Keep five destinations clear of the shop and notification controls. */
-.nav-link {white-space:nowrap}
+/* Keep six destinations clear of the shop and notification controls. */
+.nav-link {white-space:nowrap;min-width:44px}
+.nav-link .pack-plural {display:none}
+.nav-link[data-has-news] {position:relative}
+.nav-link[data-has-news]::after {
+  content:'';position:absolute;top:4px;right:5px;width:8px;height:8px;border-radius:50%;
+  background:#87e9c1;box-shadow:0 0 0 2px #14201c
+}
+@media(max-width:750px){
+  .nav-link .room-word {display:none}
+  .nav-link .pack-plural {display:inline}
+  .nav-link[data-has-news]::after {right:calc(50% - 18px)}
+}
+@media(max-width:359px){
+  body>#mobile-nav {padding-inline:3px}
+  .mobile-nav .nav-link {font-size:10.5px}
+}
+@media(min-width:1201px){
+  .mast .mast-in {grid-template-columns:auto 1fr auto}
+  .mast .desktop-nav {justify-self:center}
+  .desktop-nav .nav-link {padding-inline:12px}
+}
 @media(max-width:750px){
   .mobile-nav .nav-link {min-width:0;padding-inline:1px}
 }
@@ -600,8 +620,17 @@ body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
   .mast .mast-in {grid-template-columns:auto 1fr auto;padding-inline:12px}
   .desktop-nav .nav-link {gap:5px;padding-inline:7px}
 }
-@media(min-width:751px) and (max-width:940px){
-  .desktop-nav .nav-link {flex-direction:column;gap:3px;padding:4px 6px;font-size:12px}
+@media(min-width:751px) and (max-width:1080px){
+  .desktop-nav .nav-link {flex-direction:column;gap:3px;padding:4px 7px;font-size:12px;border-radius:10px}
+  .nav-link[data-has-news]::after {right:calc(50% - 18px)}
+}
+@media(min-width:751px) and (max-width:890px){
+  .mast .mast-actions {gap:10px}
+  .mast .mast-shop span {display:none}
+  .mast .mast-shop {padding-inline:0}
+  .desktop-nav .nav-link {padding-inline:4px}
+  .mast .desktop-nav {gap:1px}
+  .mast .wordmark {font-size:23px;gap:4px}
 }
 
 .weekly-release {width:min(560px,calc(100vw - 28px));max-height:85dvh;overflow:auto;color:#eee8db;background:#182520;border:1px solid #6d7d6e;border-radius:16px;padding:0}

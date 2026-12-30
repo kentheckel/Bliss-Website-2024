@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const returnKey='wiki.social.return';
-  const match=hash=>/^#(?:friends(?:\/[a-f0-9]{32})?|shared\/[a-f0-9-]{36})$/.test(hash);
+  const match=hash=>/^#(?:friends(?:\/(?:[a-f0-9]{32}|activity|me|add))?|shared\/[a-f0-9-]{36})$/.test(hash);
   async function call(op,input={}){
     if(!OddAccount.signedIn)throw Error('Sign in to use Friends.');
     if(['status','share','mark','privacy'].includes(op)&&OddAccount.phase!=='saved'&&!await OddAccount.syncNow())
@@ -23,10 +23,13 @@
       if(!OddAccount.signedIn&&match(hash))sessionStorage.setItem(returnKey,JSON.stringify({hash,time:Date.now()}));
     }catch{}
     if(!match(hash))return false;
-    history.replaceState(history.state,'','#packs');
     const [kind,key]=hash.split('/');
-    if(kind==='#friends')WikiFriends.open(key);
-    else WikiShare.visit(key);
+    if(kind==='#friends'){
+      if(hash!==location.hash)history.replaceState(history.state,'',hash);
+    }else{
+      history.replaceState(history.state,'','#packs');
+      WikiShare.visit(key);
+    }
     return true;
   }
   function book(profile,entry){
@@ -40,5 +43,4 @@
     WikiNotebooks.open(deck,deck.cards,{visitor:visit,owned:()=>false,signal:()=>{},state:{wallet:{},collection:{}}});
   }
   window.WikiSocial={call,route,book};
-  window.dispatchEvent(new Event('wiki:ready'));
 })();

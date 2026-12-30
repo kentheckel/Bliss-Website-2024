@@ -5,11 +5,11 @@
   const float=n=>(n/1e6).toFixed(6);
   const key=card=>OACampaignCollection.subjectKey(card);
   const tabs=[
-    ['missing','I’m missing','Articles they own that you don’t. Each article counts once.'],
-    ['wanted','My matches','Their wishlist first, then other articles they’re missing.'],
-    ['better','Better floats','Their copies with a lower float than your best in the same edition.'],
-    ['last','Finish binders','Each of these binders needs one more print. One copy can fill only one pocket.'],
-    ['full','Full Art','Full Art editions you don’t own, matched by article and treatment.']
+    ['missing','I need','Cards they own that you’re missing.'],
+    ['wanted','Matches','Your cards they’re missing or have on their wishlist.'],
+    ['better','Floats','Their prints in better condition than your best copy of the same edition.'],
+    ['last','Binders','One empty pocket left. A print can fill one binder at a time.'],
+    ['full','Full Art','Full Art editions missing from your collection.']
   ];
   function add(map,id,item){
     if(!map.has(id))map.set(id,[]);
@@ -60,7 +60,10 @@
       if(!pocket)continue;
       const matches=WikiFiling.subjects(deck,pocket).flatMap(id=>theirs.byId.get(id)||[]);
       if(!matches.length)continue;
-      for(const item of matches)binderSubjects.add(key(item.card));
+      for(const item of matches){
+        binderSubjects.add(key(item.card));
+        (item.binders??=[]).push(deck.title);
+      }
       groups.last.push({matches:matches.sort(firstTrade),deck,pocket});
     }
     for(const [article,matches] of theirs.subjects){
@@ -112,27 +115,39 @@
     if(!groups)return;
     const dialog=el('dialog',null,'wf-room wc-room');
     const header=el('header',null,'wf-head'),close=button('×',()=>dialog.close(),'wf-btn wf-close');
-    close.setAttribute('aria-label','Close');header.append(el('h2','Compare collections'),close);
+    const identity=el('div',null,'wc-identity');
+    const name=profile.name||'Collector';
+    const avatar=el('span',Array.from(name)[0].toUpperCase(),'wc-avatar');
+    avatar.setAttribute('aria-hidden','true');
+    if(/^data:image\/jpeg;base64,/.test(profile.avatar)){
+      const image=el('img');image.src=profile.avatar;image.alt='';avatar.replaceChildren(image);
+    }
+    identity.append(el('h2','Compare collections'),el('p','You & '+name,'wc-name'));
+    close.setAttribute('aria-label','Close');header.append(avatar,identity,close);
     dialog.setAttribute('aria-label','Compare collections');dialog.setAttribute('closedby','any');
-    const body=el('div',null,'wf-content'),name=el('p','You & '+profile.name,'wc-name');
+    const body=el('div',null,'wf-content');
     const nav=el('nav',null,'wc-filters'),explain=el('p',null,'wf-note'),tools=el('div',null,'wc-tools');
     nav.setAttribute('aria-label','Collection comparisons');
     const query=el('input',null,'wf-input');query.type='search';query.placeholder='Card, edition or binder';
     query.setAttribute('aria-label','Search comparison');
-    const trade=button('For trade',()=>{onlyTrade=!onlyTrade;render();});
-    const styles=button('New styles only',()=>{onlyStyles=!onlyStyles;render();});
-    const wishlist=button('Wishlist only',()=>{onlyWishes=!onlyWishes;render();});
-    const status=el('p',null,'wf-tag'),grid=el('div',null,'wc-grid');
-    status.setAttribute('role','status');
+    const trade=button('For trade',()=>{onlyTrade=!onlyTrade;refresh();});
+    const styles=button('New styles only',()=>{onlyStyles=!onlyStyles;refresh();});
+    const wishlist=button('Wishlist only',()=>{onlyWishes=!onlyWishes;refresh();});
+    const overview=el('div',null,'wc-counts'),status=el('span',null,'wf-tag'),grid=el('div',null,'wc-grid');
+    const clear=button('Clear filters',reset,'wc-clear');
+    status.setAttribute('role','status');overview.append(status,clear);
+    const opportunity=button('',()=>select('last'),'wc-lead');
     tools.append(query,trade,styles,wishlist);
-    body.append(name,nav,explain,tools,status,grid);dialog.append(header,body);
-    let active='missing',onlyTrade=false,onlyStyles=false,onlyWishes=false;
+    body.append(opportunity,explain,tools,overview,grid);dialog.append(header,nav,body);
+    let active=groups.missing.length?'missing':groups.last.length?'last':tabs.find(t=>groups[t[0]].length)?.[0]||'missing';
+    let onlyTrade=false,onlyStyles=false,onlyWishes=false,limit=16;
+    const selection=new Map();
+    function refresh(){limit=16;render();body.scrollTop=0;}
+    function reset(){onlyTrade=onlyStyles=onlyWishes=false;query.value='';refresh();}
+    function select(id){active=id;reset();}
     for(const [id,title] of tabs){
-      const b=button(title,()=>{
-        if(active===id)return;
-        active=id;onlyTrade=onlyStyles=onlyWishes=false;query.value='';render();body.scrollTop=0;
-      },'wc-filter');
-      b.dataset.id=id;b.append(el('b'));nav.append(b);
+      const b=button('',()=>{if(active!==id)select(id);},'wc-filter');
+      b.dataset.id=id;b.append(el('b'),el('span',title));nav.append(b);
     }
 
     function inspect(item){
@@ -140,18 +155,27 @@
       WikiFriends.inspect(profile,item.copy,next=>{
         profile=next;groups=compare(profile);
         if(!groups){dialog.close();return;}
+        const y=body.scrollTop;
         render();
+        body.scrollTop=y;
       });
     }
     function row(group,matches){
       const cell=el('article',null,'wc-row'),spec=el('div',null,'wc-spec');
       const details=el('div',null,'wc-details');
       const pick=el('select',null,'wc-pick');
+      const slot=JSON.stringify([active,group.deck?.rewardKey||group.deck?.title||group.matches[0].copy.serial]);
       if(matches.length>1){
         pick.setAttribute('aria-label','Choose exact print');
         for(const [i,m] of matches.entries())pick.append(new Option((m.trade?'For trade · ':'')+
           m.label+' · '+float(m.copy.grade)+' · '+m.copy.serial.slice(-8),String(i)));
-        pick.onchange=()=>draw(matches[pick.selectedIndex]);
+        const index=matches.findIndex(m=>m.copy.serial===selection.get(slot));
+        if(index>=0)pick.selectedIndex=index;
+        pick.onchange=()=>{
+          const item=matches[pick.selectedIndex];
+          selection.set(slot,item.copy.serial);
+          draw(item);
+        };
       }
       function draw(item){
         const {card,copy,label}=item;
@@ -161,9 +185,9 @@
         face.inert=true;art.append(face);
         const text=el('div',null,'wc-caption');
         if(group.wished)text.append(el('span','On their wishlist','wc-tag'));
-        if(group.last)text.append(el('span','Fills a last pocket','wc-tag'));
+        if(!group.deck&&item.binders?.length)text.append(el('span','Finishes '+item.binders[0],'wc-tag'));
         if(group.novel)text.append(el('span','New style','wc-tag'));
-        if(group.deck)text.append(el('span',group.deck.title,'wc-tag'));
+        if(group.deck)text.append(el('span','Finishes '+group.deck.title,'wc-tag'));
         text.append(button(card.title,()=>inspect(item),'wc-title'),el('span',label,'wf-sub'),
           el('span',(group.best?'Theirs ':'Float ')+float(copy.grade),'wc-grade'));
         if(group.best){
@@ -181,7 +205,7 @@
         details.replaceChildren(text,action);
         spec.replaceChildren(art,details);
       }
-      draw(matches[0]);cell.append(spec);
+      draw(matches[pick.selectedIndex]||matches[0]);cell.append(spec);
       if(matches.length>1)cell.append(pick);
       return cell;
     }
@@ -189,15 +213,25 @@
     function render(){
       for(const b of nav.children){
         const id=b.dataset.id;
-        b.lastChild.textContent=fmt(groups[id].length);
+        const n=groups[id].length;
+        b.firstChild.textContent=fmt(n);
+        b.firstChild.classList.toggle('wc-large',n>=1000);
+        b.firstChild.classList.toggle('wc-zero',n===0);
         b.setAttribute('aria-pressed',String(id===active));
       }
+      opportunity.hidden=active!=='missing'||!groups.last.length;
+      if(!opportunity.hidden){
+        const n=groups.last.length;
+        opportunity.replaceChildren(el('span','✦'),el('strong',fmt(n)+(n===1?' binder is':' binders are')+' one print away'),el('span','›'));
+      }
+      query.placeholder=active==='last'?'Search binders or cards':'Card, edition or serial';
       explain.textContent=tabs.find(t=>t[0]===active)[2];
       trade.hidden=active==='wanted';trade.setAttribute('aria-pressed',String(onlyTrade));
       styles.hidden=active!=='full';styles.setAttribute('aria-pressed',String(onlyStyles));
       wishlist.hidden=active!=='wanted';wishlist.setAttribute('aria-pressed',String(onlyWishes));
-      if(onlyStyles)explain.textContent='Full Art treatments absent from your current collection across all articles.';
+      if(onlyStyles)explain.textContent='Full Art styles you don’t have on any card.';
       const q=query.value.trim().toLowerCase();
+      clear.hidden=!(q||onlyStyles||onlyWishes||onlyTrade);
       const rows=[];
       for(const group of groups[active]){
         if((onlyStyles&&!group.novel)||(onlyWishes&&!group.wished))continue;
@@ -209,14 +243,23 @@
       const unit=active==='last'?'binder':active==='full'||active==='better'?'edition':'article';
       status.textContent=fmt(rows.length)+' '+unit+(rows.length===1?'':'s');
       grid.replaceChildren();
-      if(!rows.length)grid.append(el('p',q||onlyStyles||onlyTrade||onlyWishes?
-        'No matches. Try clearing the filters.':'No matches in this comparison yet.','wf-note'));
+      if(!rows.length){
+        const empty=el('div',null,'wc-empty');
+        empty.append(el('strong',clear.hidden?'No matches here yet':'No matching cards'));
+        if(!clear.hidden)empty.append(el('p','Clear filters to see all matches in this section.','wf-note'));
+        else {
+          const other=tabs.find(([id])=>groups[id].length);
+          if(other)empty.append(button('View '+other[1],()=>select(other[0])));
+        }
+        grid.append(empty);
+      }
       let offset=0;
       const more=button('Show more',()=>page(true));
       function page(focus){
         more.remove();
         const start=offset;
-        for(const {group,matches} of rows.slice(offset,offset+16)){
+        if(focus)limit+=16;
+        for(const {group,matches} of rows.slice(offset,limit)){
           grid.append(row(group,matches));offset++;
         }
         if(offset<rows.length)grid.append(more);
@@ -224,7 +267,7 @@
       }
       page(false);
     }
-    query.oninput=render;render();
+    query.oninput=refresh;render();
     dialog.addEventListener('close',()=>dialog.remove(),{once:true});
     document.body.append(dialog);dialog.showModal();
     return dialog;

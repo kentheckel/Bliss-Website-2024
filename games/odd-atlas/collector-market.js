@@ -47,6 +47,8 @@ function updateBell(data){
   if(!bell)return;
   const {unread,wanted}=inboxFor(data);
   const count=unread+wanted.length+socialCount;
+  const trades=(data.notices||[]).filter(n=>!n.seen && /^Private /.test(n.message)).length;
+  window.WikiFriends?.badge({friends:requests,activity:socialCount-requests,trades});
   bell.title='Notifications · 115 honors Wikipedia’s January 15 birthday';
   bell.querySelector('span').textContent=count ? (count>115?'115+':String(count)) : '';
   bell.setAttribute('aria-label','Notifications'+(unread?', '+unread+' unread':'')+
@@ -1096,7 +1098,10 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(alerts){
      const feed=inboxFor(data);
      const {sales,notices,unread,wanted}=feed;
-     const social=btn(friendLabel(),()=>window.WikiFriends.open(null,null,requests?'friends':'activity'));
+     const social=btn(friendLabel(),()=>{
+       social.closest('dialog')?.close();
+       location.hash=requests?'friends':'friends/activity';
+     });
      social.dataset.friendAlerts='';section.append(social);
      if(!notices.length&&!wanted.length&&!sales.length)section.append(node('p','Outbids, wins, losses and sale receipts will appear here.'));
      const actions=node('div',null,'mx-read-actions');

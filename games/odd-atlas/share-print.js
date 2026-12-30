@@ -24,7 +24,7 @@
   }
   function sheet(title){
     const dialog=el('dialog',null,'ws-dialog'),top=el('header'),body=el('div',null,'ws-body');
-    const close=button('Close',()=>dialog.close());
+    const close=button('×',()=>dialog.close(),'ws-close');
     close.setAttribute('aria-label','Close');
     dialog.setAttribute('aria-label',title);
     top.append(el('h2',title),close);dialog.append(top,body);
@@ -129,7 +129,7 @@
 
   // Prepare the file before the user taps. Safari requires a fresh gesture for
   // both navigator.share and clipboard access, even after a short network call.
-  async function prepareImage(dialog,area,card,copy){
+  async function prepareImage(dialog,area,card,copy,options){
     const placeholder=el('p','Preparing image…');
     area.append(placeholder);
     let timer;
@@ -152,7 +152,9 @@
           catch(error){if(error.name!=='AbortError')notice.textContent='Use Save image to keep a copy.';}
         },'ws-light'));
       }
-      actions.append(download);area.replaceChildren(image,actions,notice);
+      actions.append(download);
+      area.replaceChildren(image);
+      options.replaceChildren(el('h4','Share an image'),actions,notice);
     }catch{placeholder.textContent='Image unavailable. You can still share a link.';}
     finally{clearTimeout(timer);}
   }
@@ -164,12 +166,17 @@
   function open(copy,onChanged){
     const card=lookup(copy);if(!card)return;
     const {dialog,body}=sheet('Share this print');
-    const preview=el('section',null,'ws-preview'),side=el('section',null,'ws-tools');
+    const preview=el('div',null,'ws-preview'),side=el('section',null,'ws-tools');
+    const summary=el('section',null,'ws-summary'),caption=el('div',null,'ws-caption');
+    const options=el('section',null,'ws-export');
     const controls=el('div'),note=el('p');note.setAttribute('role','status');
-    body.append(preview,side);
-    side.append(el('h3',card.title),el('p',label(card,copy)+' · Float '+condition(copy)),controls,note);
-    side.insertBefore(button('View in 3D',()=>WikiInspectCard.open([copy],copy),'ws-text'),controls);
-    prepareImage(dialog,preview,card,copy);
+    caption.append(el('span',label(card,copy),'ws-edition'),el('h3',card.title),
+      el('span','Float '+condition(copy),'ws-grade'),el('code','#'+copy.serial));
+    caption.append(button('View in 3D',()=>WikiInspectCard.open([copy],copy),'ws-text'));
+    summary.append(preview,caption);
+    body.append(summary,side,options);
+    side.append(controls,note);
+    prepareImage(dialog,preview,card,copy,options);
     if(!window.OddAccount?.signedIn){signIn(controls);return;}
     const {serial}=copy;
     let state,busy=false;
@@ -198,9 +205,11 @@
       }finally{busy=false;controls.inert=false;}
     }
     function draw(){
-      const links=el('div',null,'ws-row'),picks=el('div',null,'ws-row');
-      controls.replaceChildren(el('h4','Direct link'),
+      const links=el('div',null,'ws-row'),picks=el('div',null,'ws-choices');
+      const linkGroup=el('section',null,'ws-links');
+      linkGroup.append(el('h4','Direct link'),
         el('p','Anyone signed in with the link can see this print and your collector name.'),links);
+      controls.replaceChildren(picks,linkGroup);
       if(tokenOK(state.token)){
         const url=location.origin+location.pathname+'#shared/'+state.token;
         const field=el('input');field.type='text';field.readOnly=true;field.value=url;field.hidden=true;
@@ -215,9 +224,14 @@
         }));
         const revoke=button('Revoke link',()=>refresh(()=>WikiSocial.call('unshare',{serial}),'Link revoked.'),'ws-text');
         links.append(revoke);
-        controls.append(field);
+        linkGroup.append(field);
       }else links.append(button('Create link',()=>refresh(()=>WikiSocial.call('share',{serial}),'Link ready to share.'),'ws-light'));
-      controls.append(el('h4','On your profile'),el('p','Pins are public. Only friends see cards marked for trade. You keep the card.'),picks);
+      function choice(title,detail,control){
+        const row=el('div',null,'ws-choice'),label=el('div');
+        label.append(el('strong',title),el('p',detail));row.append(label);
+        if(control)row.append(control);
+        picks.append(row);
+      }
       const pin=button(state.pinned?'Unpin':'Pin card',()=>refresh(
         ()=>changeProfile(async()=>{
           // The original showcase command toggles. A stale sheet on a second
@@ -225,15 +239,18 @@
           const current=await WikiSocial.call('status',{serial});
           if(current.pinned===state.pinned)await OddAccount.trade('showcase',{copies:[copy]});
         }),state.pinned?'Removed from your display case.':'Pinned to your display case.'));
-      pin.setAttribute('aria-pressed',String(state.pinned));picks.append(pin);
+      pin.setAttribute('aria-pressed',String(state.pinned));
+      pin.classList.add('ws-light');
+      choice('Display case',state.pinned?'Public on your profile':'Pin publicly on your profile',pin);
       const game=OddEngine.state;
       const eligible=OddExchange.price(card,copy.finish)&&!WikiFiling.index(game).bySerial.has(serial)&&
         !(game.story?.excludePrintStars!==false&&game.story?.printStars?.[serial]);
       if(state.forTrade||eligible){
         const mark=button(state.forTrade?'Remove trade mark':'For trade',()=>refresh(
           ()=>changeProfile(()=>WikiSocial.call('mark',{serial,enabled:!state.forTrade})),state.forTrade?'Trade mark removed.':'Marked for trade with friends.'));
-        mark.setAttribute('aria-pressed',String(state.forTrade));picks.append(mark);
-      }else controls.append(el('p','Only loose, unprotected market prints can be marked for trade.'));
+        mark.setAttribute('aria-pressed',String(state.forTrade));
+        choice('Private trades',state.forTrade?'Friends can offer a trade':'Only friends can see this mark',mark);
+      }else choice('Private trades','Only loose, unprotected market prints can be marked for trade.');
     }
     refresh();
   }
