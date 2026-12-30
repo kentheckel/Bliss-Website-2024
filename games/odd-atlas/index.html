@@ -139,8 +139,51 @@
   <script type="application/x-atlas" data-game="machine-art.js"></script>
   <script type="application/x-atlas" data-game="workshop.js"></script>
   <link rel="stylesheet" href="./shop.css">
+  <style>
+    #atlas-launch { display:none }
+    body:has(#atlas-start) { overflow:hidden }
+    body:has(#atlas-start) :is(.mast,#mobile-nav,#atlas-start) { visibility:hidden!important }
+    body:has(#atlas-start) #atlas-launch {
+      position:fixed; inset:0; z-index:2147483647; display:grid; place-items:center;
+      box-sizing:border-box; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      background:radial-gradient(ellipse at 50% 43%,#25473e,#121a18 68%); color:#fff3d7;
+      text-align:center; font:normal clamp(32px,7vmin,54px)/1.1 Georgia,serif;
+    }
+    #atlas-launch svg { display:block; width:min(58vw,36vh,246px); margin:0 auto .32em }
+    #atlas-launch small { display:block; margin-top:1.35em; color:#ebcd91;
+      font:600 10px/1.5 system-ui,sans-serif; letter-spacing:.19em; text-transform:uppercase }
+    @media (prefers-reduced-motion:no-preference) {
+      #atlas-launch .wing { animation:atlas-deal .55s cubic-bezier(.2,.8,.2,1); transform-origin:120px 165px }
+      @keyframes atlas-deal { from { transform:rotate(0deg) } }
+      #atlas-launch circle { animation:atlas-glint 1.45s ease-in-out infinite alternate }
+      @keyframes atlas-glint { from { opacity:.25 } }
+    }
+  </style>
+  <noscript><style>#atlas-launch { display:none!important }</style></noscript>
 </head>
 <body>
+  <div id="atlas-launch" role="status">
+    <div>
+      <svg viewBox="0 0 240 190" aria-hidden="true" fill="none" stroke="#edce8c">
+        <g class="wing" style="transform:rotate(-23deg)">
+          <rect x="67" y="26" width="106" height="148" rx="9" fill="#a14e35"/>
+          <rect x="73" y="32" width="94" height="136" rx="5"/>
+        </g>
+        <g class="wing" style="transform:rotate(23deg)">
+          <rect x="67" y="26" width="106" height="148" rx="9" fill="#335c56"/>
+          <rect x="73" y="32" width="94" height="136" rx="5"/>
+        </g>
+        <rect x="67" y="15" width="106" height="154" rx="9" fill="#132421" stroke-width="2"/>
+        <rect x="73" y="21" width="94" height="142" rx="5"/>
+        <path d="M120 27 160 92 120 157 80 92Z" opacity=".55"/>
+        <circle cx="120" cy="92" r="33"/><circle cx="120" cy="92" r="29"/>
+        <path transform="translate(80 52) scale(2.5)" fill="#ffdf9a" stroke="none" d="m16 0 2.1 10.9 6.8-4-4 7L32 16l-11.1 2.1 4 7-6.8-4L16 32l-2.1-10.9-6.8 4 4-7L0 16l11.1-2.1-4-7 6.8 4Z"/>
+        <path d="M82 30v12m-5-6h10m71 106v12m-5-6h10"/>
+      </svg>
+      WikiTCG
+      <small>Opening collection…</small>
+    </div>
+  </div>
   <header class="mast">
     <div class="mast-in">
       <a class="wordmark" href="#packs" aria-label="WikiTCG pack room">
@@ -157,7 +200,7 @@
       </div>
     </div>
   </header>
-  <main id="main" tabindex="-1"><p class="load-msg">Opening your atlas…</p><noscript>This card game needs JavaScript. Open the link in Safari with JavaScript enabled to play.</noscript></main>
+  <main id="main" tabindex="-1"><p id="atlas-start" class="load-msg">Opening your atlas…</p><noscript>This card game needs JavaScript. Open the link in Safari with JavaScript enabled to play.</noscript></main>
   <nav id="mobile-nav" class="mobile-nav" aria-label="Game navigation"></nav>
   <dialog id="pack-dialog" class="pack-dlg" aria-labelledby="reveal-title"><div id="pack-content"></div></dialog>
   <dialog id="guide-dialog" class="guide-dlg" aria-labelledby="guide-title"><div id="guide-content"></div></dialog>
