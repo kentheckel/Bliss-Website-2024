@@ -250,6 +250,8 @@
   }
   function showcase(copies,onSelect) {
     const shelf=layer('case'),row=layer('shelf');
+    const planet=c=>c?.finish==='Full Art' && ['q2','q405'].includes(subject(c)) &&
+      window.WikiSpecialPrints?.edition(c.serial)?.key==='wrongback';
     const top=layer('lintel');
     top.append(text('span','count',copies.length===1?'1 print':copies.length+' prints'),
       text('span','invite','Tap to inspect in 3D'));
@@ -259,6 +261,13 @@
       b.setAttribute('aria-haspopup','dialog');
       const mount=layer('mount');
       mount.append(art(copy,true));
+      const next=copies[i+1];
+      if(planet(copy)&&planet(next)&&subject(copy)!==subject(next)){
+        const orbit=layer('orbit');
+        orbit.setAttribute('aria-hidden','true');
+        orbit.append(layer('astronaut'));
+        mount.append(orbit);
+      }
       b.append(mount,text('span','plate',String(i+1).padStart(2,'0')),text('span','name',title(copy)),text('span','finish',edition(copy)));
       if(Number.isInteger(copy.grade))b.append(text('span','float',(copy.grade/1e6).toFixed(6)));
       row.append(b);

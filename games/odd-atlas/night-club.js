@@ -112,7 +112,7 @@
       select.onchange=()=>{picked=select.value===month?'':select.value;ctx.refresh();};bar.append(select);
     }
     root.append(bar);
-    if(tab==='sale')return sale(ctx,root,issue);
+    if(tab==='sale'){sale(ctx,root,issue);if(ctx.rank>=3)showcase(ctx,root,issue);return;}
     const record=issues[issue],info=node('div',null,'pane'),status=node('p',null,'note');
     status.setAttribute('role','status');
     root.append(info,status);
@@ -297,7 +297,10 @@
         column.append(node('strong',owner+' · '+group.filter(p=>p.copy).length+'/10','owner'));
         for(const {subject,copy} of group.slice(page*2,page*2+2)){
           const title=nameOf(subject);
-          const slot=copy?display(ctx,copy,owner+' · '+title):button('Find',()=>OddCatalogBrowser.showCardRoutes(cards.get(subject),OddEngine),'missing');
+          const slot=copy?display(ctx,copy,owner+' · '+title):button('Find',()=>OddCatalogBrowser.showCardRoutes(cards.get(subject),OddEngine,id=>{
+            document.querySelector('#guide-dialog[open]')?.close();
+            window.WikiOpenShop(id);
+          }),'missing');
           if(!copy)slot.setAttribute('aria-label','Find '+title);
           column.append(slot,node('span',title,'caption'),
             node('small',!copy?'Empty':copy.preview?'Clerk’s scan':'№ '+copy.serial.slice(13,20).toUpperCase(),'caption'));
@@ -307,6 +310,57 @@
     }
     paint();info.append(controls,paper);
     if(count===20&&!record.sealed)info.append(button('Seal binder · +3 trust',onSeal,'key'));
+  }
+
+  // A window scan is a private souvenir. It never files, sells or reserves a print.
+  function roughest(state){
+    const spare=[],guard=WikiBinderSales.locks(state);
+    for(const [subject,c] of Object.entries(state.collection)){
+      const total=OddExchange.finishes.reduce((n,f)=>n+(c[f]||0),0);
+      if(total<2||!cards.has(subject))continue;
+      for(const finish of OddExchange.finishes){
+        (c.serials?.[finish]||[]).forEach((serial,i)=>{
+          const grade=c.prints[finish][i];
+          if(grade>=900000&&!state.story.printStars?.[serial]&&!guard.blocks(subject,serial,finish)){
+            spare.push({subject,finish,serial,grade});
+          }
+        });
+      }
+    }
+    return spare.sort((a,b)=>b.grade-a.grade||a.serial.localeCompare(b.serial));
+  }
+  function showcase(ctx,root,issue){
+    const saved=ctx.red.club?.stamps?.[issue],copies=saved?[saved]:roughest(ctx.state);
+    const box=node('section',null,'pane'),glass=node('div',null,'window');
+    root.append(box);
+    box.append(node('h3','Roughest spare','title'),
+      note('“It was like that when I got it.” Show one loose spare of 0.900000 or worse. Private scan only. You keep the card.'));
+    if(!copies.length){
+      box.append(note('No matches yet. Favorites, filed prints and last copies stay out of the window.'));return;
+    }
+    const pick=node('select',null,'pick');
+    pick.setAttribute('aria-label','Choose a battered spare');
+    const text=p=>nameOf(p.subject)+' · '+p.finish+' · '+(p.grade/1e6).toFixed(6);
+    if(!saved){
+      for(const [i,p] of copies.entries())pick.add(new Option(text(p)+' · № '+p.serial.slice(13,20).toUpperCase(),String(i)));
+      if(copies.length>1)box.append(pick);
+    }
+    const selected=()=>copies[pick.selectedIndex>0?pick.selectedIndex:0];
+    pick.onchange=()=>{
+      const copy=selected();
+      glass.replaceChildren(display(ctx,{...copy,preview:true},nameOf(copy.subject)),node('span',text(copy),'plate'));
+    };
+    pick.onchange();box.append(glass);
+    if(saved)box.append(node('strong','✦  Battered & proud · '+label(issue),'stamp'));
+    else box.append(button('Stamp this scan',()=>{
+      const chosen=selected();
+      save(ctx,(s,r)=>{
+        if(issue!==today()||!(r.trust>=12)||r.club?.stamps?.[issue])return false;
+        const live=roughest(s).find(c=>c.serial===chosen.serial&&c.subject===chosen.subject&&c.grade===chosen.grade&&c.finish===chosen.finish);
+        if(!live)return false;
+        ((r.club??={}).stamps??={})[issue]=live;return true;
+      },'Stamped for '+label(issue)+'. Nothing sold or moved.');
+    },'key'));
   }
 
   // An individual sealed-bid challenge. No public listing or player escrow.

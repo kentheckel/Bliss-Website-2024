@@ -163,6 +163,33 @@ button.wi-trigger,.wi-case .wi-pin {
   width:calc(var(--size) * .79); margin:auto; transform:rotateX(-6deg);
   filter:drop-shadow(0 9px 7px #010805aa); pointer-events:none;
 }
+/* The flex pin can grow wider than its card. Span exactly the empty space
+   between the two Wrong Backs, even on a shelf with only two pins. */
+.wi-orbit {
+  position:absolute; top:48%; left:calc(50% + var(--size) * .395);
+  width:calc(100% - var(--size) * .79); pointer-events:none;
+}
+.wi-astronaut {
+  position:absolute; left:50%; width:12px; height:12px; border-radius:3px;
+  transform:translateX(-50%) rotate(20deg); filter:drop-shadow(0 2px 2px #00151d);
+  background:linear-gradient(#fff 40%,#e26035 40% 60%,#becbd4 60%);
+}
+.wi-astronaut::before {
+  content:""; position:absolute; inset:-13px -2px 10px; border:3px solid #edf4ff;
+  border-radius:50%; background:radial-gradient(circle at 68% 27%,#fff 9%,#efbf71 14%,#502e10 53%,#171d29 62%);
+}
+.wi-astronaut::after {
+  content:""; position:absolute; width:5px; height:9px; top:10px; left:0; border-radius:2px;
+  background:#edf4ff; box-shadow:7px 0 #edf4ff,-5px -9px #edf4ff,12px -14px #edf4ff;
+}
+@media(prefers-reduced-motion:no-preference) {
+  @keyframes wi-spacewalk {
+    0% {left:0; transform:translate(-50%,14px) rotate(-36deg)}
+    35% {left:50%; transform:translate(-50%,-24px) rotate(8deg)}
+    70% {left:100%; transform:translate(-50%,8px) rotate(60deg)}
+  }
+  .wi-astronaut {animation:wi-spacewalk 4.6s ease-in-out}
+}
 .wi-plate {
   display:block; z-index:1; background:var(--metal); color:#2e2719;
   font:700 11px/18px var(--mono,monospace); letter-spacing:.12em;

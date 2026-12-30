@@ -255,3 +255,39 @@ test('Daily counter and weekly pack supply can fill both error and black books w
   }
   assert.equal(g.WikiNightBooks.assignments(engine.parseSave(JSON.stringify(state))).size,68);
 });
+
+test('Absent clerk leaves a skippable puzzle, with one free print and no lockout',()=>{
+  const {g,state,engine,find,press,day,preview}=guest();
+  const market=g.WikiNight,letter=()=>find(n=>n.className==='nr-letter');
+  market.open();
+  letter().onclick();
+  assert.equal(state.story.redLink.trust,1);
+  assert.match(preview().serial,/zdeleted$/);
+  day(14);market.open();
+  assert.ok(letter());
+  assert.ok(!find(n=>n.className==='nr-shelves'));
+  press(/Browse the counter/);
+  assert.ok(find(n=>n.className==='nr-shelves'));
+  letter().onclick();
+  const wrong=find(n=>n.dataset.answer==='q219803');
+  wrong.onclick();
+  assert.ok(wrong.disabled);
+  const solve=find(n=>n.dataset.answer==='q405');
+  solve.onclick();
+  assert.match(preview().serial,/zinvisible$/);
+  assert.ok(!letter());
+  solve.onclick();
+  assert.equal(state.story.redLink.trust,2);
+  assert.equal(state.collection.letterlocking['Full Art'],1);
+  market.open('singles');
+  assert.ok(!find(n=>n.className==='nr-muted nr-advance'));
+  state.story.redLink.trust=12;
+  market.open('singles');
+  assert.equal(find(n=>n.className==='nr-muted nr-advance').children.length,4);
+  day(42);market.open();letter().onclick();
+  const old=find(n=>n.dataset.answer==='q219803');
+  day(50);old.onclick();
+  assert.equal(state.story.redLink.trust,12);
+  market.open();assert.ok(!letter());
+  assert.ok(engine.parseSave(JSON.stringify(state)));
+});

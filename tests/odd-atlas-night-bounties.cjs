@@ -59,9 +59,21 @@ function guest(){
     const button=offer(id);assert.ok(!button.disabled,button.textContent);button.onclick();
     return find(n=>n.tag==='button' && /^Trade /.test(n.textContent))[0];
   }
-  return {g,s,engine,issue,offer,review,rows:()=>find(n=>n.className==='nr-copy'),
+  return {g,s,engine,issue,offer,review,find,rows:()=>find(n=>n.className==='nr-copy'),
     preview:()=>preview,next:()=>{clock+=604800000;}};
 }
+
+test('a collector can set a matched spare aside before a bulk sale',()=>{
+  const {g,s,issue,offer,find}=guest();
+  const [id]=issue([wood,970000],[wood,200000]);
+  assert.ok(!offer('wood').disabled);
+  find(n=>n.dataset.hold==='wood')[0].onclick();
+  g.document.querySelectorAll=()=>[];
+  find(n=>n.dataset.copyStar===id)[0].onclick();
+  assert.ok(g.WikiFavorites.protected(id));
+  assert.ok(offer('wood').disabled);
+  assert.equal(s.collection[wood].Standard,2);
+});
 
 test('last copy, assigned, favorite and below-threshold copies stay protected',()=>{
   const {g,s,issue,offer}=guest();

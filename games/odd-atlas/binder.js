@@ -416,7 +416,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const name = set?.title || 'WikiTCG';
     const face = el('div', 'ob-card' + (holographic ? ' ob-holographic' : '') + (illustrator ? ' ob-illustrator' : '') + (archive ? ' ob-archive' : '') + (fullArt ? ' ob-fullart' : '') + (opts.compact ? ' ob-compact' : ''));
     face.dataset.finish = editionKey;
-    if(fullArt && card.featurePrint)face.dataset.featurePrint=card.featurePrint;
+    if(fullArt && card.featurePrint && !night)face.dataset.featurePrint=card.featurePrint;
     face.dataset.subject = id;
     face.dataset.rarity = card.rarity;
     if (card.source) face.dataset.origin = card.source;
@@ -563,7 +563,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       if (fullArt) edition.textContent += ' · ' + treatment;
       else art.append(el('span','ob-treatment',treatment));
     }
-    if(fullArt&&card.featurePrint){
+    if(fullArt&&card.featurePrint&&!night){
       edition.textContent='Full Art · '+card.featurePrint;
       const labels={'Historical Record':'Nazi Germany · 1933–1945','Register Receipt':'FOUNDERS / ITEM 001','Double Exposure':'GOTHAM CITY','Concert Poster':'LIVE IN CONCERT'};
       print.append(el('span','feature-imprint',labels[card.featurePrint]));
