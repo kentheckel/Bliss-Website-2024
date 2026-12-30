@@ -148,6 +148,19 @@ test('WikiTCG menus work with a local account and market', async t=>{
       await checkWidth();
       assert.ok((await page.locator('.mx-ticket').first().boundingBox()).y < height);
       await click('.mx-filter-toggle');
+      // Choose a real checklist with a matching fixture listing; ensure browse results narrow and reset.
+      const binderTarget=await page.evaluate(listings=>{
+        const state=OddEngine.state,files=WikiFiling.index(state);
+        const row=WikiMarket.binderMarketChoices(state,'',files).find(({deck})=>listings.some(WikiMarket.binderMarketNeeds(deck,files)));
+        if(!row)return null;
+        return {key:row.deck.rewardKey,subjects:new Set(listings.filter(WikiMarket.binderMarketNeeds(row.deck,files)).map(l=>l.subject)).size};
+      },listings);
+      assert.ok(binderTarget,'fixture has a matching checklist');
+      await page.getByLabel('Binder checklist').selectOption(binderTarget.key);
+      assert.equal(await page.locator('.mx-cover').count(),binderTarget.subjects);
+      await page.getByText(/To give a pocket first pick/).waitFor();
+      await checkWidth();
+      await page.getByLabel('Binder checklist').selectOption('');
       await page.selectOption('.mx-search select[aria-label=Edition]','Standard');
       assert.equal(await page.locator('.mx-cover').count(),6);
       await click('.mx-filter-toggle');

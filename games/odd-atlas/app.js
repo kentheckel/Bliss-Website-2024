@@ -680,7 +680,10 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-30-binder-finder',title:'Copies & packs',date:'December 30, 2026',notes:[
+  const releases=[{id:'2026-12-30-binder-market',title:'Shop your binder checklist',date:'December 30, 2026',notes:[
+    ['Card Marketplace','Open Browse → Filters → Binder checklist. Choose a pinned, started or edition binder to see available prints that fit its empty pockets, including the exact required special editions. Add Within my balance to narrow the search.'],
+    ['Filing','The filter does not reserve a pocket or change prices. Buy directly from an empty binder slot to give that pocket first pick.']
+  ]},{id:'2026-12-30-binder-finder',title:'Copies & packs',date:'December 30, 2026',notes:[
     ['Binders','Tap any empty slot to check your own copies, compare marketplace prices and see the odds for each booster.'],
     ['Packs','Tap a price to go straight to that pack in the shop. Preview a sealed pack you already own without buying another.']
   ]},{id:'2026-12-29-edition-binders',title:'The $10,000 Animated binder',date:'December 29, 2026',notes:[
