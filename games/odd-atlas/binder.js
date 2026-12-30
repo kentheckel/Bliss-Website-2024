@@ -1518,7 +1518,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       label.append(el('strong','',editionLabel(copy)),el('span','',[wearLabel(grade),gradeLabel(copy)].filter(Boolean).join(' · ')));
       identity.append(label);
       if(serial&&window.WikiShare){
-        const share=el('button','ws-open','Share');
+        const share=el('button','ws-open','Share / Pin');
         share.type='button';
         share.setAttribute('aria-haspopup','dialog');
         share.setAttribute('aria-label','Share or pin this copy');

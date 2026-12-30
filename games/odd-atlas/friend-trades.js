@@ -25,6 +25,17 @@
     }
     return frame;
   }
+  function fan(copies){
+    const stack=node('span','ft-fan');
+    stack.setAttribute('aria-hidden','true');
+    for(const c of copies.slice(0,3))stack.append(artwork(c));
+    return stack;
+  }
+  function direction(text){
+    const badge=label(text);
+    badge.classList.add('ft-direction');
+    return badge;
+  }
   function preview(c) {
     const line=box('ft-copy'),desc=node('span','ft-caption');
     desc.append(node('strong','wf-name',title(c)),node('span','wf-sub',edition(c)),
@@ -34,7 +45,7 @@
   function sides(get,give) {
     const row=box('ft-sides'+(get.length>1||give.length>1?' ft-many':''));
     for(const [title,copies] of [['You get',get],['You give',give]]){
-      const side=box('ft-side');side.append(label(title+' · '+copies.length));
+      const side=box('ft-side');side.append(direction(title+' · '+copies.length));
       for(const copy of copies)side.append(preview(copy));
       row.append(side);
     }
@@ -74,6 +85,7 @@
     d.append(bar,status,body,foot);document.body.append(d);
     d.addEventListener('close',()=>d.remove(),{once:true});
     let writing=false,turn=0;
+    let fromChooser=false;
     d.addEventListener('cancel',e=>{if(writing)e.preventDefault();});
     d.showModal();
     function page(text,previous){
@@ -106,17 +118,28 @@
         const {offers,pickups}=await WikiSocial.call('friendOffers');
         if(!d.open||turn!==current)return;
         status.textContent=message||'';
-        const active=offers.filter(o=>o.status==='open'||(!o.incoming&&o.status==='expired'));
-        const history=offers.filter(o=>!active.includes(o));
-        const tools=box('wf-actions');
-        tools.append(button('Refresh',()=>inbox()));
-        if(profile)tools.prepend(button('New offer',browse,'wf-key'));
-        if(!active.length&&!pickups.length){
-          body.append(heading('Trade with a friend'),note('Open a friend’s profile and pick a print under For trade. To show your own, open a card in My Cards and choose Share or pin this copy, then For trade.'));
+        const incoming=[],sent=[],history=[];
+        for(const offer of offers){
+          if(offer.status==='open'||(!offer.incoming&&offer.status==='expired')){
+            (offer.incoming?incoming:sent).push(offer);
+          }else if(history.length<24)history.push(offer);
+        }
+        const tools=box('ft-tools'),refresh=button('↻',()=>inbox(),'ft-refresh');
+        refresh.setAttribute('aria-label','Refresh');
+        tools.append(button('New offer',pickFriend,'wf-key'),button('Mark my cards',markCards),refresh);
+        const empty=!incoming.length&&!sent.length&&!pickups.length;
+        if(empty){
+          const panel=box('ft-empty');
+          const emblem=box('ft-emblem');
+          emblem.setAttribute('aria-hidden','true');
+          emblem.append(node('span','ft-foil','✧'),node('span','ft-arrow','⇄'),node('span','ft-foil','✧'));
+          panel.append(emblem,heading('Trade with a friend'),note('Ask for one print and offer up to three of yours. Only you and your friend see the offer.'));
+          body.append(panel);
         }
         body.append(tools);
+        if(empty)body.append(note('Mark loose copies “For trade” so friends can request them. You keep them until you agree to a trade.'));
         if(pickups.length){
-          body.append(heading('Ready to collect'),note('Add these prints to your collection, one at a time.'));
+          body.append(heading('Ready to collect · '+pickups.length));
           for(const p of pickups){
             const line=box('ft-ready');
             line.append(preview(p),button('Collect',()=>send({verb:'collect',serial:p.serial},title(p)+' added to your collection.'),'wf-key'));
@@ -129,25 +152,28 @@
           for(const o of items){
             const row=button('',()=>review(o),'ft-row');
             const lead=box('ft-lead');
-            lead.append(node('strong','wf-name',(o.incoming?'From ':'To ')+o.otherName),
-              node('span','wf-sub',o.status==='expired'?'Expired · Reclaim prints':
-                'Expires '+new Date(o.expires).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})));
+            const prompt=node('span','ft-prompt',o.status==='expired'?'Reclaim ›':'Review ›');
+            lead.append(node('strong','wf-name',(o.incoming?'From ':'To ')+o.otherName),prompt);
             const summary=box('ft-offer');
-            for(const [name,items] of [['Get',o.incoming?o.give:[o.wanted]],['Give',o.incoming?[o.wanted]:o.give]]){
+            for(const [name,items] of [['You get',o.incoming?o.give:[o.wanted]],['You give',o.incoming?[o.wanted]:o.give]]){
               const side=box('ft-part');
-              side.append(label(name),node('span','wf-sub',items.map(title).join(' · ')));
+              side.append(direction(name),fan(items),node('span','ft-subjects',items.map(title).join(' · ')));
               summary.append(side);
             }
-            row.append(lead,summary,node('span','wf-tag',o.status==='expired'?'Reclaim →':'Review →'));body.append(row);
+            row.append(lead,summary,node('span','wf-sub',o.status==='expired'?'Expired · Your prints are ready to reclaim':
+              'Expires '+new Date(o.expires).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})));body.append(row);
           }
         }
-        list('Incoming',active.filter(o=>o.incoming));
-        list('Sent',active.filter(o=>!o.incoming));
+        list('Incoming',incoming);
+        list('Sent',sent);
         if(history.length){
-          body.append(heading('Recent trades'));
-          for(const o of history.slice(0,24)){
-            const row=box('wf-row');row.append(label(o.status),note(o.otherName+' · '+title(o.wanted)));body.append(row);
+          const log=node('details','ft-log');
+          log.append(node('summary','wf-section','Recent trades · '+history.length));
+          for(const o of history){
+            const row=box('wf-row');
+            row.append(artwork(o.wanted),note(o.otherName+' · '+title(o.wanted)),label(o.status));log.append(row);
           }
+          body.append(log);
         }
       }catch(error){
         if(turn!==current||!d.open)return;
@@ -155,20 +181,72 @@
         body.append(button('Refresh trades',()=>inbox()));
       }
     }
+    async function pickFriend(){
+      page('Choose a friend',()=>inbox());
+      const current=turn;
+      status.textContent='Getting your friends…';
+      try{
+        const {friends}=await WikiSocial.call('home');
+        if(!d.open||turn!==current)return;
+        status.textContent='';
+        if(!friends.length){
+          body.append(heading('Add your first friend'),note('Search by name or friend code, or send an invite. Once you’re friends you can see each other’s trade lists.'));
+          body.append(button('Find friends',()=>{
+            d.close();
+            window.WikiFriends.add();
+          },'wf-key'));
+          return;
+        }
+        body.append(note('Choose whose trade list to browse.'));
+        const list=box('ft-people');body.append(list);
+        for(const f of friends){
+          const pick=button('',async()=>{
+            const visit=++turn;
+            status.textContent='Opening trade list…';
+            try{
+              const next=await WikiSocial.call('profile',{id:f.id});
+              if(!d.open||turn!==visit)return;
+              if(next.relation!=='friend')throw Error('This collector is no longer in your friends list.');
+              profile=next;name=profile.name||'your friend';fromChooser=true;browse();
+            }catch(err){if(d.open&&turn===visit)status.textContent=err.message;}
+          },'ft-person');
+          const photo=/^data:image\/jpeg;base64,/.test(f.avatar);
+          const avatar=node(photo?'img':'span','wf-avatar',photo?'':f.name?.[0]||'✧');
+          if(photo){avatar.src=f.avatar;avatar.alt='';}
+          const caption=box('ft-caption');
+          caption.append(node('strong','wf-name',f.name||'Collector'),node('span','wf-sub','#'+(f.code||f.id.slice(0,8)).toUpperCase()));
+          pick.append(avatar,caption,node('span','ft-prompt','View ›'));
+          list.append(pick);
+        }
+      }catch(error){
+        if(!d.open||turn!==current)return;
+        status.textContent=error.message||'Unable to load friends.';
+        body.append(button('Try again',pickFriend));
+      }
+    }
+    function markCards(){
+      selecting=false;
+      page('Mark my cards',()=>inbox());
+      body.append(note('Choose a loose print, then tap For trade. Only friends can request it. Filed and protected copies cannot be traded.'));
+      const list=owned();
+      if(list.length)choose(list,p=>WikiShare.open(p,()=>window.dispatchEvent(new CustomEvent('wiki:friends'))));
+      else body.append(heading('No loose prints yet'),note('Open packs or review your binder placements and favorites in My Cards.'));
+    }
     function choose(copies,select,wishes=new Set()){
       const search=node('input','wf-input'),results=box('ft-results'),count=note('');
       search.type='search';search.placeholder='Search name, edition or serial';search.setAttribute('aria-label',search.placeholder);
       const sorted=copies.slice().sort((a,b)=>Number(wishes.has(b.subject))-Number(wishes.has(a.subject))||title(a).localeCompare(title(b))||a.grade-b.grade);
       let filtered,shown;
-      const more=button('Show more',append);
+      const more=button('Show more',append,'ft-more');
       function append(){
         more.remove();
         for(const p of filtered.slice(shown,shown+20)){
           const tile=button('',()=>select(p),'ft-choice');
           tile.dataset.serial=p.serial;
           tile.setAttribute('aria-label',title(p)+' · '+edition(p)+' · '+grade(p)+' · '+p.serial);
-          tile.append(preview(p));
-          if(wishes.has(p.subject))tile.append(label('On wishlist'));
+          const piece=preview(p);
+          if(wishes.has(p.subject))piece.querySelector('.ft-caption').prepend(label('On wishlist'));
+          tile.append(piece);
           results.append(tile);shown++;
         }
         if(shown<filtered.length)results.append(more);
@@ -190,33 +268,40 @@
       body.append(search,count,results);search.oninput=draw;draw();return update;
     }
     let selecting=false;
-    const chosen=new Map(),name=profile?.name||'your friend';
+    const chosen=new Map();
+    let name=profile?.name||'your friend';
     function browse(){
-      selecting=false;chosen.clear();page('Choose a print',()=>inbox());
+      selecting=false;chosen.clear();page('Choose a print',fromChooser?pickFriend:()=>inbox());
       body.append(heading(name+' · For trade'));
-      if(!profile.forTrade?.length){body.append(note('Your friend has no prints marked for trade yet.'));return;}
+      if(!profile.forTrade?.length){
+        body.append(note('Your friend has no prints marked for trade yet.'),button('Choose another friend',pickFriend,'wf-key'));
+        return;
+      }
       choose(profile.forTrade,p=>compose(p));
     }
     function compose(target){
       selecting=true;
       page('Make an offer',browse);
       const first=box('ft-target');
-      first.append(label('You get from '+name),preview(target));body.append(first,heading('Choose up to three prints'),
-        note('Filed cards and protected copies stay out. Your friend’s wishlist matches come first.'));
+      first.append(direction('You get from '+name),preview(target));body.append(first,heading('Choose up to three prints'),
+        note('Only loose, unprotected prints. Wishlist matches come first.'));
       const ready=owned().filter(p=>p.serial!==target.serial);
       for(const [serial,p] of chosen)if(!ready.some(item=>same(item,p)))chosen.delete(serial);
       if(!ready.length){body.append(note('No eligible prints right now. Open My Cards to review your favorites and binder placements.'));return;}
-      const tray=box('ft-tray');
+      const tray=box('ft-tray'),counter=node('span','ft-count');
+      counter.setAttribute('role','status');
       const review=button('Review offer',()=>confirmSend(target),'wf-key');
-      foot.append(tray,review);
+      foot.append(counter,tray,review);
       function paint(){
         tray.replaceChildren();review.disabled=!chosen.size;
-        if(!chosen.size)tray.append(note('Select a print to give.'));
-        else for(const p of chosen.values()){
-          const b=button('× '+title(p)+' · '+grade(p),()=>toggle(p));
+        counter.textContent=chosen.size+'/3';
+        for(const p of chosen.values()){
+          const b=button('',()=>toggle(p),'ft-thumb');
+          b.append(artwork(p),node('span','ft-x','×'));
           b.setAttribute('aria-label','Remove '+title(p)+' · '+grade(p));
           tray.append(b);
         }
+        for(let i=chosen.size;i<3;i++)tray.append(node('span','ft-space','+'));
       }
       function toggle(p){
         if(chosen.has(p.serial))chosen.delete(p.serial);
@@ -235,7 +320,7 @@
       const give=[...chosen.values()];
       page('Review offer',()=>compose(target));
       details('To '+name,[target],give);
-      body.append(note('These prints leave your collection now. Only this friend can accept within 24 hours. If the offer expires, withdraw it here. Collect returned prints here after withdrawal or decline.'));
+      body.append(note('Sending reserves your prints for up to 24 hours. You can withdraw before acceptance or after expiry. Collect returns here after a withdrawal or decline.'));
       body.append(button('Send private offer',()=>send({verb:'send',seller:profile.id,wanted:target,give},'Offer sent. Your prints are reserved.'),'wf-key ft-send'));
     }
     function review(o){

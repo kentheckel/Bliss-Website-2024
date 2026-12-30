@@ -12,9 +12,9 @@ const copy={subject:'luna',serial:'p1234567890123456789',grade:19,finish:'Hologr
 test('sharing the selected physical card on a small phone',async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   t.after(()=>browser.close());
-  const p=await browser.newPage({viewport:{width:375,height:812},hasTouch:true});
+  const p=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,isMobile:true});
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(4500);
-  await p.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));
+  await p.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body></body>'}));
   await p.goto(root+'?drop=credentials#binder/my-cards');
   for(const name of ['base','binder','my-cards','inspect-card','share-print'])await p.addStyleTag({path:file(name+'.css')});
   await p.addScriptTag({path:file('catalog.js')});
@@ -55,6 +55,12 @@ test('sharing the selected physical card on a small phone',async t=>{
     const c=canvas.getContext('2d');c.drawImage(img,0,0);
     return [img.naturalWidth,img.naturalHeight,...c.getImageData(540,518,1,1).data];
   }),[1080,1350,0,128,128,255]);
+  const fits=async()=>assert.equal(await p.locator('.ws-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
+  await fits();
+  assert.equal(await p.locator('.ws-choice').count(),2);
+  assert.ok((await p.locator('.ws-choice').first().innerText()).includes('public'));
+  await p.setViewportSize({width:320,height:568});await fits();
+  await p.setViewportSize({width:375,height:812});
   await click('Share image');
   assert.equal(await p.evaluate(()=>shared),'image/png');
   await click('Pin card');await click('For trade');
@@ -62,6 +68,8 @@ test('sharing the selected physical card on a small phone',async t=>{
     ['showcase',{copies:[copy]}],['mark',{serial:copy.serial,enabled:true}]
   ]);
   await click('Create link');await click('Share link');
+  await p.setViewportSize({width:820,height:1180});await fits();
+  await p.setViewportSize({width:375,height:812});
   assert.equal(await p.evaluate(()=>shared),root+'#shared/'+token);
   assert.equal(await p.locator('.ws-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth),true);
   await click('Close');
@@ -78,7 +86,8 @@ test('sharing the selected physical card on a small phone',async t=>{
   await click('Close');
   await p.evaluate(()=>{ODD_CARDS.find(c=>c.id===copy.subject).image='missing.webp';OddAccount.signedIn=false;});
   await click('Share or pin this copy');
-  await p.waitForSelector('.ws-preview img');
+  // Artwork preparation may use its six-second fallback for missing art.
+  await p.waitForSelector('.ws-preview img',{timeout:9000});
   assert.equal(await p.getByRole('link',{name:'Sign in',exact:true}).count(),1);
   assert.equal(await p.getByText('Create link').count(),0);
   assert.deepEqual(errors,[]);

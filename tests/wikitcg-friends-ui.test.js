@@ -69,11 +69,14 @@ test('Friends on a small phone and tablet: discovery, exact pins, activity, priv
   await page.getByRole('button',{name:'🔥 1',pressed:true}).waitFor();
   assert.deepEqual(await page.evaluate(()=>calls.find(x=>x[0]==='react')[1]),{id:'b'.repeat(32),serial:'test1234567890123456',emoji:'🔥'});
   await tap('Close');
+  assert.equal(await page.locator('.wf-person').count(),1);
+  await page.locator('.wf-person .wf-id').click();
+  await page.getByText('This collector keeps their full collection private.').waitFor();
   assert.equal(await page.getByText('Browse collection').count(),0);
   await tap('← Back');await tap('Activity');await page.locator('.wf-pin').click();
   assert.equal(await page.locator('.wf-serial').innerText(),'#test1234567890123456');
   assert.equal(await page.evaluate(()=>calls.find(x=>x[0]==='seen')[1].through),55);
-  await tap('Close');await tap('← Back');await tap('My profile');
+  await tap('Close');await tap('My profile');
   await tap('Edit & privacy');await page.getByLabel('Share my collection',{exact:false}).check();await tap('Save sharing settings');
   assert.deepEqual(await page.evaluate(()=>calls.find(x=>x[0]==='privacy')[1]),{sharing:true,activity:false});
   await tap('Close');

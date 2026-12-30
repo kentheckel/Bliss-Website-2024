@@ -10,9 +10,9 @@ const file=name=>fileURLToPath(new URL('../games/odd-atlas/'+name,import.meta.ur
 test('real catalog comparison uses exact prints, physical pockets, substitutes and friend permissions',async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   t.after(()=>browser.close());
-  const p=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,reducedMotion:'reduce'});
+  const p=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(5000);
-  await p.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));
+  await p.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body></body>'}));
   await p.goto('https://game.example/games/odd-atlas/');
   for(const f of ['base','binder','world-atlas','campaign-collection','print-editions','inspect-card','friends','compare'])
     await p.addStyleTag({path:file(f+'.css')});
@@ -70,6 +70,12 @@ test('real catalog comparison uses exact prints, physical pockets, substitutes a
   const tab=id=>p.locator('.wc-filter[data-id='+id+']').click();
   const fits=async()=>assert.ok(await p.locator('.wc-room .wf-content').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
   await fits();
+  await p.setViewportSize({width:320,height:568});
+  await fits();
+  await p.locator('.wc-lead').click();await fits();
+  assert.equal(await p.locator('.wc-filter[aria-pressed=true]').getAttribute('data-id'),'last');
+  await tab('missing');
+  await p.setViewportSize({width:375,height:812});
   await tap('For trade');await tap('Offer a trade');
   assert.equal(await p.evaluate(()=>request),stats.marked);
   await tab('better');await fits();await tap('Offer a trade');
@@ -89,5 +95,7 @@ test('real catalog comparison uses exact prints, physical pockets, substitutes a
   await p.setViewportSize({width:820,height:1180});
   await p.getByRole('searchbox').fill('zzz no matches');
   assert.equal(await p.locator('.wc-row').count(),0);await fits();
-  assert.deepEqual(errors,[]);
+  await tap('Clear filters');
+  assert.equal(await p.locator('.wc-row').count(),2);
+  await fits();assert.deepEqual(errors,[]);
 });

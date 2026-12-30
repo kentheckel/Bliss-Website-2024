@@ -34,40 +34,88 @@
     a.onclick=()=>{for(const d of document.querySelectorAll('dialog.wf-room[open],dialog.collector-market-room[open]'))d.close();};
     return a;
   }
-  function dialog(title) {
-    const d=node('dialog',null,'wf-room'),head=node('header',null,'wf-head');
-    const back=button('← Back',null,'wf-btn wf-plain'),heading=node('h2',title);
+  let news={friends:0,activity:0,trades:0};
+  function badge(data=news) {
+    news=data;
+    const total=news.friends+news.activity+news.trades;
+    for(const a of document.querySelectorAll('[data-page="friends"],[data-friends]')){
+      a.toggleAttribute('data-has-news',total>0);
+      if(total)a.setAttribute('aria-description',count(total,'new update'));
+      else a.removeAttribute('aria-description');
+      const hint=a.querySelector('small');
+      if(hint)hint.textContent=total?count(total,'new update')+' ›':'See pins & add friends ›';
+    }
+    for(const b of document.querySelectorAll('[data-friend-tab]')) {
+      const n=news[b.dataset.friendTab]||0;
+      if(n){b.dataset.count=n>99?'99+':String(n);b.setAttribute('aria-description',count(n,'new update'));}
+      else{delete b.dataset.count;b.removeAttribute('aria-description');}
+    }
+  }
+  const symbols={
+    friends:'M2 20a7 7 0 0 1 14 0M15 5a3.5 3.5 0 0 1 0 6.6M17 14a7 7 0 0 1 5 6M12.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0',
+    add:'M2 20a7 7 0 0 1 14 0M12.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M19 7v7m-3.5-3.5h7',
+    activity:'M2 12h5l3-9 4 18 3-9h5',
+    trades:'M3 7h17l-4-4M21 17H4l4 4',
+    me:'M4 21a8 8 0 0 1 16 0M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+    pin:'m14 3 7 7-4 1-4 5-1 3-7-7 3-1 5-4 1-4ZM8.5 15.5 3 21',
+    arrow:'m9 6 6 6-6 6',
+    copy:'M9 9h12v12H9zM15 6V3H3v12h3',
+    share:'M12 15V3m-5 5 5-5 5 5M5 12H3v9h18v-9h-2',
+    refresh:'M20 10a8 8 0 1 0-1 7M20 4v6h-6'
+  };
+  function glyph(key) {
+    const mark=node('span',null,'wf-glyph');
+    mark.setAttribute('aria-hidden','true');
+    mark.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+symbols[key]+'"/></svg>';
+    return mark;
+  }
+  function flourish(){
+    const fan=box('fan');
+    fan.setAttribute('aria-hidden','true');
+    for(let i=0;i<3;i++)fan.append(node('span','✴'));
+    return fan;
+  }
+  function dialog(title,main) {
+    const d=main?node('section',null,'wf-room wf-page'):node('dialog',null,'wf-room'),head=node('header',null,'wf-head');
+    const back=button('← Back',null,'wf-btn wf-plain'),heading=node(main?'h1':'h2',title);
     const close=button('×',()=>d.close(),'wf-btn wf-close');
     back.hidden=true;close.setAttribute('aria-label','Close');
     const status=node('p',null,'wf-status'),body=box('content');
     status.setAttribute('role','status');body.tabIndex=-1;
-    d.setAttribute('aria-label',title);d.setAttribute('closedby','any');
-    head.append(back,heading,close);d.append(head,status,body);
-    d.addEventListener('close',()=>d.remove(),{once:true});
-    document.body.append(d);d.showModal();
+    d.setAttribute('aria-label',title);
+    const tools=box('tools');
+    head.append(back,heading,tools);d.append(head,status,body);
+    if(main)main.replaceChildren(d);
+    else {
+      head.append(close);d.setAttribute('closedby','any');
+      d.addEventListener('close',()=>d.remove(),{once:true});
+      document.body.append(d);d.showModal();
+    }
+    const active=()=>d.isConnected && (main?d.dataset.route===location.hash:d.open);
+    const scroll=!main?body:getComputedStyle(main).overflowY==='auto'?main:document.scrollingElement;
     // Ignore repeated taps, and never apply a late response to a different view.
     let generation=0,busy=false;
     function reset(label,onBack) {
-      generation++;busy=false;body.replaceChildren();body.scrollTop=0;status.textContent='';
+      generation++;busy=false;body.replaceChildren();tools.replaceChildren();scroll.scrollTop=0;status.textContent='';
       heading.textContent=label;d.setAttribute('aria-label',label);
       back.onclick=onBack;back.hidden=!onBack;
       body.focus({preventScroll:true});
     }
     async function run(task,done,wait='Saving…') {
-      if(busy || !d.open)return;
+      if(busy || !active())return;
       const turn=generation;
       busy=true;status.textContent=wait;
       try {
         const data=await task();
-        if(!d.open || turn!==generation)return;
+        if(!active() || turn!==generation)return;
         busy=false;status.textContent='';done?.(data);
       } catch(error) {
-        if(!d.open || turn!==generation)return;
+        if(!active() || turn!==generation)return;
         busy=false;
         status.textContent=error.name==='AbortError'?'':error.message || 'Could not connect. Try again.';
       }
     }
-    return {d,status,body,reset,run};
+    return {d,status,body,reset,run,active,tools,scroll};
   }
   function art(c,compact=true) {
     const frame=node('span',null,'wf-art');
@@ -154,24 +202,61 @@
     return d;
   }
 
-  function open(id,serial,tab='friends') {
-    const {d,body,run,reset,status}=dialog('Friends');
+  const latestPin=new Map();
+  let previous;
+  function render(main){
+    const current=main.querySelector('.wf-page');
+    if(current?.dataset.route===location.hash && current.dataset.account===String(window.OddAccount.signedIn))return;
+    const key=location.hash.split('/')[1];
+    const id=/^[a-f0-9]{32}$/.test(key)?key:null;
+    const tab=['me','activity','add'].includes(key)?key:'friends';
+    open(id,null,tab,main);
+  }
+  function add(){
+    const room=document.querySelector('dialog.wf-directory[open]');
+    if(room)room.dispatchEvent(new Event('find-friends'));
+    else location.hash='friends/add';
+  }
+  function open(id,serial,tab='friends',main=null) {
+    const {d,body,run,reset,status,active,tools:headTools,scroll}=dialog('Friends',main);
+    d.classList.add('wf-directory');
+    if(main){
+      d.dataset.route=location.hash;
+      d.dataset.account=String(window.OddAccount.signedIn);
+      scroll.scrollTop=0;
+    }
     if(!window.OddAccount?.signedIn) {
-      body.append(section('Collect together'),note('Sign in to visit collectors, share your display case and add friends.'));
-      if(id)body.append(note('Friend code · '+id.slice(0,8).toUpperCase()));
-      const tools=box('actions');
-      tools.append(link('Sign in','./player/'),link('Create an account','./player/?mode=register'));
-      body.append(tools);return d;
+      const welcome=box('welcome');
+      welcome.append(flourish(),section(id?'You’ve been invited':'Collect together'),
+        note('Sign in to add friends, see their pinned cards and trade with each other.'));
+      if(id)welcome.append(note('Friend code · '+id.slice(0,8).toUpperCase()));
+      const tools=box('actions'),sign=link('Sign in','./player/');
+      sign.classList.add('wf-key');
+      tools.append(sign,link('Create an account','./player/?mode=register'));
+      welcome.append(tools);body.append(welcome);return d;
     }
     const inviteLink=p=>location.origin+location.pathname+'#friends/'+p.id;
+    function copyText(value,label) {
+      function select(){
+        const field=node('input',null,'wf-input');field.value=value;field.readOnly=true;field.setAttribute('aria-label',label);
+        status.replaceChildren(field);field.focus();field.select();
+      }
+      if(!navigator.clipboard?.writeText)return select();
+      run(async()=>{try{await navigator.clipboard.writeText(value);return true;}catch{return false;}},
+        copied=>{if(copied)status.textContent=label+' copied.';else select();},'');
+    }
     function invite(p) {
       const url=inviteLink(p);
       if(navigator.share)run(()=>navigator.share({title:'WikiTCG',text:'Add me on WikiTCG · '+code(p),url}),null,'');
-      else if(navigator.clipboard)run(()=>navigator.clipboard.writeText(url),()=>status.textContent='Invite link copied.','');
-      else {
-        const field=node('input',null,'wf-input');field.value=url;field.readOnly=true;field.setAttribute('aria-label','Invite link');
-        status.replaceChildren(field);field.select();
-      }
+      else copyText(url,'Invite link');
+    }
+    function inviteButton(p){
+      const b=button('Invite a friend',()=>invite(p),'wf-btn wf-key');
+      b.prepend(glyph('share'));return b;
+    }
+    function codeButton(p){
+      const b=button(code(p),()=>copyText(code(p),'Friend code'),'wf-btn wf-code');
+      b.setAttribute('aria-label','Copy your friend code '+code(p));b.append(glyph('copy'));return b;
     }
     function mutate(op,p,done) {
       run(async()=>{await call(op,{id:p.id});changed();},done);
@@ -185,52 +270,103 @@
       else if(p.relation!=='self' && p.relation!=='friend')actions.append(button('Add friend',()=>mutate('request',p,done),'wf-btn wf-key'));
       return actions;
     }
-    const home=()=>landing('friends');
+    const route=key=>'#friends'+(key==='friends'?'':'/'+key);
+    function go(key) {
+      if(main && location.hash!==route(key))location.hash=route(key);
+      else landing(key);
+    }
+    const home=()=>go('friends');
+    d.addEventListener('find-friends',()=>go('add'));
+    let lastSearch='';
+    function collector(p) {
+      if(main){
+        previous={from:location.hash,to:route(p.id),top:scroll.scrollTop,query:lastSearch};
+        location.hash=route(p.id);
+      }else visit(p.id);
+    }
+    function preview(person,print,sharedPull=false){
+      run(()=>call('profile',{id:person.id}),p=>{
+        const copy=p.pins.find(c=>c.serial===print.serial) || p.forTrade?.find(c=>c.serial===print.serial)
+          || p.collection?.find(c=>c.serial===print.serial) || (p.activity && sharedPull && print);
+        if(copy)inspect(p,copy);
+        else status.textContent='This print is no longer on display.';
+      },'Opening print…');
+    }
     function row(p) {
-      const item=box('row'),friend=p.relation==='friend';
-      const pin=p.pins?.find(c=>c.serial===latestPin.get(p.id)) || p.pins?.[0];
-      const detail=friend && pin ? 'Pinned · '+title(pin) : code(p)+' · '+count(p.total,'card');
-      item.append(identity(p,detail,()=>visit(p.id)));
-      if(friend && pin) {
-        const b=button('',()=>visit(p.id,pin.serial),'wf-pin');
-        b.setAttribute('aria-label','View '+name(p)+'’s pin · '+title(pin));b.append(art(pin));item.append(b);
-      } else if(friend || p.relation==='self') {
-        item.append(button('Visit',()=>visit(p.id),'wf-btn wf-plain'));
-      } else item.append(connections(p,home));
+      const item=box('row'),label=code(p)+' · '+count(p.total,'card');
+      item.append(identity(p,label,()=>collector(p)));
+      if(p.relation==='friend' || p.relation==='self')item.append(button('Visit',()=>collector(p),'wf-btn wf-plain'));
+      else item.append(connections(p,home));
       return item;
     }
-    // The display case itself is unordered. Lead with the latest visible pin.
-    const latestPin=new Map();
-    function directory(data) {
-      latestPin.clear();
-      for(const e of data.events)if(e.kind==='pin' && !latestPin.has(e.person.id))latestPin.set(e.person.id,e.copy.serial);
-      const {me,incoming,outgoing,friends}=data;
-      const well=box('well'),line=node('form',null,'wf-line'),result=box('results'),q=searchInput('Name or friend code');
+    function person(p) {
+      const item=box('person'),pin=p.pins?.find(c=>c.serial===latestPin.get(p.id)) || p.pins?.[0];
+      const target=identity(p,count(p.total,'card')+' · '+count(p.completed,'binder'),()=>collector(p));
+      target.append(glyph('arrow'));item.append(target);
+      if(pin){
+        const b=button('',()=>preview(p,pin),'wf-pin wf-feature');
+        b.setAttribute('aria-label','View '+name(p)+'’s pin · '+title(pin));
+        const label=node('span','Pinned','wf-tag'),caption=node('span',null,'wf-caption');
+        label.prepend(glyph('pin'));
+        caption.append(label,node('strong',title(pin),'wf-name'),sub(edition(pin)));
+        b.append(caption,art(pin));item.append(b);
+      }else{
+        const visit=button('View profile',()=>collector(p),'wf-btn wf-plain');
+        visit.append(glyph('arrow'));item.append(visit);
+      }
+      return item;
+    }
+    function find(me,empty=false) {
+      const well=box('well wf-find'),line=node('form',null,'wf-line'),result=box('results'),q=searchInput('Name or friend code');
+      if(empty)well.append(flourish(),section('Find your first friend'),note('Add a friend to see their pinned cards here.'));
+      else well.append(section('Find a collector'));
       const submit=button('Find',null,'wf-btn wf-key');submit.type='submit';
-      line.append(q,submit);line.onsubmit=e=>{
-        e.preventDefault();
+      q.autocomplete='off';q.spellcheck=false;
+      line.append(q,submit);
+      function search() {
         const value=q.value.trim().replace(/^#(?=[a-f0-9]{8}$)/i,'');
         if(!value){q.focus();return;}
         const match=value.match(/(?:^|#friends\/)([a-f0-9]{32})$/i);
-        if(match){visit(match[1].toLowerCase());return;}
+        if(match){collector({id:match[1].toLowerCase()});return;}
+        if(value.length<2){result.replaceChildren(note('Enter at least two characters.'));q.focus();return;}
+        lastSearch=value;
         run(()=>call('search',{q:value}),({people})=>{
           result.replaceChildren(...people.map(row));
           if(!people.length)result.append(note('No matches. Try their eight-character friend code.'));
         },'Searching…');
-      };
+      }
+      line.onsubmit=e=>{e.preventDefault();search();};
       well.append(line,result);
-      const info=box('line');
-      info.append(node('span','Your code  '+code(me),'wf-tag'),button('Invite a friend',()=>invite(me),'wf-btn wf-plain'));
+      const info=box('invite'),codeLine=box('line');
+      codeLine.append(node('span','Your friend code','wf-sub'),codeButton(me));
+      info.append(codeLine,inviteButton(me));
       well.append(info);body.append(well);
+      const saved=main && previous?.from===location.hash?previous.query:!main?lastSearch:'';
+      if(saved){q.value=saved;search();}
+      if(empty){
+        const add=headTools.querySelector('.wf-add');
+        if(add)add.onclick=()=>q.focus();
+      }
+    }
+    function directory(data) {
+      const {me,incoming,outgoing,friends}=data;
       if(incoming.length)body.append(section('Friend requests'),...incoming.map(row));
-      body.append(section('My friends · '+friends.length));
-      if(friends.length)body.append(...friends.map(row));
-      else body.append(note('Send an invite link or look up a friend above. Their pinned cards will appear here.'));
+      if(friends.length){
+        const title=box('line wf-group'),refresh=button('',home,'wf-btn wf-plain');
+        refresh.setAttribute('aria-label','Refresh');refresh.append(glyph('refresh'));
+        title.append(section('My friends · '+friends.length),refresh);
+        const list=box('people');
+        list.append(...friends.map(person));body.append(title,list);
+      }else{
+        find(me,true);
+        body.append(button('Refresh',home,'wf-btn wf-plain'));
+      }
       if(outgoing.length)body.append(section('Requests sent'),...outgoing.map(row));
-      const tools=box('actions');
-      tools.append(button('Refresh',home));
-      if(window.WikiPrivateTrades)tools.append(button('Private trades',()=>window.WikiPrivateTrades.open()));
-      body.append(tools);
+      if(friends.length){
+        const share=box('invite wf-strip');
+        const line=box('line');line.append(sub('Your friend code'),codeButton(me));
+        share.append(line,inviteButton(me));body.append(share);
+      }
     }
     function activity(data) {
       const books=decks();
@@ -250,7 +386,7 @@
         }[kind];
         const item=box('row'),time=new Date(at);
         const owner=kind==='reaction'?data.me:person;
-        const view=()=>visit(owner.id,copy?.serial,kind==='binder'?key:null,kind==='pull'?copy:null);
+        const view=()=>copy?preview(owner,copy,kind==='pull'):kind==='binder'?visit(owner.id,null,key):collector(owner);
         const text=identity(person,label,view);
         if(Number.isFinite(time.getTime()))text.lastChild.append(sub(time.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})));
         item.append(text);
@@ -261,31 +397,58 @@
       }
       const through=Math.max(0,...data.events.map(e=>Number(e.id)));
       if(through)call('seen',{through}).then(changed).catch(()=>{
-        if(d.open && tab==='activity')status.textContent='Could not mark activity as read.';
+        if(active() && tab==='activity')status.textContent='Could not mark activity as read.';
       });
     }
-    function landing(next) {
-      tab=next;reset('Friends');
-      const nav=node('nav',null,'wf-nav');nav.setAttribute('aria-label','Friends');
-      for(const [key,label] of [['friends','Friends'],['activity','Activity'],['me','My profile']]) {
-        const b=button(label,()=>landing(key));b.setAttribute('aria-pressed',String(tab===key));nav.append(b);
+    function addButton(){
+      const invite=button('Add friend',()=>go('add'),'wf-btn wf-key wf-add');
+      invite.prepend(glyph('add'));headTools.append(invite);
+    }
+    function nav() {
+      const tabs=node('nav',null,'wf-nav');tabs.setAttribute('aria-label','Friends');
+      for(const [key,label] of [['friends','People'],['activity','Activity'],['trades','Trades'],['me','My profile']]) {
+        if(key==='trades' && !window.WikiPrivateTrades)continue;
+        const b=button(label,()=>key==='trades'?window.WikiPrivateTrades.open():go(key));
+        b.dataset.friendTab=key;b.setAttribute('aria-label',label);b.prepend(glyph(key));
+        if(tab===key)b.setAttribute('aria-current','page');
+        tabs.append(b);
       }
-      body.append(nav);
+      body.append(tabs);badge();
+    }
+    function landing(next) {
+      tab=next;
+      const adding=tab==='add';
+      reset(adding?'Add friend':'Friends',adding?home:null);
+      if(!adding){nav();addButton();}
+      const retry=button('Retry',()=>landing(tab));retry.hidden=true;body.append(retry);
       run(()=>call('home'),data=>{
+        retry.remove();
+        // The display case itself is unordered. Lead with the latest visible pin.
+        latestPin.clear();
+        for(const e of data.events)if(e.kind==='pin' && !latestPin.has(e.person.id))latestPin.set(e.person.id,e.copy.serial);
         if(tab==='friends')directory(data);
         else if(tab==='activity')activity(data);
+        else if(adding)find(data.me);
         else visit(data.me.id);
-      },'Loading friends…');
+        if(main && previous?.from===location.hash){
+          scroll.scrollTop=previous.top;previous=null;
+        }
+      },'Loading friends…').finally(()=>{retry.hidden=false;});
     }
-    function visit(personId,printId,bookKey,sharedPull) {
-      reset('Collector',()=>landing(tab==='me'?'friends':tab));
-      const retry=button('Retry',()=>visit(personId,printId,bookKey,sharedPull));
+    function back(){
+      if(main && previous?.to===location.hash)location.hash=previous.from;
+      else go(tab==='me'?'friends':tab);
+    }
+    function visit(personId,printId,bookKey) {
+      if(tab==='me'){reset('Friends');nav();addButton();}
+      else reset('Collector',back);
+      const retry=button('Retry',()=>visit(personId,printId,bookKey));
       retry.hidden=true;
       body.append(retry);
       run(()=>call('profile',{id:personId}),p=>{
         profile(p);
         if(printId) {
-          const copy=p.pins.find(c=>c.serial===printId) || p.forTrade?.find(c=>c.serial===printId) || p.collection?.find(c=>c.serial===printId) || (p.activity && sharedPull);
+          const copy=p.pins.find(c=>c.serial===printId) || p.forTrade?.find(c=>c.serial===printId) || p.collection?.find(c=>c.serial===printId);
           if(copy)inspect(p,copy,q=>profile(q,true));
           else status.textContent='This print is no longer on display.';
         }
@@ -296,8 +459,11 @@
       },'Opening display case…').finally(()=>{retry.hidden=false;});
     }
     function browse(p,picker=false) {
-      const previous=body.scrollTop;
-      reset(picker?'Choose a print':'Collection',()=>{profile(p);body.scrollTop=previous;});
+      const top=scroll.scrollTop,offsets=[...body.querySelectorAll('.wf-case')].map(n=>n.scrollLeft);
+      reset(picker?'Choose a print':'Collection',()=>{
+        profile(p);scroll.scrollTop=top;
+        body.querySelectorAll('.wf-case').forEach((n,i)=>{n.scrollLeft=offsets[i]||0;});
+      });
       const query=searchInput('Search cards, editions or print IDs'),results=box('results');
       const total=note('');
       const list=p.collection||[];
@@ -312,21 +478,21 @@
       query.oninput=paint;body.append(query,total,results);paint();
     }
     function settings(p) {
-      reset('My profile',()=>visit(p.id));
+      reset('Edit & privacy',()=>visit(p.id));
       const identityPanel=box('well');
       identityPanel.append(identity(p,'Friend code · '+code(p)));
       const buttons=box('actions');
       buttons.append(button('Edit name and photo',()=>{
         window.WikiMarket.settings();
-        [...document.querySelectorAll('dialog.collector-market-room[open]')].at(-1)?.addEventListener('close',()=>{if(d.open)visit(p.id);},{once:true});
+        [...document.querySelectorAll('dialog.collector-market-room[open]')].at(-1)?.addEventListener('close',()=>{if(active())visit(p.id);},{once:true});
       }),button('Invite a friend',()=>invite(p)));
       identityPanel.append(buttons);
       body.append(identityPanel,section('Who can see my cards?'),
-        note('Your display case, public museum and published exhibits are visible on your collector profile. Choose what else your friends can see.'));
+        note('Your pinned cards, public museum and published exhibits are visible to all players. Only friends can see cards marked for trade.'));
       function option(label,detail,value) {
-        const line=node('label',null,'wf-row'),check=node('input'),text=node('span');
+        const line=node('label',null,'wf-row wf-toggle'),check=node('input'),text=node('span');
         check.type='checkbox';check.checked=!!value;
-        text.append(node('strong',label,'wf-name'),sub(detail));line.append(check,text);body.append(line);return check;
+        text.append(node('strong',label,'wf-name'),sub(detail));line.append(text,check);body.append(line);return check;
       }
       const sharing=option('Share my collection','Friends can browse my prints, flip through completed binders and see my wishlist.',p.sharing);
       const activity=option('Share milestones','Show my friends special pulls, completed binders and Wiki Race results.',p.activity);
@@ -336,11 +502,19 @@
       body.append(actions);
     }
     function profile(p,restore=false) {
-      const self=p.relation==='self',friend=p.relation==='friend',y=body.scrollTop;
-      reset(self?'My profile':'Collector',()=>landing(tab==='me'?'friends':tab));
+      const self=p.relation==='self',friend=p.relation==='friend',y=scroll.scrollTop;
+      const positions=restore?[...body.querySelectorAll('.wf-case')].map(n=>n.scrollLeft):[];
+      if(tab==='me'&&self){reset('Friends');nav();addButton();}
+      else reset(self?'My profile':'Collector',back);
       const intro=box('well'),tools=box('actions');
-      intro.append(identity(p,'#'+code(p)+' · '+count(p.total,'card')+' · '+count(p.completed,'binder')));
-      if(self)tools.append(button('Edit & privacy',()=>settings(p)),button('Invite a friend',()=>invite(p)));
+      intro.classList.add('wf-profile');
+      intro.append(identity(p,'#'+code(p)));
+      const stats=box('stats');
+      for(const [amount,label] of [[p.total,'Cards'],[p.completed,'Binders'],[p.packs,'Packs opened']]){
+        const stat=node('span');stat.append(node('strong',Number(amount||0).toLocaleString()),sub(label));stats.append(stat);
+      }
+      intro.append(stats);
+      if(self)tools.append(button('Edit & privacy',()=>settings(p)),inviteButton(p));
       else if(friend) {
         if(window.WikiCompare && Array.isArray(p.collection))tools.append(button('Compare collections',()=>window.WikiCompare.open(p),'wf-btn wf-key'));
         if(window.WikiPrivateTrades)tools.append(button('Private trade',()=>window.WikiPrivateTrades.open(p)));
@@ -348,18 +522,26 @@
       if(tools.childElementCount)intro.append(tools);
       body.append(intro);
       function look(c){inspect(p,c,q=>profile(q,true));}
+      function caseTitle(){
+        const heading=box('line wf-group wf-display');
+        heading.append(section('Display case'));
+        if(self && p.collection?.length){
+          const pin=button('Pin a card',()=>browse(p,true),'wf-btn wf-plain');
+          pin.prepend(glyph('pin'));heading.append(pin);
+        }
+        return heading;
+      }
       function shelf(label,copies) {
         const shelf=box('case');
         for(const c of copies)shelf.append(card(c,()=>look(c)));
-        body.append(section(label),shelf);
+        body.append(typeof label==='string'?section(label):label,shelf);
       }
       if(p.pins.length) {
         const pinned=latestPin.get(p.id);
-        shelf('Display case',[...p.pins].sort((a,b)=>Number(b.serial===pinned)-Number(a.serial===pinned)));
+        shelf(caseTitle(),[...p.pins].sort((a,b)=>Number(b.serial===pinned)-Number(a.serial===pinned)));
       }
-      else body.append(section('Display case'),note(self?'Pin a favorite print to show it here.':'No cards pinned yet.'));
+      else body.append(caseTitle(),note(self?'Your pins show up here and beside your name in Friends.':'No cards pinned yet.'));
       const links=box('actions');
-      if(self && p.collection?.length)links.append(button('Pin a card',()=>browse(p,true)));
       if(Array.isArray(p.collection))links.append(button('Browse collection',()=>browse(p),'wf-btn wf-key'));
       if(p.museum)links.append(link('Visit museum','#story/museum/'+p.id));
       else if(self)links.append(link('My museum','#story/museum'));
@@ -398,11 +580,15 @@
         },'wf-btn wf-plain'));
         body.append(footer);
       }
-      if(restore)body.scrollTop=y;
+      if(restore){
+        scroll.scrollTop=y;
+        body.querySelectorAll('.wf-case').forEach((n,i)=>{n.scrollLeft=positions[i]||0;});
+      }
     }
     if(id)visit(id,serial);
     else landing(tab);
     return d;
   }
-  window.WikiFriends={open,inspect};
+  window.WikiFriends={open,inspect,render,add,badge};
+  window.dispatchEvent(new Event('wiki:ready'));
 })();

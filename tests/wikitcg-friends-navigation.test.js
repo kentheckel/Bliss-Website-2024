@@ -1,0 +1,159 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {existsSync,readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+
+const {chromium}=createRequire(import.meta.url)('playwright');
+const game=fileURLToPath(new URL('../games/odd-atlas/',import.meta.url));
+const origin='https://game.example/games/odd-atlas/';
+const copy={subject:'luna',serial:'01234567890123456789',grade:1,finish:'Holographic'};
+const friend={name:'Aster',id:'a'.repeat(32),code:'aaaaaaaa',relation:'friend',pins:[copy],collection:[copy],
+  forTrade:[copy],books:[],reactions:{},packs:1,completed:1,total:1,wishlist:[]};
+const me={...friend,id:'b'.repeat(32),code:'bbbbbbbb',name:'Piper',relation:'self',pins:[]};
+
+// Run the whole game including the account loader, real hash router, bell and card renderer.
+async function fixture(t,{standalone=false,signedIn=true,failProfile=false}={}){
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,isMobile:true,
+    reducedMotion:'reduce',serviceWorkers:'block'});
+  page.setDefaultTimeout(6000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  t.after(()=>assert.deepEqual(errors,[]));
+  let account={owner:'test',revision:0},unread=1;
+  const events=[{id:55,at:new Date().toISOString(),kind:'pin',person:friend,copy}];
+  await page.route('**/*',route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.origin!=='https://game.example')return route.abort();
+    if(url.pathname==='/api/odd-market'){
+      if(!signedIn)return route.fulfill({status:401,json:{}});
+      const packet=req.postDataJSON()||{};
+      if(url.searchParams.get('op')==='save'){
+        if(req.method()==='PUT')account={...packet,revision:account.revision+1};
+        return route.fulfill({json:account});
+      }
+      if(packet.action==='friendOffers')return route.fulfill({json:{offers:[],pickups:[]}});
+      if(packet.action!=='social')return route.fulfill({json:{listings:[],sales:[],profile:me.id,profiles:{},notices:[],auctions:[]}});
+      const {op,id,through}=packet.input;
+      if(op==='seen'&&through===55)unread=0;
+      if(op==='profile'&&failProfile){
+        failProfile=false;
+        return route.fulfill({status:503,json:{error:'Collector unavailable'}});
+      }
+      const result={
+        summary:{incoming:0,unread},home:{friends:[friend],me,incoming:[],outgoing:[],events},
+        profile:id===me.id?me:friend,seen:{ok:true}
+      }[op];
+      return result?route.fulfill({json:result}):route.abort();
+    }
+    if(!url.href.startsWith(origin))return route.abort();
+    const file=path.resolve(game,url.pathname.slice('/games/odd-atlas/'.length)||'index.html');
+    if(!file.startsWith(game)||!existsSync(file))return route.abort();
+    if(standalone&&file.endsWith('/base.css')){
+      const css=readFileSync(file,'utf8').replaceAll('(display-mode: standalone)','(display-mode: browser)');
+      return route.fulfill({contentType:'text/css',body:css});
+    }
+    return route.fulfill({path:file});
+  });
+  return {page,signIn:()=>{signedIn=true;}};
+}
+
+test('Friends tab stays reachable alongside the other game controls and opens exact pins, profiles and activity',async t=>{
+  const {page}=await fixture(t,{standalone:true});
+  await page.goto(origin+'#packs');
+  const nav=page.locator('.nav-link[data-page=friends]:visible');
+  await page.locator('.nav-link[data-page=friends][data-has-news]:visible').waitFor();
+  await nav.tap();
+  const person=page.locator('#main .wf-person');
+  await person.waitFor();
+  assert.equal(await nav.getAttribute('aria-current'),'page');
+  assert.equal(new URL(page.url()).hash,'#friends');
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  const cdp=await page.context().newCDPSession(page);
+  for(const [width,height,top,bottom,side=0] of [
+    [320,568,0,0],[751,1024,24,20],[768,1024,24,20],[812,375,0,21,44],
+    [941,768,24,20],[1024,768,24,20],[1201,820,0,0],[1440,900,0,0],[375,812,50,34]
+  ]){
+    await page.setViewportSize({width,height});
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,bottom,left:side,right:side}});
+    // Let both the screen rotation and the changed safe area reach layout.
+    const layout=await page.evaluate(async()=>{
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+      const links=[...document.querySelectorAll('.nav-link')].filter(a=>a.clientWidth);
+      const first=links[0].getBoundingClientRect(),last=links.at(-1).getBoundingClientRect();
+      return {
+        links:links.map(a=>a.dataset.page),viewport:innerWidth,main:document.querySelector('#main').scrollWidth,
+        logo:rect('.wordmark').right,actions:rect('.mast-actions').left,menu:rect('.mast-actions').right,
+        start:first.left,end:last.right,bottom:last.bottom,
+        clipped:links.filter(a=>{
+          const label=a.querySelector('span').getBoundingClientRect(),tap=a.getBoundingClientRect();
+          return label.left<tap.left-1||label.right>tap.right+1||tap.width<44;
+        }).map(a=>a.dataset.page)
+      };
+    });
+    const details=JSON.stringify({width,...layout});
+    assert.deepEqual(layout.links,['packs','binder/my-cards','binder','decks','story','friends']);
+    assert.deepEqual(layout.clipped,[],details);
+    assert.ok(layout.viewport<=width && layout.main<=width,details);
+    assert.ok(layout.menu<=width-side && layout.logo<=layout.actions,details);
+    if(width>750)assert.ok(layout.start>=layout.logo && layout.end<=layout.actions,details);
+    else assert.ok(layout.bottom<=height-bottom && layout.end<=width,details);
+  }
+  await page.getByRole('button',{name:'Add friend',exact:true}).tap();
+  await page.getByRole('searchbox').waitFor();
+  assert.equal(new URL(page.url()).hash,'#friends/add');
+  await page.getByRole('button',{name:'← Back'}).tap();
+  await person.locator('.wf-pin').tap();
+  assert.equal(await page.locator('.wf-serial').innerText(),'#'+copy.serial);
+  await page.keyboard.press('Escape');
+  await person.locator('.wf-id').tap();
+  await page.getByRole('button',{name:'Compare collections'}).tap();
+  await page.getByRole('dialog',{name:'Compare collections'}).waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(new URL(page.url()).hash,'#friends/'+friend.id);
+  await page.getByRole('button',{name:'Browse collection'}).tap();
+  await page.getByRole('searchbox').fill(copy.serial);
+  assert.equal(await page.locator('#main .wf-card').count(),1);
+  const back=page.getByRole('button',{name:'← Back'});
+  await back.tap();
+  await page.getByRole('button',{name:'Browse collection'}).waitFor();
+  await back.tap();
+  await person.waitFor();
+  await page.getByRole('button',{name:'Trades',exact:true}).tap();
+  await page.getByRole('dialog',{name:'Private trades'}).getByRole('button',{name:'New offer'}).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#auction-bell').tap();
+  await page.locator('[data-friend-alerts]').tap();
+  await page.locator('#main .wf-pin').waitFor();
+  assert.equal(new URL(page.url()).hash,'#friends/activity');
+  await page.locator('.nav-link[data-page=friends][data-has-news]').first().waitFor({state:'detached'});
+  await page.locator('.nav-link[data-page=packs]:visible').tap();
+  await page.locator('[data-friends]').tap();
+  await person.waitFor();
+  assert.equal(await nav.getAttribute('aria-current'),'page');
+  await page.locator('.mast-more > summary').tap();
+  await page.getByRole('button',{name:'My display case'}).tap();
+  await page.getByRole('button',{name:'Pin a card'}).waitFor();
+  assert.equal(new URL(page.url()).hash,'#friends/me');
+});
+
+test('Opening an invite as a guest restores the collector after sign-in, without a modal over the pack room',async t=>{
+  const {page,signIn}=await fixture(t,{signedIn:false,failProfile:true});
+  const invitation='#friends/'+friend.id;
+  await page.goto(origin+invitation);
+  await page.locator('#main').getByRole('link',{name:'Sign in',exact:true}).waitFor();
+  assert.equal(await page.locator('#main .wf-person').count(),0);
+  signIn();
+  await page.goto('about:blank');
+  await page.goto(origin);
+  await page.getByText('Collector unavailable').waitFor();
+  await page.getByRole('button',{name:'Retry'}).tap();
+  await page.getByRole('button',{name:'Browse collection'}).waitFor();
+  assert.equal(new URL(page.url()).hash,invitation);
+  assert.equal(await page.locator('.nav-link[aria-current=page]:visible').textContent(),'Friends');
+  assert.equal(await page.locator('dialog[open]').count(),0);
+});

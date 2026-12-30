@@ -35,7 +35,13 @@ test('private trade review, exact copies, protected prints, pickup and recovery 
         if(input.verb==='accept'){inbox.pickups=inbox.offers[0].give;inbox.offers=[];}
         if(input.verb==='collect')inbox.pickups=inbox.pickups.filter(p=>p.serial!==input.serial);
       }},
-      WikiSocial:{async call(op){if(op!=='friendOffers')throw Error('Wrong endpoint');return inbox;}},stars
+      WikiShare:{open:p=>{window.marked=p.serial;}},
+      WikiFriends:{add:()=>{window.finding=true;}},
+      WikiSocial:{async call(op,args){
+        if(op==='home')return {friends:window.noFriends?[]:[{...profile,code:'a1b2c3d4'}]};
+        if(op==='profile'&&args.id===profile.id)return profile;
+        if(op!=='friendOffers')throw Error('Wrong endpoint');return inbox;
+      }},stars
     });
   });
   for(const f of ['exchange','binder','friend-trades'])await page.addScriptTag({path:path(f+'.js')});
@@ -56,6 +62,8 @@ test('private trade review, exact copies, protected prints, pickup and recovery 
   assert.match(await page.locator('.ft-warning').textContent(),/last copy/);
   await tap('← Back');await tap('Remove Opal · 0.000010');await tap('Review offer');await tap('Send private offer');
   assert.deepEqual(await page.evaluate(()=>calls[0]),await page.evaluate(()=>({action:'friendTrade',input:{verb:'send',seller:profile.id,wanted,give:[give[1],give[2]]}})));
+  assert.deepEqual(await page.locator('.ft-row .ft-direction').allTextContents(),['You get','You give']);
+  assert.deepEqual(await page.locator('.ft-row .ft-subjects').allTextContents(),['Luna Moth','Firefly · Amber']);
   await page.locator('.ft-row').click();await tap('Withdraw offer');await fits();
   assert.equal(await page.locator('.ft-ready').count(),2);
   await page.locator('.ft-ready button').first().click();await tap('Collect');
@@ -63,6 +71,7 @@ test('private trade review, exact copies, protected prints, pickup and recovery 
   await tap('Close');
   await page.setViewportSize({width:768,height:1024});
   await page.evaluate(()=>{inbox.offers=[{...base,wanted:give[0],give:[wanted],incoming:true}];WikiPrivateTrades.open();});
+  assert.deepEqual(await page.locator('.ft-row .ft-subjects').allTextContents(),['Luna Moth','Opal']);
   await page.locator('.ft-row').click();await fits();await tap('Accept trade');await tap('Collect');
   assert.equal(await page.evaluate(()=>calls.find(c=>c.input.verb==='accept').input.wanted.serial),'testprint0000010');
   await page.evaluate(()=>{inbox.offers=[{...base,wanted:give[4],give:[wanted],incoming:true}];});
@@ -75,5 +84,23 @@ test('private trade review, exact copies, protected prints, pickup and recovery 
   await tap('Withdraw and reclaim');await fits();await tap('Collect');
   assert.equal(await page.evaluate(()=>calls.at(-1).input.serial),'testprint0000011');
   await tap('Close');
+  await page.evaluate(()=>{WikiPrivateTrades.open();});
+  const beforeBrowsing=await page.evaluate(()=>calls.length);
+  await tap('Mark my cards');await fits();await pick(10);
+  assert.equal(await page.evaluate(()=>window.marked),'testprint0000010');
+  await tap('← Back');await tap('New offer');await fits();
+  await page.locator('.ft-person').click();await pick(55);await pick(11);await fits();
+  await tap('← Back');await tap('← Back');await page.locator('.ft-person').waitFor();
+  await page.evaluate(()=>{profile.forTrade=[];});
+  await page.locator('.ft-person').click();await tap('Choose another friend');
+  await page.evaluate(()=>{profile.relation='outgoing';});
+  await page.locator('.ft-person').click();
+  await page.getByText('This collector is no longer in your friends list.').waitFor();
+  assert.equal(await page.locator('.ft-choice').count(),0);
+  await tap('← Back');await tap('Close');
+  await page.evaluate(()=>{window.noFriends=true;WikiPrivateTrades.open();});
+  await tap('New offer');await tap('Find friends');
+  assert.equal(await page.evaluate(()=>window.finding&&!document.querySelector('.ft-desk[open]')),true);
+  assert.equal(await page.evaluate(()=>calls.length),beforeBrowsing);
   assert.deepEqual(errors,[]);
 });

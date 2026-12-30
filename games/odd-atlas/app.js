@@ -32,6 +32,7 @@
     sound:'<path d="m4 9 4 0 5-4v14l-5-4H4z"/><path d="M16 8.6a5.4 5.4 0 0 1 0 6.8m2.6-9.5a9 9 0 0 1 0 12.2"/>',
     mute:'<path d="m3 9 4 0 5-4v14l-5-4H3z"/><path d="m16 9 5 6m0-6-5 6"/>',
     shop:'<path d="M4 10h16l-1.5-6h-13zM5 10v10h14V10M9 20v-6h6v6M4 10c0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0"/>',
+    friends:'<circle cx="9" cy="8" r="3.6"/><path d="M2 20a7 7 0 0 1 14 0M15 4.6a3.6 3.6 0 0 1 0 6.8M17.3 14a6.8 6.8 0 0 1 4.7 6"/>',
     profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     settings:'<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
     cards:'<rect x="8" y="6" width="11" height="15" rx="2"/><path d="m5 17-2-13c0-.8.6-1.5 1.5-1.5l9-1"/>',
@@ -42,8 +43,8 @@
     check:'<path d="m4 12 5 5L20 6"/>'
   };
   const icon = (name, size=19) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${marks[name] || ''}</svg>`;
-  const pages = [['packs','pack','Pack room'],['binder/my-cards','collection','My cards'],['binder','binder','Binder'],['decks','cards','Decks'],['story','story','Archives']];
-  const menu = () => pages.map(([page,mark,label])=>`<a class="nav-link" href="#${page}" data-page="${page}">${icon(mark)}<span>${label}</span></a>`).join('');
+  const pages = [['packs','pack','Pack room'],['binder/my-cards','collection','My cards'],['binder','binder','Binder'],['decks','cards','Decks'],['story','story','Archives'],['friends','friends','Friends']];
+  const menu = () => pages.map(([page,mark,label])=>`<a class="nav-link" href="#${page}" data-page="${page}">${icon(mark)}<span>${page==='packs'?'Pack<span class="room-word"> room</span><span class="pack-plural">s</span>':label}</span></a>`).join('');
   $('#desktop-nav').innerHTML = menu();
   $('#mobile-nav').innerHTML = menu();
   const shopButton=document.createElement('button');
@@ -58,9 +59,12 @@
   quickMarket.onclick=()=>window.WikiMarket.open();
   account.insertAdjacentHTML('afterbegin',icon('profile',17));
   const friends=document.createElement('button');
-  friends.type='button';friends.innerHTML=icon('profile')+'Friends';
-  friends.onclick=()=>window.WikiFriends.open();
-  tray.append(friends,quickMarket);
+  friends.type='button';friends.innerHTML=icon('friends')+'Friends';
+  friends.onclick=()=>location.hash='friends';
+  const display=document.createElement('button');
+  display.type='button';display.innerHTML=icon('profile')+'My display case';
+  display.onclick=()=>location.hash='friends/me';
+  tray.append(friends,display,quickMarket);
   const updateButton=document.createElement('button');
   updateButton.type='button';updateButton.textContent='What’s new';updateButton.onclick=()=>openRelease();
   tray.append(updateButton);
@@ -279,7 +283,7 @@
       <div class="desk-layout">
         ${room.shelf(current,icon)}
         <div class="rail">
-          <button class="friends-door" type="button" data-friends><span>${icon('profile',20)} Friends</span><small>Visit display cases &amp; invite collectors ›</small></button>
+          <button class="friends-door" type="button" data-friends><span>${icon('friends',22)} Friends</span><small>See pins &amp; add friends ›</small></button>
           <section class="side-panel story-tile transit-story"><div class="letter-scene" aria-hidden="true"><img src="./assets/cards/curiositycabinet.webp" alt=""></div>
             <div class="story-inner"><div class="kicker-line"><span class="overline">The Archives</span><span class="series-num">${campaign.completed} / 8</span></div>
             <h2>Open cases</h2><p>Daily games, eight mysteries and your exhibits.</p><a class="text-link" href="#story">${icon('story',16)} Explore the Archives</a></div>
@@ -377,6 +381,7 @@
       }
     }
     else if(location.hash==='#binder/campaign') { main.onclick=null; window.OACampaignCollection.render(main,api); }
+    else if(page==='friends'){main.onclick=null;window.WikiFriends.render(main);}
     else if(page==='decks'){main.onclick=null;const deck=window.OddCatalogBrowser.collectingDecks().find(d=>location.hash==='#decks/'+encodeURIComponent(d.rewardKey));if(deck)binder.renderDeck(main,api,deck);else window.WikiDeckGallery.render(main,api);}
     else if(page==='binder/my-cards') binder.render(main,api);
     else if(page==='binder') {
@@ -393,6 +398,7 @@
       else if(window.AtlasClub.handles(location.hash))window.AtlasClub.render(main,api);
       else window.OACampaign.render(main);
     }
+    if(page==='friends'||page==='packs')window.WikiFriends.badge();
     syncSound();
     document.title=`${pages.find(p=>p[0]===page)[2]} · WikiTCG`;
     if(active && active!==page) {main.scrollTop=0;window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});}
@@ -672,7 +678,11 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-29-recent-pulls',title:'Your latest pulls',date:'December 29, 2026',notes:[
+  const releases=[{id:'2026-12-29-friends-tab',title:'Friends at your fingertips',date:'December 29, 2026',notes:[
+    ['Friends has a tab','Look beside Archives. Tap Add friend to search by name or code, or send your invite link.'],
+    ['See their latest pin','Tap the card beside a friend to inspect that exact print. Tap their name to explore their collection and compare cards.'],
+    ['Your display case','Open Friends → My profile to pin a favorite or choose what friends can see. Check Activity for reactions and Trades for private offers.']
+  ]},{id:'2026-12-29-recent-pulls',title:'Your latest pulls',date:'December 29, 2026',notes:[
     ['My Cards','Choose Most recent pulls to see your latest pack cards first, including duplicate copies. Switch back to Stacks at any time. Older prints without recorded pull history appear afterwards.']
   ]},{id:'2026-12-29-card-purchases',title:'Straight back to your binder',date:'December 29, 2026',notes:[
     ['Buying a card','Compare available copies side by side. Your new print gets a quick gold stamp with the price and where it landed.'],
@@ -918,6 +928,7 @@
     else if(a.phase==='switched') button('Reload account',()=>location.reload());
     else if(a.phase==='error') button('Check for game updates',()=>location.reload());
     else if(a.signedIn && ['ready','saved'].includes(a.phase)){
+      button('My collector profile',()=>{guideDialog.close();location.hash='friends/me';});
       button('Profile settings',()=>window.WikiMarket.settings());
       if(a.hasPassword===false){
         const link=document.createElement('a');link.className='btn btn-line';link.href='./player/?mode=link';link.textContent='Add username and password';target.append(link);
@@ -986,11 +997,11 @@
       if(!document.querySelector('dialog[open]'))render();
     }
   });
-  main.addEventListener('click',event=>{if(event.target.closest('[data-friends]'))window.WikiFriends.open();});
+  main.addEventListener('click',event=>{if(event.target.closest('[data-friends]'))location.hash='friends';});
   window.WikiSocial?.route(true);
   render();
   // Do not cover a recovery screen, reward, or an active pack reveal.
-  if(!engine.peekReward() && (state.packsOpened>0 || Object.keys(state.collection).length>0) && !['conflict','switched','error','offline'].includes(window.OddAccount.phase)){
+  if(active!=='friends' && !engine.peekReward() && (state.packsOpened>0 || Object.keys(state.collection).length>0) && !['conflict','switched','error','offline'].includes(window.OddAccount.phase)){
     try{if(localStorage.getItem('wikitcg.release.seen')!==releases[0].id && !document.querySelector('dialog[open]'))openRelease();}catch{}
   }
   if('serviceWorker' in navigator && location.protocol==='https:') {
