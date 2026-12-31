@@ -233,9 +233,63 @@ dialog.nr-room {
 .ob-card[data-night] .ob-art{isolation:isolate}
 .ob-card[data-night=invisible] .ob-illustration{opacity:calc(.16 + .84 * var(--nr-tilt,.7))!important;filter:sepia(.6) hue-rotate(120deg) brightness(1.35)}
 .ob-card[data-night=invisible] .ob-art{background:radial-gradient(circle at var(--ob-gx,35%) var(--ob-gy,30%),#83bca6,#202a38 55%)}
-.ob-card[data-night=splinter] .ob-art{background:repeating-linear-gradient(32deg,#916038,#d3a974 3%,#b68956 4%)}
-.nr-veneer{position:absolute;z-index:5;inset:52% 0 6%;padding:4cqw 12cqw;color:#38261a;background:#f5dbab;font:italic 6cqw/1.15 var(--serif)}
-.nr-veneer:after{content:"";position:absolute;inset:-2% 0;background:repeating-linear-gradient(3deg,#ac7543,#ebb978 9%,#b5844c 12%);clip-path:polygon(0 3%,100% 0,91% 15%,99% 23%,79% 33%,98% 40%,94% 76%,87% 81%,99% 85%,100% 98%,0 100%);transform-origin:left;transform:perspective(125cqw) rotateY(calc(-82deg * var(--nr-tilt,0)))}
+/* The Splinter is one slab of figured mahogany. All grain, including the
+   reverse, is anchored to the stock, independent of the inspection angle. */
+.ob-card[data-night=splinter],.wi-model[data-stock=splinter]{
+  --nr-grain:
+    repeating-radial-gradient(ellipse 29% 240% at 20% 145%,#e997550d 0 .8%,#2d0b081f 1.2%,transparent 2%,#ffa76612 3.3%,transparent 4.7%),
+    repeating-radial-gradient(ellipse 12% 121% at 80% -8%,#35090433 0 1%,transparent 2% 4%,#f29b511a 5%,#390c0426 7%,transparent 9% 13%),
+    linear-gradient(93deg,#34110a,#843921 13%,#5c2014 23%,#ac5430 37%,#682118 45%,#41130e 56%,#8a3622 73%,#ba653d 84%,#7d301d 93%,#48180e);
+}
+.ob-card[data-night=splinter]{
+  --stock:#401911;--paper:#ffebc9;--blend:normal;
+  --texture:linear-gradient(#17060491,transparent 16% 54%,#2308048a 71%,#200703ce),var(--nr-grain);
+  --rim:inset 0 0 0 .8cqw #301107,inset 0 0 0 1.15cqw #deab6c,inset 0 0 0 2.1cqw #5a210f,inset 0 0 0 2.32cqw #cf9658,inset 0 0 5cqw 3cqw #2f0d0a8c;
+}
+.ob-card.ob-fullart[data-night=splinter] .ob-art{
+  inset:10% 6% 42%;border-radius:1.8cqw;background:#46251a;
+  box-shadow:0 0 0 .42cqw #f0cd87,0 0 0 1.1cqw #37150d,0 0 0 1.35cqw #d48d55,0 .8cqw 1.3cqw 1.3cqw #230a0775;
+}
+.ob-card.ob-fullart[data-night=splinter] .ob-art:after{
+  background:linear-gradient(115deg,#ffe5ae20,transparent 41%,#36180b22);
+  box-shadow:inset 0 0 0 .9cqw #30120dbd,inset 0 0 0 1.1cqw #d6ab77,inset 0 0 6cqw 1cqw #160702a6;
+}
+.ob-card[data-night=splinter] .atlas-type-plate{--plate-type:#f3c981;--plate-line:#cc9050;background:linear-gradient(#3b0d0777,#2c0807a1),var(--nr-grain)}
+.ob-card[data-night=splinter] .atlas-initials{text-shadow:0 -.5cqw .3cqw #1d0502,0 .4cqw .3cqw #ffcb7d55}
+.ob-card[data-night=splinter] .ob-art .ob-illustration{filter:sepia(.24) contrast(1.07);border:0}
+.ob-card[data-night=splinter] .ob-art:has(.ob-illustration[data-ready=true]) .atlas-type-plate{visibility:hidden}
+.ob-card[data-night=splinter] .ob-band{padding:0 5.5%;top:2.4%;height:5.5%;text-shadow:0 .3cqw .3cqw #301009}
+.ob-card[data-night=splinter] .ob-bottom{background:#34140fd9;border-top:.4cqw solid #bd8a51}
+.ob-card[data-night=splinter] .ob-card-name{font:italic 550 8.8cqw/1 var(--ob-serif);letter-spacing:-.045em}
+.ob-card[data-night=splinter][data-long-title=long] .ob-card-name{font-size:6.2cqw}
+.ob-card.ob-fullart[data-night=splinter] .ob-card-body{bottom:7.6%;padding:0 6% 1%}
+.ob-card.ob-fullart[data-night=splinter] .ob-card-body .ob-card-desc{-webkit-line-clamp:2;font-size:3.9cqw;line-height:1.2}
+.ob-card[data-night=splinter] .ob-print-kind{color:var(--paper)}
+.nr-joinery{position:absolute;inset:0;z-index:1;pointer-events:none}
+.nr-veneer{
+  position:absolute;z-index:2;inset:60.6% 9% auto;height:6.2%;display:grid;place-items:center;
+  background:linear-gradient(98deg,#d29549,#ffe5a2 28%,#be7d3e 55%,#f8d487 85%,#c68541);
+  color:#351508;font:italic 600 4.75cqw/1 var(--ob-serif);letter-spacing:-.02em;
+  border-radius:.8cqw;box-shadow:inset 0 .45cqw #fff2b8,inset 0 -.65cqw #774020,0 0 0 .5cqw #391206,0 .8cqw 1cqw #2408028c;
+  pointer-events:none;
+}
+.nr-veneer:before{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(circle at 5% 50%,#5b2b0e 0 .85cqw,#eed293 1cqw,transparent 1.4cqw),
+    radial-gradient(circle at 95% 50%,#5b2b0e 0 .85cqw,#eed293 1cqw,transparent 1.4cqw);
+}
+.nr-veneer:after{
+  content:"◆  ◇  ◆";position:absolute;inset:0;display:grid;place-items:center;letter-spacing:.65cqw;font:3.6cqw/1 var(--ob-serif);
+  background:linear-gradient(#633010,#633010) 15% 50%/24% .35cqw no-repeat,linear-gradient(#633010,#633010) 85% 50%/24% .35cqw no-repeat;
+  opacity:calc(1 - var(--nr-ink-light,0));
+}
+.nr-veneer span{opacity:var(--nr-ink-light,0);text-shadow:0 .18cqw #fff1c696}
+.wi-model[data-stock=splinter]{
+  --wi-half:1.9cqw;--wi-tint:#78361c;
+  --wi-rim:linear-gradient(#ffc481,#6c2c16 13%,#bc6938 25%,#5c2415 32%,#954124 58%,#d29156 70%,#4a180c 80%,#bc7238);
+}
+.wi-model[data-stock=splinter] .wi-mirror .os-back{background:linear-gradient(#21080694,#280c089c),var(--nr-grain);color:#f8d28d;border-color:#a96534}
+.wi-model[data-stock=splinter] .wi-light{background:radial-gradient(ellipse at var(--ob-gx) var(--ob-gy),#ffe7b975,transparent 55%);opacity:.32}
 .ob-card[data-night=struck] .ob-illustration{filter:contrast(1.4) saturate(.5) drop-shadow(-2cqw 0 #ff3725)}
 .ob-card .ob-art .nr-echo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:translate(4%,-3%);filter:hue-rotate(140deg);opacity:.6;mix-blend-mode:screen}
 .ob-card[data-night=deleted] .ob-art:after,.ob-card[data-night=salt] .ob-art:after,.ob-card[data-night=restored] .ob-art:after,.ob-card[data-night=masterkey] .ob-art:after,.ob-card[data-night=hammer] .ob-art:after{content:"";z-index:4;position:absolute;inset:0;pointer-events:none}

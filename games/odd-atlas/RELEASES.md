@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · The Splinter
+
+Tilt a Splinter print to catch the hidden inscription in the brass. The mahogany grain, split and butterfly repairs now turn with the card. Under the counter now explains who sees the daily prints, how many you can buy and when they change.
+
 ## 2026-12-31 · Wikipedia links on 3D cards
 
 Tap **Wikipedia ↗** at the bottom left of a 3D card to open its article in a new tab. The card stays face up, even when enlarged. Tap elsewhere on the card to flip it.
