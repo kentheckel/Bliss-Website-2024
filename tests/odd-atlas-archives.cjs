@@ -56,15 +56,17 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
         errors.push(error.message);
       });
       page.setDefaultTimeout(10000);
+      let raceTarget;
       await page.route('**/*', (route) => {
         const request = route.request(),
           u = new URL(request.url());
         if (u.host === 'en.wikipedia.org') {
           if (u.searchParams.get('action') === 'query') {
+            raceTarget = u.searchParams.get('titles');
             return route.fulfill({ json: { query: { pages: [{ns: 0, pageid: 999, title: u.searchParams.get('titles')}] } } });
           }
           const title = u.searchParams.get('page');
-          const routeMap = { Banana: 'Fruit', Fruit: 'Water', Water: 'Jet ski' };
+          const routeMap = { Banana: 'Fruit', Fruit: 'Water', Water: 'Jet ski', Animal: raceTarget };
           const next = routeMap[title] || 'Animal';
           const links = [{title: next, ns: 0, exists: true}];
           const text = '<p>Read this article about ' + title + '. Follow <a href="/wiki/' + next.replaceAll(' ', '_') + '">' + next + '</a> to continue.</p>';
@@ -103,6 +105,7 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       const win = () => page.waitForSelector('.cabinet>small:text("CASE CLOSED")');
       await go('');
       await go(1);
+      assert.equal(await page.locator('.case-1 .ar-progress').innerText(),'0/9 in place');
       const tiles = [4, 2, 8, 6, 0, 1, 7, 3, 5];
       for (let i = 0; i < 9; i++)
         if (tiles[i] !== i) {
@@ -112,11 +115,17 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
           [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
         }
       await byText('Lift the frame');
+      await page.locator('[aria-label="Angle of light"]').fill('67');
+      assert.equal(await page.getByText('Remove hidden seal').isDisabled(),true);
       await page.locator('[aria-label="Angle of light"]').fill('71');
       await byText('Remove hidden seal');
       await win();
       await go(2);
+      await page.locator('[aria-label="Three digits"]').fill('416');
+      await byText('Transmit');
+      await page.locator('.dispatch').getByText(/Tune each station/).waitFor();
       for (const n of [17, 49, 83]) await page.locator('.case-2 input[type=range]').fill(String(n));
+      assert.match(await page.locator('.case-2 .ar-progress').innerText(),/3\/3 tuned.*91.4 MHz.*97.8 MHz.*104.6 MHz/);
       await page.locator('[aria-label="Three digits"]').fill('416');
       await byText('Transmit');
       await win();
@@ -130,10 +139,20 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       }
       await win();
       await go(4);
+      assert.ok(await page.getByText('Develop corrected print').isDisabled());
       for (const id of ['cube', 'slinky', 'lavalamp']) await click('[data-id=' + id + ']');
+      await click('[data-id=origami]');
+      assert.equal(await page.locator('.evidence [aria-pressed=true]').count(),3);
+      assert.match(await page.locator('.case-4 .ar-progress').innerText(),/Deselect/);
       await byText('Develop corrected print');
       await win();
       await go(5);
+      await byText('My Files');
+      assert.match(await page.locator('.desktop').innerText(),/Trash/);
+      await byText('Navigator');
+      await page.getByLabel('Local address').fill('file:///cache/77.htm');
+      await byText('Go');
+      await page.locator('.desktop h2').getByText('Bubble Club').waitFor();
       await byText('Trash');
       await byText('Restore guestbook.zip');
       await byText('My Files');
@@ -141,6 +160,8 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await byText('Unzip');
       await win();
       await go(6);
+      assert.equal(await page.locator('.case-6 > button:disabled').count(),2);
+      assert.match(await page.locator('.case-6 > small').textContent(),/blocked/);
       for (const [i, d] of [
         [3, 1],
         [4, -1],
@@ -161,6 +182,7 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       }
       await win();
       await go(7);
+      assert.ok(await page.getByText('Seal the estate').isDisabled());
       for (const i of [3, 4, 2, 5, 1, 6]) await click('.drawers button:nth-child(' + i + ')');
       await byText('Seal the estate');
       await win();
@@ -220,6 +242,14 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await page.locator('.case-weekly').getByText('Edit exhibit →').waitFor();
       await go('race');
       await page.waitForSelector('.race-article a');
+      assert.match(await page.locator('.race-rules').innerText(),/\$12\.50.*\$1\.50.*\$5/);
+      await page.getByText('Finish on the next click for $12.50').waitFor();
+      await click('.race-article a');
+      await page.getByText('Finish on the next click for $11.00').waitFor();
+      await click('.race-article a');
+      await page.getByText('$11.00 earned').waitFor();
+      await byText('Race again');
+      await page.getByText(/Practice round/).waitFor();
       await checkWidth();
       assert.deepEqual(errors, []);
     });

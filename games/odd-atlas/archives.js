@@ -50,7 +50,7 @@ window.WikiArchives = (() => {
     return a;
   }
 
-  function race(story, day, finished) {
+  function race(story, day, finished, range) {
     const panel = el('section','ar-race');
     panel.setAttribute('aria-label','Wiki Race');
     const last = story.club?.lastDailyRace;
@@ -74,7 +74,7 @@ window.WikiArchives = (() => {
     </svg>`;
     const route = window.WikiDuel?.daily(day);
     const lead = el('div','ar-lead');
-    lead.append(el('small','',finished ? 'Daily complete ✓' + score : 'Daily race · $5+'),
+    lead.append(el('small','',finished ? 'Daily complete ✓' + score : 'Daily race · '+range),
       el('h2','','Wiki Race'), el('p','ar-route',route ? route.join(' → ') : 'Follow Wikipedia links to the finish.'));
     const actions = el('div','ar-play');
     actions.append(link('race', finished ? 'Race again' : 'Start daily race','ar-start'),
@@ -88,7 +88,7 @@ window.WikiArchives = (() => {
     const count = solved.filter(Boolean).length;
     const folder = el('div','cases');
     const meta = el('div','ar-case-meta');
-    const label = count === cases.length ? 'All cases solved. Revisit any file.' : 'Each new solve earns $5 and an exclusive foil.';
+    const label = count === cases.length ? 'All cases solved. Replay for fun.' : 'First solve per case earns $5 and an exclusive foil. Replays are for practice.';
     meta.append(el('span','',label));
     if (count && count < cases.length) {
       const filter = button('ar-toggle','Hide solved',()=>{
@@ -128,10 +128,12 @@ window.WikiArchives = (() => {
       link('campaign','All chapters','ar-contents'));
     const originals = el('div','ar-rows');
     const guest = ['magiclantern','pneumatictube','palimpsest'];
-    const premise = ['Recover a lost cinema recording.','Route an undeliverable letter.','Unfold a stranded page.'];
+    const premise = ['Finish the final projection','Deliver the letter and choose an ending','Solve all five pages'];
     OddStory.originals.forEach((title,i)=>{
       const status = OddStory.status(story,i+1);
-      const detail = status.complete ? 'Completed · Revisit' : status.started ? 'Continue story' : premise[i];
+      const reward = OddExchange.storyRewards[i];
+      const detail = status.complete ? 'Completed · Revisit' :
+        (status.started ? 'Continue · ' : '') + premise[i] + ' · ' + OddExchange.cash(reward.cents);
       originals.append(row('original/'+(i+1),title,detail,guest[i]));
     });
     const pair = el('div','ar-story-grid');
@@ -143,7 +145,7 @@ window.WikiArchives = (() => {
   window.addEventListener('hashchange',()=>{
     if (!/^#story(?:\/|$)/.test(location.hash)) returnTo = null;
   });
-  function render(main, api, {cases, day, week, done, save, exhibitValues}) {
+  function render(main, api, {cases, day, week, done, save, exhibitValues, mysteryPrize, raceRange}) {
     const {story, wallet} = api.state;
     const club = story.club || {};
     const page = el('section','club ar-index');
@@ -178,14 +180,14 @@ window.WikiArchives = (() => {
     const prompt = ['rarities','finishes','topics'][week%3];
     const best = Math.max(0, ...(club.books || []).map(book => exhibitValues(book,week%3).size));
     const weekly = best >= 3 ? 'Claim $12 · 3/3 '+prompt : best ? best+'/3 '+prompt+' · $12' : '3 different '+prompt+' in one exhibit · $12';
-    opportunities.append(row('mystery','Mystery card',done('mystery'+day) ? 'Solved today ✓' : 'Guess the article · $'+(6-2*clueLevel)),
-      row('press','The Atlas Gazette',story.pressDay === day ? 'Booster claimed ✓' : opened >= 3 ? 'Check today’s featured booster' : opened+'/3 packs for a featured booster'),
+    opportunities.append(row('mystery','Mystery card',done('mystery'+day) ? 'Solved today ✓' : 'Guess the title · '+OddExchange.cash(mysteryPrize(clueLevel))),
+      row('press','The Atlas Gazette',story.pressDay === day ? 'Booster claimed ✓' : opened >= 3 ? '3/3 opened · Check this issue’s booster' : opened+'/3 packs opened · Check this issue’s booster'),
       row('weekly','Weekly exhibit',done('weekly'+week) ? '$12 claimed this week ✓' : weekly));
     const games = el('div','ar-games');
-    games.append(race(story,day,done('race'+day)),opportunities);
+    games.append(race(story,day,done('race'+day),raceRange),opportunities);
     daily.append(games);
     if (story.goldTickets > 0) {
-      const redeem = button('ar-gold','Redeem golden ticket · '+story.goldTickets,()=>{
+      const redeem = button('ar-gold','Redeem 1 of '+story.goldTickets+' golden ticket'+(story.goldTickets===1?'':'s')+' · Random $5–$20',()=>{
         const amount = 500 + Math.floor(Math.random()*1501);
         if (!save((_,s)=>{
           if (!(s.story.goldTickets>0)) return false;
@@ -204,7 +206,7 @@ window.WikiArchives = (() => {
     const found = trails.filter(t=>story.trails?.[t.id]?.solved).length;
     const discoveries = el('div','ar-rows ar-pair');
     discoveries.append(row('trails','Rabbit Holes',found+' of '+trails.length+' card puzzles solved'),
-      row('foundry','The Lost Guitar',story.foundryGuitar ? 'Guitar Silhouette claimed ✓' : 'Unlock a Full Art silhouette.'));
+      row('foundry','The Lost Guitar',story.foundryGuitar ? 'Guitar Silhouette claimed ✓' : 'Enter six notes for a Full Art print'));
     board.append(discoveries);
     stories(shelf('Stories','Stories'),story);
     const studio = shelf('Studio','Collector’s studio');

@@ -93,7 +93,7 @@
     <div class="os-cutline">${[0,1,2].map((_,i) => order[i]
       ? button('unpick',`<small>${i+1}</small><b>Clip ${order[i]}</b>`,'os-slot os-filled',String(i),`aria-label="Remove clip ${order[i]} from slot ${i+1}"`)
       : `<div class="os-slot"><small>${i+1}</small><span>Empty</span></div>`).join('')}</div>
-    <div class="os-machine-foot">Tap a fragment to place it. Tap a slot to lift it out.</div></div>
+    <div class="os-machine-foot">Tap all three fragments in playback order, then join them. Tap a filled slot to remove a fragment.</div></div>
     <div class="os-fragments">${Object.entries(cuts).map(([id, ends]) =>
       button('pick',`<i>${id}</i><span>${ends[0]}<br>${ends[1]}</span>`,'os-fragment',id,order.includes(id) ? 'disabled' : '')).join('')}</div>
     ${button('splice','Join the fragments','os-primary','',order.length < 3 ? 'disabled' : '')}`;
@@ -163,7 +163,7 @@
         ? talk('Bea',['Tell them I did the difficult bit. And tell them I’m not dead. People do assume, with archives.'])
         : talk('Ruth',['She says, “Nobody asked to see my acting credentials at the time.” That’s a yes, I think.']))
         + talk('Ruth',['The projectionist made treasure hunts for the kids. His desk has three brass catches set into a plate dusted with sand. I’ve run the bow along its edge.','He scratched <em>“Press where the dancing stops”</em> into the rim. I found his workshop note in the desk blotter.'])
-        + evidenceNote('Read the workshop note','Draw the bow along the edge. Where the plate shakes, loose grains bounce away. Where the metal stays still, the sand settles in pale lines.') + plate() + `<p class="os-prompt">Tap the catch Ruth should press.</p>`;
+        + evidenceNote('Read the workshop note','Draw the bow along the edge. Where the plate shakes, loose grains bounce away. Where the metal stays still, the sand settles in pale lines.') + plate() + `<p class="os-prompt">Read the workshop note, then tap one brass catch. Hints are free.</p>`;
       case 3: return talk('Ruth',[
         'The lid lifted straight off. There’s your prize for reading the sand: the projectionist’s stamped print of the pattern. Gran is pretending she knew that.',
         'Under the print: a little black box with a pinhole, and a tracing from the image inside it. No film canister yet.'
@@ -180,7 +180,7 @@
         'The projector really did die. So the usher asked everyone to make the picture themselves. Two hundred coat sleeves made the surf. One man could whistle like a gull. Gran had a jam jar of pebbles in her schoolbag.'
       ]) + talk('Bea',['Forty-seven seconds. Then some fool turned the lights back on and we were at the pictures again.'])
         + talk('Ruth',['The last empty spool comes free. Tucked under it: a little gold print of the record that went into space. Gran says you can keep it.']) + evidence('voyager')
-        + player() + `<fieldset class="os-field"><legend>What shall Ruth write on the new sleeve?</legend><div class="os-options">${Object.entries(titles).map(([key, [name]])=>button('title',name,'os-choice',key)).join('')}</div></fieldset>`;
+        + player() + `<fieldset class="os-field"><legend>Choose any sleeve title to enter the final projection booth.</legend><div class="os-options">${Object.entries(titles).map(([key, [name]])=>button('title',name,'os-choice',key)).join('')}</div></fieldset>`;
       default: {
         const [name, comment] = Object.hasOwn(titles,s.title) ? titles[s.title] : titles.sea;
         return ticket(name) + talk('Ruth',[comment,'The museum has amended the programme. Under “Cast” it now says “Everybody present, including Beatrice Bell, pebbles.”'])
@@ -210,7 +210,7 @@
     return `<div class="os-machine os-lantern"><div class="os-machine-head"><span>The final cabinet</span><span>Glass slides</span></div>
       <div class="os-lantern-inner"><h2>One last projection</h2><p>Bea finds three blackened glass slides and the booth’s old test photograph. Clear spots pass light. A square lights up only if <b>all three</b> slides are clear there. The test photograph is fixed upright.</p>
       <div class="os-lightbox"><div><small>Test photograph</small>${paneDrawing(goal,'Target')}</div><div><small>Your projection</small>${paneDrawing(litWindows(s.lanternTurns),'Current projection')}</div></div>
-      <p>Turn the panes clockwise until your projection matches the photograph exactly.</p>
+      <p>Tap a pane to rotate it 90°. Match every lit and dark square, then expose the print to finish the story.</p>
       <div class="os-pane-tray">${paneNames.map((name,i)=>button('glass',`${paneDrawing(turnPane(i,s.lanternTurns[i]),name+' slide')}<b>${name}</b><small>${s.lanternTurns[i]*90}°</small>`,'os-glass',i,`aria-label="Turn ${name} clockwise, currently ${s.lanternTurns[i]*90} degrees. Clear squares: ${turnPane(i,s.lanternTurns[i]).sort((a,b)=>a-b).map(n=>n+1).join(', ')}"`)).join('')}</div>
       ${button('expose','Expose the collector’s print','os-primary')}
       ${hint?`<p class="c2-caption" aria-live="polite">${['','Start with a single lit square the target needs. Each slide must leave that square clear.','Try Reed at 90° and leave it there. Then make the right-hand middle square clear in the other two.','Set Reed to 90°, Cloud to 270°, and Shore to 90°.'][hint]}</p>`:''}

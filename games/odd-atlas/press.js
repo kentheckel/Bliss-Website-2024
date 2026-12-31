@@ -24,7 +24,11 @@
   async function draw(board,api){
     const page=el('section',null,'wp-news');
     const message=el('p','Checking the latest two complete days of English Wikipedia readership…');
+    const rules=el('p','Open three packs today. Repeats count. Claim one booster per day and only once per issue.');
+    const details=el('details');
+    details.append(el('summary','Which packs count?'),el('p','A Pack Room pack counts when you open it, a Night pack when you buy it, and a story pack when you file it. Unopened stock and replayed reveals add nothing.'));
     page.append(el('small','WIKITCG   /   ENGLISH EDITION'),el('h2','The Atlas Gazette'),message);
+    page.append(rules,details);
     board.replaceChildren(page);
     if(window.WikiNight)board.append(window.WikiNight.classified());
     let issue;
@@ -34,14 +38,14 @@
     }catch{}
     if(!page.isConnected)return;
     if(!issue?.stories?.length){
-      message.textContent='The next issue is waiting on two consecutive daily reports from Wikimedia.';
+      message.textContent='No issue available right now. You can still open packs toward today’s goal.';
       page.append(button('Check again',()=>draw(board,api)));return;
     }
     const rows=issue.stories.filter(r=>cards.has(r.id));
     message.textContent=issue.publication+' UTC · Biggest gains among cards in both daily top 1,000 lists. '+(issue.active?
       'Dealers look here first and can pay up to 25% more within their budgets.':'Market bonus unavailable.');
     const lead=cards.get(rows[0]?.id);
-    if(!lead)return;
+    if(!lead){message.textContent='No matching cards in this issue. Check again for the next issue.';return;}
     const banner=el('div',null,'wp-lead');
     const previews=rows.map(r=>({subject:r.id,finish:'Standard',preview:true}));
     const print=OddBinder.cardFace(lead.id,'Standard',{interactive:false,compact:true});
@@ -52,17 +56,30 @@
     if(pack){
       const reward=el('div',null,'wp-issue');
       const period=engine.fieldwork();
-      const claimed=engine.state.story.lastPressIssue>=issue.publication||engine.state.story.pressDay===period.day;
-      reward.append(el('strong','Featured booster · '+pack.title),el('p','Open three packs today to earn a related booster. Regular pull odds apply.'));
-      const b=button(claimed?'Booster claimed':period.packs<3?period.packs+' / 3 opened today':'Claim this issue’s booster',async()=>{
-        b.disabled=true;
-        const ok=await engine.claimPress(issue.publication,period.day,pack.id).catch(()=>false);
-        b.textContent=ok?'Added to your pack shelf':'Reopen this issue to check your reward.';
-        if(ok)api.toast('Booster added');
-      });
-      b.disabled=claimed||period.packs<3;
-      reward.append(b);page.append(reward);
-    }
+      const state=engine.pressStatus(issue.publication,period.day);
+      const status=el('p',{
+        today:'You claimed today’s booster. Check back after the daily reset.',
+        issue:'You already claimed this issue. Wait for a newer issue.',
+        expired:'This issue is too old to claim. Check back for a newer issue.',
+        reset:'The day changed. Refresh the issue.',
+        opening:'Return here after opening three packs to claim your booster.',
+        ready:'Ready to claim. The booster goes to your pack shelf with regular pull odds.'
+      }[state]);
+      status.setAttribute('role','status');
+      reward.append(el('strong','Featured booster · '+pack.title),rules,details,el('div',Math.min(period.packs,3)+'/3 packs opened today','ar-progress'),status);
+      if(state==='opening')reward.append(button('Go to Pack Room',api.openPacks));
+      if(state==='ready'){
+        const b=button('Claim this issue’s booster',async()=>{
+          b.disabled=true;
+          const ok=await engine.claimPress(issue.publication,period.day,pack.id).catch(()=>false);
+          if(ok){status.textContent='Booster added to your pack shelf.';b.remove();api.toast('Booster added');}
+          else {status.textContent='Could not confirm the claim. Refresh the issue to check progress.';b.replaceWith(button('Refresh issue',()=>draw(board,api)));}
+        });
+        reward.append(b);
+      }
+      if(state==='reset')reward.append(button('Refresh issue',()=>draw(board,api)));
+      page.insertBefore(reward,banner);
+    }else rules.after(el('p','This issue has no matching booster. Check back for the next issue.'));
     page.append(el('h3','The daily chart'));
     for(const r of rows){
       const card=cards.get(r.id),a=el('a',card.title),row=el('div',null,'wp-news-row');

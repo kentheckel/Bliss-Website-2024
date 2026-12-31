@@ -54,11 +54,12 @@
       page.found.push(id);return true;
     });
   }
-  const ready=t=>t.ids.every(id=>seen(t,id)&&E.owned(id));
+  const heldClues=t=>t.ids.filter(id=>seen(t,id)&&E.owned(id)).length;
+  const ready=t=>heldClues(t)===t.ids.length;
+  const solution=t=>t.order?.join('|') || t.answer || t.code;
   function solve(t,guess) {
     if(record(t).solved) return true;
-    const answer=t.order?.join('|') || t.answer || t.code;
-    if(guess!==answer)return false;
+    if(guess!==solution(t))return false;
     return E.campaignTransaction(s=>{
       if(!ready(t))return false;
       s.story.trails[t.id].solved=true;
@@ -86,8 +87,13 @@
     const msg=node('p');msg.setAttribute('role','status');
     const field=node('div',null,'rh-choices');
     const attempt=guess=>{
+      if(!ready(t))return draw();
+      if(guess!==solution(t)){
+        msg.textContent=t.order?'That order didn’t fit. Tap Reset to try again.':t.code?'Add the punched columns in each row, top to bottom.':'Try another card.';
+        return;
+      }
       if(solve(t,guess))draw();
-      else msg.textContent=ready(t)?'That didn’t open it. Try another arrangement or check your save.':'Check the missing prints.';
+      else msg.replaceChildren(node('span','Could not save the discovery. '),action('Retry',()=>attempt(guess)));
     };
     body.append(node('h3',t.puzzle),field,msg);
     if (t.code) {
@@ -120,12 +126,15 @@
       body.replaceChildren(action('Close',()=>dialog.close(),'rh-close'),node('small',done?'DISCOVERY FILED':'RABBIT HOLES  /  '+t.ids.length+' CARDS'),node('h2',t.title));
       if(done){body.append(spread(t));return;}
       body.append(node('p',t.prompt));
-      if(ready(t)){puzzle(t,body,draw);return;}
+      const count=heldClues(t);
+      body.append(node('strong',count+'/'+t.ids.length+' matched and owned'));
+      if(ready(t)){body.append(node('p','Solve the final puzzle to unlock the illustrated page. You keep all your cards.'));puzzle(t,body,draw);return;}
+      body.append(node('p','Search a title and tap the match to record a clue. Each ✓ means you also own the card. Any finish counts.'));
       const list=node('ol',null,'rh-slots');
       for(const [i,id] of t.ids.entries()){
         const row=node('li'),c=byId.get(id);
         if(seen(t,id)){
-          row.append(node('strong',(E.owned(id)?'✓ ':'')+c.title),link('Wikipedia',c.url));
+          row.append(node('strong',(E.owned(id)?'✓ ':'')+c.title+(E.owned(id)?'':' · Need a copy')),link('Wikipedia',c.url));
           if(!E.owned(id))row.append(action('Find card',()=>{
             dialog.close();
             document.querySelector('.ob-inspector[open]')?.close();
@@ -170,10 +179,10 @@
   function library(board,api) {
     function draw(){
       const total=trails.filter(t=>record(t).solved).length;
-      board.replaceChildren(node('p',total+' / '+trails.length+' discoveries · Inspect a card with a sealed letter to start. Keep every card you use.'));
+      board.replaceChildren(node('p',total+' / '+trails.length+' discoveries · Start with one matching card. Identify and own every card at the same time, then solve the puzzle. You keep the cards and unlock an illustrated page. There’s no cash prize.'));
       for(const t of trails) {
         const anchor=t.ids.find(id=>E.owned(id)),r=record(t);
-        const label=r.solved?'View spread':r.found?'Resume · '+r.found.length+'/'+t.ids.length:anchor?'Open clue':'Find '+byId.get(t.ids[0]).title;
+        const label=r.solved?'View spread':ready(t)?'Solve final puzzle':r.found?'Resume · '+heldClues(t)+'/'+t.ids.length+' matched and owned':anchor?'Open clue':'Find '+byId.get(t.ids[0]).title;
         board.append(action(t.title+' · '+label,()=>{
           if(!r.found&&!anchor)return window.OddCatalogBrowser.showCardRoutes(byId.get(t.ids[0]),api);
           if(!r.found&&!mark(t,anchor))return api.toast('Could not save. Try again.');

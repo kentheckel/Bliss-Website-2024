@@ -156,6 +156,13 @@
      const m=visitor||current(),room=m.rooms[index],nav=el('div',null,'mu-tools');
      view.replaceChildren();
      if(visitor)view.append(own,el('h2',publicName+'’s museum'));
+     else {
+       const exhibits=el('a','My exhibits');
+       exhibits.href='#story/gallery';
+       const help=el('p','Place prints or completed notebooks in your museum. For the weekly reward, open ');
+       help.append(exhibits,'.');
+       view.append(help);
+     }
      for(const [i,r] of m.rooms.entries()){
        const b=button(r.name||halls[i],()=>{index=i;paint();});
        b.setAttribute('aria-pressed',String(index===i));nav.append(b);

@@ -171,6 +171,16 @@
 .ar-room > h1 {text-align:center;font-size:clamp(30px,4vw,46px);margin:22px 0 12px}
 .ar-room.club-race > h1 {margin:10px 0}
 .ar-room .dispatch {text-align:center}
+.ar-room .ar-progress {
+  width:fit-content;max-width:100%;margin:10px auto;padding:7px 12px;
+  font:600 14px/1.4 system-ui;font-variant-numeric:tabular-nums;
+  text-align:center;color:var(--ar-ink);background:#dce6da;border-radius:6px
+}
+.ar-room .case-2 .ar-progress {background:#f5dfae;color:#3c2a19}
+.ar-room .case-2 output {font-size:clamp(15px,4vw,20px);overflow-wrap:anywhere}
+.ar-room .case-2 input:not([type=range]) {display:block;width:100%;margin:12px 0 6px}
+.ar-room .case-1 input[type=range] {display:block;margin:auto;width:min(360px,95%)}
+.ar-room .case-1 .mosaic button[aria-pressed=true] {box-shadow:inset 0 0 0 4px #ffda81,inset 0 0 0 6px #14322a}
 .ar-room .dispatch:empty,.ar-room .cabinet > nav:empty {display:none}
 .ar-room:not(.club-race) .cabinet > small {
   text-align:center;color:#794529;
@@ -191,6 +201,9 @@
 .ar-room[data-room=watch] .pick-list {max-height:none}
 .ar-room .case-mystery img {aspect-ratio:1.4;object-fit:cover}
 .ar-room .case-mystery p {font:500 20px/1.5 var(--serif);max-width:45ch;margin:18px auto}
+.ar-room[data-room=foundry] .cabinet > input {display:block;width:min(320px,100%);margin:8px auto}
+.ar-room[data-room=foundry] .cabinet > .dispatch {margin:8px auto}
+.ar-room .case-6 > small {margin:8px auto}
 .ar-room :is(input,select) {max-width:calc(100% - 6px)}
 .oa-campaign > .cw-nav:first-child,.os-chapters {
   display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
@@ -212,6 +225,15 @@
   .ar-play .ar-duel {flex:1.45}
 }
 @media (max-width:740px) {
+  .ar-room:not(.club-race) > h1 {margin:14px 0 6px}
+  .ar-room:not(.club-race) .cabinet {padding-top:6px}
+  .ar-room .cabinet > .stage:not(.case-2,.case-5,.wiki-race) > p:first-child {margin:8px auto 12px;line-height:1.3}
+  .ar-room .case-mystery img {width:140px;margin:10px auto}
+  .ar-room .case-mystery p {font-size:17px;margin:10px auto}
+  .ar-room .vault,.ar-room .mosaic {margin:10px auto;width:min(100%,38dvh)}
+  .ar-room .vault {min-width:min(265px,100%)}
+  .ar-room .case-2 {padding:12px}
+  .ar-room .case-2 p {margin:0 0 10px}
   .ar-games,.ar-story-grid {grid-template-columns:1fr;gap:12px}
   .ar-index .cases {grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 10px}
   .ar-play {margin-top:15px}
