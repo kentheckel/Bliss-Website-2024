@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -337,7 +338,7 @@ test('the Cube can mint wildcard printings and keeps a seasonal print after Dece
   assert.equal(prints.edition(restored.collection.cube.serials['Full Art'][0]).name,'Christmas Lights');
 });
 
-test('the original photo editions keep their subjects and keys alongside 300–500 more subjects',()=>{
+test('the original photo run keeps issued Full Art numbers, serial keys, images and binder pockets',()=>{
   const game=open(), prints=game.WikiSpecialPrints;
   const originals={
     wrighthome:'q5604',wrightgale:'q5604',viewq405:'q405',viewq111:'q111',viewq193:'q193',
@@ -348,9 +349,37 @@ test('the original photo editions keep their subjects and keys alongside 300–5
   const idsByKey=new Map(series.map(({edition,subject})=>[edition.key,subject]));
   assert.equal(idsByKey.size,series.length);
   for(const [key,id] of Object.entries(originals))assert.equal(idsByKey.get(key),id,key);
-  const additions=new Set(idsByKey.values());
-  for(const id of Object.values(originals))additions.delete(id);
-  assert.ok(additions.size>=300&&additions.size<=500,additions.size+' new photo subjects');
+  // Published in bf12ff8. The card face uses the position in the combined
+  // array, including all six authored slots, even when IDs repeat.
+  const digest=rows=>createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+  const numbers=[...game.WikiEditions.authoredFull,...game.WikiEditions.full];
+  const photos=series.slice(0,412).map(({subject,edition})=>[subject,edition.key,edition.photo.file]);
+  const books=prints.binders().map(b=>[b.rewardKey,b.prizeCents,b.cards.map(c=>[c.id,c.editionKeys])]);
+  assert.equal(digest(numbers.slice(0,2001)),'c4b657e8988cd77d2fd860fbdb722f9ba5127b2735e7d08ff80ebc99ecc010cc','issued numbers');
+  assert.equal(digest(photos),'4bb8b8a11df56ffe6db7b9c60d3e26e74b39ec2fe17a55bfd29a28f9c74222cd','original photos');
+  assert.equal(digest(books),'98c2d929032c535e7f57df97b774ea7bfbbeaef173099ea9d792652fb7623b8c','edition binders');
+});
+
+test('500 more articles each have one to three distinct prints sharing one Full Art number',()=>{
+  const game=open(), series=game.WikiSpecialPrints.series.get('From the article');
+  const original=new Set(series.slice(0,412).map(row=>row.subject));
+  assert.equal(original.size,411);
+  const subjects=new Map();
+  for(const {subject,edition} of series.slice(412)){
+    assert.ok(!original.has(subject),subject);
+    if(!subjects.has(subject))subjects.set(subject,[]);
+    subjects.get(subject).push(edition);
+  }
+  assert.equal(subjects.size,500);
+  const counts=new Set();
+  for(const [subject,views] of subjects){
+    counts.add(views.length);
+    assert.equal(new Set(views.map(e=>e.name)).size,views.length,subject);
+    assert.equal(new Set(views.map(e=>e.photo.caption)).size,views.length,subject);
+  }
+  assert.deepEqual(counts,new Set([1,2,3]));
+  const full=game.WikiEditions.full, issued=new Set(full.slice(0,1995));
+  assert.deepEqual([...full.slice(1995)],[...subjects.keys()].filter(id=>!issued.has(id)));
 });
 
 test('article photos can only be stamped on their own subjects',()=>{

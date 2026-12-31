@@ -4,6 +4,12 @@
 
 Open **Archives → Unfinished puzzles** to pick up a puzzle you’ve started. Your most recent saves come first. Choose **Resume** beside a title to return to that puzzle. Finished puzzles and expired daily boards leave the list automatically.
 
+## 2026-12-31 · 836 new article prints for 500 more cards
+
+Look for Central Park skating in 1862, Belvedere Castle and the treetops seen from above. The Stanley Cup has two prints, one for its first champions and one showing the inscription for the season nobody won. The [second collection](../../docs/article-photo-collection-2.csv) records the Wikipedia revision and source of each image.
+
+Open **My Binders → Tools → Full Art gallery → From the article**. Choose **New prints** for this collection. **Pairs** and **Trios** show related prints together, even if your search matches only one caption. Compare any individual print with its standard card. Owned copies keep their numbers and stamp keys.
+
 ## 2026-12-31 · The Archivist’s Almanac
 
 Preview **Aurora · Polar Crown** in **Challenges → Monthly**. Complete all five January goals before February 1 UTC and the first dated Full Art print goes straight into My Cards. The card stays with you after reset. Each month has its own edition, exclusive to that board. Cash and boosters still have their own claim buttons.
