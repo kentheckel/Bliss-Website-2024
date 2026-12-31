@@ -46,7 +46,10 @@ test('the edition shelf, exact finish finder and interactive samples work on tou
   assert.match(await page.locator('[data-route-pack]').first().textContent(),/1 in .*Snow Globe/);
   assert.ok(await page.locator('.finder-art [data-press=snowglobe]').isVisible());
   await check('finder');
-  await page.getByRole('button',{name:/Preview Snow Globe in 3D/}).tap();
+  // On a text-only thumbnail, touch targeting can snap the center to the
+  // Wikipedia link. Use the dedicated preview badge for this journey.
+  await page.getByRole('button',{name:/Preview Snow Globe in 3D/})
+    .locator(':scope > span').filter({hasText:/^3D$/}).tap();
   await page.locator('.wi-body [data-press=snowglobe]').first().waitFor();
   await check('preview');
   await page.keyboard.press('Escape');
