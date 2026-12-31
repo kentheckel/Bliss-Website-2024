@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · The Reply
+
+Hold an Invisible Ink Arecibo message for seven days, then tilt it in 3D and check the counter. The receiver remembers what you’ve found. Scanning a card leaves it in your collection, including its binder assignment.
+
 ## 2026-12-31 · Daily Wiki Race with friends
 
 Finish today’s route from a friend’s link and the Archives records your daily result, win or lose. Your first finish earns the usual prize based on your own clicks. Rematches and solo replays keep that first score and pay no extra prize. The daily detour checks your own route and can still be completed on a rematch.

@@ -44,6 +44,7 @@
       : finish === 'Holographic' || ['glass','nacre','lens','diamond','prismfoil','geode','opalglass','kintsugi'].includes(press) ? 'foil'
       : finish === 'Standard' || ['denim','velvet','papyrus','leather'].includes(press) ? 'matte' : 'silk';
     element.append(body);
+    const tune=press==='invisible'&&window.WikiNightReply?.attach(face,serial);
     const reverse = layer('reverse'), mirror = layer('mirror');
     const back = window.OddStack?.back?.(finish) || layer('fallback');
     if (back.classList.contains('wi-fallback')) back.textContent = 'WikiTCG';
@@ -97,6 +98,7 @@
       yaw = angle;
       pitch = tilt;
       const turn = Math.sin(angle * Math.PI / 180), lift = Math.sin(tilt * Math.PI / 180);
+      if(tune)tune(turn,lift);
       // Retreat slightly when the near corners project outside the stage.
       const scale = 1 - Math.abs(turn) * (.067 + .31 * Math.abs(lift));
       body.style.transform = 'perspective(740cqw) scale3d(' + scale + ',' + scale + ',' + scale +

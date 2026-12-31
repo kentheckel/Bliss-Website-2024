@@ -377,6 +377,7 @@
     scene(r,away);
     rankStrip(level);
     envelope(away);
+    window.WikiNightReply?.render(context());
     const shelves=el('div','nr-shelves');
     const available=[0,1,2].filter(i=>!(r.buys?.[lotAt(today(),i)[1]]>=today())).length;
     const count=Object.keys(r.books||{}).length;

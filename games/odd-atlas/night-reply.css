@@ -1,0 +1,80 @@
+/* A green receiver in a brass case, small enough to leave the shelves visible. */
+.ns-receiver {
+  --signal:#b8ffce;
+  width:min(520px,100% - var(--nr-left) - var(--nr-right));margin:16px auto 0;
+  border:1px solid #977d50;border-radius:9px;overflow:hidden;
+  background:linear-gradient(140deg,#1f382f,#0c1715 65%);
+  box-shadow:inset 0 0 0 3px #14241d,inset 0 0 0 4px #ae8b5247,0 4px 20px #0004;
+  font:14px/1.4 system-ui,sans-serif;
+}
+.ns-summary {
+  list-style:none;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;
+  align-items:center;gap:2px 14px;padding:14px 18px;min-height:68px;
+}
+.ns-summary::-webkit-details-marker{display:none}
+.ns-summary:after{content:'+';grid-area:1/3/3/4;color:var(--nr-gold);font:23px var(--mono)}
+.ns-receiver[open] .ns-summary:after{content:'−'}
+.ns-wave {
+  position:relative;grid-row:span 2;width:52px;height:36px;border:1px solid #7d976f;border-radius:7px;
+  background:repeating-linear-gradient(0deg,#78edaa14 0 1px,transparent 1px 3px),#031a12;
+  box-shadow:inset 0 0 8px #020b04;
+}
+.ns-wave:before {
+  content:'';position:absolute;inset:6% 8%;background:var(--signal);
+  clip-path:polygon(0 48%,16% 48%,23% 22%,30% 63%,39% 3%,49% 76%,58% 29%,66% 61%,74% 42%,79% 48%,100% 48%,100% 53%,78% 53%,75% 50%,65% 72%,59% 43%,48% 92%,39% 22%,31% 79%,23% 35%,18% 53%,0 53%);
+}
+.ns-station{color:var(--signal);font:600 11px/1.3 var(--mono);letter-spacing:.13em}
+.ns-headline{font:500 clamp(17px,4.7vw,21px)/1.12 var(--serif);color:var(--nr-pearl)}
+.ns-panel{display:grid;gap:10px;margin:0 16px;padding:14px 0 16px;border-top:1px dashed var(--nr-rule)}
+.ns-panel .ns-clue{color:var(--signal);font:italic 19px/1.3 var(--serif)}
+.ns-help{color:#dedbca}
+.ns-status:not(:empty){margin:-6px 16px 16px;color:#ffce94}
+.ns-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.ns-slot{
+  display:grid;place-items:center;min-height:48px;padding:5px;border:1px dashed #bea77c66;
+  text-align:center;color:#b9b9a9;border-radius:4px;font:12px/1.25 var(--mono);overflow-wrap:anywhere;
+}
+.ns-slot[data-state=live]{border-color:var(--nr-gold);color:var(--nr-gold)}
+.ns-slot[data-state=done]{border:1px solid #92d7aa8c;background:#163831;color:var(--signal)}
+.ns-tuner{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.ns-tuner .ns-entry,.ns-panel .ns-key{border-radius:4px;min-height:44px;padding:9px 13px}
+.ns-tuner .ns-entry{min-width:0;background:#031912;color:var(--signal);border:1px solid #91af99;font:16px var(--mono)}
+.ns-entry::placeholder{color:#a2baa8}
+.ns-panel .ns-key{background:#efd099;color:#261906;border:1px solid #fee3b2;font:650 14px system-ui,sans-serif}
+.ns-panel>.ns-key+.ns-key{background:transparent;color:var(--nr-pearl);border-color:var(--nr-rule)}
+.ns-summary:focus-visible,.ns-tuner .ns-entry:focus-visible{outline:2px solid var(--signal);outline-offset:-3px}
+
+/* The tilted original catches a second piece of ink, readable at rest. */
+.ns-signal:not(:empty) {
+  position:absolute;z-index:5;inset:15% 9% auto;display:grid;gap:1.75cqw;text-align:center;
+  color:#bfffcf;background:repeating-linear-gradient(0deg,#62cb8330 0 .25cqw,transparent .25cqw 1.4cqw),#021b15f2;
+  border:.65cqw double #b8ffce96;box-shadow:0 .8cqw 3cqw #001d1b9e,inset 0 0 7cqw #17c0673b;
+  border-radius:2.3cqw;padding:4.4cqw 1cqw;pointer-events:none;
+}
+.ns-call{letter-spacing:.11em;font:600 4cqw/1.1 var(--ob-mono)}
+.ns-dial{font:600 15cqw/1 var(--ob-mono);letter-spacing:.2em;text-indent:.2em;text-shadow:0 0 3cqw #64ffa1aa}
+
+/* The prize is a blue-green record with a gold playback ring. Keep the
+   message and grooves registered to the art through every inspection angle. */
+.ob-card[data-night=reply] .ob-art .ob-illustration{filter:grayscale(1) contrast(1.2);opacity:.4}
+.ob-card.ob-fullart[data-night=reply] .ob-art{background:#00231e}
+.ob-card[data-night=reply] .atlas-type-plate{visibility:hidden}
+.ob-card.ob-fullart[data-night=reply] .ob-art:after {
+  background:radial-gradient(circle at 50% 32%,#001e1e 0 1.6%,#ecd191 1.7% 5%,#0f3538 5.4% 8%,#66e5bb 8.3% 8.6%,transparent 8.8% 24%,#8adca9aa 24.4%,#124842b3 24.8% 26%,#efd397 26.4%,#062621ac 27%),
+    conic-gradient(from 17deg at 50% 32%,transparent,#84e9d07a 13%,transparent 22% 53%,#f1cc79bf 63%,transparent 77%),
+    repeating-radial-gradient(circle at 50% 32%,#05262450 0 1%,#72efbba3 1.2%,#06232391 1.5% 2%),
+    linear-gradient(180deg,#02212144,#040f15ee);
+  box-shadow:inset 0 0 0 .6cqw #0b372e,inset 0 0 0 1cqw #dbb57d,inset 0 0 5cqw #000;
+}
+.ob-card[data-night=reply] .ob-art:before{
+  content:'PLEASE SEND MORE MUSIC';position:absolute;z-index:1;inset:55% 9% auto;text-align:center;
+  background:#052421;padding:1.2cqw 0;color:#b9ffdc;font:600 3.9cqw/1.2 var(--ob-mono);letter-spacing:.08em;
+  border-block:.32cqw solid #c19844;
+}
+.ob-card.ob-fullart[data-night=reply] .ob-card-name{font-size:8cqw}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes ns-listen{0%,100%{opacity:.55}48%{opacity:1}}
+  @keyframes ns-tune{from{opacity:.25;clip-path:inset(0 0 100%)}to{opacity:1;clip-path:inset(0)}}
+  .ns-wave:before{animation:ns-listen 2s ease-in-out infinite}
+  .ns-signal:not(:empty),.ns-clue{animation:ns-tune .42s ease-out both}
+}

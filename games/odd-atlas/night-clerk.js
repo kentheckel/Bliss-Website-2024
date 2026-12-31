@@ -296,6 +296,7 @@
   function reply({kind,id,title,key,given,count,grade,bound,first,cost},format){
     const name=title?.length>42?'that print':title;
     const subject=given?.length>38?'the same card':given;
+    if(kind==='reply')return ['delight','You heard it too? Good. I thought it was the kettle.'];
     if(kind==='trade')return ({
       wood:grade>=980000?['delight','There’s barely any Plywood left. It’s perfect.']:
         ['study','Plywood at '+(grade/1000000).toFixed(6)+'? I can smell the basement.'],
