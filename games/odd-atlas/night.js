@@ -152,6 +152,7 @@
   }
   function render(key,route='other'){
     if(!room?.open)return;
+    balance.textContent=cash(state.wallet.cents);
     releaseClerk();
     const previous=page;
     page=entered()?(sections.has(key)||key==='drawer'?key:'home'):'door';

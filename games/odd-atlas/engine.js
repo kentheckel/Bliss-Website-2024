@@ -449,7 +449,7 @@
     // Preserve the old map and derive automatic slots until there is room.
     if (raw.length > 3_000_000) {
       // Never publish new private book slots with an older exchange lock map.
-      if(requireUnchanged && state.story.redLink) return false;
+      if((requireUnchanged || purchase?.nightPocket) && state.story.redLink) return false;
       if(beforeFiles===undefined)delete state.story.binderFiles;
       else state.story.binderFiles=beforeFiles;
       raw=JSON.stringify(state);
@@ -1244,6 +1244,16 @@
     const record = parseSave(raw);
     if (!record) return false;
     dismissOpening();
+    if(purchase?.nightPocket){
+      const held=state.collection[purchase.id]?.serials;
+      if(!exchange.finishes.some(f=>held?.[f]?.includes(purchase.serial)) &&
+          window.WikiNightBooks?.filePurchase(record,purchase)){
+        adopt(record);
+        // If the extra slot and exchange lock won't fit, keep the purchase itself.
+        return persist(true,false,purchase)||applySnapshot(raw);
+      }
+      purchase=undefined;
+    }
     adopt(record);
     return persist(true,false,purchase);
   }

@@ -365,13 +365,69 @@ test('Double Life checkout tests the requested float and subject, including exac
   open('twins');press(/Buy binder/);
   select(0);press(/Find copies/);
   const line=routes[0].deck.previewLine;
-  assert.match(line({subject:'q753',grade:49999}),/Review and file/);
+  assert.match(line({subject:'q753',grade:49999}),/File this copy in Double Life at checkout/);
   assert.match(line({subject:'q753',grade:50000}),/Doesn’t fit/);
   assert.match(line({subject:'q33609',grade:100}),/Doesn’t fit/);
   press(/Back to checklist/);
   select(1);press(/Find copies/);
-  assert.match(routes[1].deck.previewLine({subject:'q753',grade:900000}),/Review and file/);
+  assert.match(routes[1].deck.previewLine({subject:'q753',grade:900000}),/File this copy in Double Life at checkout/);
   assert.match(routes[1].deck.previewLine({subject:'q753',grade:899999}),/Doesn’t fit/);
+});
+
+// Build a trade response without saving it first: automatic filing must see
+// the selected pocket on its very first pass over the new serial.
+function checkout(engine,{card,deck},grade){
+  const state=JSON.parse(JSON.stringify(engine.state)),id=card.id;
+  const serial=crypto.randomUUID().replaceAll('-','').slice(0,20);
+  const c=state.collection[id]??={Standard:0,Holographic:0,prints:{Standard:[]},serials:{Standard:[]}};
+  c.Standard++;c.prints.Standard.push(grade);c.serials.Standard.push(serial);
+  assert.ok(engine.applySnapshot(JSON.stringify(state),{key:deck.rewardKey,id,nightPocket:deck.nightPocket,serial}));
+  return serial;
+}
+
+test('Night purchases recheck the delivered grade and never replace a filled pocket',()=>{
+  const {state,engine,open,select,press,routes}=guest();
+  state.story.redLink.trust=5;state.wallet.cents=1200;
+  open('twins');press(/Buy binder/);
+  select(0);press(/Find copies/);
+  const slots=()=>state.story.redLink.books.twins.slots;
+  checkout(engine,routes[0],900000);
+  assert.deepEqual(Object.keys(slots()),[]);
+  const pristine=checkout(engine,routes[0],49999);
+  assert.equal(slots()[0].serial,pristine);
+  checkout(engine,routes[0],100);
+  assert.equal(slots()[0].serial,pristine);
+  press(/Back to checklist/);select(1);press(/Find copies/);
+  const ruined=checkout(engine,routes[1],900000);
+  assert.equal(slots()[1].serial,ruined);
+  assert.equal(slots()[0].serial,pristine);
+});
+
+test('The last Night purchase pays once and a refill keeps the original reward',()=>{
+  const {state,engine,open,select,press,routes,issue,find}=guest();
+  state.wallet.cents=450;
+  open('estate');press(/Buy binder/);
+  select(1);
+  const book=routes[0].deck;
+  const bound=state.story.redLink.books.estate.starters;
+  for(const [i,slot] of book.cards.entries()){
+    if(i===1||bound[i])continue;
+    issue(slot.subject);select(i);press(/^File$/);
+  }
+  select(1);
+  find(n=>n.className==='nk-books').isConnected=true;
+  const serial=checkout(engine,routes.at(-1),100000);
+  routes.at(-1).back();
+  assert.ok(find(n=>n.textContent?.includes?.('deposited')));
+  assert.equal(state.story.redLink.books.estate.slots[1].serial,serial);
+  assert.equal(state.wallet.cents,5000);
+  assert.equal(state.story.redLink.trust,3);
+  press(/Open completed book/);select(1);press(/Return to My Cards/);
+  select(1);press(/Find copies/);
+  const next=checkout(engine,routes.at(-1),200000);
+  assert.equal(state.story.redLink.books.estate.slots[1].serial,next);
+  assert.equal(state.wallet.cents,5000);
+  assert.equal(state.story.redLink.trust,3);
 });
 
 test('New volumes use drawable catalogue prints and unique covers. All regular slots have a real source',()=>{
