@@ -52,7 +52,7 @@ test('weekly release UI works on phone, tablet, desktop',async t=>{
     if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/foundry-'+width+'.png'});
     await page.getByRole('textbox',{name:'Six notes, from lowest to highest'}).fill('E A D G B E');
     await page.getByRole('button',{name:'Unlock the cabinet'}).click();
-    await page.getByText('You already claimed this silhouette.',{exact:false}).waitFor();
+    await page.getByText('You already claimed the Guitar Silhouette Full Art.',{exact:true}).waitFor();
     const story=await page.evaluate(()=>({receipt:OddEngine.state.story.foundryGuitar,qty:OddEngine.state.collection.q6607['Full Art']}));
     assert.match(story.receipt,/zguitarcut$/);assert.equal(story.qty,1);
     assert.deepEqual(errors,[]);

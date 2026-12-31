@@ -76,11 +76,13 @@
     return dayDate(start+(cadence==='weekly'?7:1));
   }
   function freshPeriod(start,extended=false) {
-    const period={day:start,packs:0,seen:[],sets:[],wraps:[],claimed:[]};
+    const period={day:start,packs:0,seen:[],sets:[],wraps:[],claimed:[],legacyRewards:[]};
     if(extended)period.deckArticles=[];
     return period;
   }
   const fresh=()=>({cents:0,storyPaid:[],daily:freshPeriod(day())});
+  // The previous board is only used to honor earned prizes at upgrade.
+  // Once a period has a legacyRewards list, no further old goals can unlock.
   const dailyGoals=[
     [{key:'packs',n:1,title:'File a pack',cash:30},{key:'seen',n:2,title:'Inspect two different articles',cash:15}],
     [{key:'sets',n:3,title:'File cards from three sets',cash:30},{key:'seen',n:3,title:'Inspect three different articles',cash:24}],
@@ -121,7 +123,7 @@
       {key:'dailyDeck',deck,n:needed,title:'Inspect '+needed+(needed===1?' article':' different articles')+' from '+deck,cash:15},
       mix[Math.floor(index/4)%mix.length]];
   }
-  function goalsFor(cadence,record) {
+  function legacyBoard(cadence,record) {
     if(cadence==='daily')return dailyBoard(record);
     const date=dayDate(record.day);
     const weekly=cadence==='weekly';
@@ -148,95 +150,53 @@
     );
     return board;
   }
+  function goalsFor(cadence,record) {
+    const active=WikiChallenges.goals(cadence,record.day);
+    if(!record.legacyRewards?.length)return active;
+    return active.concat(legacyBoard(cadence,record).filter(g=>record.legacyRewards.includes(g.key)));
+  }
   const today=d=>goalsFor('daily',d);
   const progress=(d,goal)=>goal.key==='packs'?d.packs:(d[goal.key]?.length||0);
   const counter=n=>Number.isSafeInteger(n)&&n>=0;
   const list=(v,max)=>Array.isArray(v)&&v.length<=max&&v.every(s=>typeof s==='string'&&s.length<=64);
   const metricLimits={filedSubjects:48,inspectSets:16,dailyDeck:8,rarities:12,activeDays:7};
+  const challengeLimits={legacyRewards:6,readingList:8,stunt:1,lostFound:1,remix:1,doubleBill:2,
+    mysterySolved:1,tour:6,caseChain:3,returns:3,remixRun:6,nightShift:7};
   function validPeriod(d,extended) {
     return d && counter(d.day) && Number.isFinite(dayDate(d.day).getTime()) && counter(d.packs) &&
       ['seen','sets','wraps','claimed'].every(k=>list(d[k],10000)) && (!extended||list(d.deckArticles,80)) &&
+      Object.entries(challengeLimits).every(([key,limit])=>d[key]===undefined||
+        (list(d[key],limit) && new Set(d[key]).size===d[key].length)) &&
       Object.entries(metricLimits).every(([key,limit])=>d[key]===undefined||list(d[key],limit));
   }
   function valid(w) {
     return w && counter(w.cents) && list(w.storyPaid,3) && w.storyPaid.every(k=>['cinema','post','bird'].includes(k)) &&
       validPeriod(w.daily,false) && ['weekly','monthly'].every(c=>w[c]===undefined || (validPeriod(w[c],true) && w[c].day===periodStart(c,w[c].day) && w[c].day<=w.daily.day));
   }
-  function noteDistinct(list,value,limit) {
-    if(list.length>=limit || list.includes(value))return false;
-    list.push(value);return true;
-  }
-  function recordMetric(period,key,value) {
-    if(!value)return false;
-    return noteDistinct(period[key] ||= [],value,metricLimits[key]);
-  }
-  let cardSets;
-  function setForId(id){
-    cardSets ||= new Map((window.ODD_CARDS||[]).map(card=>[card.id,card.set]));
-    return cardSets.get(id);
-  }
-  function restoreMetrics(period,cadence) {
-    if(period.inspectSets!==undefined)return;
-    period.inspectSets=[];
-    const members=cadence==='daily'?deckIds.get(dailyTheme(period.day)):null;
-    for(const id of period.seen){
-      recordMetric(period,'inspectSets',setForId(id));
-      if(members?.has(id))recordMetric(period,'dailyDeck',id);
-    }
-  }
   function roll(w) {
-    const previous=w.daily, observed=Math.max(day(),previous.day);
-    const changedDay=previous.day<observed;
-    for(const cadence of ['weekly','monthly']){
+    const observed=Math.max(day(),w.daily.day);
+    for(const cadence of cadences){
       const start=periodStart(cadence,observed);
-      if(w[cadence]?.day===start)continue;
-      const p=freshPeriod(start,true);
-      // A v6 save proves which actions occurred today; older days have no event ledger.
-      if(w[cadence]===undefined && previous.day>=start){
-        p.packs=previous.packs;
-        for(const key of ['seen','sets','wraps'])p[key]=[...new Set(previous[key])].slice(0,32);
-        if(cadence==='weekly'){
-          const members=deckIds.get(goalsFor(cadence,p)[1].deck);
-          p.deckArticles=p.seen.filter(id=>members?.has(id));
-        }
+      if(w[cadence]?.day!==start)w[cadence]=freshPeriod(start,cadence!=='daily');
+      const p=w[cadence];
+      if(!p.legacyRewards){
+        p.legacyRewards=legacyBoard(cadence,p)
+          .filter(g=>!p.claimed.includes(g.key) && progress(p,g)>=g.n).map(g=>g.key);
       }
-      w[cadence]=p;
     }
-    if(previous.day>=w.weekly.day && (previous.packs||previous.seen.length))
-      recordMetric(w.weekly,'activeDays',String(previous.day));
-    if(changedDay)w.daily=freshPeriod(observed);
-    restoreMetrics(w.daily,'daily');
-    restoreMetrics(w.weekly,'weekly');
     return w.daily;
   }
-  function onInspect(wallet,id) {
+  function onArchive(wallet,event) {
     roll(wallet);
-    let changed=recordMetric(wallet.weekly,'activeDays',String(wallet.daily.day));
-    for(const cadence of cadences){
-      const p=wallet[cadence];
-      if(noteDistinct(p.seen,id,32))changed=true;
-      if(cadence!=='monthly' && recordMetric(p,'inspectSets',setForId(id)))changed=true;
-      if(cadence==='daily' && deckIds.get(dailyTheme(p.day))?.has(id) && recordMetric(p,'dailyDeck',id))changed=true;
-      if(cadence==='weekly' && deckIds.get(goalsFor(cadence,p)[1].deck)?.has(id)){
-        if(noteDistinct(p.deckArticles,id,32))changed=true;
-      }
-    }
-    return changed;
+    return WikiChallenges.record(wallet,event);
   }
-  function onFile(wallet,packId,cards) {
-    roll(wallet);
-    recordMetric(wallet.weekly,'activeDays',String(wallet.daily.day));
-    for(const cadence of cadences){
-      const p=wallet[cadence];p.packs=Math.min(Number.MAX_SAFE_INTEGER,p.packs+1);
-      noteDistinct(p.wraps,packId,32);
-      const members=cadence==='monthly'?deckIds.get(goalsFor(cadence,p)[1].deck):null;
-      for(const card of cards){
-        noteDistinct(p.sets,card.set,32);
-        recordMetric(p,'filedSubjects',card.canonicalId||card.id);
-        recordMetric(p,'rarities',card.rarity);
-        if(members?.has(card.id))noteDistinct(p.deckArticles,card.id,32);
-      }
-    }
+  function onInspect(wallet,id) {
+    return onArchive(wallet,{article:id}).length>0;
+  }
+  // The Gazette still counts packs, independently of the challenge board.
+  function onFile(wallet) {
+    const period=roll(wallet);
+    period.packs=Math.min(Number.MAX_SAFE_INTEGER,period.packs+1);
   }
   const storyRewards=[
     {id:'cinema',title:'The Last Showing',cents:150,test:s=>s.step===8 && (!s.lanternRequired || s.lanternSolved)},
@@ -256,7 +216,7 @@
     const total = unit * (Math.floor(quantity / boxSize) * 17 + quantity % boxSize);
     return Number.isSafeInteger(total) && total > 0 ? total : null;
   }
-  window.OddExchange={finishes,cash,price,buyback,offers,eligibleCopies,fresh,valid,roll,today,progress,goalsFor,nextReset,cadences,onFile,onInspect,payStories,storyRewards,buyPrice,day};
+  window.OddExchange={finishes,cash,price,buyback,offers,eligibleCopies,fresh,valid,roll,today,progress,goalsFor,nextReset,cadences,onFile,onInspect,onArchive,payStories,storyRewards,buyPrice,day};
 })();
 
 (() => {

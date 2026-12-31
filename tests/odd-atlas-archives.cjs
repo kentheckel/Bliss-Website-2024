@@ -182,9 +182,10 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       }
       await win();
       await go(7);
-      assert.ok(await page.getByText('Seal the estate').isDisabled());
+      const sealEstate = page.getByRole('button', { name: 'Seal the estate', exact: true });
+      assert.ok(await sealEstate.isDisabled());
       for (const i of [3, 4, 2, 5, 1, 6]) await click('.drawers button:nth-child(' + i + ')');
-      await byText('Seal the estate');
+      await sealEstate.click();
       await win();
       await go('gallery');
       await page.locator('[aria-label="Exhibit name"]').fill('Beach');

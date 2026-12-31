@@ -4,7 +4,14 @@
   const action=(label,fn,cls='btn btn-line')=>{const b=el('button',label,cls);b.type='button';b.onclick=fn;return b;};
   function open(mode,onClose) {
     const e=window.OddEngine, ex=window.OddExchange;
+    const art={stunt:'labyrinth',lostFound:'cardcatalog',doubleBill:'camera',readingList:'letterlocking',
+      tour:'hotair',caseChain:'pneumatictube',returns:'deadletter',remixRun:'pennyblack',nightShift:'luna'};
+    const caseArt={1:'greatwave',2:'theremin',4:'camera',5:'bubblewrap',6:'cube',7:'ammonite'};
     const dialog=el('dialog',undefined,'guide-dlg counter-dlg');dialog.setAttribute('aria-label','Collector’s counter');document.body.append(dialog);
+    if(mode!=='sale'){
+      dialog.classList.add('challenge-board');
+      dialog.setAttribute('aria-label','Challenges');
+    }
     let policy='each', selection=new Map(), notice='';
     const body=el('section',undefined,'guide-inner');const header=el('div',undefined,'dialog-top');
     header.append(el('span','Collector’s counter','overline'),action('Close',()=>dialog.close()));
@@ -14,38 +21,88 @@
       e.fieldwork();body.replaceChildren();const head=el('div',undefined,'counter-head');
       head.append(el('h2',title),el('strong',ex.cash(e.state.wallet.cents),'counter-cash'));body.append(head);
       const nav=el('div',undefined,'counter-tabs');
-      for(const [id,name] of [['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']]){
+      if(mode!=='sale')for(const [id,name] of [['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']]){
         const b=action(name,()=>{
           mode=id;notice='';paint();dialog.scrollTop=0;
           body.querySelector('.counter-tabs [aria-pressed=true]')?.focus({preventScroll:true});
-        });b.setAttribute('aria-pressed',String(mode===id));nav.append(b);
+        });
+        const record=e.state.wallet[id];
+        const ready=ex.goalsFor(id,record).filter(g=>!record.claimed.includes(g.key)&&ex.progress(record,g)>=g.n).length;
+        if(ready)b.append(el('span',String(ready),'job-ready'));
+        b.setAttribute('aria-pressed',String(mode===id));nav.append(b);
       }
       if(mode!=='sale')body.append(nav);status.textContent=notice;body.append(status);
     }
-    let displayedPeriod=null;
+    let displayedPeriod=null,displayedDay=null;
+    function brief(goal,period,copy,value){
+      const step=WikiChallenges.next(period,goal);
+      copy.append(el('span',goal.detail,'job-detail'));
+      if(goal.key==='nightShift' && !WikiChallenges.waiting(e.state.wallet,goal,period)){
+        const daily=e.state.wallet.daily;
+        const next=daily.lostFound?.length?'Mystery card':daily.mysterySolved?.length?'Lost & Found':'Lost & Found → Mystery card';
+        copy.append(el('span','Today · '+next,'job-next'));
+      }
+      if(!step || goal.n===1)return;
+      if (goal.key==='doubleBill' || goal.key==='caseChain') {
+        copy.append(el('span',goal.steps.map((s,i)=>(i<value?'✓ ':'')+s.label).join(' → '),'job-next'));
+        return;
+      }
+      const line=el('details',null,'job-list');
+      const hint=step.rule?.detail || step.detail;
+      line.append(el('summary','Next · '+step.label));
+      const list=el('ol');
+      goal.steps.forEach((s,i)=>{
+        const item=el('li',(i<value?'✓ ':'')+s.label);
+        if(i===value)item.setAttribute('aria-current','step');
+        list.append(item);
+      });
+      line.append(list);
+      copy.append(line);
+      if(hint)copy.append(el('span',hint,'job-next'));
+    }
+    function play(goal,scope,period) {
+      if(e.fieldwork().day!==displayedDay || e.fieldwork(scope).day!==period.day)return paint();
+      if(goal.deck){
+        window.OddCatalogBrowser.open(e,id=>{dialog.close();window.OddSelectPack(id);},'decks',goal.deck,{scope,day:period.day,goal});
+        return;
+      }
+      const path=WikiChallenges.path(e.state.wallet,goal,period);
+      if(!path)return paint();
+      dialog.close();
+      window.dispatchEvent(new CustomEvent('atlas:challenge',{detail:path}));
+    }
     function challengePage() {
       const period=e.fieldwork(mode);
-      displayedPeriod=period.day;
+      displayedPeriod=period.day;displayedDay=e.state.wallet.daily.day;
       heading('Challenges');
       const reset=ex.nextReset(mode,period.day);
       const local=reset.toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
-      body.append(el('p','Next reset '+local+'.'));
       const goals=ex.goalsFor(mode,period);
+      const paid=goals.filter(g=>period.claimed.includes(g.key)).length;
+      const meta=el('div',null,'job-meta');
+      meta.append(el('span',paid+' of '+goals.length+' claimed'),el('span','Resets '+local));
+      body.append(meta);
+      if(paid===goals.length)body.append(el('p','Every reward collected. The clerk has gone for tea.','job-done'));
       const statusOf=goal=>period.claimed.includes(goal.key)?2:ex.progress(period,goal)>=goal.n?0:1;
       for(const goal of goals.slice().sort((a,b)=>statusOf(a)-statusOf(b))){
         const value=Math.min(goal.n,ex.progress(period,goal)), claimed=period.claimed.includes(goal.key);
         const row=el('div',undefined,'challenge-row'),copy=el('div');
         const reward=e.challengePack(goal);
         const prize=ex.cash(goal.cash)+(reward?' + '+reward.title+' booster':'');
-        copy.append(el('strong',goal.title),el('small',value+' / '+goal.n+' · '+prize));
-        const bar=el('progress');bar.max=goal.n;bar.value=value;bar.setAttribute('aria-label',goal.title);copy.append(bar);
-        if(goal.deck){
-          const browse=action('Explore this deck',()=>{
-            window.OddCatalogBrowser.open(e,id=>{dialog.close();window.OddSelectPack(id);},'decks',goal.deck);
-          });
-          copy.append(browse);
-        }
         const scope=mode;
+        row.dataset.goal=goal.key;
+        const image=el('img');
+        image.src='./assets/cards/'+(art[goal.key] || caseArt[goal.steps?.[0].path] || 'orrery')+'.webp';
+        image.alt='';
+        row.append(image);
+        const kicker=el('small',goal.kind || 'Previous board','job-kicker');
+        kicker.append(el('span',value+' / '+goal.n));
+        copy.append(kicker,el('strong',goal.title));
+        if(!claimed && value<goal.n)brief(goal,period,copy,value);
+        copy.append(el('small',prize,'job-prize'));
+        if(goal.n>1 && value<goal.n){
+          const bar=el('progress');bar.max=goal.n;bar.value=value;bar.setAttribute('aria-label',goal.title);copy.append(bar);
+        }
         const claim=action(claimed?'Claimed':'Claim reward',async()=>{
           claim.disabled=true;
           let success;
@@ -55,13 +112,21 @@
           }catch{notice='This reward could not be saved. Try again.';}
           if(dialog.open && mode===scope){
             paint();
+            dialog.scrollTop=0;
             if(success)window.AtlasFeedback?.reward(body.querySelector('.counter-cash'));
           }
         },'btn btn-light');
         claim.disabled=claimed||value<goal.n;
         row.dataset.state=claimed?'claimed':value>=goal.n?'ready':'active';row.append(copy);
-        if(claimed)copy.append(el('small','Claimed','claim-state'));
+        if(claimed)row.append(el('small','✓ Claimed','claim-state'));
         else if(value>=goal.n)row.append(claim);
+        else if(WikiChallenges.waiting(e.state.wallet,goal,period))row.append(el('small','✓ Done today','claim-state'));
+        else {
+          const label=goal.deck?'Find cards':goal.kind==='Wiki Race'?'Race':value?'Continue':'Play';
+          const start=action(label+' ›',()=>play(goal,scope,period),'btn btn-line job-play');
+          start.setAttribute('aria-label',label+' · '+goal.title);
+          row.append(start);
+        }
         body.append(row);
       }
       if(mode==='daily'){
@@ -207,7 +272,7 @@
     }
     function paint(){if(ex.cadences.includes(mode))challengePage();else sale();}
     function checkReset(){
-      if(ex.cadences.includes(mode)&&e.fieldwork(mode).day!==displayedPeriod){notice='';paint();}
+      if(ex.cadences.includes(mode)&&(e.fieldwork(mode).day!==displayedPeriod || e.state.wallet.daily.day!==displayedDay)){notice='';paint();}
     }
     function refreshChallenges(){if(ex.cadences.includes(mode) && dialog.open)paint();}
     const dayTimer=setInterval(checkReset,1000);
