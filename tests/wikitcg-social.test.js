@@ -26,3 +26,43 @@ test('social writes require an authenticated same-origin POST',async()=>{
  req.headers.origin='https://other.example';
  await exchange(req,res,false,env);assert.equal(res.code,403);
 });
+
+test('Friends checks the authenticated name, keeps dealers out, and permits declining older requests',async t=>{
+ const gate=process.env.WIKITCG_EXCHANGE_ACCESS;
+ process.env.WIKITCG_EXCHANGE_ACCESS='test-only';
+ t.after(()=>{if(gate===undefined)delete process.env.WIKITCG_EXCHANGE_ACCESS;else process.env.WIKITCG_EXCHANGE_ACCESS=gate;});
+ const env={trusted:true,cookie:'session',origin:'https://game.example'};
+ const id='c'.repeat(32),bot='e'.repeat(32),me='d'.repeat(32);
+ const sent=[];
+ let current='Collector dddddd';
+ t.mock.method(globalThis,'fetch',async (_url,options)=>{
+   assert.equal(options.headers['x-wiki-session'],'t'.repeat(43));
+   const {action,input}=JSON.parse(options.body);
+   if(action==='browse')return Response.json({
+     profile:me,profiles:{[me]:{name:current}},listings:[{seller:bot,dealer:'Lantern House'}]
+   });
+   sent.push([action,input]);
+   if(input?.op==='search')return Response.json({people:[{id:bot,name:'Lantern House'},{id,name:'Lantern House'}]});
+   return Response.json({ok:true});
+ });
+ async function post(input,action='social'){
+   const res={setHeader(){},status(n){this.code=n;return this;},json(data){this.data=data;}};
+   await exchange({method:'POST',body:{action,input},headers:{
+     origin:env.origin,cookie:'session='+'t'.repeat(43),'content-type':'application/json'
+   }},res,false,env);
+   return res;
+ }
+ for(const op of ['request','accept'])assert.match((await post({op,id,name:'Pretend'})).data.error,/display name/);
+ for(const name of ['Collector abcd12','contact@example.com','https://example.com',' '])
+   assert.equal((await post({name},'profile')).code,400);
+ assert.deepEqual(sent,[]);
+ assert.equal((await post({op:'remove',id})).code,200);
+ assert.equal((await post({name:' Rosie   Scout '},'profile')).code,200);
+ assert.equal(sent.at(-1)[1].name,'Rosie Scout');
+ current='Rosie Scout';
+ assert.deepEqual((await post({op:'search',q:'Lantern'})).data.people,[{id,name:'Lantern House'}]);
+ assert.equal((await post({op:'request',id:bot})).code,400);
+ assert.equal((await post({op:'request',id})).code,200);
+ assert.equal((await post({op:'accept',id})).code,200);
+ assert.deepEqual(sent.filter(([,input])=>input.op==='request'),[['social',{op:'request',id}]]);
+});

@@ -316,16 +316,23 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      const deckPicker=node('fieldset');deckPicker.append(node('legend','Feature completed decks'));
      for(const deck of allDecks.filter(d=>e().state.wallet.deckHonors?.[d.rewardKey])){const label=node('label'),check=node('input');check.type='checkbox';check.checked=deckPins.has(deck.rewardKey);check.onchange=()=>check.checked?deckPins.add(deck.rewardKey):deckPins.delete(deck.rewardKey);label.append(check,deck.title);deckPicker.append(label);}
      if(deckPicker.childElementCount>1)section.append(deckPicker);
-     const name=node('input');name.placeholder='Public seller name';name.value=info.name||'';name.maxLength=40;
+     const name=node('input');name.placeholder='Public seller name';name.value=window.WikiIdentity&&!WikiIdentity.named(info)?'':info.name||'';name.maxLength=40;
      const file=node('input');file.type='file';file.accept='image/*';file.setAttribute('aria-label','Profile picture');
      const nameLabel=node('label','Public seller name'),fileLabel=node('label','Profile picture');
      nameLabel.append(name);fileLabel.append(file);
-     section.append(nameLabel,fileLabel,btn('Save public profile',async()=>{
+     section.append(node('p','Your display name and picture also appear in Friends. Choose a name people recognize.'),nameLabel,fileLabel,btn('Save public profile',async()=>{
        if(working)return;working=true;
-       try{let avatar=info.avatar||'';
+       try{
+         const reason=window.WikiIdentity?.validate(name.value);
+         if(reason){name.focus();throw Error(reason);}
+         const current=await book(false);
+         if(current.profile!==id)throw Error('Your account changed. Reopen your profile.');
+         const previous=current.profiles?.[id]||{};
+         if((previous.name||'')!==(info.name||'')||(previous.avatar||'')!==(info.avatar||''))throw Error('Your profile changed. Reopen settings to see the latest version.');
+         let avatar=info.avatar||'';
          if(file.files[0]){const bmp=await createImageBitmap(file.files[0]);const canvas=document.createElement('canvas');canvas.width=canvas.height=96;
            const side=Math.min(bmp.width,bmp.height);canvas.getContext('2d').drawImage(bmp,(bmp.width-side)/2,(bmp.height-side)/2,side,side,0,0,96,96);bmp.close();avatar=canvas.toDataURL('image/jpeg',0.75);}
-         await window.OddAccount.trade('profile',{name:name.value,avatar,deckPins:[...deckPins]});mode='profile';await refresh('Public profile saved.');
+         await window.OddAccount.trade('profile',{name:window.WikiIdentity?.clean(name.value)||name.value,avatar,deckPins:[...deckPins]});mode='profile';await refresh('Public profile saved.');
        }catch(err){status.textContent=err.message;}finally{working=false;}
      }));
    }

@@ -1,0 +1,72 @@
+.wid-editor {
+  --wid-gold:#edcb8d;--wid-soft:#bfd2c8;
+  background:#101917;color:#faf6ec;color-scheme:dark;border:1px solid #42564c;
+  width:min(428px,calc(100vw - 20px));max-width:100%;max-height:94vh;
+  max-height:calc(100dvh - 22px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  padding:0;border-radius:20px;box-shadow:0 18px 90px #000b;
+  overflow:hidden;overscroll-behavior:contain;font:15px/1.42 system-ui,sans-serif;
+}
+.wid-editor::backdrop {background:#030a08cb}
+.wid-editor form {display:flex;flex-direction:column;max-height:inherit;margin:0}
+.wid-editor :is(button,input) {border-radius:10px;color:inherit;padding:10px;min-height:44px;min-width:0}
+.wid-editor button {background:transparent;border:1px solid #547063;font-size:14px;font-weight:600}
+.wid-editor :is(button,input):focus-visible {outline:2px solid var(--wid-gold);outline-offset:2px}
+.wid-editor header {display:flex;align-items:center;justify-content:space-between;padding:9px 10px 8px 20px}
+.wid-editor h2 {margin:0;font:400 29px/1.15 var(--serif,Georgia,serif);letter-spacing:-.035em;outline:0}
+.wid-editor .wid-close {padding:0;width:44px;border:0;font:400 25px/1 system-ui;color:var(--wid-soft)}
+.wid-body {min-width:0;padding:4px 20px 16px;overflow-y:auto;overscroll-behavior:contain;scroll-padding:14px}
+.wid-preview {
+  position:relative;isolation:isolate;display:flex;align-items:center;gap:15px;
+  padding:17px 15px;margin:0 0 18px;border:1px solid #72836a;border-radius:13px;
+  background:linear-gradient(122deg,#34584a,#1f362c 55%,#2b443a);overflow:hidden;
+  box-shadow:inset 0 0 0 3px #1f352c,inset 0 0 0 4px #d4c78a47
+}
+.wid-preview::after {
+  content:'';position:absolute;width:210px;aspect-ratio:1;z-index:-1;right:-100px;bottom:-132px;
+  border-radius:50%;background:repeating-radial-gradient(circle,#e8d69b20 0 1px,transparent 1px 8px)
+}
+.wid-badge {
+  display:grid;place-items:center;flex:none;width:70px;aspect-ratio:1;border-radius:50%;overflow:hidden;
+  background:#15281f;color:var(--wid-gold);border:1px solid #dbc08f;
+  font:500 35px/1 var(--serif,Georgia,serif)
+}
+.wid-preview>div {min-width:0}
+.wid-preview small {display:block;font-size:12px;line-height:1.2;color:#c9dfd4}
+.wid-preview strong {display:block;font:500 26px/1.07 var(--serif,Georgia,serif);letter-spacing:-.02em;margin:5px 0;overflow-wrap:anywhere}
+.wid-preview code {display:block;color:var(--wid-gold);font:13px/1.4 var(--mono,monospace);letter-spacing:.075em}
+.wid-editor :is(label,h3) {display:block;margin:0 0 6px;font:600 14px/1.3 system-ui,sans-serif}
+.wid-editor input[type=text] {width:100%;background:#1c2b25;border:1px solid #567468;font:16px/1.3 system-ui}
+.wid-editor input[aria-invalid] {border-color:#ffc2aa}
+.wid-editor input::placeholder {color:#a4b4a9}
+.wid-editor p {margin:7px 0 17px;color:var(--wid-soft);font:13px/1.45 system-ui,sans-serif}
+.wid-icons,.wid-actions {display:flex;align-items:center;justify-content:space-between;gap:9px}
+.wid-icons {margin:10px 0 12px}
+.wid-icons button {flex:1;max-width:74px;border-radius:50%;padding:3px;border:2px solid transparent;aspect-ratio:1}
+.wid-icons button[aria-pressed=true] {border-color:var(--wid-gold)}
+.wid-icons img {width:100%;border-radius:50%;aspect-ratio:1}
+.wid-actions button {flex:1 0 auto}
+.wid-editor .wid-remove {border-color:transparent;color:var(--wid-soft)}
+.wid-editor footer {border-top:1px solid #35483f;padding:14px 20px 17px}
+.wid-editor .wid-message {color:#ffcca9;margin:0 0 10px;overflow-wrap:anywhere}
+.wid-message:empty {display:none}
+.wid-editor .wid-save {width:100%;background:var(--wid-gold);color:#15281f;min-height:47px;border:0;font-size:16px}
+@media (hover:hover) {
+  .wid-editor button:hover:not(:disabled) {border-color:#e9c994;filter:brightness(1.08)}
+  .wid-editor .wid-close:hover {background:#253830}
+}
+@media (max-width:360px) {
+  .wid-body,.wid-editor footer {padding-inline:14px}
+  .wid-preview {gap:10px;padding:14px 12px}
+  .wid-badge {width:58px}
+  .wid-preview strong {font-size:23px}
+  .wid-actions button {font-size:13px}
+}
+@media (max-height:610px) {
+  .wid-editor header,.wid-editor footer {padding-block:7px}
+  .wid-preview,.wid-icons,.wid-body p {margin-bottom:10px}
+  .wid-body {padding-bottom:10px}
+}
+@media (max-height:460px) {
+  .wid-editor header,.wid-editor footer {padding-block:5px}
+  .wid-editor .wid-message {max-height:15vh;overflow-y:auto}
+}

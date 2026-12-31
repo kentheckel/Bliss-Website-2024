@@ -30,10 +30,12 @@ async function fixture(t, width = 375) {
 
 test('Two private exhibits, weekly progress, exact-copy validation and one payout', async t => {
   const p = await fixture(t, 320);
+  // This week asks for three finishes. Avoid dependence on the runner's date.
+  await p.clock.setFixedTime(new Date('2026-12-31T12:00:00Z'));
   await p.goto(url+'#story/weekly');
   await p.locator('.case-weekly').waitFor();
   const before = await p.evaluate(() => {
-    for (const [id,finish] of [['luna','Standard'],['cube','Holographic'],['ammonite','Full Art']]) {
+    for (const [id,finish] of [['luna','Standard'],['cube','Holographic'],['ammonite','Full Art'],['opal','Standard']]) {
       if (!OddEngine.grant(id,finish)) throw Error('Missing test print');
     }
     return OddEngine.state.wallet.cents;
@@ -41,21 +43,26 @@ test('Two private exhibits, weekly progress, exact-copy validation and one payou
   await p.getByText('Create your first exhibit →').click();
   const text = value => p.getByText(value, {exact:true});
   const create = async (name,index) => {
-    await p.getByLabel('New exhibit name').fill(name);
+    await p.getByLabel('Exhibit name',{exact:true}).fill(name);
     await text('Create exhibit').click();
     await p.waitForURL('**/#story/gallery/'+index);
-    await p.getByRole('heading',{name:name+' · 0/12'}).waitFor();
+    await p.getByRole('heading',{name,exact:true}).waitFor();
+    await p.locator('.ar-goal').getByText('Three different finishes').waitFor();
   };
   await create('Ocean',0);
-  await p.locator('.ar-editor summary').click();
+  await text('New exhibit').click();
   await create('One of each',1);
-  await p.locator('.ar-only input').check();
-  const search = p.getByLabel('Find owned cards');
   for(const [term,name] of [['Luna','Luna Moth'],['Holographic','Rubik’s Cube'],['Full Art','Ammonite']]){
-    await search.fill(term);
-    await p.locator('.pick-list').getByText(name, {exact:true}).waitFor();
-    await text('+ Add').click();
-    assert.equal(await search.inputValue(),term);
+    await text('Add a card').click();
+    const only = p.getByRole('checkbox',{name:'Only show new finishes'});
+    if (term === 'Luna') await only.check();
+    else {
+      assert.equal(await only.isChecked(),true);
+      assert.equal(await p.locator('.wf-card').filter({hasText:'Opal'}).count(),0);
+    }
+    await p.getByRole('searchbox').fill(term);
+    await p.locator('.wf-card').filter({hasText:name}).click();
+    await p.locator('.ex-view').filter({hasText:name}).waitFor();
   }
   assert.deepEqual(await p.evaluate(() => OddEngine.state.story.club.books.map(b=>[b.items.length,!!b.public])),[[0,false],[3,false]]);
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth),0);

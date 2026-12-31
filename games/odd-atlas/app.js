@@ -60,7 +60,7 @@
   quickMarket.onclick=()=>window.WikiMarket.open();
   account.insertAdjacentHTML('afterbegin',icon('profile',17));
   const display=document.createElement('button');
-  display.type='button';display.innerHTML=icon('profile')+'My display case';
+  display.type='button';display.innerHTML=icon('profile')+'My profile & display case';
   display.onclick=()=>location.hash='friends/me';
   tray.append(display,quickMarket);
   const updateButton=document.createElement('button');
@@ -759,7 +759,12 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-31-collector',title:'From pack to binder',date:'December 31, 2026',
+  const releases=[{id:'2026-12-31-collector-profiles',title:'Put a name to your cards',date:'December 31, 2026',
+    action:'Open my profile',visit:()=>navigate('friends/me'),notes:[
+    ['Friends → My profile','Choose a name and picture. Look for the eight-character friend code when two people have the same name.'],
+    ['Pinned cards & exhibits','Pin a favorite to show it beside your name, or arrange up to 12 prints in a themed exhibit. Published exhibits and pins are public.'],
+    ['Preview your profile','Check what friends and visitors can see. Use Privacy to share your full collection with friends.']
+  ]},{id:'2026-12-31-collector',title:'From pack to binder',date:'December 31, 2026',
     action:'Find a binder',visit:()=>navigate('binder/discover'),notes:[
     ['Pack room','See the pinned binder closest to completion. When it has one empty pocket, find that exact card from here.'],
     ['Your copies','View pack odds, filter your collection by where a print is filed and jump from a receipt to the binder you advanced.'],

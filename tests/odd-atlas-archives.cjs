@@ -165,11 +165,11 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await byText('Seal the estate');
       await win();
       await go('gallery');
-      await page.locator('[aria-label="New exhibit name"]').fill('Beach');
+      await page.locator('[aria-label="Exhibit name"]').fill('Beach');
       await byText('Create exhibit');
-      await byText('+ Add');
-      await page.waitForSelector('.club-thumb');
-      await click('.club-thumb');
+      await byText('Add a card');
+      await click('.wf-card');
+      await click('.ex-view');
       await click('.club-record summary');
       await page.waitForSelector('.club-record strong');
       await checkWidth();
@@ -212,7 +212,9 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await page.waitForSelector('.club');
       assert.equal(await page.evaluate(() => AtlasClub.progress().completed), 8);
       await go('gallery');
-      assert.equal(await page.locator('.club-thumb').count(), 1);
+      await click('.ex-library a');
+      await page.waitForSelector('.ex-view');
+      assert.equal(await page.locator('.ex-view').count(), 1);
       await go('weekly');
       assert.ok(await page.locator('.case-weekly button').first().isDisabled());
       await go('race');
