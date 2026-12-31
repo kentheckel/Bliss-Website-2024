@@ -63,7 +63,7 @@
   friends.type='button';friends.innerHTML=icon('friends')+'Friends';
   friends.onclick=()=>location.hash='friends';
   const display=document.createElement('button');
-  display.type='button';display.innerHTML=icon('profile')+'My display case';
+  display.type='button';display.innerHTML=icon('profile')+'My profile & display case';
   display.onclick=()=>location.hash='friends/me';
   tray.append(friends,display,quickMarket);
   const updateButton=document.createElement('button');
@@ -677,7 +677,12 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-30-final-hunt',title:'Final Card Hunt & multiplayer Wiki Race',date:'December 30, 2026',
+  const releases=[{id:'2026-12-31-collector-profiles',title:'Put a name to your cards',date:'December 31, 2026',
+    action:'Open my profile',visit:()=>navigate('friends/me'),notes:[
+    ['Friends → My profile','Choose a name and picture. Look for the eight-character friend code when two people have the same name.'],
+    ['Pinned cards & exhibits','Pin a favorite to show it beside your name, or arrange up to 12 prints in a themed exhibit. Published exhibits and pins are public.'],
+    ['Preview your profile','Check what friends and visitors can see. Use Privacy to share your full collection with friends.']
+  ]},{id:'2026-12-30-final-hunt',title:'Final Card Hunt & multiplayer Wiki Race',date:'December 30, 2026',
     action:'Open My Binders',visit:()=>navigate('binder'),notes:[
     ['Final Card Hunt','Open a binder with one empty pocket. Check your shelf, compare booster odds and free refills, set a price alert or check friends’ trades.'],
     ['Track one hunt','The next eligible pull goes straight to that pocket. Copies filed elsewhere stay put. Resume your hunt from the Pack Room.']

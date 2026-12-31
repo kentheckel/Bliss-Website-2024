@@ -162,7 +162,7 @@ window.AtlasClub = (() => {
     if (key === 'press') return window.WikiPress.draw(board,api);
     if (key === 'museum') return window.WikiMuseum.draw(board,api);
     if (key === 'trails') return window.WikiTrails.library(board,api);
-    if (key === 'gallery') return gallery(board, note, api);
+    if (key === 'gallery') return gallery(board, api);
     if (key === 'watch') return watch(board, api);
     if (done(token)) board.append(node('small', 'Already earned · replay for fun'));
     if (entry) board.append(node('small', entry[2] + '   /   ' + money(500) + ' + exclusive foil'));
@@ -478,7 +478,7 @@ window.AtlasClub = (() => {
       );
       const value = input('Corrected mint mark');
       stage.append(
-        link('Search my cards', 'gallery'),
+        Object.assign(node('a','Search my cards'),{href:'#binder/my-cards'}),
         value,
         button('Reconcile', () =>
           value.value.trim().toUpperCase() === mark(target) ? win() : note('Read the red stamp backwards.'),
@@ -780,151 +780,285 @@ window.AtlasClub = (() => {
   function resolvePrint({ id, finish, serial }) {
     const holding = E.state.collection[id];
     const n = holding?.serials?.[finish]?.indexOf(serial) ?? -1;
-    return n < 0 ? null : { id, finish, serial, condition: holding.prints[finish][n] };
+    return n < 0 ? null : { id, finish, serial, grade: holding.prints[finish][n] };
   }
-  function gallery(board, note, api) {
-    const books = state().books || [],
-      index = Number(location.hash.split('/')[2] || 0),
-      book = books[index];
-    const tabs = node('nav');
-    board.append(tabs);
-    books.forEach((b, i) => tabs.append(link(b.name, 'gallery/' + i)));
-    const fresh = input('New exhibit name');
-    fresh.maxLength = 42;
-    board.append(
-      fresh,
-      button('Create exhibit', () => {
-        const name = fresh.value.trim();
-        if (!name || books.length >= 20) return note('Give the exhibit a name. Up to 20 pages can be saved.');
-        if (
-          save((a) => {
-            (a.books ??= []).push({ name, cover: 'Pine', items: [] });
-          })
-        )
-          location.hash = 'story/gallery/' + books.length;
-      }),
-    );
-    const search = input('Find owned cards', 'search'),
-      results = node('div', null, 'pick-list');
-    function change(fn) {
-      if (
-        save((a) => {
-          const b = a.books?.[index];
-          if (!b) return false;
-          fn(b);
-        })
-      ) {
-        const top = window.scrollY;
-        render(board.closest('main'), api);
-        window.scrollTo(0, top);
-      } else note('Could not save this page.');
+  const covers = ['Pine', 'Claret', 'Ochre'];
+  const coverOf = (b) => covers.includes(b.cover) ? b.cover : 'Pine';
+  // The exchange publishes all public books from the committed save together.
+  // Check the exact order and serials, including removal of old exhibits.
+  function verifiedExhibits(data) {
+    const actual = data.profiles?.[data.profile]?.stats?.exhibits;
+    const expected = (state().books || []).filter((b) => b.public);
+    if (!Array.isArray(actual) || actual.length !== expected.length) return false;
+    return expected.every((b, i) => {
+      const shown = actual[i], prints = b.items.map(resolvePrint).filter(Boolean);
+      return shown.name === b.name && shown.cover === b.cover &&
+        shown.items?.length === prints.length && prints.every((c, j) =>
+          shown.items[j].serial === c.serial && shown.items[j].id === c.id &&
+          shown.items[j].finish === c.finish && shown.items[j].grade === c.grade);
+    });
+  }
+  let verificationPending;
+  function gallery(board, api) {
+    const page = board.closest('.club');
+    page.classList.add('ex-room');
+    const profileLink = node('a', '← My profile');
+    profileLink.href = '#friends/me';
+    page.firstElementChild.replaceWith(profileLink);
+    const path = location.hash.split('/')[2];
+    const books = state().books || [];
+    const index = Number(path), book = books[index];
+    const notice = node('div', null, 'ex-note');
+    notice.setAttribute('role', 'status');
+    board.append(notice);
+    function message(text) {
+      notice.textContent = text;
+      if (notice.getBoundingClientRect().top < 0) notice.scrollIntoView({block:'center'});
     }
-    if (book) {
-      const cover = menu(['Pine', 'Claret', 'Ochre'], 'Cover color');
-      cover.value = book.cover;
-      cover.onchange = () => change((b) => (b.cover = cover.value));
-      const publish = button(book.public ? 'Unpublish' : 'Publish on profile', () => {
-        if (!OddAccount.signedIn) return note('Sign in to publish a page.');
-        change((b) => (b.public = !b.public));
-        // A browse updates profile stats from the most recent synced save.
-        OddAccount.trade('browse', {})
-          .then((data) =>
-            api.toast(
-              data.profiles?.[data.profile]?.stats?.exhibits
-                ? 'Market profile refreshed.'
-                : 'Create a seller profile or refresh when exhibit publishing is available.',
-            ),
-          )
-          .catch(() => api.toast('Profile update pending. Refresh the market after syncing.'));
-      });
-      const shelf = node('div', null, 'exhibit ' + book.cover);
-      board.append(
-        node('h2', book.name + ' · ' + book.items.length + '/12'),
-        cover,
-        publish,
-        node(
-          'p',
-          book.public
-            ? 'Visible on your seller profile after sync and market refresh.'
-            : 'Private · add subjects below, then move them into place.',
-        ),
-        shelf,
-      );
-      book.items.forEach((copy, i) => {
-        const { id } = copy;
-        if (!cards.has(id)) return;
-        const item = node('div'),
-          move = (n) =>
-            change((b) => {
-              const [v] = b.items.splice(i, 1);
-              b.items.splice(i + n, 0, v);
-            });
-        item.append(
-          resolvePrint(copy)
-            ? thumb(resolvePrint(copy), api)
-            : node('p', cards.get(id).title + ' · No longer held'),
-        );
-        if (i) item.append(button('←', () => move(-1)));
-        if (i + 1 < book.items.length) item.append(button('→', () => move(1)));
-        item.append(button('Remove', () => change((b) => b.items.splice(i, 1))));
-        shelf.append(item);
-      });
+    function face(copy) {
+      const art = OddBinder.cardFace(copy.id, copy.finish,
+        {interactive:false, compact:true, condition:copy.grade, serial:copy.serial});
+      // Thumbnails live inside a single button or link. Keep their printed
+      // credits intact without nesting active links or inheriting form sizes.
+      for (const anchor of art.querySelectorAll('a')) {
+        const text = node('span',null,anchor.className);
+        text.append(...anchor.childNodes);
+        anchor.replaceWith(text);
+      }
+      art.inert = true;
+      art.setAttribute('aria-hidden', 'true');
+      return art;
     }
-    const ids = owned();
-    board.append(node('h2', 'My cards'), search, results);
-    function update() {
-      const rows = ids.filter((id) =>
-        cards.get(id).title.toLowerCase().includes(search.value.trim().toLowerCase()),
-      );
-      results.replaceChildren();
-      let cursor = 0;
-      function more() {
-        next.remove();
-        for (const id of rows.slice(cursor, cursor + 24)) {
-          const row = node('div');
-          row.append(button(cards.get(id).title, () => api.inspect(id)));
-          if (book && book.items.length < 12) {
-            const h = E.state.collection[id],
-              copies = [];
-            for (const [finish, ids] of Object.entries(h.serials || {}))
-              ids.forEach((serial, i) => {
-                if (!book.items.some((v) => v.serial === serial))
-                  copies.push({ id, finish, serial, grade: h.prints[finish][i] });
-              });
-            if (copies.length) {
-              const picker = menu(
-                copies.map(
-                  (c) =>
-                    (WikiPrintTreatment(id, c.finish, c.grade, c.serial) || c.finish) +
-                    ' · ' +
-                    (c.grade / 1e6).toFixed(6),
-                ),
-                'Choose print of ' + cards.get(id).title,
-              );
-              row.append(
-                picker,
-                button('+ Add', () => change((b) => b.items.push(copies[picker.selectedIndex]))),
-              );
+    // Indexes in old bookmarks are positional. Never apply an older screen's
+    // edit to a different book after a sync, deletion or cross-tab write.
+    const initial = JSON.stringify(books);
+    function commit(edit) {
+      const saved = E.campaignTransaction((s) => {
+        const all = ((s.story.club ??= {}).books ??= []);
+        if (JSON.stringify(all) !== initial) return false;
+        return edit(all) !== false;
+      }, true);
+      if (!saved) {
+        message('Could not save this change. Reopen your exhibits and check your latest save.');
+        notice.append(link('All exhibits', 'gallery'));
+      }
+      return saved;
+    }
+    function editor(target) {
+      const form = node('form', null, 'ex-form');
+      const title = input('Exhibit name');
+      title.maxLength = 42;
+      title.required = true;
+      title.placeholder = 'e.g. Wooden wonders';
+      title.value = target?.name || '';
+      const label = node('label', 'Exhibit name');
+      label.append(title);
+      const submit = button(target ? 'Save name' : 'Create exhibit');
+      submit.type = 'submit';
+      form.append(label, submit);
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        const name = title.value.trim();
+        if (!name) { message('Give your exhibit a name.'); title.focus(); return; }
+        if (target) {
+          change((b) => b.name = name);
+        } else if (books.length < 20 && commit((all) => all.push({name, cover:'Pine', items:[]}))) {
+          location.hash = 'story/gallery/' + (state().books.length - 1);
+        }
+      };
+      return form;
+    }
+    // A failed unpublish must stay visible after navigation, even when the
+    // player deletes a draft before the market can confirm removal.
+    const key = OddAccount.storageKey + '.verify-exhibits';
+    let needsCheck = verificationPending === key;
+    try { needsCheck ||= localStorage.getItem(key) === '1'; } catch {}
+    if (needsCheck) {
+      message('Visibility unconfirmed. An older version may still be public.');
+      notice.append(button('Retry sync', () => visibility(null,true)));
+    }
+    if (!book) {
+      if (path) board.append(link('← All exhibits', 'gallery'));
+      if (path && path !== 'new') message('That exhibit is no longer here.');
+      board.append(node('p','Arrange up to 12 prints around a theme. They stay in your collection and their binders. Each exhibit starts private.'));
+      if (books.length < 20) board.append(editor());
+      else board.append(node('p','All 20 exhibit spaces are in use.'));
+      if (books.length) {
+        const list = node('div', null, 'ex-library');
+        books.forEach((b,i) => {
+          const tile = link('', 'gallery/' + i);
+          tile.className = 'ex-cover ' + coverOf(b);
+          const sample = b.items.map(resolvePrint).find(c => c && cards.has(c.id));
+          const title = node('div');
+          title.append(node('small',b.public ? 'Public' : 'Private'),node('strong',b.name),
+            node('span',b.items.length + ' / 12 prints'));
+          tile.append(title);
+          if (sample) tile.append(face(sample));
+          list.append(tile);
+        });
+        board.append(node('h2', 'Your exhibits · ' + books.length + ' / 20'), list);
+      }
+      return;
+    }
+    const printable = book.items.map(resolvePrint).filter(c => c && cards.has(c.id));
+    const stale = book.items.length - printable.length;
+    const header = node('div',null,'ex-toolbar');
+    header.append(link('← All exhibits','gallery'),node('small',book.public ? 'Public exhibit' : 'Private draft'));
+    const hero = node('div', null, 'ex-cover ex-hero ' + coverOf(book));
+    const heading = node('h2', book.name);
+    hero.append(node('small','Exhibit ' + String(index+1).padStart(2,'0') + '   /   ' + book.items.length + ' of 12 prints'), heading);
+    const actions = node('div',null,'ex-actions');
+    const info = node('p',book.public
+      ? 'Anyone can see this exhibit. Unpublish to edit it privately.'
+      : 'The title and prints will be public on your profile and in the market, including for guests.');
+    board.append(header,hero,actions,info);
+    const shelf = node('div',null,'ex-pieces');
+    function repaint(focus) {
+      const main = board.closest('main');
+      if (!main) return;
+      const scroll = getComputedStyle(main).overflowY === 'auto' ? main : document.scrollingElement;
+      const top = scroll.scrollTop;
+      render(main, api);
+      scroll.scrollTop = top;
+      if (focus) main.querySelector(focus)?.focus({preventScroll:true});
+    }
+    function change(edit, focus) {
+      if (!book.public && commit(all => edit(all[index]))) repaint(focus);
+    }
+    async function visibility(publish, retry = false) {
+      if (!OddAccount.signedIn) { message('Sign in to change exhibit visibility.'); return; }
+      if (board.inert) return;
+      board.inert = true;
+      message('Updating your profile…');
+      let pending = retry;
+      try {
+        if (!retry) {
+          if (publish) {
+            const market = await WikiMarket.book();
+            if (!board.isConnected) return;
+            const id = market.profile;
+            if (!id) { message('Sign in again to publish.'); return; }
+            const owner = market.profiles?.[id];
+            if (!WikiIdentity.named(owner)) {
+              message('Choose a display name, then tap Publish on profile again.');
+              WikiIdentity.edit({...owner,id,code:id.slice(0,8)}, () => api.toast('Name saved. Tap Publish on profile to share your exhibit.'));
+              return;
             }
           }
-          results.append(row);
+          if (!commit(all => {
+            const b = all[index];
+            if (publish && (!b.items.length || b.items.some(c => !resolvePrint(c)))) return false;
+            b.public = publish;
+          })) return;
+          pending = true;
         }
-        cursor += 24;
-        if (cursor < rows.length) results.append(next);
-      }
-      const next = button('More cards', more);
-      more();
+        verificationPending = key;
+        try { localStorage.setItem(key, '1'); } catch {}
+        if (!await OddAccount.syncNow()) throw Error();
+        const result = await OddAccount.trade('browse', {});
+        if (!verifiedExhibits(result)) throw Error();
+        verificationPending = undefined;
+        try { localStorage.removeItem(key); } catch {}
+        window.dispatchEvent(new Event('wiki:friends'));
+        if (board.isConnected) {
+          repaint();
+          api.toast(retry ? 'Public exhibits verified.' : publish ? 'Published on your profile.' : 'Exhibit unpublished.');
+        }
+      } catch {
+        if (!pending) { message('Could not check your profile. Reconnect and try again.'); return; }
+        // A lost response may follow a successful update. A retry verifies
+        // the current intent and never inverts the saved flag again.
+        if (board.isConnected) repaint('.ex-note button');
+        api.toast('Could not verify your public exhibits. Retry sync in My exhibits.');
+      } finally { board.inert = false; }
     }
-    search.oninput = update;
-    update();
-  }
-  function thumb({ id, finish, serial, condition }, api) {
-    const b = button('', () => OddBinder.inspect(id, api, finish, { serial }), 'club-thumb');
-    b.append(
-      OddBinder.cardFace(id, finish, { compact: true, interactive: false, serial, condition }),
-      node('strong', cards.get(id).title),
-    );
-    return b;
+    if (!book.public) {
+      const rename = button('Rename', () => {
+        const form = editor(book);
+        form.append(button('Cancel', () => { form.replaceWith(heading); rename.hidden = false; }));
+        heading.replaceWith(form);
+        rename.hidden = true;
+        form.querySelector('input').focus();
+      });
+      const styles = node('div',null,'ex-actions');
+      for (const color of covers) {
+        const b = button(color, () => change(target => target.cover = color),'ex-swatch ' + color);
+        b.setAttribute('aria-pressed',String(coverOf(book) === color));
+        styles.append(b);
+      }
+      hero.append(rename, styles);
+      const add = button('Add a card', () => {
+        const copies = [];
+        for (const [subject, holding] of Object.entries(E.state.collection)) {
+          if (!cards.has(subject)) continue;
+          for (const [finish,ids] of Object.entries(holding.serials || {})) {
+            ids.forEach((serial,i) => copies.push({subject,finish,serial,grade:holding.prints[finish][i]}));
+          }
+        }
+        const excluded = book.items.map(c => c.serial);
+        if (!copies.some(c => !excluded.includes(c.serial))) {
+          message('No other prints available. Open a pack to add more.');
+          return;
+        }
+        WikiFriends.pickForExhibit({copies,excluded,onPick:({subject:id,finish,serial})=>{
+          if (!board.isConnected) return;
+          change(b=>{
+            const print = resolvePrint({id,finish,serial});
+            if (!print || b.items.length >= 12 || b.items.some(c=>c.serial===serial)) return false;
+            b.items.push({id,finish,serial,grade:print.grade});
+          },'.ex-add');
+        }});
+      },'ex-add');
+      add.disabled = book.items.length >= 12;
+      actions.append(add);
+    }
+    const publish = button(book.public ? 'Unpublish' : 'Publish on profile', () => visibility(!book.public),'ex-share');
+    publish.disabled = !book.public && (!printable.length || stale > 0);
+    actions.append(publish);
+    if (stale) board.append(node('p',book.public ? 'Prints you no longer own are omitted after a profile refresh.' : 'Remove prints you no longer own before publishing.'));
+    if (!book.items.length) shelf.append(node('p','Choose your first print with Add a card.','ex-empty'));
+    book.items.forEach((c,i)=>{
+      const item = node('div',null,'ex-piece');
+      const exact = printable.find(x=>x.serial===c.serial);
+      const title = cards.get(c.id)?.title || 'Unknown print';
+      if (exact) {
+        const view = button('',()=>WikiInspectCard.open(printable,exact,book.name),'ex-view');
+        view.append(face(exact),node('strong',title),node('span',OddBinder.editionLabel({
+          card:cards.get(c.id),kind:c.finish,grade:exact.grade,serial:c.serial
+        })),node('span','Float ' + (exact.grade/1e6).toFixed(6)));
+        item.append(view);
+      } else item.append(node('strong',title),node('p','No longer held'));
+      if (!book.public) {
+        const moves = node('div',null,'ex-moves');
+        for (const n of [-1,1]) {
+          const to = i+n;
+          const b = button(n<0?'←':'→',()=>change(b=>{
+            const [copy]=b.items.splice(i,1);
+            b.items.splice(to,0,copy);
+          },'.ex-piece:nth-child('+(to+1)+') .ex-view'));
+          b.setAttribute('aria-label','Move '+title+(n<0?' earlier':' later'));
+          b.disabled = to < 0 || to >= book.items.length;
+          moves.append(b);
+        }
+        const remove = button('Remove',()=>change(b=>b.items.splice(i,1),'.ex-add'));
+        remove.setAttribute('aria-label','Remove '+title+' from exhibit');
+        moves.append(remove);
+        item.append(moves);
+      }
+      shelf.append(item);
+    });
+    board.append(shelf);
+    if (!book.public) {
+      const danger = node('div',null,'ex-actions ex-delete');
+      const remove = button('Delete exhibit',()=>{
+        danger.replaceChildren(node('p','Delete “'+book.name+'”? You keep all of your cards.'),
+          button('Confirm delete',()=>{
+            if (commit(all=>all.splice(index,1))) location.hash='story/gallery';
+          }),button('Cancel',()=>danger.replaceChildren(remove)));
+      });
+      danger.append(remove);
+      board.append(danger);
+    }
   }
   function profile(section, books) {
     for (const book of books || []) {
@@ -1119,6 +1253,6 @@ window.AtlasClub = (() => {
     alerts,
     render,
     progress: () => ({ completed: cases.filter((_, i) => done('case' + (i + 1))).length }),
-    handles: (h) => /^#story(?:\/(?:[1-8]|press|museum(?:\/[a-f0-9]{32})?|trails|race|duel(?:\/.*)?|mystery|weekly|foundry|watch|gallery(?:\/\d+)?))?$/.test(h),
+    handles: (h) => /^#story(?:\/(?:[1-8]|press|museum(?:\/[a-f0-9]{32})?|trails|race|duel(?:\/.*)?|mystery|weekly|foundry|watch|gallery(?:\/(?:new|\d+))?))?$/.test(h),
   };
 })();

@@ -267,10 +267,6 @@
   border-color: #ffffff44;
   background: #0002;
 }
-.club-thumb {
-  width: 100%;
-  margin: 0;
-}
 .exhibit .ob-card {
   max-width: 100%;
   pointer-events: none;
@@ -431,3 +427,57 @@
   .club-race .race-rules { font-size: 13px; margin-block: 7px; }
   .club-race .race-article { height: clamp(360px, 68dvh, 820px); }
 }
+
+/* The cover color travels with the page to the public profile. */
+.club.ex-room {max-width:852px;padding:clamp(12px,3vw,30px);color-scheme:light}
+.ex-room .cabinet {padding:0}
+.ex-room a,.ex-room button,.ex-room input {margin:0}
+.ex-room a {padding-inline:0}
+.ex-room .ex-note:not(:empty) {margin-block:8px 14px;padding:12px;color:#612514;background:#fae1c5;border-radius:8px}
+.ex-room .ex-note :is(button,a) {display:block}
+.ex-room :is(.ex-toolbar,.ex-form,.ex-actions) {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ex-room .ex-toolbar {justify-content:space-between}
+.ex-room .ex-form {align-items:end;margin:10px 0 18px}
+.ex-room .ex-form label {flex:1 1 155px;min-width:0;font-weight:600;font-size:13px}
+.ex-room .ex-form input {display:block;width:100%;margin-top:5px;min-width:0}
+.ex-room .ex-library {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:14px}
+.ex-room .Pine {--cover:#1b453a}
+.ex-room .Claret {--cover:#69263c}
+.ex-room .Ochre {--cover:#864621}
+.ex-room .ex-cover {
+  color:#fff7e0;border-radius:5px 11px 11px 5px;
+  padding:18px 14px 18px 24px;position:relative;
+  background:linear-gradient(92deg,#0003,#0002 6px,#fff2 7px,#0003 9px,transparent 12px),
+    repeating-linear-gradient(118deg,#ffffff04 0 1px,#00000006 1px 3px),var(--cover);
+  box-shadow:0 2px 4px #2b2c1f36,inset 0 0 0 1px #110e0240;
+  outline:1px solid #f6d69a55;outline-offset:-6px;text-decoration:none
+}
+.ex-room .ex-cover small {color:#f6d69a;text-transform:uppercase;letter-spacing:.08em;font-size:11px}
+.ex-room a.ex-cover {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:129px}
+.ex-room a.ex-cover:hover {filter:brightness(1.14)}
+.ex-room a.ex-cover>div>strong,.ex-room .ex-cover h2 {display:block;font:500 26px/1.08 var(--serif);margin:8px 0}
+.ex-room a.ex-cover>.ob-card {width:66px;flex:none;pointer-events:none;transform:rotate(5deg)}
+.ex-room .ex-hero {margin:3px 0 14px}
+.ex-room .ex-hero h2 {display:inline-block;margin:12px 0;font-size:clamp(26px,4vw,40px)}
+.ex-room .ex-hero>button {background:none;border:0;text-decoration:underline;text-underline-offset:3px;padding:7px}
+.ex-room .ex-hero button[hidden] {display:none}
+.ex-room .ex-actions {gap:6px}
+.ex-room .ex-actions button {font-size:14px;padding-inline:10px}
+.ex-room button.ex-swatch {background:var(--cover);border:1px solid #ffffff70;border-radius:8px;padding-inline:10px}
+.ex-room button.ex-swatch[aria-pressed=true] {outline:2px solid #ffdc89;outline-offset:0}
+.ex-room .ex-actions .ex-share:not(:disabled) {background:none;color:#184034}
+.ex-room .ex-hero+.ex-actions button {flex:auto}
+.ex-room .ex-actions+p {font-size:14px;color:#506054}
+.ex-room .ex-pieces {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,150px),1fr));gap:20px 12px;margin-block:20px}
+.ex-room .ex-empty {grid-column:1/-1;padding:26px 10px;text-align:center;border:1px dashed #6d857a;border-radius:8px;margin:0}
+.ex-room .ex-piece {display:flex;flex-direction:column;gap:6px;min-width:0}
+.ex-room .ex-view {text-align:left;color:inherit;border:0;background:none;width:100%;padding:0}
+.ex-room .ex-view>.ob-card {pointer-events:none;margin-bottom:8px}
+.ex-room .ex-view>strong {display:block;font:600 18px/1.15 var(--serif)}
+.ex-room .ex-view>span:not(.ob-card) {display:block;font:500 12px/1.4 system-ui;margin-top:3px}
+.ex-room .ex-moves {display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:auto}
+.ex-room .ex-moves button {padding:0;font-size:19px}
+.ex-room .ex-moves button:last-child,.ex-room .ex-delete button {grid-column:1/-1;background:none;border-color:#8a433449;color:#853626;font-size:13px}
+.ex-room .ex-delete {border-top:1px solid #173e3344;padding-top:16px}
+.ex-room .ex-delete p {margin:0;width:100%}
+.ex-room .ex-cover :focus-visible,.ex-room .ex-cover:focus-visible {outline:3px solid #feae39;outline-offset:2px}

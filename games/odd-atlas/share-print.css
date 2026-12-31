@@ -65,3 +65,6 @@
   .ws-dialog header{padding:8px 14px}
   .ws-dialog .ws-links{margin-top:15px}
 }
+
+.ws-dialog .ws-pin-preview,.ws-dialog .ws-pin-preview>.ob-card{aspect-ratio:5/7}
+.ws-dialog .ws-pin-preview>.ob-card{height:auto;width:100%;pointer-events:none}

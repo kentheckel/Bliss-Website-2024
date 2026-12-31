@@ -163,9 +163,9 @@
     const login=el('a','Sign in','ws-button ws-light');login.href='./player/';
     host.append(el('p','Sign in to use collector links and your display case.'),login);
   }
-  function open(copy,onChanged){
+  function open(copy,onChanged,{pin:pinOnly=false}={}){
     const card=lookup(copy);if(!card)return;
-    const {dialog,body}=sheet('Share this print');
+    const {dialog,body}=sheet(pinOnly?'Display case':'Share this print');
     const preview=el('div',null,'ws-preview'),side=el('section',null,'ws-tools');
     const summary=el('section',null,'ws-summary'),caption=el('div',null,'ws-caption');
     const options=el('section',null,'ws-export');
@@ -176,7 +176,11 @@
     summary.append(preview,caption);
     body.append(summary,side,options);
     side.append(controls,note);
-    prepareImage(dialog,preview,card,copy,options);
+    if(pinOnly){
+      const face=OddBinder.cardFace(copy.subject,copy.finish,{interactive:false,compact:true,serial:copy.serial,condition:copy.grade});
+      face.inert=true;
+      preview.classList.add('ws-pin-preview');preview.append(face);
+    }else prepareImage(dialog,preview,card,copy,options);
     if(!window.OddAccount?.signedIn){signIn(controls);return;}
     const {serial}=copy;
     let state,busy=false;
@@ -242,6 +246,11 @@
       pin.setAttribute('aria-pressed',String(state.pinned));
       pin.classList.add('ws-light');
       choice('Display case',state.pinned?'Public on your profile':'Pin publicly on your profile',pin);
+      if(pinOnly){
+        linkGroup.remove();
+        if(changed)controls.append(button('Back to cards',()=>dialog.close(),'ws-text'));
+        return;
+      }
       const game=OddEngine.state;
       const eligible=OddExchange.price(card,copy.finish)&&!WikiFiling.index(game).bySerial.has(serial)&&
         !(game.story?.excludePrintStars!==false&&game.story?.printStars?.[serial]);

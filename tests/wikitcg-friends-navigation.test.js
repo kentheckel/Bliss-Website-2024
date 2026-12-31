@@ -136,7 +136,7 @@ test('Friends tab stays reachable alongside the other game controls and opens ex
   await person.waitFor();
   assert.equal(await nav.getAttribute('aria-current'),'page');
   await page.locator('.mast-more > summary').tap();
-  await page.getByRole('button',{name:'My display case'}).tap();
+  await page.getByRole('button',{name:'My profile & display case'}).tap();
   await page.getByRole('button',{name:'Pin a card'}).waitFor();
   assert.equal(new URL(page.url()).hash,'#friends/me');
 });

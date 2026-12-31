@@ -6,7 +6,11 @@
   const title = c => catalog.get(c.subject)?.title || c.subject;
   const edition = c => window.OddBinder.editionLabel({card:catalog.get(c.subject)||{id:c.subject},kind:c.finish,grade:c.grade,serial:c.serial});
   const grade = c => (c.grade/1e6).toFixed(6);
-  const name = p => p.name || 'Collector ' + p.code;
+  const named = p => window.WikiIdentity ? WikiIdentity.named(p) : !!p?.name;
+  const publicName = p => window.WikiIdentity?.label(p) || p.name || 'Unnamed collector';
+  // Nicknames belong to the viewer's save. Never change a social or trade payload.
+  const nickname = p => p.relation==='friend' ? window.OddEngine?.state?.story?.club?.friendLabels?.[p.id] : '';
+  const name = p => nickname(p) || publicName(p);
   const code = p => String(p.code || p.id.slice(0,8)).toUpperCase();
   const count = (n,word) => Number(n || 0).toLocaleString() + ' ' + word + (n === 1 ? '' : 's');
   const decks = () => new Map([...window.OddCatalogBrowser.collectingDecks(),...window.OACampaignCollection.rewardDecks].map(d => [d.rewardKey,d]));
@@ -165,11 +169,14 @@
   }
   function identity(p,label,fn) {
     const item=fn?button('',fn,'wf-id'):box('id');
-    const avatar=node('span',name(p).slice(0,1).toUpperCase(),'wf-avatar');
+    const avatar=node('span',named(p)||nickname(p)?[...name(p)][0]?.toUpperCase():'?','wf-avatar');
+    avatar.setAttribute('aria-hidden','true');
     if(/^data:image\/jpeg;base64,/.test(p.avatar)) {
       const img=node('img',null,'wf-avatar');img.src=p.avatar;img.alt='';item.append(img);
     } else item.append(avatar);
-    const info=node('span');info.append(node('strong',name(p),'wf-name'),sub(label));
+    const info=node('span');info.append(node('strong',name(p),'wf-name'));
+    if(nickname(p)&&named(p)&&name(p)!==publicName(p))info.append(sub(publicName(p)));
+    info.append(sub(label));
     item.append(info);return item;
   }
   // Use bounded batches even for a friend's entire collection.
@@ -206,6 +213,12 @@
       const self=p.relation==='self',friend=p.relation==='friend';
       actions.replaceChildren();
       const marked=(p.forTrade||[]).some(x=>x.serial===copy.serial);
+      if(self && p.pins.some(pin=>pin.serial===copy.serial)){
+        actions.append(button('Unpin from display case',()=>save(async selected=>{
+          const current=await call('status',{serial:selected.serial});
+          if(current.pinned)await window.OddAccount.trade('showcase',{copies:[selected]});
+        })));
+      }
       if(self)actions.append(button('Share, pin or trade',()=>window.WikiShare.open(copy,()=>save()),'wf-btn wf-key'));
       if(friend && window.WikiPrivateTrades && marked) {
         actions.append(button('Offer a trade',()=>window.WikiPrivateTrades.open(p,copy),'wf-btn wf-key'));
@@ -225,8 +238,9 @@
       }
     }
     function save(task) {
+      const selected=copy;
       run(async()=>{
-        await task?.();changed();
+        await task?.(selected);changed();
         return call('profile',{id:profile.id});
       },p=>{
         onChange?.(p);
@@ -312,7 +326,12 @@
     if(room)room.dispatchEvent(new Event('find-friends'));
     else location.hash='friends/add';
   }
-  function open(id,serial,tab='friends',main=null) {
+  function pickForExhibit({copies,excluded=[],onPick}) {
+    const used=new Set(excluded);
+    const collection=copies.filter(c=>catalog.has(c.subject)&&!used.has(c.serial));
+    return open(null,null,'exhibit',null,{collection,onPick});
+  }
+  function open(id,serial,tab='friends',main=null,exhibit=null) {
     const {d,body,run,reset,status,active,tools:headTools,scroll}=dialog('Friends',main);
     d.classList.add('wf-directory');
     if(main){
@@ -325,7 +344,7 @@
       reset('A sealed envelope',null);
       delivery(body);return d;
     }
-    if(!window.OddAccount?.signedIn) {
+    if(!exhibit&&!window.OddAccount?.signedIn) {
       const welcome=box('welcome');
       welcome.append(flourish(),section(id?'You’ve been invited':'Collect together'),
         note('Sign in to add friends, see their pinned cards and trade with each other.'));
@@ -334,6 +353,55 @@
       sign.classList.add('wf-key');
       tools.append(sign,link('Create an account','./player/?mode=register'));
       welcome.append(tools);body.append(welcome);postbox(body);return d;
+    }
+    let me;
+    function editIdentity(person,done){
+      window.WikiIdentity.edit(person,values=>{
+        Object.assign(person,values);me=person;
+        changed();
+        if(active())done();
+      });
+    }
+    function promptForName(person) {
+      const item=box('setup');
+      item.append(node('strong','Who will your friends see?'),note('Choose a public name and picture so people recognize your requests.'),
+        button('Choose a name',()=>editIdentity(person,()=>landing(tab)),'wf-btn wf-key'));
+      body.append(item);
+    }
+    function beforeConnecting(person,proceed){
+      const check=current=>{
+        me=current;
+        if(named(current))proceed();
+        else editIdentity(current,()=>{
+          // Keep the other collector visible. Saving a name never accepts
+          // an invitation or sends one in the background.
+          if(id)visit(id);else landing(tab);
+          status.textContent='Name saved. Review the friend code before continuing.';
+        });
+      };
+      if(person)check(person);
+      else run(()=>call('home'),data=>check(data.me),'Checking your name…');
+    }
+    function labelFriend(p) {
+      const modal=dialog('Private nickname'),input=node('input',null,'wf-input'),buttons=box('actions');
+      input.maxLength=40;input.value=nickname(p)||'';input.autocomplete='off';
+      input.setAttribute('aria-label','Private nickname');
+      function save(value){
+        const next=value.trim().replace(/\s+/g,' ');
+        if(!window.OddEngine.campaignTransaction(s=>{
+          const labels=(s.story.club??={}).friendLabels??={};
+          if(next)labels[p.id]=next;
+          else delete labels[p.id];
+          return true;
+        })){modal.status.textContent='Could not save. Check your account and try again.';return;}
+        modal.d.close();
+        if(active())profile(p,true);
+      }
+      buttons.append(button('Save nickname',()=>save(input.value),'wf-btn wf-key'));
+      if(nickname(p))buttons.append(button('Clear nickname',()=>save('')));
+      modal.body.append(identity({...p,relation:'none'},'#'+code(p)),
+        note('Only you see this nickname. Their public name and friend code stay the same.'),input,buttons);
+      input.focus();
     }
     const inviteLink=p=>location.origin+location.pathname+'#friends/'+p.id;
     function copyText(value,label) {
@@ -347,11 +415,11 @@
     }
     function invite(p) {
       const url=inviteLink(p);
-      if(navigator.share)run(()=>navigator.share({title:'WikiTCG',text:'Add me on WikiTCG · '+code(p),url}),null,'');
+      if(navigator.share)run(()=>navigator.share({title:'WikiTCG',text:publicName(p)+' on WikiTCG · #'+code(p),url}),null,'');
       else copyText(url,'Invite link');
     }
     function inviteButton(p){
-      const b=button('Invite a friend',()=>invite(p),'wf-btn wf-key');
+      const b=button('Invite a friend',()=>beforeConnecting(p,()=>invite(p)),'wf-btn wf-key');
       b.prepend(glyph('share'));return b;
     }
     function codeButton(p){
@@ -359,7 +427,9 @@
       b.setAttribute('aria-label','Copy your friend code '+code(p));b.append(glyph('copy'));return b;
     }
     function mutate(op,p,done) {
-      run(async()=>{await call(op,{id:p.id});changed();},done);
+      const send=()=>run(async()=>{await call(op,{id:p.id});changed();},done);
+      if(op==='request'||op==='accept')beforeConnecting(me,send);
+      else send();
     }
     function connections(p,done) {
       const actions=box('actions');
@@ -397,8 +467,18 @@
       },'Opening print…');
     }
     function row(p) {
-      const item=box('row'),label=code(p)+' · '+count(p.total,'card');
-      item.append(identity(p,label,()=>collector(p)));
+      const item=box('row wf-request');
+      const when=new Date(p.connectedAt||'');
+      const date=p.relation==='incoming'&&Number.isFinite(+when)?' · '+when.toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+      const person=identity(p,'#'+code(p)+' · '+count(p.total,'card')+date,()=>collector(p));
+      person.append(glyph('arrow'));item.append(person);
+      if(!named(p))item.append(note('No display name yet. Check the friend code with them first.'));
+      const pin=p.pins?.[0];
+      if(pin&&catalog.has(pin.subject)) {
+        const sample=button('',()=>preview(p,pin),'wf-sample'),info=node('span');
+        info.append(sub('Pinned card'),node('strong',title(pin)),sub(edition(pin)));
+        sample.append(art(pin),info);item.append(sample);
+      }
       if(p.relation==='friend' || p.relation==='self')item.append(button('Visit',()=>collector(p),'wf-btn wf-plain'));
       else item.append(connections(p,home));
       return item;
@@ -409,7 +489,7 @@
     }
     function person(p) {
       const item=box('person'),pin=p.pins?.find(c=>c.serial===latestPin.get(p.id)) || p.pins?.[0];
-      const target=identity(p,count(p.total,'card')+' · '+count(p.completed,'binder'),()=>collector(p));
+      const target=identity(p,'#'+code(p)+' · '+count(p.total,'card'),()=>collector(p));
       target.append(glyph('arrow'));item.append(target);
       if(pin){
         const b=button('',()=>preview(p,pin),'wf-pin wf-feature');
@@ -421,6 +501,9 @@
       }else{
         const visit=button('View profile',()=>collector(p),'wf-btn wf-plain');
         visit.append(glyph('arrow'));item.append(visit);
+      }
+      if(!named(p)&&!nickname(p)){
+        item.append(note('Open this profile to add a private nickname.'));
       }
       return item;
     }
@@ -449,7 +532,7 @@
       codeLine.append(node('span','Your friend code','wf-sub'),codeButton(me));
       info.append(codeLine,inviteButton(me));
       well.append(info);body.append(well);
-      const saved=main && previous?.from===location.hash?previous.query:!main?lastSearch:'';
+      const saved=main && previous?.from===location.hash?previous.query:lastSearch;
       if(saved){q.value=saved;search();}
       if(empty){
         const add=headTools.querySelector('.wf-add');
@@ -532,6 +615,8 @@
       const retry=button('Retry',()=>landing(tab));retry.hidden=true;body.append(retry);
       run(()=>call('home'),data=>{
         retry.remove();
+        me=data.me;
+        if(tab!=='me'&&!named(me))promptForName(me);
         // The display case itself is unordered. Lead with the latest visible pin.
         latestPin.clear();
         for(const e of data.events)if(e.kind==='pin' && !latestPin.has(e.person.id))latestPin.set(e.person.id,e.copy.serial);
@@ -571,13 +656,14 @@
         }
       },'Opening display case…').finally(()=>{retry.hidden=false;});
     }
-    function browse(p,picker=false) {
+    function browse(p,picker=false,backToPreview=null) {
       const top=scroll.scrollTop,offsets=[...body.querySelectorAll('.wi-shelf,.wf-case')].map(n=>n.scrollLeft);
       let pending=false;
-      reset(picker?'Pin a card':'Collection',()=>{
-        if(tab==='pin'){d.close();return;}
+      reset(exhibit?'Add to exhibit':picker?'Pin a card':'Collection',()=>{
+        if(tab==='pin'||exhibit){d.close();return;}
         if(pending){visit(p.id);return;}
-        profile(p);scroll.scrollTop=top;
+        if(backToPreview)backToPreview();else profile(p);
+        scroll.scrollTop=top;
         body.querySelectorAll('.wi-shelf,.wf-case').forEach((n,i)=>{n.scrollLeft=offsets[i]||0;});
       });
       const search=window.OddBinder.printSearch,self=p.relation==='self';
@@ -669,10 +755,15 @@
       }
       function draw(row,copies,pinned){
         const c=row.copy;
-        const item=card(c,()=>picker?window.WikiShare.open(c,refreshProfile):
-          inspect(p,c,next=>{if(self)updateProfile(next);else p=next;},copies,'Collection'));
+        const item=card(c,()=>{
+          if(exhibit){
+            if(!d.open)return;
+            d.close();exhibit.onPick(c);
+          }else if(picker)window.WikiShare.open(c,refreshProfile,{pin:true});
+          else inspect(p,c,next=>{if(self)updateProfile(next);else p=next;},copies,'Collection');
+        });
         item.dataset.serial=c.serial;
-        if(picker)item.setAttribute('aria-label','Choose '+title(c)+' · '+edition(c)+' · '+grade(c));
+        if(picker||exhibit)item.setAttribute('aria-label','Choose '+title(c)+' · '+edition(c)+' · '+grade(c));
         if(pinned.has(c.serial)){
           item.append(node('span','Pinned','wf-pinned'));
           item.setAttribute('aria-label',item.getAttribute('aria-label')+' · Pinned');
@@ -708,7 +799,7 @@
         total.textContent=count(matches.length,'print');
         const y=scroll.scrollTop,limit=preserve?results.querySelectorAll('.wf-card').length:0;
         results.replaceChildren(grid(matches,c=>draw(c,copies,pinned),
-          entries.length?'No prints match. Try another edition or clear your filters.':'No prints in this collection yet.',limit));
+          entries.length?'No prints match. Try another edition or clear your filters.':exhibit?'No more prints to add.':'No prints in this collection yet.',limit));
         if(preserve)scroll.scrollTop=y;
       }
       function orderPrints(){
@@ -730,16 +821,12 @@
     }
     function settings(p) {
       reset('Edit & privacy',()=>visit(p.id));
-      const identityPanel=box('well');
-      identityPanel.append(identity(p,'Friend code · '+code(p)));
-      const buttons=box('actions');
-      buttons.append(button('Edit name and photo',()=>{
-        window.WikiMarket.settings();
-        [...document.querySelectorAll('dialog.collector-market-room[open]')].at(-1)?.addEventListener('close',()=>{if(active())visit(p.id);},{once:true});
-      }),button('Invite a friend',()=>invite(p)));
+      const identityPanel=box('well'),buttons=box('actions');
+      identityPanel.append(identity(p,'Friend code · #'+code(p)));
+      buttons.append(button(named(p)?'Edit profile':'Choose a name',()=>editIdentity(p,()=>settings(p))),codeButton(p));
       identityPanel.append(buttons);
       body.append(identityPanel,section('Who can see my cards?'),
-        note('Your pinned cards, public museum and published exhibits are visible to all players. Only friends can see cards marked for trade.'));
+        note('Anyone can see your name, picture, collection totals, pins, published exhibits and public museum, including market guests. Only friends see your trade marks.'));
       function option(label,detail,value) {
         const line=node('label',null,'wf-row wf-toggle'),check=node('input'),text=node('span');
         check.type='checkbox';check.checked=!!value;
@@ -752,56 +839,128 @@
         ()=>{changed();visit(p.id);}), 'wf-btn wf-key'));
       body.append(actions);
     }
-    function profile(p,restore=false) {
+    function published(p){
+      return (p.exhibits||[]).map(book=>({
+        name:book.name,cover:['Pine','Claret','Ochre'].includes(book.cover)?book.cover:'Pine',
+        pieces:(book.items||[]).map(c=>({...c,subject:c.subject||c.id})).filter(c=>catalog.has(c.subject))
+      })).filter(book=>book.pieces.length);
+    }
+    function exhibits(p,reopen) {
+      const own=p.relation==='self',books=published(p);
+      if(!books.length&&!own)return;
+      const heading=box('line wf-group wf-display');
+      heading.append(section('Exhibits'));
+      if(own)heading.append(link('New exhibit','#story/gallery/new'));
+      body.append(heading);
+      if(books.length){
+        const covers=box('albums');
+        for(const book of books){
+          const open=button('',()=>{
+            const y=scroll.scrollTop;
+            reset('Exhibit',()=>{reopen();scroll.scrollTop=y;});
+            const title=box('album-title');
+            title.append(node('span',name(p)+' · '+count(book.pieces.length,'print'),'wf-tag'),
+              node('h2',book.name,'wf-title'),note('Public exhibit · Tap a card to inspect it in 3D.'));
+            body.append(title,grid(book.pieces,c=>card(c,()=>inspect(p,c,next=>Object.assign(p,next),book.pieces,book.name))));
+          },'wf-album');
+          open.dataset.cover=book.cover;
+          const fan=box('album-art'),caption=node('span');
+          fan.setAttribute('aria-hidden','true');
+          for(const c of book.pieces.slice(0,3))fan.append(art(c));
+          caption.append(node('span','Public · '+count(book.pieces.length,'print'),'wf-tag'),node('strong',book.name,'wf-name'));
+          open.append(fan,caption,glyph('arrow'));covers.append(open);
+        }
+        body.append(covers);
+      }
+      if(own){
+        const drafts=window.OddEngine?.state?.story?.club?.books||[];
+        const detail=box('explain');
+        detail.append(note(books.length?'Manage your published exhibits and private drafts.':'Group up to 12 prints around a theme. Each exhibit stays private until you publish it.'));
+        if(drafts.length||books.length)detail.append(link('Manage exhibits','#story/gallery'));
+        body.append(detail);
+      }
+    }
+    function profile(source,restore=false,view='') {
+      const preview=!!view,asFriend=view==='friend',visible=asFriend&&source.sharing;
+      // Build previews from the same audience rules as collector_view. Private
+      // drafts never come from the public profile. Previews have no write actions.
+      const p=preview?{...source,relation:'preview',reactions:{},forTrade:asFriend?source.forTrade:[],
+        collection:visible?source.collection:null,books:visible?source.books:[],wishlist:visible?source.wishlist:[],
+        updatedAt:visible?source.updatedAt:null}:source;
       const self=p.relation==='self',friend=p.relation==='friend',y=scroll.scrollTop;
       const positions=restore?[...body.querySelectorAll('.wi-shelf,.wf-case')].map(n=>n.scrollLeft):[];
-      if(tab==='me'&&self){reset('Friends');nav();addButton();}
+      const reopen=()=>profile(source,true,view);
+      if(preview){
+        reset('Profile preview',()=>profile(source));
+        const choices=box('views');
+        for(const [key,label] of [['friend','As a friend'],['public','As a visitor']]){
+          const b=button(label,()=>profile(source,false,key));
+          b.setAttribute('aria-pressed',String(view===key));choices.append(b);
+        }
+        body.append(choices);
+      }else if(tab==='me'&&self){reset('Friends');nav();addButton();}
       else reset(self?'My profile':'Collector',back);
-      const intro=box('well'),tools=box('actions');
-      intro.classList.add('wf-profile');
-      intro.append(identity(p,'#'+code(p)));
+      const intro=box('well wf-profile'),tools=box('actions');
+      const who=identity(p,'#'+code(p));
+      if(self){
+        me=p;
+        who.append(button(named(p)?'Edit profile':'Choose a name',()=>editIdentity(p,()=>visit(p.id)),'wf-btn wf-key'));
+      }
+      intro.append(who);
+      if(!named(p))intro.append(note(self?'Choose a display name so friends recognize your requests.':'No public name yet. Confirm the friend code before connecting.'));
       const stats=box('stats');
       for(const [amount,label] of [[p.total,'Cards'],[p.completed,'Binders'],[p.packs,'Packs opened']]){
         const stat=node('span');stat.append(node('strong',Number(amount||0).toLocaleString()),sub(label));stats.append(stat);
       }
       intro.append(stats);
-      if(self)tools.append(button('Edit & privacy',()=>settings(p)),inviteButton(p));
-      else if(friend) {
-        if(window.WikiCompare && Array.isArray(p.collection))tools.append(button('Compare collections',()=>window.WikiCompare.open(p),'wf-btn wf-key'));
+      if(self){
+        const privacy=button('Privacy',()=>settings(p));
+        privacy.setAttribute('aria-label','Edit & privacy');
+        tools.append(privacy,button('Preview',()=>profile(p,false,'friend')),inviteButton(p));
+      }else if(friend){
+        if(window.WikiCompare && Array.isArray(p.collection))tools.append(button('Compare collections',()=>window.WikiCompare.open(p)));
         if(window.WikiPrivateTrades)tools.append(button('Private trade',()=>window.WikiPrivateTrades.open(p)));
-      } else intro.append(connections(p,()=>visit(p.id)));
+        who.append(button(nickname(p)?'Edit nickname':'Add nickname',()=>labelFriend(p),'wf-btn wf-plain'));
+      }else if(!preview)intro.append(connections(p,()=>visit(p.id)));
       if(tools.childElementCount)intro.append(tools);
-      if(friend||self)postbox(intro);
       body.append(intro);
-      function caseTitle(){
-        const heading=box('line wf-group wf-display');
-        heading.append(section('Display case'));
-        if(self && p.collection?.length){
-          const pin=button('Pin a card',()=>browse(p,true),'wf-btn wf-plain');
-          pin.prepend(glyph('pin'));heading.append(pin);
+      const access=box('access');
+      if(Array.isArray(p.collection)){
+        const go=button('Browse collection',()=>browse(p,false,preview?reopen:null),'wf-btn wf-key');
+        go.append(glyph('arrow'));access.append(go);
+        if(self){
+          const sharing=button(p.sharing?'Shared with friends':'Private · Share with friends',()=>settings(p),'wf-btn wf-plain');
+          access.append(sharing);
         }
-        return heading;
+      }else if(friend||asFriend)access.append(note('This collector keeps their full collection private.'));
+      if(access.children.length)body.append(access);
+      if(p.updatedAt && Date.now()-Date.parse(p.updatedAt)>86400000)
+        body.append(note('Collection last synced '+new Date(p.updatedAt).toLocaleDateString()+'.'));
+      const heading=box('line wf-group wf-display'),caseTitle=section('Pinned cards');
+      const capacity=window.OddEngine?.gear?.caseSize?.(p.completed||0);
+      if(self&&capacity)caseTitle.append(node('small',p.pins.length+' / '+Math.max(p.pins.length,capacity)));
+      heading.append(caseTitle);
+      if(self && p.collection?.length){
+        const pin=button('Pin a card',()=>browse(p,true),'wf-btn wf-plain');
+        pin.prepend(glyph('pin'));heading.append(pin);
       }
+      body.append(heading);
+      if(p.pins.length) {
+        const pins=caseOrder(p);
+        body.append(window.WikiInspectCard.showcase(pins,c=>inspect(p,c,q=>profile(q,true),pins,'Display case')));
+        if(self)body.append(note('Public display case · Your newest pin also appears in Friends. Tap a print to unpin it.'+
+          (capacity<12&&p.pins.length>=capacity?' Complete three binders per three extra spaces, up to 12.':'')));
+      }else if(self){
+        const empty=box('empty-case'),copy=node('span');
+        copy.append(node('strong','Your display case'),sub(p.collection?.length?'Pin a favorite here to show it on your public profile and in Friends.':'Open a pack to find your first card to pin.'));
+        empty.append(flourish(),copy);body.append(empty);
+      }else body.append(note('No cards pinned yet.'));
+      exhibits(p,reopen);
       function shelf(label,copies) {
         const shelf=box('case');
         for(const c of copies)shelf.append(card(c,()=>inspect(p,c,q=>profile(q,true),copies,label)));
         body.append(section(label),shelf);
       }
-      if(p.pins.length) {
-        const pins=caseOrder(p);
-        body.append(caseTitle(),window.WikiInspectCard.showcase(pins,
-          c=>inspect(p,c,q=>profile(q,true),pins,'Display case')));
-      }
-      else body.append(caseTitle(),note(self?'Your pins show up here and beside your name in Friends.':'No cards pinned yet.'));
-      const links=box('actions');
-      if(Array.isArray(p.collection))links.append(button('Browse collection',()=>browse(p),'wf-btn wf-key'));
-      if(p.museum)links.append(link('Visit museum','#story/museum/'+p.id));
-      else if(self)links.append(link('My museum','#story/museum'));
-      body.append(links);
-      if(p.updatedAt && Date.now()-Date.parse(p.updatedAt)>86400000)
-        body.append(note('Collection last synced '+new Date(p.updatedAt).toLocaleDateString()+'.'));
-      if(self && !p.sharing)body.append(note('Your full collection is private. Open Edit & privacy to share it with friends.'));
-      if(friend && !Array.isArray(p.collection))body.append(note('This collector keeps their full collection private.'));
       if(p.forTrade?.length)shelf('For trade',p.forTrade);
       else if(self && window.WikiPrivateTrades)body.append(section('For trade'),
         note('Choose a loose print in My cards and mark it For trade. Only friends can see trade marks.'));
@@ -812,10 +971,6 @@
           pick.append(window.WikiNotebooks.cover(deck),node('span',deck.title,'wf-name'));return pick;
         }));
       }
-      for(const exhibit of p.exhibits||[]){
-        const pieces=(exhibit.items||[]).map(c=>({...c,subject:c.subject||c.id}));
-        if(pieces.length)shelf(exhibit.name,pieces);
-      }
       if(p.wishlist?.length || self) {
         body.append(section('Wishlist'));
         if(p.wishlist?.length)body.append(grid(p.wishlist,subject=>{
@@ -824,11 +979,13 @@
         }));
         if(self)body.append(link('Edit wishlist','#story/watch'));
       }
+      if(p.museum||self)body.append(section('Museum'),self?link('My museum','#story/museum'):link('Visit museum','#story/museum/'+p.id));
+      if(self||friend)postbox(body);
       if(friend){
         const footer=box('actions');
         footer.append(button('Remove friend',()=>{
           footer.replaceChildren(note('Remove '+name(p)+' and stop sharing friend-only cards?'),
-            button('Yes, remove',()=>mutate('remove',p,home),'wf-btn wf-danger'),button('Keep friend',()=>profile(p,true)));
+            button('Yes, remove',()=>mutate('remove',p,home),'wf-btn wf-danger'),button('Keep friend',reopen));
         },'wf-btn wf-plain'));
         body.append(footer);
       }
@@ -837,7 +994,9 @@
         body.querySelectorAll('.wi-shelf,.wf-case').forEach((n,i)=>{n.scrollLeft=positions[i]||0;});
       }
     }
-    if(tab==='pin'){
+    if(exhibit){
+      browse({relation:'self',collection:exhibit.collection,pins:[]});
+    }else if(tab==='pin'){
       function load(){
         reset('Pin a card');
         const retry=button('Retry',load);retry.hidden=true;body.append(retry);
@@ -851,6 +1010,6 @@
     else landing(tab);
     return d;
   }
-  window.WikiFriends={open,inspect,render,add,badge};
+  window.WikiFriends={open,inspect,render,add,badge,pickForExhibit};
   window.dispatchEvent(new Event('wiki:ready'));
 })();
