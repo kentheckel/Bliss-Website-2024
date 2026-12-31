@@ -122,10 +122,13 @@
     // edition prints their matching pocket before ordinary unpinned sets.
     const pins=new Map((state.pinnedSets||[]).map((id,i)=>[id,i]));
     const honors=state.wallet.deckHonors||{};
+    const receipt=deck=>honors[deck.rewardKey]||(deck.binder&&state.rewards['mastery:'+deck.id]);
+    // A completed notebook stays earned after a sale, a move or a checklist expansion.
+    const completed=deck=>deck.cards.length>0&&(!!receipt(deck)||count(deck)===deck.cards.length);
     const ranks=new Map();
     for(const deck of decks){
       const pinned=pins.get(pinKey(deck));
-      const past=honors[deck.rewardKey]||(deck.binder&&state.rewards['mastery:'+deck.id]);
+      const past=receipt(deck);
       if(past||pinned!=null||deck.edition||deck.campaign||deck.binder)
         ranks.set(deck,past?0:pinned!=null?1+pinned:deck.edition?999:deck.campaign?1000:deck.second?1002:1001);
     }
@@ -170,7 +173,7 @@
       }
       return projections.get(deck)?.size||0;
     }
-    return {bySerial,byDeck,prints,count,targets,candidates,slot,loose,readyOnPin};
+    return {bySerial,byDeck,prints,count,completed,targets,candidates,slot,loose,readyOnPin};
   }
   function write(state,plan){
     const books={};

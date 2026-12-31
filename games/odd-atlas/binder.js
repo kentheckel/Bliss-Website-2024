@@ -631,14 +631,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
   const originalSets=new Map(window.OddCatalogBrowser.collectingDecks()
     .filter(deck=>deck.binder).map(deck=>[deck.id,deck]));
 
-  // A reward receipt outlives pins, sales and later additions to a checklist.
-  function hasBook(deck,api) {
-    return api.state.wallet.deckHonors?.[deck.rewardKey] || (deck.binder && api.state.rewards['mastery:'+deck.id]);
-  }
-
   function completedBooks(api,filing=window.WikiFiling.index(api.state)) {
     const decks = [...window.OddCatalogBrowser.collectingDecks(), ...window.OACampaignCollection.rewardDecks];
-    return decks.filter(deck=>deck.cards.length && (hasBook(deck,api) || filing.count(deck)===deck.cards.length));
+    return decks.filter(filing.completed);
   }
 
   function openBook(deck,api) {
@@ -656,7 +651,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const pins = new Map(api.state.pinnedSets.map((id, index) => [id, index + 1]));
     function entry(set,deck){
       const amount=filing.count(deck);
-      return {set,deck,group:deck.cards,amount,pinned:pins.has(set.id),complete:amount===deck.cards.length};
+      return {set,deck,group:deck.cards,amount,pinned:pins.has(set.id),complete:filing.completed(deck)};
     }
     const rows=sets().map(set=>entry(set,originalSets.get(set.id)));
     for(const deck of window.OddCatalogBrowser.collectingDecks()){
@@ -1451,7 +1446,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     // Midnight Eastern on Jan 4 ends the feature, not the checklists.
     if(now < Date.parse('2026-12-30T00:00:00-05:00') ||
        now >= Date.parse('2027-01-04T00:00:00-05:00')) return;
-    const features=window.OddCatalogBrowser.collectingDecks().filter(d=>d.shelf==='2026 in Review');
+    const features=window.OddCatalogBrowser.collectingDecks().filter(d=>d.shelf==='2026 in Review'&&!filing.completed(d));
     if(!features.length)return;
     const strip=el('section','year-end-spotlight');
     strip.setAttribute('aria-label','2026 in Review');
@@ -1468,7 +1463,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       link.href=(discover?'#binder/discover/':'#binder/')+encodeURIComponent(deck.rewardKey);
       link.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;padding:5px 10px;box-sizing:border-box;background:#ffffff10;border:1px solid #ffda843d;border-radius:9px;color:#fff6df;text-decoration:none;font:600 13px/1.25 system-ui';
       const count=filing.count(deck);
-      const progress=el('span','',(count===deck.cards.length?'✓ ': '')+count+'/'+deck.cards.length+' ›');
+      const progress=el('span','',count+'/'+deck.cards.length+' ›');
       progress.style.cssText='white-space:nowrap;color:#ffda84;font-variant-numeric:tabular-nums';
       link.append(el('span','',deck.title.replace(/^2026 · /,'')),progress);
       grid.append(link);
@@ -1824,7 +1819,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       el('p','',acquired+' of '+group.length+' collected'),progress,prizeLine(deck));
     const ready=pinned?0:filing.readyOnPin(deck);
     if(ready)copy.append(el('p','binder-ready','Pin to file '+ready+' available '+(ready===1?'print':'prints')+' here. Unpinning keeps cards in place.'));
-    if(hasBook(deck,api)||acquired===group.length)copy.append(readButton(deck,api));
+    if(filing.completed(deck))copy.append(readButton(deck,api));
     if(group.length-acquired===1){
       const last=group.find(card=>!filed(card));
       copy.append(el('strong','binder-last','Last card · '+[last.title,last.editionLabel].filter(Boolean).join(' · ')));

@@ -187,10 +187,12 @@
   }
   function editionDoor(filing){
     const books=window.OddCatalogBrowser.collectingDecks().filter(d=>d.edition);
-    const complete=books.filter(d=>filing.count(d)===d.cards.length).length;
+    const remaining=books.filter(d=>!filing.completed(d));
+    if(!remaining.length)return null;
+    const complete=books.length-remaining.length;
     const link=node('a',null,'edition-door'),fan=node('span',null,'edition-fan'),text=node('span');
     link.href='#binder/discover/editions';
-    for(const d of books.slice(0,3))fan.append(editionCover(d));
+    for(const d of remaining.slice(0,3))fan.append(editionCover(d));
     text.append(node('strong','Edition binders'),node('small',complete+' / '+books.length+' complete · Up to $10,000'));
     link.append(fan,text,node('span','›'));
     return link;
@@ -268,24 +270,32 @@
 
   function render(root,api,filing,discover){
     const view=discover?browse:mine;
-    const catalog=window.OddCatalogBrowser.collectingDecks();
+    const catalog=window.OddCatalogBrowser.collectingDecks().filter(deck=>!filing.completed(deck));
     const pins=new Map(api.state.pinnedSets.map((key,i)=>[key,i+1]));
     const entries=[];
     for(const deck of catalog){
       const key=keyOf(deck),order=pins.get(key)||0;
       if(!discover&&!order)continue;
       const amount=filing.count(deck),left=deck.cards.length-amount;
-      const paid=api.state.wallet.deckHonors?.[deck.rewardKey]?.cents||0;
       const ready=order?0:filing.readyOnPin(deck);
       entries.push({deck,key,order,amount,left,ready,percent:amount/deck.cards.length,
-        reward:Math.max(0,window.OddEngine.deckPrize(deck)-paid)});
+        reward:window.OddEngine.deckPrize(deck)});
     }
-    if(!discover&&!entries.length){
+    if(!entries.length){
       const empty=node('section',null,'binder-welcome');
+      if(!catalog.length){
+        const completed=node('a','View completed binders','btn btn-light');completed.href='#binder/completed';
+        empty.append(node('h2','All binders complete'),node('p','You’ve finished every binder in Discover.'),completed);
+        root.append(empty);
+        return;
+      }
       const sample=node('span',null,'binder-samples');
       for(const d of catalog.slice(0,3))sample.append(jacket(d));
       const find=node('a','Discover binders','btn btn-light');find.href='#binder/discover';
-      empty.append(sample,node('h2','Pin your first binder'),node('p','Pin a binder to track it here and in the Pack Room. Each print fits one pocket at a time.'),find);
+      const title=pins.size?'All pinned binders complete':'Pin your first binder';
+      const message=pins.size?'Find your finished binders in Completed or pin a new one to work on.':
+        'Pin a binder to track it here and in the Pack Room. Each print fits one pocket at a time.';
+      empty.append(sample,node('h2',title),node('p',message),find);
       root.append(empty);
       // Offer a small project without steering a collector away from the
       // binder that actually advanced on their first receipt.
@@ -325,10 +335,12 @@
         history.replaceState(history.state,'','#binder/discover');
       }
       shelf.value=view.shelf;
+      if(shelf.selectedIndex<0)shelf.value=view.shelf='';
       fresh.type='checkbox';fresh.checked=view.onlyNew;
       const label=node('label');label.append(fresh,'Unpinned only');
       tools.append(filter,shelf);
-      root.append(tools,door);
+      root.append(tools);
+      if(door)root.append(door);
       bar.append(label);
     }
     const hint=node('p','Value totals the catalog prices of one Standard copy of each eligible card.','ob-value-hint');
@@ -351,7 +363,7 @@
       const progress=node('progress');progress.max=deck.cards.length;progress.value=amount;
       progress.setAttribute('aria-label',deck.title+' collected');
       const numbers=node('span',null,'binder-numbers');
-      numbers.append(node('span',amount+' / '+deck.cards.length),node('span',left?left===1||view.sort==='closest'?left+' left':Math.floor(row.percent*100)+'%':'Complete'));
+      numbers.append(node('span',amount+' / '+deck.cards.length),node('span',left===1||view.sort==='closest'?left+' left':Math.floor(row.percent*100)+'%'));
       open.append(art,meta,title);
       if(q&&!deck.title.toLowerCase().includes(q)){
         const match=deck.cards.find(c=>matches(c,q));
@@ -378,17 +390,17 @@
       tile.append(open,footer);
       function renderShelf(nextKey){
         const y=tile.getBoundingClientRect().top;
-        root.replaceChildren();
-        render(root,api,window.WikiFiling.index(api.state),discover);
-        const find=id=>id&&root.querySelector('[data-ob-set="'+CSS.escape(id)+'"]');
+        const host=root.closest('#main');
+        // A new pin can finish a featured binder as well as remove its tile.
+        window.OddBinder.render(host,api);
+        const find=id=>id&&host.querySelector('[data-ob-set="'+CSS.escape(id)+'"]');
         const target=find(key)||find(nextKey);
         if(target){
-          const host=root.closest('#main');
           const delta=target.getBoundingClientRect().top-y;
           if(getComputedStyle(host).overflowY==='auto')host.scrollTop+=delta;
           else window.scrollBy(0,delta);
         }
-        (target?.querySelector('.binder-quick-pin')||root.querySelector('input'))?.focus({preventScroll:true});
+        (target?.querySelector('.binder-quick-pin')||host.querySelector('.deck-tools input,.binder-welcome a'))?.focus({preventScroll:true});
       }
       return tile;
     }
@@ -405,7 +417,7 @@
         const byName=a.deck.title.localeCompare(b.deck.title);
         if(view.sort==='name')return byName;
         if(view.sort==='newest')return b.order-a.order;
-        if(view.sort==='closest')return Number(!a.left)-Number(!b.left)||(a.left-a.ready)-(b.left-b.ready)||b.percent-a.percent||byName;
+        if(view.sort==='closest')return (a.left-a.ready)-(b.left-b.ready)||b.percent-a.percent||byName;
         return b[view.sort]-a[view.sort]||a.left-b.left||byName;
       });
       count.textContent=found.length+(discover?(found.length===1?' binder':' binders'):' pinned');

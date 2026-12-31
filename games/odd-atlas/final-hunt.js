@@ -233,7 +233,7 @@ window.WikiFinalHunt=(()=>{
     const hunts=[];
     for(const pin of [...api.state.pinnedSets].reverse()){
       const deck=decks.get(pin)||decks.get('set:'+pin);
-      if(!deck||filing.count(deck)!==deck.cards.length-1)continue;
+      if(!deck||filing.count(deck)!==deck.cards.length-1||filing.completed(deck))continue;
       const card=deck.cards.find(c=>!filing.slot(deck,c));
       if(card)hunts.push({deck,card});
     }

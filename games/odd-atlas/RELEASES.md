@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Find your next binder
+
+Discover and My Binders show only unfinished binders in every sort order, including **Most complete** and **Fewest left**. Find finished binders in **Completed**, even if you later move a card.
+
 ## 2026-12-31 · Last twelve off the press
 
 Each week, the owl offers one Full Art edition with just 12 numbers worldwide. Enter free for 48 hours. If the owl holds a number for you, decide whether to buy it for $12 in game cash. Expired holds pass to the waitlist. Check the press for local deadlines and the exact number issued. Unclaimed numbers retire at the end of the week.
