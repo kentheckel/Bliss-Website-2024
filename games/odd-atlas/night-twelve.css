@@ -112,13 +112,14 @@
 .ob-card[data-night=twelve] .ob-print-kind{color:#ffedca}
 .nt-serial{
   position:absolute;z-index:3;top:9%;right:7%;padding:4.2cqw 1.4cqw 5.1cqw;display:grid;place-items:center;
-  width:23cqw;gap:1.1cqw;color:#2c1e12;pointer-events:none;text-shadow:0 .3cqw #ffebae;
+  width:25cqw;gap:1.1cqw;color:#2c1e12;pointer-events:none;text-shadow:0 .3cqw #ffebae;
   background:linear-gradient(113deg,#b07842,#fff0ae 33%,#d69748 57%,#ffe09d 78%,#cd904a);
   box-shadow:inset 0 0 0 .55cqw #472411,inset 0 0 0 1.1cqw #f2c984;
   clip-path:polygon(0 0,100% 0,100% 100%,50% 87%,0 100%);
   font:700 3cqw/1.1 var(--mono,monospace);letter-spacing:.06em;
 }
-.nt-serial b{font:700 6.2cqw/1.1 Georgia,serif;letter-spacing:-.045em}
+.nt-serial b{font:700 5.5cqw/1.1 Georgia,serif;letter-spacing:-.045em}
+.ob-card[data-numbered=PROOF] .nt-serial b{font-size:4.9cqw}
 .wi-model[data-stock=twelve]{--wi-half:1.2cqw;--wi-tint:#966638;--wi-rim:linear-gradient(#fff2c2,#893e15 50%,#f0bc70)}
 .wi-model[data-stock=twelve] .wi-mirror .os-back{
   color:#f0c98b;border-color:#b7894a;

@@ -124,7 +124,7 @@
         state(issued===12?'Sold out':'Issue closed',issued===12?'All twelve numbers have been issued.':
           'The clerk retired the remaining numbers. This edition will never be printed again.');
       }else if(phase==='upcoming'){
-        state('Coming up','You’ll have 48 hours to enter for free.','Entry opens');
+        state('Coming up','Free to enter for 48 hours. A reserved copy costs '+charge+' in game cash.','Entry opens');
       }else if(phase==='entry'){
         state(entered?'You’re in the draw':'Entries open',entered?
           'Return after the draw to see if a number is held for you. No automatic charge.':
@@ -154,7 +154,7 @@
         time.textContent='Press closes '+date(d.ends);
       }
       if(!signed&&!closed){
-        const link=el('a','nr-btn',phase==='entry'?'Sign in to enter':'Sign in to check your place');
+        const link=el('a','nr-btn',phase==='entry'?'Sign in to enter':phase==='upcoming'?'Sign in before the draw':'Sign in to check your place');
         link.href='./player/';actions.append(link);
       }
       intro.append(header,el('h3','',subject),el('p','nt-spec','Full Art · Float 0.000012'),line,time);
