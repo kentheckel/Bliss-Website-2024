@@ -1,3 +1,4 @@
+import {ledgerQuery,registeredCopies,nightSerials} from './owl.js';
 import {prepareFriendTrade} from './friend-trades.ts';
 import {project,socialCommand,profileReply} from './social.js';
 import {publicMuseum} from './museum.js';
@@ -20,7 +21,7 @@ async function sign(s){return toHex(await crypto.subtle.sign('HMAC',await signin
 const collectorEnabled=(action:string)=>Deno.env.get('WIKITCG_STANDING_OFFERS')==='true'&&collectorActions.has(action);
 async function sql(actor,operation,token,command){
  const packs=isPackAction(operation);
- const rpc=['friendTrade','friendOffers'].includes(operation)?'wikitcg_friend_trades':packs?'wikitcg_pack_exchange':['register','population'].includes(operation)?'wikitcg_live_registry':collectorEnabled(operation)&&(operation!=='showcase'||command.caseSize!=null)?'wikitcg_live_collector':'wikitcg_live_exchange';
+ const rpc=operation==='owlLedger'?'wikitcg_owl_ledger':['friendTrade','friendOffers'].includes(operation)?'wikitcg_friend_trades':packs?'wikitcg_pack_exchange':['register','population'].includes(operation)?'wikitcg_live_registry':collectorEnabled(operation)&&(operation!=='showcase'||command.caseSize!=null)?'wikitcg_live_collector':'wikitcg_live_exchange';
  const payload=packs?{realm:'live',actor,operation,token,command}:{actor,operation,token,command};
  const r=await fetch(db+'/rest/v1/rpc/'+rpc,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(payload)});
  if(!r.ok)throw Error('Exchange ledger unavailable');return r.json();
@@ -160,6 +161,11 @@ Deno.serve(async req=>{
 export async function exchangePacket(packet,session){
  try{
   const action=packet.action;
+  if(action==='owlLedger'){
+    const query=ledgerQuery(packet.input);
+    if(!query)return json({error:'Choose a Night edition.'},400);
+    return json(await sql(null,action,null,query));
+  }
   if(action==='press'&&!session)return json(await publishIssue(packet,db,key));
   if(action==='packBrowse'&&!session)return json(await sql(null,action,null,{offers:rotation()}));
   if(action==='browse'&&!session)return json(await sql(null,'browse',null,{}));
@@ -220,7 +226,12 @@ export async function exchangePacket(packet,session){
    if(next.wallet?.marketHold||(next.wallet?.marketStamp||null)!==(save?.wallet?.marketStamp||null))return json({error:'Restore the current traded binder.'},409);
    const r=await fetch(upstream,{method:'PUT',headers,body});
    const saved=await r.json();
-   if(r.ok)refreshSocial(actor,next,saved.revision,save);
+   if(r.ok){
+     refreshSocial(actor,next,saved.revision,save);
+     EdgeRuntime.waitUntil(Promise.resolve().then(()=>{
+       if(nightSerials(next)!==nightSerials(save))return sql(actor,'register',null,registeredCopies(next));
+     }).catch(()=>console.warn('Night prints will register at the next market visit.')));
+   }
    return json(saved,r.status);
   }
   if(action==='browse'){
@@ -237,13 +248,7 @@ export async function exchangePacket(packet,session){
    const book=await sql(actor,'browse',null,{packs:save?.packsOpened||0,total,completed:Object.keys(save?.wallet?.deckHonors||{}).length,pulls:save?.pulledEditions||{},exhibits,museum:publicMuseum(save)});
    if(save?.collection){
      // The registry is optional during rollout. Its failure must never block trading.
-     const copies=[];
-     for(const [id,holding] of Object.entries<any>(save.collection)){
-       for(const [finish,ids] of Object.entries<any>(holding.serials||{})){
-         if(Array.isArray(ids))ids.forEach((serial,i)=>copies.push([serial,id,finish,holding.prints?.[finish]?.[i]]));
-       }
-     }
-     try{book.registry=(await sql(actor,'register',null,{copies})).ok;}catch{book.registry=false;}
+     try{book.registry=(await sql(actor,'register',null,registeredCopies(save))).ok;}catch{book.registry=false;}
    }
    return json(book);
  }

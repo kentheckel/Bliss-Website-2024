@@ -1,5 +1,17 @@
 # Odd Atlas release log
 
+## 2026-12-31 · The Reply
+
+Hold an Invisible Ink Arecibo message for seven days, then tilt it in 3D and check the counter. The receiver remembers what you’ve found. Scanning a card leaves it in your collection, including its binder assignment.
+
+## 2026-12-31 · Daily Wiki Race with friends
+
+Finish today’s route from a friend’s link and the Archives records your daily result, win or lose. Your first finish earns the usual prize based on your own clicks. Rematches and solo replays keep that first score and pay no extra prize. The daily detour checks your own route and can still be completed on a rematch.
+
+## 2026-12-31 · The owl’s ledger
+
+Open the ledger on a Night print to see recorded copies, current listings and auctions, the last sale and the catalog estimate. Only completed trades contribute to the sales history. A copy listed or traded keeps its original serial.
+
 ## 2026-12-31 · Choose a binder as you open a pack
 
 Keep swiping to leave each card where it landed. When a copy fits more than one open pocket, tap the gold progress line to see your choices. A star marks a move that would finish a binder. Tap a binder to move just that copy, or close the list to keep its current spot.

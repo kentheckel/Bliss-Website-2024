@@ -44,6 +44,13 @@ export async function exchange(req, res, save, env) {
   const signedIn = typeof session === 'string' && /^[A-Za-z0-9_-]{43}$/.test(session);
   if ((save || !read) && !signedIn) return res.status(401).json({error:'Sign in to sync or trade.'});
   let message = {action:save ? 'read' : 'browse'};
+  if(read&&!save&&req.query?.op==='owlLedger'){
+    if(env.preview)return res.status(403).end();
+    const {subject,edition}=req.query;
+    if(typeof subject!=='string'||!/^[a-z0-9-]{1,64}$/.test(subject)||
+       typeof edition!=='string'||!/^[a-z0-9]{1,15}$/.test(edition))return res.status(400).end();
+    message={action:'owlLedger',input:{subject,edition}};
+  }
   if (!read) {
     if (!req.headers['content-type']?.startsWith('application/json')) return res.status(415).end();
     try {
@@ -60,7 +67,7 @@ export async function exchange(req, res, save, env) {
   const gate = process.env.WIKITCG_EXCHANGE_ACCESS;
   if (!gate) return res.status(503).json({error:'Exchange unavailable.'});
   const headers = {'Content-Type':'application/json', [env.preview ? 'x-wiki-preview' : 'x-wiki-gateway']:gate};
-  if (signedIn) headers['x-wiki-session'] = session;
+  if (signedIn && message.action!=='owlLedger') headers['x-wiki-session'] = session;
   try {
     const url=edgeRoot+(env.preview?'preview':'live')+'-exchange';
     const signal=AbortSignal.timeout(23000);

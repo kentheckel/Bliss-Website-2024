@@ -463,6 +463,7 @@
     }
     if (protectedSave && !replace) return false;
     try {
+      window.WikiNightReply?.track(state);
       checkSets(purchase);
       exchange.roll(state.wallet);
       exchange.payStories(state.wallet,state.story);

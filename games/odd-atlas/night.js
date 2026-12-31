@@ -100,7 +100,7 @@
   let fromBook=false;
   function context(){
     return {body:content,state,red:state.story.redLink,cash,card,inspect,mint,notice,react,
-      transact:fn=>transact(fn),creditPack:pack=>{
+      ledger:window.WikiOwlLedger?.add,transact:fn=>transact(fn),creditPack:pack=>{
         if(!creditPack)throw Error('No transaction in progress');
         creditPack(pack);
       },
@@ -377,6 +377,7 @@
     scene(r,away);
     rankStrip(level);
     envelope(away);
+    window.WikiNightReply?.render(context());
     const shelves=el('div','nr-shelves');
     const available=[0,1,2].filter(i=>!(r.buys?.[lotAt(today(),i)[1]]>=today())).length;
     const count=Object.keys(r.books||{}).length;
@@ -547,6 +548,7 @@
       const count=entry?.serials?.['Full Art']?.filter(id=>WikiSpecialPrints.edition(id)?.key===c.key).length||0;
       n.append(preview,el('strong','',cards.get(c.subject).title),el('span','',WikiSpecialPrints.byKey(c.key).name+' · '+(c.grade/1e6).toFixed(6)),
         el('p','nr-scribble','“'+c.note+'”'),el('small','nr-copycount',count?count+' of this edition owned':engine.owned(c.subject)?'New edition for you':'Missing from My Cards'),buy);
+      ctx.ledger?.(n,c);
       grid.append(n);
     }
     window.WikiNightFourth?.render(ctx);
