@@ -4,6 +4,10 @@
 
 Case files preview the task and show progress during the puzzles. Mystery Card previews the next clue’s cost, Wiki Race explains how clicks affect the prize, and the Gazette separates packs opened from booster eligibility. Rabbit Holes shows which clues you’ve matched and which cards you still need to own. Story pages explain first-time rewards, free hints and finishing steps. Existing saves and reward amounts carry over.
 
+## 2026-12-31 · The Splinter
+
+Tilt a Splinter print to catch the hidden inscription in the brass. The mahogany grain, split and butterfly repairs now turn with the card. Under the counter now explains who sees the daily prints, how many you can buy and when they change.
+
 ## 2026-12-31 · Wikipedia links on 3D cards
 
 Tap **Wikipedia ↗** at the bottom left of a 3D card to open its article in a new tab. The card stays face up, even when enlarged. Tap elsewhere on the card to flip it.

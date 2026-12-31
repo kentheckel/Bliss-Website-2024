@@ -105,8 +105,13 @@
       const gy = clamp(y ?? 25 - 94 * lift, 0, 100);
       body.style.setProperty('--ob-gx', gx.toFixed(1) + '%');
       body.style.setProperty('--ob-gy', gy.toFixed(1) + '%');
-      if(press==='splinter'||press==='invisible')
+      if(press==='invisible')
         body.style.setProperty('--nr-tilt', Math.min(1,Math.hypot(turn,lift)*3.8).toFixed(2));
+      if(press==='splinter'){
+        // Raking light reveals the engraving. Never hinge or displace the wood.
+        const t=clamp((Math.hypot(turn,lift)-.045)*4,0,1);
+        body.style.setProperty('--nr-ink-light',(t*t*(3-2*t)).toFixed(3));
+      }
       const sideName = Math.cos(angle * Math.PI / 180) < 0 ? 'back' : 'front';
       if (element.dataset.side !== sideName) {
         element.dataset.side = sideName;

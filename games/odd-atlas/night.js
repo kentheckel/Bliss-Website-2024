@@ -519,7 +519,7 @@
       const serial=mint(subject,'Full Art',key);
       return {subject,key,cost,serial,finish:'Full Art',grade,note};
     });
-    content.append(el('h2','nr-title','Under the counter'),el('p','nr-muted','Three prints · '+date(day)+' UTC · One of each per collector. Tap a print to inspect both sides.'));
+    content.append(el('h2','nr-title','Under the counter'),el('p','nr-muted','Everyone sees the same three prints. One of each per collector, with your own serial. New stock at midnight UTC.'));
     const grid=el('div','nr-lots');content.append(grid);
     for(const c of lots){
       const n=el('article','nr-lot'),owned=r.buys?.[c.key]>=day;

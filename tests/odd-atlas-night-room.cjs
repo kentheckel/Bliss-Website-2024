@@ -71,6 +71,37 @@ function fixture(known=true,realStock=false){
     back:()=>find('.nr-nav').querySelector('.nr-back'),active:()=>active,count:()=>modalCount};
 }
 
+test('The Splinter reveals its engraving by light alone as the whole card turns',()=>{
+  const {g}=fixture();
+  g.performance=performance;
+  g.cancelAnimationFrame=()=>{};
+  const make=g.document.createElement;
+  g.document.createElement=tag=>{
+    const node=make(tag);
+    node.style.setProperty=(key,val)=>{node.style[key]=val;};
+    return node;
+  };
+  vm.runInContext(readFileSync(__dirname+'/../games/odd-atlas/inspect-card.js','utf8'),g);
+  const face=g.document.createElement('div');
+  Object.assign(face.dataset,{press:'splinter',finish:'Full Art',subject:'q239788'});
+  face.style.clipPath='polygon(0% 0%, 100% 0%, 100% 90%, 90% 100%, 0% 100%)';
+  const model=g.WikiInspectCard.create(face,{serial:'a'.repeat(20)+'zsplinter',grade:944701});
+  model.element.clientWidth=320;
+  const style=model.element.querySelector('.wi-body').style;
+  assert.equal(style['--nr-ink-light'],'0.000');
+  for(const x of [-40,40,160,220]){
+    model.drag(x,0);
+    assert.equal(style['--nr-ink-light'],'1.000');
+    assert.equal(style['--nr-tilt'],undefined);
+  }
+  model.release();
+  assert.equal(model.element.dataset.side,'back');
+  assert.equal(model.element.querySelector('.wi-mirror').style.clipPath,face.style.clipPath);
+  model.reset();
+  assert.equal(model.element.dataset.side,'front');
+  assert.equal(style['--nr-ink-light'],'0.000');
+});
+
 test('a direct shelf request cannot skip the red door, and only a knock enters',()=>{
   const f=fixture(false);
   f.night.open('packs',undefined,'friend');

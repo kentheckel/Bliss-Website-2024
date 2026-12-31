@@ -402,6 +402,26 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     node.addEventListener('pointercancel', reset);
   }
 
+  // A split in the wood, repaired with two brass butterfly keys. Keep both
+  // halves, the fasteners and the secret inscription on the print's plane.
+  function splinterInlay(print){
+    const seam=el('span','nr-joinery');
+    seam.setAttribute('aria-hidden','true');
+    const key=(x,y,angle)=>'<g transform="translate('+x+' '+y+') rotate('+angle+')">'+
+      '<path d="M-15 -8L0 -4L15 -8V8L0 4L-15 8Z" fill="#ba7736" stroke="#331c11" stroke-width="2"/>'+
+      '<path d="M-14 -7L0 -3L14 -7V-1L-14 5Z" fill="#ebbd71"/>'+
+      '<path d="M-14 6V-7L0 -3L14 -7" fill="none" stroke="#ffe6a4"/>'+
+      '<path d="M-13 5L0 2L13 5" fill="none" stroke="#80411f"/>'+
+      '<circle cx="-10" r="1.5" fill="#5e361c"/><circle cx="10" r="1.5" fill="#5e361c"/></g>';
+    seam.innerHTML='<svg viewBox="0 0 300 420" fill="none" width="100%" height="100%">'+
+      '<path d="M270 0L262 54L254 77L257 88L248 124L250 146L237 172L240 178L226 220L225 243L213 271L217 233L217 219L232 174L230 170L244 143L242 121L252 84L250 76L258 51L264 0Z" fill="#2b120c" stroke="#e0ae6c" stroke-width=".9"/>'+
+      '<path d="M241 156L215 177L204 205L212 175L242 148M252 80L239 59L240 46L243 58Z" fill="#3d180e"/>'+
+      key(248,106,13)+key(227,202,16)+'</svg>';
+    const message=el('span','nr-veneer');
+    message.append(el('span','','Bring something frozen.'));
+    print.append(seam,message);
+  }
+
   /** Create a scalable printed card. The caller owns its width and surrounding controls. */
   function cardFace(id, finish = 'Standard', opts = {}) {
     const card = cardById(id);
@@ -576,7 +596,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if(night){
       const key=special.key;
       face.dataset.night=key;
-      if(key==='splinter')art.append(el('span','nr-veneer','Bring something frozen.'));
+      if(key==='splinter')splinterInlay(print);
       if(key==='struck'){
         const echo=img.cloneNode();echo.alt='';echo.className='nr-echo';art.append(echo);
         img.addEventListener('load',()=>{if(img.src && echo.src!==img.src)echo.src=img.src;});
