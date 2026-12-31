@@ -986,7 +986,7 @@
     <details ${tab==='save'?'open':''}><summary>Save or transfer your collection</summary><div data-account-panel></div>
       <p><strong>${engine.storageAvailable?'Device saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
       <p>Every print you pull goes to My Cards. Each can fill one binder slot. Pin a binder in Discover to auto-file available copies. Your account keeps your binders, sealed packs and story together. Open this address with the same account on another device.</p>
-      <p>Signed-in progress syncs automatically.</p>
+      <p>Signed-in progress syncs automatically. To continue a puzzle on another device, wait for <strong>Saved to account</strong>, then open <strong>Archives → Resume</strong> there. Guest puzzles stay on this device.</p>
       <details><summary>Optional backups and restore</summary><div data-backup-actions></div><label for="save-file">Choose a WikiTCG backup (.txt)</label><input type="file" id="save-file" accept=".txt,text/plain">
       <label for="save-code">Save code</label><textarea id="save-code" class="save-area" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Create a code or paste a saved one"></textarea>
       <div class="small-btns"><button class="btn btn-line" id="export-code">Copy device save</button><button class="btn btn-line" id="download-code">Download device save</button><button class="btn btn-line" id="restore-code">Restore a save</button></div>

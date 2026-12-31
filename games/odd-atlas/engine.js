@@ -487,7 +487,7 @@
   // private drafts on the last durable save, without settling the wallet,
   // dismissing an open pack or committing unrelated in-memory story edits.
   function storeDrafts(drafts) {
-    if (protectedSave || !lastRaw || !isObject(drafts) || !safeStoryValue(drafts)) return false;
+    if (protectedSave || !lastRaw || !isObject(drafts) || !safeStoryValue(drafts,1)) return false;
     try {
       const record = JSON.parse(lastRaw);
       record.story.archiveDrafts = drafts;

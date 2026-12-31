@@ -117,6 +117,16 @@ test('Foreground check precedes mounted refill and play, then fresh pack prints 
   assert.deepEqual(await balances(phone),[9876,9876]);
   assert.equal(await phone.locator(pack).getAttribute('data-stock'),'3');
   assert.equal(await phone.evaluate(()=>OddAccount.conflict),null);
+  // The tablet is still opening its pack. A puzzle-only update should
+  // leave the reveal and every serial in it intact.
+  await phone.goto(url+'#story/4');
+  await phone.locator('.evidence [data-id=cube]').click();
+  await saved(phone);
+  await foreground(pad,true);
+  await saved(pad);
+  await pad.waitForFunction(()=>OddEngine.state.story.archiveDrafts?.[4]?.data.selected.includes('cube'));
+  assert.equal(await pad.locator('#pack-dialog[open]').count(),1);
+  assert.deepEqual(await pad.evaluate(()=>OddEngine.opening.cards.map(({id,finish,serial})=>({id,finish,serial}))),pulls);
   await phone.locator('#account').tap();
   await phone.getByText(/1 pack filed\./).waitFor();
   assert.deepEqual(errors,[]);
@@ -291,5 +301,28 @@ test('Only matching legacy device drafts migrate and a stale copy cannot undo a 
   await phone.locator('.ar-index').waitFor();
   assert.equal(await phone.locator('.ar-continue').count(),0);
   assert.equal(JSON.parse(cloud.snapshot).story.archiveDrafts[4].cleared,true);
+  assert.deepEqual(errors,[]);
+});
+
+test('A disconnected puzzle upload catches up after reconnect alongside a wallet change',async t=>{
+  const {phone,pad,cloud,network,errors}=await devices(t);
+  await pad.goto(url+'#story/foundry');
+  const answer=pad.getByLabel(/Six notes/);
+  await answer.waitFor();
+  network.offline=true;
+  await answer.fill('E A');
+  await pad.waitForFunction(()=>OddAccount.phase==='offline');
+  assert.equal(JSON.parse(cloud.snapshot).story.archiveDrafts,undefined);
+  await setCash(phone,1777);
+  await saved(phone);
+  network.offline=false;
+  await foreground(pad,true);
+  await saved(pad);
+  await foreground(phone,true);
+  await saved(phone);
+  await phone.goto(url+'#story/foundry');
+  assert.equal(await phone.getByLabel(/Six notes/).inputValue(),'E A');
+  assert.deepEqual(await balances(pad),[1777,1777]);
+  assert.equal(JSON.parse(cloud.snapshot).wallet.cents,1777);
   assert.deepEqual(errors,[]);
 });
