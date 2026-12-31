@@ -125,7 +125,7 @@
   function art(c,compact=true) {
     const frame=node('span',null,'wf-art');
     const face=window.OddBinder.cardFace(c.subject,c.finish,{interactive:false,compact,condition:c.grade,serial:c.serial});
-    face.inert=true;frame.append(face);
+    frame.append(face);
     return frame;
   }
   function card(c,fn) {
@@ -874,7 +874,6 @@
           },'wf-album');
           open.dataset.cover=book.cover;
           const fan=box('album-art'),caption=node('span');
-          fan.setAttribute('aria-hidden','true');
           for(const c of book.pieces.slice(0,3))fan.append(art(c));
           caption.append(node('span','Public · '+count(book.pieces.length,'print'),'wf-tag'),node('strong',book.name,'wf-name'));
           open.append(fan,caption,glyph('arrow'));covers.append(open);

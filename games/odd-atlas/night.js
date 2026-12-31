@@ -67,11 +67,7 @@
       throw Error('Unrecognized print');
     return crypto.randomUUID().replaceAll('-','').slice(0,20)+(key?'z'+key:'');
   };
-  const card = c => {
-    const face=OddBinder.cardFace(c.subject,c.finish,{condition:c.grade,serial:c.serial,compact:true,interactive:false});
-    face.inert=true;
-    return face;
-  };
+  const card = c => OddBinder.cardFace(c.subject,c.finish,{condition:c.grade,serial:c.serial,compact:true,interactive:false});
   const inspect = (c,all=[c]) => WikiInspectCard.open(all,c,'The Red Link');
   let room, content, status, page, balance, back, creditPack, changed=false;
   function notice(text){
@@ -377,6 +373,7 @@
     scene(r,away);
     rankStrip(level);
     envelope(away);
+    window.WikiNightReply?.render(context());
     const shelves=el('div','nr-shelves');
     const available=[0,1,2].filter(i=>!(r.buys?.[lotAt(today(),i)[1]]>=today())).length;
     const count=Object.keys(r.books||{}).length;

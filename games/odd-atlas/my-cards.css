@@ -47,7 +47,8 @@
 .gallery-fan.show-scrap .ob-card[data-tear="bottom"] {translate:0 -25%}
 .mc-solo .gallery-leaf {width:51%;left:24.5%;bottom:6%}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
-  .gallery-fan:hover .gallery-leaf:last-child {transform:translateY(-5%) scale(1.055)}
+  /* Scale around the footer so Wikipedia stays under the pointer. */
+  .gallery-fan:hover .gallery-leaf:last-child {transform:scale(1.055)}
 }
 .mc-rarity {
   position:absolute;left:8px;top:8px;z-index:1;display:flex;align-items:center;gap:5px;
@@ -331,6 +332,8 @@
 @media(max-width:700px){
   .mc-sheet.mc-dense {grid-template-columns:repeat(4,minmax(0,1fr))}
   .mc-sheet.mc-dense .mc-pick {padding:3px}
+  /* Keep the footer clear of center taps without adding a row of copies. */
+  .mc-sheet.mc-dense .mc-pick>b {order:-1;margin:0 0 6px}
 }
 @media(max-width:370px){.mc-actions {padding-inline:8px;gap:3px}.mc-motion button {padding-inline:7px}}
 @media(prefers-reduced-motion:reduce){.mc-motion .mc-spin {display:none}}

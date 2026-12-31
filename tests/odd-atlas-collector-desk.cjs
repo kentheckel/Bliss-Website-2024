@@ -72,6 +72,58 @@ async function launch(t,width=375,height=812){
   return page;
 }
 
+test('Wikipedia opens the current pull without advancing the stack or inspecting the receipt',async t=>{
+  const p=await launch(t);
+  // Popups make their first request through the browser context, outside the game page.
+  await p.context().route('**/*',r=>new URL(r.request().url()).origin==='https://en.wikipedia.org'
+    ?r.fulfill({contentType:'text/html',body:'Article'}):r.abort());
+  async function read(pull,activate){
+    const [tab]=await Promise.all([p.waitForEvent('popup'),activate()]);
+    await tab.waitForLoadState();
+    assert.equal(tab.url().split('#')[0],pull.url.split('#')[0]);
+    await tab.close();
+  }
+  // Pick a draw with stamped Full Art, which shows a printed thumbnail in the receipt.
+  await p.evaluate(()=>{Math.random=()=>.12;});
+  await p.getByRole('button',{name:'Open my first pack',exact:true}).tap();
+  await p.locator('#pack-dialog [data-open="top"]').tap();
+  const next=p.locator('.os-action');
+  await next.waitFor();
+  // Keep the footers intact regardless of the random wear assigned at minting.
+  const pulls=await p.evaluate(()=>OddEngine.opening.cards.map(pull=>{
+    pull.condition=100;
+    return {id:pull.id,url:ODD_CARDS.find(c=>c.id===pull.id).url,stamped:!!WikiSpecialPrints.edition(pull.serial)};
+  }));
+  await next.tap();
+  await next.tap();
+  const stage=p.locator('.os-stage');
+  const link=stage.getByRole('link',{name:/on Wikipedia/});
+  await read(pulls[0],()=>link.tap());
+  assert.equal(await p.evaluate(()=>OddEngine.opening.index),0);
+  await stage.tap();
+  await read(pulls[1],()=>link.click());
+  assert.equal(await p.evaluate(()=>OddEngine.opening.index),1);
+  await p.locator('.os-previous').tap();
+  await read(pulls[0],()=>link.tap());
+  assert.equal(await stage.getAttribute('aria-label'),'Card 1 of 7, face up');
+  for(let i=1;i<pulls.length;i++){
+    await next.tap();
+    await read(pulls[i],()=>link.tap());
+    assert.equal(await p.evaluate(()=>OddEngine.opening.index),i);
+  }
+  await next.tap();
+  await p.locator('.wp-run').tap();
+  const special=pulls.find(pull=>pull.stamped);
+  assert.ok(special);
+  const receipt=p.locator('.summary-row[data-inspect="'+special.id+'"]');
+  await read(special,()=>receipt.getByRole('link',{name:/on Wikipedia/}).tap());
+  assert.equal(await p.locator('.mc-viewer').count(),0);
+  // On a 42px thumbnail the footer hit area must leave the artwork tappable.
+  const box=await receipt.locator('.press-receipt-thumb').boundingBox();
+  await p.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+  await p.locator('.mc-viewer .wi-model [data-subject="'+special.id+'"]').waitFor();
+});
+
 test('First pack, real filing, receipt destination, pin, then one missing print on a phone',async t=>{
   const p=await launch(t,320,640);
   const first=p.getByRole('button',{name:'Open my first pack',exact:true});

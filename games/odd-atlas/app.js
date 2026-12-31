@@ -606,7 +606,7 @@
         row.onclick=()=>binder.inspect(card.id,api,pull.finish,{serial:pull.serial});
         if(window.WikiSpecialPrints.edition(pull.serial)){
           const thumb=binder.cardFace(pull.id,pull.finish,{interactive:false,compact:true,condition:pull.condition,serial:pull.serial});
-          thumb.classList.add('press-receipt-thumb');thumb.inert=true;thumb.setAttribute('aria-hidden','true');
+          thumb.classList.add('press-receipt-thumb');
           row.querySelector('img').replaceWith(thumb);
         }else if(pull.finish!=='Illustrator' && !(pull.finish==='Full Art' && window.WikiEditions.illustrators.includes(card.id))){
           const image=row.querySelector(':scope > img');

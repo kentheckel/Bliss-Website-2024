@@ -60,8 +60,10 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
   const waitAt = n=>page.waitForFunction(n=>document.querySelector('.nb-pages:not([inert]) .nb-page')?.dataset.page===String(n),n);
   const checkSize = async (width,height,leaves)=>{
     await page.setViewportSize({width,height});
-    await page.waitForFunction(n=>document.querySelectorAll('.nb-page').length===n,leaves);
-    const ok = await page.evaluate(()=>{
+    // Both desktop and phone landscape show two pages. The count can stay
+    // unchanged while the page containers are still resizing their sleeves.
+    await page.waitForFunction(n=>{
+      if(document.querySelectorAll('.nb-page').length!==n)return false;
       const rect=document.querySelector('.nb-book').getBoundingClientRect();
       return rect.x>=0 && rect.y>=0 && rect.right<=innerWidth && rect.bottom<=innerHeight &&
         document.documentElement.scrollWidth<=innerWidth &&
@@ -69,8 +71,7 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
           const bounds=s.getBoundingClientRect(),p=s.closest('.nb-page').getBoundingClientRect();
           return bounds.right<=p.right && bounds.left>=p.left && bounds.bottom<=p.bottom && bounds.y>=p.y;
         });
-    });
-    assert.ok(ok,'Notebook and sleeves fit at '+width);
+    },leaves,{timeout:2000});
   };
   await page.locator('.binder-tabs a[href="#binder/completed"]').tap();
   await pick(data.atlas).waitFor();

@@ -146,11 +146,6 @@
   const eligibleClue=(page,i)=>sealedBy(page,i)===0;
   const number=n=>String(n).padStart(2,'0');
   const visibleGrade=p=>(p.grade/1e6).toFixed(6);
-  function art(ctx,copy){
-    const face=ctx.card(copy);
-    face.inert=true;
-    return face;
-  }
   const el=(tag,cls,text)=>{
     const node=document.createElement(tag);
     if(cls)node.className='nk-'+cls;
@@ -426,7 +421,7 @@
       const row=el('div','choice'),words=el('div','words');
       const inspect=button('',()=>ctx.inspect(copy,matches),'thumb');
       inspect.setAttribute('aria-label','Inspect '+card.title+' in 3D');
-      inspect.append(art(ctx,copy));
+      inspect.append(ctx.card(copy));
       const edition=OddBinder.editionLabel({...copy,kind:copy.finish,card});
       words.append(el('strong',null,card.title),el('small',null,edition+' · '+visibleGrade(copy)),
         el('small','serial','№ '+copy.serial.toUpperCase()));
@@ -499,7 +494,7 @@
     if(!copy){choices(ctx,book,i,root);return;}
     const inspect=button('',()=>ctx.inspect(copy,page.filter(Boolean)),'show');
     inspect.setAttribute('aria-label','Inspect '+title(copy.subject)+' in 3D');
-    inspect.append(art(ctx,copy));
+    inspect.append(ctx.card(copy));
     root.append(inspect,button('Inspect in 3D',inspect.onclick));
     if(bound){root.append(el('p','sub','Original estate print · Permanently bound'));return;}
     root.append(el('small','serial','№ '+copy.serial.toUpperCase()+' · '+visibleGrade(copy)));
@@ -572,7 +567,7 @@
         const stack=el('div');stack.className='ob-pocket-stack';
         const inspect=button('',()=>ctx.inspect(copy,visible));inspect.className='ob-pocket-button';
         inspect.setAttribute('aria-label','Inspect '+caption+' · '+(bound?'Bound':copy.finish)+' in 3D');
-        stack.append(inspect,art(ctx,copy));
+        stack.append(inspect,ctx.card(copy));
         if(copy.serial&&WikiFavorites.has(copy.serial)){
           const star=el('span',null,'★');star.className='pocket-star';stack.append(star);
         }
@@ -659,7 +654,7 @@
       const pick=button('',()=>{view.slot=i;view.limit=10;ctx.refresh();},'slot');
       pick.dataset.slot=String(i);
       const face=el('span','face');
-      if(copy)face.append(art(ctx,copy));
+      if(copy)face.append(ctx.card(copy));
       else face.append(el('span','empty','+'));
       const hidden=concealed(slot,page,i);
       if(hidden)face.classList.add('nk-censored');

@@ -440,6 +440,7 @@
       return false;
     }
     const beforeFiles=state.story.binderFiles;
+    window.WikiNightReply?.track(state);
     checkSets(purchase);
     exchange.roll(state.wallet);
     exchange.payStories(state.wallet,state.story);

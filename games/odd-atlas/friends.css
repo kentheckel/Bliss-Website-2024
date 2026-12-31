@@ -176,7 +176,7 @@ label.wf-row input {flex:none;width:22px;height:22px;accent-color:var(--wf-gold)
   width:215px;height:215px;transform:rotate(15deg);border:1px solid #e7cb8024;
   border-radius:50%;box-shadow:0 0 0 12px #101917,0 0 0 13px #e7cb801f,0 0 0 26px #101917,0 0 0 27px #e7cb801f;opacity:.55
 }
-.wf-feature .wf-art {width:clamp(78px,21vw,104px);flex:none;transform:rotate(6deg);filter:drop-shadow(1px 5px 5px #0009)}
+.wf-feature .wf-art {width:clamp(78px,21vw,104px);flex:none;transform-origin:25% 90%;transform:rotate(6deg);filter:drop-shadow(1px 5px 5px #0009)}
 .wf-caption {min-width:0;display:block}
 .wf-caption .wf-tag {display:flex;align-items:center;gap:5px;margin-bottom:8px}
 .wf-caption .wf-tag svg {width:16px;height:16px}

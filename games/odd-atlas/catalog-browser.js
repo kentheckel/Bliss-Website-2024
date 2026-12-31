@@ -6,7 +6,7 @@
     if(!card||!document.querySelector('.collector-market-room[open]'))return window.WikiDeckGallery.cover(card,name,shelf);
     const stage=make('span',undefined,'mx-finder-print');
     const face=window.OddBinder.cardFace(card.id,'Standard',{interactive:false,compact:true});
-    face.inert=true;stage.append(face);return stage;
+    stage.append(face);return stage;
   }
   function labeled(text,input){const label=make('label',text);input.setAttribute('aria-label',text);label.append(input);return label;}
   function action(text,click){const el=make('button',text,'btn btn-line');el.type='button';el.onclick=click;return el;}
@@ -339,7 +339,6 @@
       const previewEdition=!print && card.editionKeys ? window.WikiSpecialPrints.byKey(card.editionKeys[0]) : undefined;
       const face=window.OddBinder.cardFace(print?.subject||card.id,print?.finish||(previewEdition?'Full Art':card.finish||'Standard'),
         {interactive:false,compact:true,serial:print?.serial,condition:print?.grade,previewEdition});
-      face.inert=true;
       art.replaceChildren(face,make('span','3D'));
       head.replaceChildren(art,title,close);
       status.textContent=deck ? deck.title+' · '+filing.count(deck)+'/'+deck.cards.length+' filed' : api.owned(card.id)?'Collected':'Missing';

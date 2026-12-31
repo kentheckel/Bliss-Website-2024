@@ -75,7 +75,6 @@
     function paint(frame){
       const p=files.prints.get(frame.dataset.print);
       const face=window.OddBinder.cardFace(p.subject,p.finish,{interactive:false,compact:true,serial:p.serial,condition:p.grade});
-      face.inert=true;
       frame.append(face);
     }
     const observer=window.IntersectionObserver && new IntersectionObserver(entries=>{
@@ -87,7 +86,6 @@
     function art(p,lazy=false){
       const frame=node('span','fd-art');
       frame.dataset.print=p.serial;
-      frame.setAttribute('aria-hidden','true');
       if(lazy&&observer)observer.observe(frame);
       else paint(frame);
       return frame;

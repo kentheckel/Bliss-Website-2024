@@ -254,7 +254,7 @@
         },'np-print'+(sheet?' np-joined':''));
         b.setAttribute('aria-label',(sheet?'Separate ':'Inspect ')+name);
         b.style.setProperty('--np-i',i);
-        const frame=el('span','np-frame');frame.inert=true;frame.append(ctx.card(copy));
+        const frame=el('span','np-frame');frame.append(ctx.card(copy));
         b.append(frame,el('span','np-caption',name));grid.append(b);
       }
       host.append(grid,button('Return to the counter',ctx.home,'np-buy'));

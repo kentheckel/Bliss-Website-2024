@@ -4,6 +4,14 @@
 
 Reopen a case file to pick up where you left off. The Archives shows a Resume shortcut for your latest unfinished puzzle. Moves, radio stations, partial answers and race routes save automatically in this browser. You can leave several puzzles unfinished at once. Daily challenges still reset on schedule, and replaying a solved case keeps the original reward.
 
+## 2026-12-31 · Wikipedia on card previews
+
+Tap **Wikipedia ↗** on a pack receipt, binder page, My Cards stack or marketplace listing to open the article in a new tab. Your place, selected copy and draft prices stay put.
+
+## 2026-12-31 · The Reply
+
+Hold an Invisible Ink Arecibo message for seven days, then tilt it in 3D and check the counter. The receiver remembers what you’ve found. Scanning a card leaves it in your collection, including its binder assignment.
+
 ## 2026-12-31 · Daily Wiki Race with friends
 
 Finish today’s route from a friend’s link and the Archives records your daily result, win or lose. Your first finish earns the usual prize based on your own clicks. Rematches and solo replays keep that first score and pay no extra prize. The daily detour checks your own route and can still be completed on a rematch.

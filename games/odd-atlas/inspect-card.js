@@ -44,6 +44,7 @@
       : finish === 'Holographic' || ['glass','nacre','lens','diamond','prismfoil','geode','opalglass','kintsugi'].includes(press) ? 'foil'
       : finish === 'Standard' || ['denim','velvet','papyrus','leather'].includes(press) ? 'matte' : 'silk';
     element.append(body);
+    const tune=press==='invisible'&&window.WikiNightReply?.attach(face,serial);
     const reverse = layer('reverse'), mirror = layer('mirror');
     const back = window.OddStack?.back?.(finish) || layer('fallback');
     if (back.classList.contains('wi-fallback')) back.textContent = 'WikiTCG';
@@ -97,6 +98,7 @@
       yaw = angle;
       pitch = tilt;
       const turn = Math.sin(angle * Math.PI / 180), lift = Math.sin(tilt * Math.PI / 180);
+      if(tune)tune(turn,lift);
       // Retreat slightly when the near corners project outside the stage.
       const scale = 1 - Math.abs(turn) * (.067 + .31 * Math.abs(lift));
       body.style.transform = 'perspective(740cqw) scale3d(' + scale + ',' + scale + ',' + scale +
@@ -245,8 +247,6 @@
     });
     // Samples can use a seed to select an edition, but have no physical float.
     if(copy.preview)face.querySelector('.ob-float')?.remove();
-    // Only thumbnails are decorative. The current print has live article links.
-    if(compact)face.inert=true;
     return face;
   }
 
@@ -256,7 +256,6 @@
     const b=button('trigger','',()=>open(copies,copy,heading));
     b.setAttribute('aria-label','Inspect '+title(copy)+' in 3D · '+edition(copy));
     b.setAttribute('aria-haspopup','dialog');
-    face.inert=true;
     b.append(face);
     return b;
   }

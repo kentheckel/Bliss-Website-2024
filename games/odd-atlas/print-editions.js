@@ -167,7 +167,7 @@ window.WikiSpecialPrints = (() => {
   // Retain the serial on trades. These prints never roll in retail boosters,
   // including the Cube wildcard, and add no requirements to regular binders.
   for(const [key,name] of Object.entries({
-    splinter:'The Splinter', wrongback:'Wrong Back', invisible:'Invisible Ink',
+    splinter:'The Splinter', wrongback:'Wrong Back', invisible:'Invisible Ink', reply:'The Reply',
     struck:'Double Struck', deleted:'Deleted Article', salt:'Salt Damage',
     half:'The Other Half', restored:'Reunited', hammer:'Under the Hammer', masterkey:'The Master Key'
   }))Object.assign(register(key,name),{challengeOnly:true,night:true});

@@ -458,6 +458,14 @@
   font: 650 clamp(8px,3.8cqw,16px)/1 var(--ob-sans); letter-spacing: -.02em; cursor: pointer; touch-action: manipulation;
 }
 .ob-card-source::before { content:''; position:absolute; left:-1.4cqw; right:-1.6cqw; bottom:-1.7cqw; height:max(44px,8cqw); }
+/* Thumbnail art often lets hits pass through to an inspect control. Keep the
+   printed links live, with a hit area that doesn't cover a tiny card's art. */
+.ob-compact a[href], .wi-trigger .ob-card a[href] { pointer-events:auto; }
+.ob-card a[href] { -webkit-touch-callout:default; }
+.ob-compact .ob-card-source::before { height:min(44px,12cqw); }
+.ob-compact .ob-card-source { font-size:clamp(min(8px,6cqw),3.8cqw,16px); }
+/* A visible card must shield links on the cards tucked behind it. */
+:is(.gallery-leaf,.wf-album-art,.ft-fan,.desk-stack) .ob-card { pointer-events:auto; }
 .ob-source-mark { font-size:.88em; text-decoration:none; }
 .ob-card-source:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 .ob-card:not(.ob-fullart):not(.ob-illustrator) .ob-art { border-bottom:1.72cqw solid var(--ob-rarity); }

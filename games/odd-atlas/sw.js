@@ -172,6 +172,7 @@ const files = ["lost-found.js","lost-found.css","race-pass.js","challenges.js","
 files.push('data/cabinet-editions.js', ...["finger-tricks","blue-line-supply","night-shift","circuit-surplus","upload-studio","dial-up-folklore","the-feed","porcelain-borough","statehouse-colors","port-of-colors","form-function","afterglow-atelier"].map(slug => 'assets/packs/press/cabinet-' + slug + '.webp'));
 files.push('data/weird-desk.js', ...["swear-jar","spare-parts","incident-report","animals-on-payroll","questionable-buffet","beaded-curtain-video"].map(slug => 'assets/packs/press/weird-' + slug + '.svg'));
 files.push('data/deck-checklists.js');
+files.push('night-reply.js','night-reply.css');
 files.push('night-ledger.js','night-ledger.css');
 files.push('night-fourth.js','night-fourth.css');
 files.push('assets/cards/social-media.webp','atlas-illustrations.js','data/art-supplements.js',
