@@ -330,14 +330,15 @@
         return;
       }
       const game=OddEngine.state;
-      const eligible=OddExchange.price(card,copy.finish)&&!WikiFiling.index(game).bySerial.has(serial)&&
+      const reward=window.WikiMonthly?.isSerial(serial);
+      const eligible=!reward&&OddExchange.price(card,copy.finish)&&!WikiFiling.index(game).bySerial.has(serial)&&
         !(game.story?.excludePrintStars!==false&&game.story?.printStars?.[serial]);
       if(state.forTrade||eligible){
         const mark=button(state.forTrade?'Remove trade mark':'For trade',()=>refresh(
           ()=>changeProfile(()=>WikiSocial.call('mark',{serial,enabled:!state.forTrade})),state.forTrade?'Trade mark removed.':'Marked for trade with friends.'));
         mark.setAttribute('aria-pressed',String(state.forTrade));
         choice('Private trades',state.forTrade?'Friends can offer a trade':'Only friends can see this mark',mark);
-      }else choice('Private trades','Only loose, unprotected market prints can be marked for trade.');
+      }else choice('Private trades',reward?'Monthly trophies stay in your collection.':'Only loose, unprotected market prints can be marked for trade.');
     }
     refresh();
   }

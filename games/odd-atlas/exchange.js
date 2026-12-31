@@ -35,7 +35,7 @@
     const earned=grades.length-(counts.purchased?.[finish]||0);
     const count=saleQuantity(counts,finish,protectBest);
     // If two best grades tie, keep a filed or starred one when possible.
-    const locked=copy=>filed.has(copy.serial)||isFavorite(copy.serial);
+    const locked=copy=>window.WikiMonthly?.isSerial(copy.serial)||filed.has(copy.serial)||isFavorite(copy.serial);
     return grades.slice(0,earned).map((grade,i)=>({grade,serial:ids[i]}))
       .sort((a,b)=>b.grade-a.grade||Number(locked(a))-Number(locked(b))).slice(0,count)
       .filter(copy=>copy.serial&&!locked(copy));
@@ -156,12 +156,13 @@
     return active.concat(legacyBoard(cadence,record).filter(g=>record.legacyRewards.includes(g.key)));
   }
   const today=d=>goalsFor('daily',d);
-  const progress=(d,goal)=>goal.key==='packs'?d.packs:(d[goal.key]?.length||0);
+  const progress=(d,goal)=>goal.key==='packs'||goal.key==='openPacks'?d.packs:(d[goal.key]?.length||0);
   const counter=n=>Number.isSafeInteger(n)&&n>=0;
   const list=(v,max)=>Array.isArray(v)&&v.length<=max&&v.every(s=>typeof s==='string'&&s.length<=64);
   const metricLimits={filedSubjects:48,inspectSets:16,dailyDeck:8,rarities:12,activeDays:7};
   const challengeLimits={legacyRewards:6,readingList:8,stunt:1,lostFound:1,remix:1,doubleBill:2,
-    mysterySolved:1,tour:12,caseChain:3,returns:3,remixRun:12,nightShift:7,sorting:24,quick:1};
+    mysterySolved:1,tour:12,caseChain:3,returns:3,remixRun:12,nightShift:7,sorting:24,quick:1,
+    packStyles:4,foilSubjects:5};
   function validPeriod(d,extended) {
     return d && counter(d.day) && Number.isFinite(dayDate(d.day).getTime()) && counter(d.packs) &&
       ['seen','sets','wraps','claimed'].every(k=>list(d[k],10000)) && (!extended||list(d.deckArticles,80)) &&
@@ -193,11 +194,20 @@
   function onInspect(wallet,id) {
     return onArchive(wallet,{article:id}).length>0;
   }
-  // The Gazette still counts packs, independently of the challenge board.
-  function onFile(wallet) {
+  // Count packs when their contents are credited, never on a replay or while sealed.
+  function onFile(wallet,packType,pulls=[]) {
     const period=roll(wallet);
     period.packs=Math.min(Number.MAX_SAFE_INTEGER,period.packs+1);
-    if (period.packs===1) WikiChallenges.record(wallet,{path:'packs'});
+    const goal=WikiChallenges.goals('daily',period.day).find(g=>g.path==='packs');
+    function add(id) {
+      if(!id || typeof id!=='string' || id.length>64)return;
+      const seen=period[goal.key] ||= [];
+      if(seen.length<goal.n && !seen.includes(id))seen.push(id);
+    }
+    if(goal?.key==='packStyles')add(packType);
+    if(goal?.key==='foilSubjects'){
+      for(const pull of pulls)if(pull.finish==='Holographic')add(pull.canonicalId||pull.id);
+    }
   }
   const storyRewards=[
     {id:'cinema',title:'The Last Showing',cents:150,test:s=>s.step===8 && (!s.lanternRequired || s.lanternSolved)},

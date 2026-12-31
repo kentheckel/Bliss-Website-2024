@@ -211,6 +211,8 @@ window.WikiSpecialPrints = (() => {
     return serial + 'z' + chosen.key;
   }
   function edition(serial) {
+    // Keep dated awards outside every stamp pool, even the Cube wildcard.
+    if (window.WikiMonthly?.isSerial(serial)) return WikiMonthly.edition(serial.slice(-6));
     return typeof serial === 'string' && serial[20] === 'z' ? editions.get(serial.slice(21)) : undefined;
   }
   function binders() {
@@ -259,7 +261,8 @@ window.WikiSpecialPrints = (() => {
       book('charts', 'The Grand Tour', 1000, ['railticket','contour','starchart'], 'Take a railway ticket, cross the mountains and find your way by the stars.')
     ];
   }
-  return {pool, stamp, edition, series, binders, pressRate, byKey:key=>editions.get(key)};
+  return {pool, stamp, edition, series, binders, pressRate, byKey:key=>editions.get(key) ||
+    (key?.startsWith('month') ? window.WikiMonthly?.edition(key.slice(5)) : undefined)};
 })();
 
 // Each face is a 3×3 tile grid in an isometric projection.

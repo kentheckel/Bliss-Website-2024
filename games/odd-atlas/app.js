@@ -858,14 +858,19 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-31-word-prints',title:'512 new Full Art editions',date:'December 31, 2026',
+  const releases=[{id:'2026-12-31-almanac',title:'The Archivist’s Almanac',date:'December 31, 2026',
+    action:'See the monthly card',visit:()=>window.OddCounter.open('monthly',()=>{if(active==='packs')home();}),notes:[
+    ['Aurora · Polar Crown','Finish all five January challenges to earn the first dated Full Art print. Your last challenge puts it in My Cards automatically. You can only earn this edition during January UTC.'],
+    ['A reason to open packs','Each day brings a goal for opening packs, trying different wrappers or pulling distinct Holographic cards. Free packs count.'],
+    ['A new Sorting Room','Plan a one-way museum tour, find the gaps in an Archive timeline or catch a witness in a lie. Each answer comes with an explanation. Already claimed today’s reward? Tap Play again to try the new puzzle.']
+  ]},{id:'2026-12-31-word-prints',title:'512 new Full Art editions',date:'December 31, 2026',
     action:'See the new prints',visit:()=>window.WikiDeckGallery.fullArtGallery(api),notes:[
     ['From the article','Frank Lloyd Wright can appear as a portrait, his Home and Studio, or the Walter Gale House. Search 412 prints for another view from the same Wikipedia page. Look for Alan Turing’s teddy bear or Halley’s Comet in the Bayeux Tapestry. When an article has no usable image, read the entry on the card.'],
     ['From a hundred words','Find a telegram in Paper Trail, a hardwood veneer in Handcrafted, a reef in Into the Wild or a pinball table in After Hours. Each series has 25 prints.'],
     ['Try them on','Open My Binders → Tools → Full Art gallery. Compare a photo with the standard card, or choose a subject beneath a themed print. Open Estimated pack odds to see which boosters can drop that exact print.']
   ]},{id:'2026-12-31-sorting-room',title:'The Sorting Room',date:'December 31, 2026',
     action:'View challenges',visit:()=>window.OddCounter.open('daily',()=>{if(active==='packs')home();}),notes:[
-    ['One minute at the desk','Find a misplaced card, rescue a caption, replace the missing vowels or guess what Wikipedia readers loved. Play for free.'],
+    ['At the desk','Visit the Sorting Room for one free puzzle each day. The puzzles have since changed, and completed goals still count.'],
     ['A month of puzzles','Sort four drawers of six puzzles. Every correct answer saves your place.'],
     ['Starting January 1 UTC','Watch for quick wins alongside the daily hunts. The monthly tour grows to 12 races and each of the six case files gets an encore with a different twist.']
   ]},{id:'2026-12-31-first-steps',title:'A path to your next card',date:'December 31, 2026',notes:[
@@ -1056,6 +1061,7 @@
     <details><summary>Daily, weekly and monthly challenges</summary>
       <p>Open Challenges from the Pack room or Archives. Follow the steps in order and return to the board to claim game cash and boosters. Replaying a case can earn a challenge reward, even if you already have its foil.</p>
       <p>In Wiki Race, follow blue links until the detour gets a checkmark, then reach the finish. Redirects count under the title you land on. Finishing today’s route from a friend’s link counts for the daily race, win or lose.</p>
+      <p>From January 2027, finishing all five monthly goals automatically adds a dated Full Art card to My Cards. Each edition is available only that month. You can keep and display it. It never appears in packs or trades. Check the Monthly tab for your progress and past editions.</p>
       <p>New challenges arrive at midnight UTC, on Mondays and on the first day of each month. The board shows your local reset time. Claim your rewards before then.</p></details>
     <details ${tab==='odds'?'open':''}><summary>How pulls work</summary>
       <p>Articles with more English Wikipedia views receive higher rarity tiers. Tier 10 is the rarest. Tap a card in the binder to compare its chances across packs.</p>

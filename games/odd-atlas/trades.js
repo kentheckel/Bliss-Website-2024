@@ -32,8 +32,10 @@
      });
      return b;
    }
-   const mine=data.listings.filter(c=>c.mine);
+   const monthly=serial=>window.WikiMonthly?.isSerial(serial);
+   const mine=data.listings.filter(c=>c.mine&&!monthly(c.serial));
    function compose(target,old,selection=new Map(),query=''){
+     if(monthly(target.serial)){status.textContent='Monthly trophies cannot be traded.';home();return;}
      start(old?'Make a counteroffer':'Offer a trade',true);
      desk.append(node('p','You get · '+(target.dealer||sellerName(target.seller))));
      cards(desk,[target]);
@@ -82,7 +84,9 @@
        const box=node('article',null,'wt-offer'),one=o.prints.filter(c=>c.serial===o.wanted),many=o.prints.filter(c=>o.give.includes(c.serial));
        box.append(node('h3',(o.incoming?'From ':'To ')+sellerName(o.other)),node('small','Expires '+new Date(o.expires).toLocaleString()),node('h4','You get'));
        cards(box,o.incoming?many:one);box.append(node('h4','You give'));cards(box,o.incoming?one:many);
-       if(o.incoming){
+       if(o.incoming&&(monthly(o.wanted)||o.give.some(monthly))){
+         box.append(node('p','Monthly trophies cannot be traded.'),action('Decline',{verb:'decline',id:o.id}));
+       }else if(o.incoming){
          box.append(btn('Review trade',()=>{
            start('Review trade with '+sellerName(o.other),true);
            desk.append(node('h3','You get'));cards(desk,many);
@@ -97,7 +101,7 @@
      const pins=new Set(OddEngine.state.pinnedSets),files=window.WikiFiling.index(OddEngine.state);
      const picks=new Map();
      for(const c of data.listings){
-       if(c.mine||picks.has(c.subject))continue;
+       if(c.mine||monthly(c.serial)||picks.has(c.subject))continue;
        // A standard print cannot fill an edition pocket. Check physical
        // assignments too, so a spare the collector already owns wins.
        const wanted=files.targets(c.subject,c).some(({deck,card})=>

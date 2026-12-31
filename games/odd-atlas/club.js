@@ -194,6 +194,15 @@ window.AtlasClub = (() => {
     if (checkpoint && evidence.starts) {
       const write = checkpoint.write;
       checkpoint.write = data => write(data && {...data,starts:evidence.starts});
+      // The vault and classic race reset in place. After a rollover, a fresh
+      // attempt needs the new instructions and dates, even on another device.
+      if (entry) checkpoint.refreshCase = () => {
+        E.fieldwork();
+        if (checkpoint.data.starts || OddExchange.cadences.every(scope =>
+          evidence.starts[scope] === E.state.wallet[scope].day)) return false;
+        render(main,api);
+        return true;
+      };
     }
     const course = jobs.find(job => job.step.pair);
     const splitRun = new Set(jobs.map(job=>job.step.detail).filter(Boolean)).size > 1;
@@ -901,7 +910,7 @@ window.AtlasClub = (() => {
       initial.forEach((bar,i)=>bars[i]=bar.slice());
       active = steps = 0;
       checkpoint.clear();
-      draw();
+      if (!checkpoint.refreshCase?.()) draw();
     }
     function destination(dir) {
       const a = bars[active],
@@ -1191,6 +1200,7 @@ window.AtlasClub = (() => {
     function reset() {
       checkpoint?.clear();
       ++turn; controller?.abort(); clearInterval(timer);
+      if (checkpoint?.refreshCase?.()) return;
       busy = false; finished = 0; started = 0; trail = []; target = goal; targetId = null;
       anchors = new Map(); panel.replaceChildren(); panel.scrollTop = 0; address.textContent = wikiUrl(start); sourceLink.href = wikiUrl(start);
       paint(); visit(start, true);

@@ -34,7 +34,8 @@
           if(!Number.isInteger(grade))return;
           const copy={subject,finish,grade,serial,limit:held-1};
           const reasons=[],slot=guard.filed.get(serial);
-          if(slot)reasons.push(location(slot.deck));
+          if(window.WikiMonthly?.isSerial(serial))reasons.push('Monthly trophy');
+          else if(slot)reasons.push(location(slot.deck));
           else if(guard.blocks(subject,serial,finish)){
             const names=guard.extras(copy)?.map(p=>p.deck.title)||[];
             reasons.push('Protected extras · '+names.join(', '));
@@ -136,6 +137,7 @@
   }
   const float=p=>(p.grade/1e6).toFixed(6);
   function advice(p){
+    if(p.reasons.includes('Monthly trophy'))return 'Monthly trophies stay with you. Find a regular copy.';
     if(p.limit===0)return 'Your only copy of '+title(p)+(p.slot?' is in '+p.slot.deck.title:' stays with you')+'. Find another copy.';
     if(p.slot)return 'Filed in '+p.slot.deck.title+'. Find a loose copy or swap this one in the binder first.';
     if(p.reasons.includes('Favorite'))return 'Use a different copy or remove the star in My Cards.';

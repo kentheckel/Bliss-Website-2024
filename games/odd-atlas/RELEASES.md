@@ -1,5 +1,13 @@
 # Odd Atlas release log
 
+## 2026-12-31 · The Archivist’s Almanac
+
+Preview **Aurora · Polar Crown** in **Challenges → Monthly**. Complete all five January goals before February 1 UTC and the first dated Full Art print goes straight into My Cards. The card stays with you after reset. Each month has its own edition, exclusive to that board. Cash and boosters still have their own claim buttons.
+
+Today’s new goal pays $1.50 for opening 30 packs. Earlier openings today count. Other days ask for different wrappers or distinct Holographic pulls. Each tab now shows its total game cash and themed booster.
+
+The Sorting Room has retired missing letters and view-count guesses. Find the only route through a one-way museum, reconstruct a damaged timeline or work out which witnesses agree. Each solution explains the reasoning. Today’s original credit carries over. After claiming, tap **Play again** for a practice run.
+
 ## 2026-12-31 · Wikipedia on text-only cards
 
 When a picture is still loading or unavailable, tap **Wikipedia** in the heading, subtitle or footer to open the article in a new tab. The card stays face up.

@@ -97,6 +97,25 @@ window.WikiChallenges = (() => {
       detail:(path === 'race'?'Finish the daily race. ':'Finish Banana → Jet ski. ')+rule.detail,
       steps:[{path,rule,label:path === 'race'?'Daily race':'Banana → Jet ski'}]};
   }
+  const packLaunch = Date.UTC(2026,11,31)/86400000;
+  function packGoal(start) {
+    const day = (start-packLaunch)%8;
+    const room = {kind:'Pack room',path:'packs'};
+    if (day===1 || day===5) {
+      const n = day===1 ? 3 : 4;
+      return {...room,key:'packStyles',n,cash:n*20,title:'Open '+n+' different pack types',
+        detail:'Try different wrappers. Each pack type counts once.'};
+    }
+    if (day===3 || day===7) {
+      const n = day===3 ? 5 : 3;
+      return {...room,key:'foilSubjects',n,cash:n*15,title:'Pull '+n+' different foils',
+        detail:'Find Holographic cards in packs. Each subject counts once.'};
+    }
+    // Read the Gazette counter under a new reward key so old claims stay valid.
+    const n = [30,15,20,10][day/2];
+    return {...room,key:'openPacks',n,cash:n*5,title:'Open '+n+' packs',
+      detail:'Any mix of packs counts, including free refills.'};
+  }
   function build(cadence, start) {
     if (cadence === 'daily') {
       const variant = Math.floor(start/files.length);
@@ -108,17 +127,22 @@ window.WikiChallenges = (() => {
       if (start%2) duo.reverse();
       const doubleBill = {key:'doubleBill',kind:'Double bill',title:titles[partner],
         detail:'Solve both in order. Replays count.',steps:duo,n:2,cash:35};
-      // On lighter days, a normal trip to the pack room or Archives can pay.
+      // Keep the quick win separate from the daily pack goal.
       const quick = [
-        {title:'Break the seal',detail:'Open any pack. A free one counts.',path:'packs'},
+        {title:'Banana split',detail:'Finish Banana → Jet ski. Any number of clicks counts.',path:'3'},
         {title:'Case of the day',detail:'Close any numbered case file. Replays count.',path:partner,anyCase:true},
         {title:'Take the scenic route',detail:'Finish the daily Wiki Race. Any route counts.',path:'race'},
         {title:'Name that card',detail:'Solve today’s Mystery card. Use as many clues as you like.',path:'mystery'}
       ];
       const extra = start<expansion || start%3===0 ? doubleBill :
         {key:'quick',kind:'Quick win',n:1,cash:15,...quick[start%quick.length]};
+      const first = [WikiSortingRoom.goal('daily',start)];
+      if (start>=packLaunch) {
+        first.push(packGoal(start));
+        if ((start-packLaunch)%2===0) first.reverse();
+      }
       return [
-        WikiSortingRoom.goal('daily',start),
+        ...first,
         stunt('race',start,85),
         {key:'lostFound',kind:'Lost & Found',title:WikiLostFound.round(start).title,n:1,cash:35,
           detail:'Match three cryptic requests to cards in the Archives.',steps:[{path:'lost-found',label:'Lost & Found'}]},
@@ -210,7 +234,7 @@ window.WikiChallenges = (() => {
       for (const goal of goals(cadence,period.day)) {
         if (period[goal.key]?.length >= goal.n) continue;
         const step = next(period,goal);
-        if (goal.key === 'sorting') continue;
+        if (goal.key === 'sorting' || goal.path === 'packs') continue;
         if (goal.key === 'quick') {
           if (goal.anyCase ? /^[1-8]$/.test(event.path) : goal.path===event.path) add(period,goal.key,today);
         } else if (goal.deck) {

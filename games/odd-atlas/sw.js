@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "wikitcg-wikipedia-article-links-1";
+const edition = "wikitcg-almanac-1";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition + ':art-mats';
@@ -17,7 +17,7 @@ const cardIds = [
   "deadletter", "tideclock", "pneumatictube", "magiclantern", "planisphere", "curiositycabinet",
   "pantograph", "spirograph", "cameralucida", "zoetrope", "noctilucentcloud", "harmonograph", "aerialtramway", "cardcatalog", "letterlocking","pennyblack","balloonmail","pigeonpost","stereoscope","thaumatrope","jacquard","messagebottle","palimpsest"
 ];
-const files = ["lost-found.js","lost-found.css","race-pass.js","sorting-room.js","challenges.js","challenges.css",
+const files = ["lost-found.js","lost-found.css","race-pass.js","sorting-questions.js","sorting-room.js","challenges.js","challenges.css",
   "identity.css","identity.js","collector-desk.css","assets/night/counter.webp","assets/night/relics.webp","feedback.js","final-hunt.js","final-hunt.css","archives.js","archives.css","race-duel.js","race-duel.css","night-discovery.js","night-clues.js","night-wanted.css","assets/packs/night-evidence.svg","assets/packs/night-links.svg","assets/packs/night-regret.svg","assets/packs/night-rejects.svg","assets/packs/night-sheet.svg","assets/packs/night-wreck.svg","night-club.js","night-club.css","workshop.css","machine-art.js","workshop.js","night-books.js","night-books.css","night-packs.js","night-packs.css","night-bounties.js","night-clerk.js","night.js","night.css","friend-trades.js","friend-trades.css","compare.js","compare.css","social.js","friends.js","friends.css","share-print.js","share-print.css","binder-files.js","filing-dialog.js","filing-dialog.css","collection-value.js","inspect-card.js","inspect-card.css","print-viewer.js","my-cards.css",
   "assets/packs/press/weekly-string-theory.svg","assets/packs/press/weekly-orchard.svg","collector-gear.js","assets/packs/collector-edition.svg","menus.css","marketplace.css","print-editions.js","print-editions.css","assets/illustrator/cube.webp","assets/illustrator/q74363.webp","assets/illustrator/q30535.webp","assets/illustrator/q2191516.webp","assets/packs/press/merch-jazz-players-select.webp","assets/packs/press/merch-film-directors-select.webp","assets/packs/press/merch-coastal-waters.webp","assets/packs/press/merch-raptor-watch.webp","assets/packs/press/merch-mammal-cabinet.webp","data/edition-register.js","assets/illustrator/q30178.webp","assets/illustrator/q193.webp","assets/illustrator/q243.webp",
   "rabbit-holes.js","rabbit-holes.css","mastery.js","mastery.css","trades.js","trades.css","press.js","press.css","museum.js","museum.css","club.js","club.css","card-almanac.js","market-history.js","bulk-list.js","bulk-list.css","collector-market.js","assets/portraits/q171344.webp","assets/portraits/q130777.webp",
@@ -173,6 +173,7 @@ files.push('data/cabinet-editions.js', ...["finger-tricks","blue-line-supply","n
 files.push('data/weird-desk.js', ...["swear-jar","spare-parts","incident-report","animals-on-payroll","questionable-buffet","beaded-curtain-video"].map(slug => 'assets/packs/press/weird-' + slug + '.svg'));
 files.push('data/deck-checklists.js');
 files.push('night-twelve.js','night-twelve.css');
+files.push('monthly.js','monthly.css');
 files.push('night-reply.js','night-reply.css');
 files.push('night-ledger.js','night-ledger.css');
 files.push('night-fourth.js','night-fourth.css');

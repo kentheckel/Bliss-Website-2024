@@ -354,6 +354,9 @@
       }
       const wallet=parsed.version<6 ? exchange.fresh() : parsed.wallet;
       if (!exchange.valid(wallet)) return null;
+      if (wallet.monthlyPrints!==undefined && (!isObject(wallet.monthlyPrints) ||
+          Object.entries(wallet.monthlyPrints).some(([code,serial])=>
+            !WikiMonthly.isSerial(serial) || serial.slice(-6)!==code || !WikiMonthly.edition(code)))) return null;
       if (wallet.deckHonors !== undefined && (!isObject(wallet.deckHonors) ||
           Object.values(wallet.deckHonors).some(mark=>!isObject(mark) || !isCount(mark.cents) || typeof mark.seen !== 'boolean'))) return null;
       const pinnedSets = Array.isArray(parsed.pinnedSets)
@@ -501,13 +504,32 @@
     } catch { return false; }
   }
 
+  // Stamp the prize in the same write as the final objective. Claiming its
+  // cash is independent. An issued print survives the period's reset.
+  function awardMonthly() {
+    const issue=window.WikiMonthly?.eligible(state.wallet);
+    if(!issue)return;
+    const held=state.collection[issue.subject]?.serials?.['Full Art']?.find(s=>
+      WikiMonthly.isSerial(s) && s.endsWith(issue.code));
+    const serial=held || mintSerial()+'z'+issue.key;
+    (state.wallet.monthlyPrints??={})[issue.code]=serial;
+    if(held)return;
+    credit(issue.subject,'Full Art',mintGrade()%10000,false,serial);
+    return issue;
+  }
   function campaignTransaction(update, strict = false) {
     sync();
     if (protectedSave) return false;
     const before = clone(state);
     try {
       const result = update(state, credit, strict ? creditPack : undefined);
-      if (result !== false && persist(false, strict)) return result;
+      if (result !== false) {
+        const issue=strict && awardMonthly();
+        if(persist(false, strict)){
+          if(issue && window.WikiInspectCard)queueMicrotask(()=>WikiMonthly.celebrate(issue));
+          return result;
+        }
+      }
     } catch (error) {
       console.error('Unable to file the story reward.', error);
     }
@@ -1012,7 +1034,7 @@
     }
     for(const card of pack.cards)kept.add(card.serial);
     state.story.myPackPrints=[...kept];
-    exchange.onFile(state.wallet);
+    exchange.onFile(state.wallet,pack.packType,pack.cards);
     for (const card of pack.cards) {
       credit(card.id, card.finish, card.condition, pack.purchased,card.serial);
       const edition=window.WikiPrintTreatment?.(card.id,card.finish,card.condition,card.serial)||card.finish;
@@ -1068,17 +1090,15 @@
 
   function fieldwork(cadence='daily') {
     sync();exchange.roll(state.wallet);
+    // A current, already completed snapshot from an earlier client.
+    if(cadence==='monthly' && window.WikiMonthly?.eligible(state.wallet))campaignTransaction(()=>true,true);
     return exchange.cadences.includes(cadence)?state.wallet[cadence]:null;
   }
   function inspected(id) {
     sync();
     if(!byId.has(id))return;
-    const wallet=clone(state.wallet);
-    if(!exchange.onInspect(state.wallet,id))return;
-    if(!persist(false,true)){
-      state.wallet=wallet;
-      return;
-    }
+    if(!exchange.onInspect(clone(state.wallet),id))return;
+    if(!campaignTransaction(s=>exchange.onInspect(s.wallet,id),true))return;
     window.dispatchEvent?.(new Event('atlas:fieldwork'));
   }
   // Use the same marginal inclusion probabilities that dealSubjects samples.
@@ -1307,6 +1327,7 @@
   });
   window.OddEngine = { state, save, storeDrafts, campaignTransaction, filePrint, grant, owned, finish, deal, revealNight, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, readBackup, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckDifficulty, deckRewardParts, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, editionChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
+    packTitle:id=>packs.get(id)?.title || (Object.hasOwn(nightTitles,id) ? nightTitles[id] : undefined),
     honorValue:key=>collectingDecks.has(key)?deckPrize(collectingDecks.get(key)):undefined,
     claimPress,pressStatus,matchesFoundry,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
 })();

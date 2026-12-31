@@ -11,6 +11,21 @@ function displayName(value){
   return name;
 }
 
+// Both preview and live clients use this gateway. A monthly trophy can appear
+// in a save, showcase or shared card, but cannot be offered or transferred.
+function tradesMonthlyTrophy(action, input) {
+  const trophy = serial => typeof serial === 'string' && /^[0-9a-f]{20}zmonth[0-9]{6}$/.test(serial);
+  const includesTrophy = copies => Array.isArray(copies) && copies.some(copy => trophy(copy?.serial));
+  if (!input) return false;
+  if (action === 'social') return input.op === 'mark' && input.enabled === true && trophy(input.serial);
+  if (action === 'friendTrade' && ['send','accept'].includes(input.verb))
+    return trophy(input.wanted?.serial) || includesTrophy(input.give);
+  if (action === 'swap' && ['send','counter'].includes(input.verb))
+    return trophy(input.wanted) || (Array.isArray(input.give) && input.give.some(trophy));
+  if ((action === 'buy' || action === 'bounty') && trophy(input.serial)) return true;
+  return ['list','auction','batchList','bulk','bounty','fillOffer'].includes(action) && includesTrophy(input.copies);
+}
+
 // Only cache publicly marked game dealer IDs. Never cache a signed-in
 // market response, profile, inventory, or friend list across players.
 const dealerIndex=new Map();
@@ -75,6 +90,8 @@ export async function exchange(req, res, save, env) {
       else {
         if(env.preview&&['twelveEnter','twelveBuy'].includes(body?.action))return res.status(403).end();
         if (!['twelveEnter','twelveBuy','friendOffers','friendTrade','social','browse','swap','population','postOffer','withdrawOffer','fillOffer','collectOffer','bounty','auction','relist','bid','deliver','seen','interest','batchList','bulk','buy','list','claim','cancel','showcase','profile'].includes(body?.action)) return res.status(400).json({error:'Unknown trade.'});
+        if (tradesMonthlyTrophy(body.action,body.input))
+          return res.status(400).json({error:'Monthly trophies stay in your collection. Choose another print.'});
         message = {action:body.action, input:body.input, revision:body.revision};
       }
     } catch { return res.status(400).json({error:'Invalid request.'}); }
