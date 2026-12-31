@@ -191,3 +191,28 @@ test('all 160 expansions can be mounted, bought, opened and reloaded with their 
   }
   t.diagnostic(issued.size+' purchased prints restored from '+g.WikiOpenStacks.packs.length+' distinct wrappers');
 });
+
+test('shop, wrapper picker, articles and checklists share established subjects and retain issued keys',()=>{
+  const world=after.OddWorldAtlas;
+  const topics=new Set(before.OddMerch.editions.map(p=>before.OddMerch.topic(p)));
+  const shelves=new Map(before.OddWorldAtlas.cards.map(c=>[c.atlas.category,c.atlas.shelf]));
+  const registered=new Set(after.OddMerch.editions);
+  assert.equal(world.shelves.has('Open Stacks'),false);
+  for(const [name,list] of before.OddWorldAtlas.shelves){
+    assert.deepEqual(ids(world.shelves.get(name).filter(p=>!p.folio)),ids(list),name);
+  }
+  for(const pack of packs){
+    const topic=after.OddMerch.topic(pack);
+    assert.ok(registered.has(pack)&&topics.has(topic),pack.title);
+    assert.ok(world.shelves.get(topic).includes(pack),pack.title);
+    assert.doesNotMatch(read(pack.art),/open stacks/i);
+    for(const c of pack.articles){
+      assert.equal(c.atlas.shelf,shelves.get(c.atlas.category),c.article);
+      assert.equal(c.atlas.shelf,topic,c.article);
+    }
+  }
+  for(const d of decks){
+    assert.ok(d.cards.every(c=>c.atlas.shelf===d.shelf),d.title);
+    assert.equal(d.rewardKey,d.binder?'set:'+d.id:'atlas:Open Stacks/'+d.title);
+  }
+});

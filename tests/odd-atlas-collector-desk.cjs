@@ -354,3 +354,49 @@ test('A prior collection, eighth invitation and empty shelf still yield one rece
   assert.equal(await p.locator('.mast-ledger a').innerText(),'8 cards');
   assert.deepEqual(await p.evaluate(()=>[OddEngine.owned('luna'),OddEngine.stock().total,OddEngine.state.packsOpened]),[true,0,1]);
 });
+
+test('one collection links to My Cards and subject searches reach packs, binders and articles',async t=>{
+  const page=await launch(t,375,812);
+  const checkLabels=async()=>{
+    const text=await page.evaluate(()=>[document.body.innerText,...Array.from(
+      document.querySelectorAll('[title],[aria-label],[alt],optgroup'),
+      n=>[n.title,n.getAttribute('aria-label'),n.alt,n.label].join(' '))].join(' '));
+    assert.doesNotMatch(text,/open stacks/i);
+  };
+  const count=page.locator('.desk-totals a');
+  assert.equal(await page.locator('.desk-totals :is(a,button)').count(),1);
+  assert.equal(await count.getAttribute('href'),'#binder/my-cards');
+  assert.match(await count.getAttribute('aria-label'),/0 of 22,758 articles collected/);
+  await checkLabels();
+  await page.locator('.mast-shop').tap();
+  await checkLabels();
+  await page.locator('[data-topic]').selectOption('Science');
+  const search=page.locator('[data-search]');
+  await search.fill('The Deep Sky');
+  assert.equal(await page.locator('[data-listing] [data-product]').count(),5);
+  await search.fill('Big Crunch');
+  await page.locator('[data-listing] [data-product="folio-beyond-the-milky-way"]').tap();
+  assert.equal(await page.locator('.market-info small').first().textContent(),'Science');
+  await checkLabels();
+  await page.locator('.store-close').tap();
+  await page.goto(url+'#binder/discover');
+  await page.getByLabel('Binder category').selectOption('Science');
+  await page.locator('.deck-tools input').fill('The Deep Sky');
+  assert.equal(await page.locator('.binder-grid .binder-open').count(),6);
+  await page.locator('.deck-tools input').fill('Big Crunch');
+  assert.equal(await page.locator('.binder-grid .binder-open').count(),2);
+  await checkLabels();
+  await page.locator('.binder-more summary').tap();
+  await page.getByRole('button',{name:'Article index'}).tap();
+  await page.getByLabel('Subject shelf').selectOption('Science');
+  await page.locator('.atlas-controls input[type=search]').fill('Big Crunch');
+  await page.locator('.atlas-results button').tap();
+  assert.match(await page.locator('dialog[open]').innerText(),/Science · Astronomy/);
+  await checkLabels();
+  const name='Beyond the Milky Way · Fieldbook';
+  await page.goto(url+'#binder/discover/'+encodeURIComponent('atlas:Open Stacks/'+name));
+  await page.reload();
+  await page.getByText(name,{exact:true}).first().waitFor();
+  await checkLabels();
+  assert.match(await page.locator('#main').innerText(),/SCIENCE/i);
+});

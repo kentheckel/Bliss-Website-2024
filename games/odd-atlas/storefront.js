@@ -167,12 +167,12 @@
     const body=dialog.querySelector('#guide-content');
     const editions=merch.editions;
     const topics=[...new Set(editions.map(pack=>merch.topic(pack)))].sort();
-    const volumes=[...new Set(editions.filter(p=>p.folio).map(p=>p.family))].sort();
     const bag=()=>engine.state.pocket;
     const manual=i=>['press','foil'].includes(bag().workshop?.machines?.[i]||'press');
     const visit=actions.visit||{};
     const saved=visit.packs||{};
     let {topic='',query='',limit=12,scroll=0,browseFormat=1,upgrades=false,comparison='',showFinds=false}=saved;
+    if(!topics.includes(topic))topic='';
     let format=1,processing=false,lastPick;
     let records=[],map=new Map(),subjectCount=0;
     const search=window.OddPackSearch;
@@ -446,7 +446,7 @@
       const {pack}=row;
       return `<button class="market-tile" type="button" data-product="${pack.id}" style="${ink(pack)}">
         <span class="market-plate">${browseFormat===20?displayBox(pack):wrap(pack)}<span class="market-rate">${browseFormat===20?'Save 15%':esc(time(pack))+' refill'}</span></span>
-        <span class="market-caption"><small>${esc(pack.folio?pack.family:row.topic)}</small><strong>${esc(pack.title)}</strong>
+        <span class="market-caption"><small>${esc(row.topic)}</small><strong>${esc(pack.title)}</strong>
         ${row.hits?'<b>'+row.hits+' missing from pins</b>':''}${evidence(pack)}<span>${row.available ? (row.pool.length-row.missing)+' / '+row.pool.length+' collected' : 'Unlock at '+row.level+' subjects'}</span>
         ${row.available?'<progress aria-label="Subjects collected" value="'+(row.pool.length-row.missing)+'" max="'+row.pool.length+'"></progress>':''}
         <b>${cash(exchange.buyPrice(pack,browseFormat))}${browseFormat===20?' / box':''}</b></span></button>`;
@@ -460,11 +460,10 @@
       const literal=input.tags.length?search.parse(query,null):input;
       const needle=input.normalized;
       matchById=new Map();
-      let rows=ranked(records.filter(row=>!topic||row.topic===topic||(row.pack.folio&&row.pack.family===topic)));
+      let rows=ranked(records.filter(row=>!topic||row.topic===topic));
       if(needle){
         rows=rows.filter(row=>{
-          // A literal Open Stacks title may contain a role word. The
-          // historical role index covers only the original catalog.
+          // Preserve literal titles containing role words outside the role index.
           const result=search.match(row,row.pack.folio?literal:input);
           if(result) matchById.set(row.pack.id,result);
           return Boolean(result);
@@ -507,7 +506,7 @@
         ${upgrades||browseFormat===1?earnedPacks(rewards):''}
         ${upgrades?desk():`<div class="market-search">
           <input type="search" aria-label="Search the shop" data-search placeholder="Pack or subject">
-          <select aria-label="Topic" data-topic><option value="">All topics</option>${topics.map(t=>'<option>'+esc(t)+'</option>').join('')}<optgroup label="Open Stacks volumes">${volumes.map(t=>'<option>'+esc(t)+'</option>').join('')}</optgroup></select>
+          <select aria-label="Topic" data-topic><option value="">All topics</option>${topics.map(t=>'<option>'+esc(t)+'</option>').join('')}</select>
         </div><div data-deals>${visitor.html}${daily()}</div><div data-listing></div>`}</section>`;
       launchDialog();
       bindChoices(body.querySelector('[data-deals]')||document.createElement('div'));

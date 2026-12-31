@@ -85,6 +85,9 @@
   // Pointer activation inside a disclosure should return focus to its trigger on dialog close.
   document.addEventListener('focusin',event=>{
     for(const menu of document.querySelectorAll('details.game-menu[open]')){
+      // WebKit can focus the main region between touch and click on a Tools
+      // button. Let the click above handle dismissal without hiding its target.
+      if(event.target===main && menu.classList.contains('binder-more'))continue;
       if(!menu.contains(event.target))menu.open=false;
     }
   });
@@ -240,8 +243,6 @@
     const count=window.OACampaignCollection.subjectCount(cards,engine.owned);
     const fresh=!state.packsOpened&&!count;
     const total=window.OACampaignCollection.subjectCount(cards).toLocaleString();
-    const stacks=window.WikiOpenStacks;
-    const found=stacks.cards.reduce((n,c)=>n+Number(engine.owned(c.id)),0);
     const filing=window.WikiFiling.index(state);
     const tracked=binder.setProgress(api,filing);
     // Only suggest real progress. A pin always wins, even before the first pull.
@@ -309,7 +310,6 @@
       <div class="pagehead desk-head"><div><h1>${heading}</h1>${intro?'<p>'+intro+'</p>':''}</div>
       <div class="desk-totals">
         <a class="collection-count" href="#binder/my-cards" aria-label="${count.toLocaleString()} of ${total} articles collected. Open My Cards">${icon('cards',17)}<span>All articles</span> <b>${count.toLocaleString()} / ${total}</b> <i aria-hidden="true">›</i></a>
-        <button type="button" data-stacks aria-label="Browse Open Stacks boosters, ${found.toLocaleString()} of ${stacks.cards.length.toLocaleString()} articles collected"><span>Open Stacks</span> <b>${found.toLocaleString()} / ${stacks.cards.length.toLocaleString()}</b> <i aria-hidden="true">›</i></button>
       </div></div>
       ${engine.storageAvailable?'':'<p class="save-warning">This browser can only save for this session. Copy your save code in the field guide before closing.</p>'}
       ${focus?`<div class="desk-focus">
@@ -342,7 +342,6 @@
       if(open)open.lastChild.textContent=' Open my first pack';
     }
     main.querySelector('[data-desk-last]')?.addEventListener('click',()=>WikiFinalHunt.open(activeBook.deck,lastCard,api));
-    main.querySelector('[data-stacks]').onclick=()=>openShop(undefined,undefined,{packs:{topic:stacks.topic}});
     main.querySelector('[data-desk-packs]')?.addEventListener('click',()=>OddCatalogBrowser.findDeckPacks(api,openShop,activeBook.deck.rewardKey));
     window.WikiFinalHunt?.shortcut(main,api);
     const postings=main.querySelector('.field-postings');
@@ -1101,7 +1100,7 @@
       <p>Articles with more English Wikipedia views receive higher rarity tiers. Tier 10 is the rarest. Tap a card in the binder to compare its chances across packs.</p>
 
       <p>Each booster holds seven different subjects. A focused pack reserves four slots for its set. Each card’s odds include every finish.</p>
-      <p>Open Stacks uses English Wikipedia views from November 2026. Annual ranks cover December 2025–November 2026. Each card links to its article and Wikipedia’s page information.</p></details>
+      <p>Some cards use a 30-day snapshot of English Wikipedia views from November 2026. Annual ranks cover December 2025–November 2026. Each card links to its article and Wikipedia’s page information.</p></details>
     <details><summary>Finishes and editions</summary>
       <p>Your first pack includes a special finish. Eligible subjects can roll an Illustrator Edition (1 in 12) or a Full Art print (1 in 8 on the Full Art roll). Full Art can have original color, Black &amp; White, Gilded, Newspaper, or a special edition tied to its subject. Preview material, print, and animated editions in Binders → Tools → Full Art gallery. Illustrator editions feature alternate artwork inside the usual frame. Look in the article index to see the editions available for a subject. Ordinary pulls that miss those treatments roll a 1 in 8 chance of a holographic finish.</p>
       <p>Solve cases in Archives for exclusive foils. Open Stories there to play Night Inventory. Use the card finder on an empty pocket to see whether it needs a particular edition.</p></details>
@@ -1116,7 +1115,7 @@
     <details><summary>How discovery is measured</summary>
       <p>To balance hidden clues, the game counts first visits using a random code saved with your collection. It records the timing of your first week, pack milestones, invitation delivery and opening, and the route and recent clue when you find a secret. No names, friend lists, cards or search text are included.</p>
       <p>New reports clear measurements older than 90 days. Global Privacy Control and Do Not Track turn reporting off.</p></details>
-    <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Founding cards feature original illustrations and alternate prints. World atlas entries link to Wikipedia and Wikidata. Available Commons images carry a file credit and license in the card reader. Article extracts, Open Stacks descriptions and adapted <a href="https://en.wikipedia.org/wiki/Wikipedia:Vital_articles/Level_5" target="_blank" rel="noopener noreferrer">Vital Articles lists</a> are by Wikipedia contributors under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Wikidata provides identifiers under CC0. Additional subject groupings follow the WikiVitals hierarchy. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open a card’s Wikipedia link to read the article and choose View history to see its contributors.</p></details>
+    <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Founding cards feature original illustrations and alternate prints. World atlas entries link to Wikipedia and Wikidata. Available Commons images carry a file credit and license in the card reader. Article extracts, descriptions and adapted <a href="https://en.wikipedia.org/wiki/Wikipedia:Vital_articles/Level_5" target="_blank" rel="noopener noreferrer">Vital Articles lists</a> are by Wikipedia contributors under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Wikidata provides identifiers under CC0. Additional subject groupings follow the WikiVitals hierarchy. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open a card’s Wikipedia link to read the article and choose View history to see its contributors.</p></details>
     <div class="guide-foot"><p>WikiTCG 1.0 · Collector’s field guide</p></div></div>`;
     body.querySelector('[data-close]').onclick=()=>guideDialog.close();
     for(const link of body.querySelectorAll('.guide-steps a'))link.onclick=()=>guideDialog.close();

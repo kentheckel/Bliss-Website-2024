@@ -1,6 +1,8 @@
 window.createCollectorGear=function({state,pocket,packs,pools,editionChance,editions,decks,change,owned}){
   const day=()=>Math.floor(Date.now()/86400000);
-  const circuits=editions.filter(p=>p.merchTopic==='World Atlas'||/Japan in Maps|Explorers & Travelers/.test(p.title));
+  // Category browsing must not change the issued machine rotations.
+  const circuits=editions.filter(p=>!p.folio&&
+    (p.merchTopic==='World Atlas'||/Japan in Maps|Explorers & Travelers/.test(p.title)));
   const destination=(at=Date.now())=>circuits[Math.floor((at/86400000+3)/7)%circuits.length];
   const theme=()=>destination().title;
   const specs={
@@ -104,8 +106,9 @@ window.createCollectorGear=function({state,pocket,packs,pools,editionChance,edit
     return Math.max(0,Math.ceil((m.since+(i<0?ms(packs.get(m.id)):interval(b,i))-Date.now())/1000));
   };
   const pool=editions.filter(p=>p.atlas&&p.cost>0&&ms(p)<=86400000);
-  const history=pool.filter(p=>(p.weeklyIssue||p.merchTopic==='History')&&ms(p)<=43200000);
-  const scrap=pool.filter(p=>p.pocketSeries||p.merchTopic==='Everyday Life');
+  const rotation=pool.filter(p=>!p.folio);
+  const history=rotation.filter(p=>(p.weeklyIssue||p.merchTopic==='History')&&ms(p)<=43200000);
+  const scrap=rotation.filter(p=>p.pocketSeries||p.merchTopic==='Everyday Life');
   function research(key,filing=window.WikiFiling.index(state)){
     const deck=decks.get(key);
     if(!deck)return [];
