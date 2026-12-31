@@ -48,14 +48,15 @@ window.WikiFinalHunt=(()=>{
     if(!main?.querySelector('.shop-hero'))return;
     const goal=target(E.state.story.finalHunt);
     main.querySelector('.fh-resume')?.remove();
+    const focus=main.querySelector('.desk-focus');
+    if(focus)focus.hidden=Boolean(goal);
     if(!goal)return;
     const {deck,card}=goal;
     const b=button(null,()=>open(deck,card,api),'fh-resume');
     const words=el('span');
     words.append(el('small','Final Card Hunt · '+deck.title),el('strong',[card.title,card.editionLabel].filter(Boolean).join(' · ')));
     b.append(el('i','✧'),words,el('b','Resume ›'));
-    const host=main.querySelector('.shop-find')||main.querySelector('.wkshop-door');
-    if(host)host.after(b);else main.querySelector('.rail')?.prepend(b);
+    main.querySelector('.pack-desk')?.before(b);
   }
   function alertControl(deck,card){
     const key={key:deck.rewardKey,id:card.id};
@@ -191,6 +192,7 @@ window.WikiFinalHunt=(()=>{
   function decorate(body,deck,card,filing,api){
     const single=body.querySelector('.finder-single');
     const key={key:deck.rewardKey,id:card.id};
+    const reward=OddCatalogBrowser.earnedOnly(card);
     const ribbon=el('section',null,'fh-focus');
     const focus=button(null,()=>{
       const previous=E.state.story.finalHunt,active=same(previous,key);
@@ -210,15 +212,19 @@ window.WikiFinalHunt=(()=>{
       const active=same(current,key);
       focus.textContent=active?'Tracking ✓':current?'Switch hunt':'Track hunt';
       focus.setAttribute('aria-pressed',String(active));
-      info.textContent=active?'Tracked in the Pack Room. The next eligible pull goes here.':
+      info.textContent=active?(reward?'Tracked in the Pack Room. Your next eligible reward goes here.':
+        'Tracked in the Pack Room. The next eligible pull goes here.'):
         current?'Replace your active hunt for '+(target(current)?.card.title||'another card')+'?':
+        reward?'File your next matching reward here. Resume from the Pack Room.':
         'File your next matching pull here. Resume from the Pack Room.';
+      // An earned one-off can only be moved. Keep any existing tracker removable.
+      ribbon.hidden=reward&&api.owned(card.id)&&!active;
     }
     paint();ribbon.append(focus,info);
     const loose=filing.candidates(deck,card).some(c=>!filing.bySerial.has(c.serial));
     single.prepend(ribbon);
     if(loose)single.querySelector('.finder-owned')?.classList.add('fh-available');
-    if(!card.campaignFinish&&!card.campaignCompanion&&!['mastery','story'].includes(card.source)){
+    if(!reward){
       if(window.OddAccount?.signedIn)single.append(alertControl(deck,card));
       single.append(friends(deck,card));
     }

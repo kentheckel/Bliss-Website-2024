@@ -153,7 +153,15 @@
     }
     const gear=engine.gear;
 
-    function desk(rewards){
+    function earnedPacks(rewards){
+      if(!rewards.length)return '';
+      const rows=rewards.map(d=>`<div class="gear-row"><img src="./assets/packs/collector-edition.svg" alt=""><span><strong>${esc(gear.booster(d).title)}</strong><small>Earned from ${esc(d.title)} · 1 guaranteed Collector Foil</small></span><button type="button" data-earned="${esc(d.rewardKey)}">Collect</button></div>`).join('');
+      return `<div class="upgrade-desk reward-desk"><details class="earned">
+        <summary>Claim ${rewards.length} earned ${rewards.length===1?'booster':'boosters'}</summary>
+        ${rewards.length>1?`<div class="gear-row"><span>All binder rewards</span><button type="button" data-collect-all>Collect all ${rewards.length}</button></div>`:''}
+        ${rows}</details></div>`;
+    }
+    function desk(){
       const b=bag(),opened=engine.state.packsOpened,honors=Object.keys(engine.state.wallet.deckHonors||{}).length;
       const next=window.OddPocket.nextUpgrade(b),slots=b.mounts?.length||1;
       const meter=n=>`<progress value="${opened}" max="${n}" aria-label="Packs opened"></progress><small>${opened.toLocaleString()} / ${n.toLocaleString()} packs opened</small>`;
@@ -171,9 +179,7 @@
           <small>Balance after purchase · ${cash(engine.state.wallet.cents-r.price)}</small>
           <button data-gear="reserve">Buy for ${cash(r.price)}</button>
           <button data-cancel>Cancel</button></details>`:''}</article>`;
-      const rewardRows=rewards.map(d=>`<div class="gear-row"><img src="./assets/packs/collector-edition.svg" alt=""><span><strong>${esc(gear.booster(d).title)}</strong><small>Earned from ${esc(d.title)} · 1 guaranteed Collector Foil</small></span><button data-earned="${esc(d.rewardKey)}" ${engine.stock().full?'disabled':''}>${engine.stock().full?'Pocket full':'Collect'}</button></div>`).join('');
       return `<div class="upgrade-desk">
-        ${rewardRows?`<details class="earned"><summary>Claim earned packs · ${rewards.length}</summary>${rewardRows}</details>`:''}
         <div class="upgrade-grid">${workshop}${pass}</div>
         <small>Display case · ${gear.caseSize(honors)} spaces${honors<9?' · Complete '+(3-honors%3)+' more '+(honors%3===2?'deck':'decks')+' for 3 extra spaces':''}</small></div>`;
     }
@@ -411,11 +417,12 @@
         <div class="market-aisle" role="group" aria-label="Shop sections">
           <button type="button" data-aisle="1" aria-pressed="${!upgrades&&browseFormat===1}">Boosters</button>
           <button type="button" data-aisle="20" aria-pressed="${!upgrades&&browseFormat===20}">Boxes <span>−15%</span></button>
-          <button type="button" data-show-gear aria-pressed="${upgrades}">Upgrades${rewards.length?'<span>'+rewards.length+'</span>':''}</button>
+          <button type="button" data-show-gear aria-pressed="${upgrades}">Upgrades</button>
           <span class="shop-capacity">${engine.stock().total} on shelf</span>
         </div>
         <div data-gear-status role="status" tabindex="-1"></div>
-        ${upgrades?desk(rewards):`<div class="market-search">
+        ${upgrades||browseFormat===1?earnedPacks(rewards):''}
+        ${upgrades?desk():`<div class="market-search">
           <input type="search" aria-label="Search the shop" data-search placeholder="Pack or subject">
           <select aria-label="Topic" data-topic><option value="">All topics</option>${topics.map(t=>'<option>'+esc(t)+'</option>').join('')}</select>
         </div><div data-deals>${visitor.html}${daily()}</div><div data-listing></div>`}</section>`;
@@ -430,9 +437,9 @@
         scroll=dialog.scrollTop;
         browse();
         const earned=body.querySelector('.earned');
-        if(earned&&button.hasAttribute('data-earned'))earned.open=true;
+        if(earned&&button.matches('[data-earned],[data-collect-all]'))earned.open=true;
         const status=body.querySelector('[data-gear-status]');
-        status.textContent=ok?message:button.hasAttribute('data-earned')?'Check available refill slots.':'Check your balance and save.';
+        status.textContent=ok?message:button.matches('[data-earned],[data-collect-all]')?'Could not confirm those rewards. Check your shelf and save.':'Check your balance and save.';
         status.focus();
       }
       body.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{
@@ -442,6 +449,8 @@
       });
       body.querySelectorAll('[data-gear]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.unlock(b.dataset.gear),gear.rules[b.dataset.gear].title+' unlocked.'));
       body.querySelectorAll('[data-earned]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.claim(b.dataset.earned),'Collector’s Edition pack added to your shelf.'));
+      const all=body.querySelector('[data-collect-all]');
+      if(all)all.onclick=()=>useGear(all,()=>gear.claim(rewards.map(d=>d.rewardKey)),rewards.length+' Collector’s Edition packs added to your shelf.');
       body.querySelectorAll('[data-counter],[data-reserve]').forEach(b=>b.onclick=()=>useGear(b,()=>gear.counter(b.dataset.packId,Number(b.dataset.reserve??b.dataset.counter),b.hasAttribute('data-reserve')),b.hasAttribute('data-reserve')?'Counter pick reserved.':'Pack added to your shelf.'));
       body.querySelector('[data-store-boosters]').onclick=()=>{dialog.scrollTop=0;};
       body.querySelector('[data-store-market]').onclick=()=>{

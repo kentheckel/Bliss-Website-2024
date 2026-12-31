@@ -37,7 +37,7 @@ dialog.fh-dialog {border:1px solid #a08a5f}
 .fh-alert form {padding:0 12px 12px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
 .fh-alert form>div {display:flex;gap:6px;align-items:center}
 .fh-alert input {width:0;flex:1;min-width:0;padding:8px;border-radius:6px;background:#fff5dd;color:#183325;min-height:44px;border:0;font:16px system-ui}
-.fh-remove[hidden]{display:none}
+.fh-focus[hidden],.fh-remove[hidden]{display:none}
 .fh-jump {padding:11px 12px}
 .fh-jump strong,.fh-jump small,.fh-jump span span {display:block}
 .fh-jump small,.fh-refill strong {font:600 10px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.045em;color:#f3d396}

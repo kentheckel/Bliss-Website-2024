@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const catalog = new Map(window.ODD_CARDS.map(c => [c.id,c]));
+  const topics = new Map((window.ODD_SETS||[]).map(set=>[set.id,set.title]));
   const call = (op,input) => window.WikiSocial.call(op,input);
   const changed = () => window.dispatchEvent(new CustomEvent('wiki:friends'));
   const title = c => catalog.get(c.subject)?.title || c.subject;
@@ -47,7 +48,7 @@
       if(total)a.setAttribute('aria-description',count(total,'new update'));
       else a.removeAttribute('aria-description');
       const hint=a.querySelector('small');
-      if(hint)hint.textContent=total?count(total,'new update')+' ›':'See pins & add friends ›';
+      if(hint)hint.textContent=total?count(total,'new update'):'Display cases & trades';
     }
     for(const b of document.querySelectorAll('[data-friend-tab]')) {
       const n=news[b.dataset.friendTab]||0;
@@ -135,7 +136,6 @@
   }
   // Index only the prints this profile is allowed to show. Keep the original
   // server object intact for sharing, inspection, and trading.
-  const fold=text=>text.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/['’]/g,'').replace(/[-·/]/g,' ').replace(/\bfull\s*arts?\b/g,'full art');
   function indexPrints(profile) {
     const search=window.OddBinder.printSearch;
     const self=profile.relation==='self';
@@ -147,15 +147,10 @@
       const {subject,finish:kind,grade,serial}=copy;
       const card=catalog.get(subject)||{id:subject,title:subject};
       const row={copy,card,kind,grade,serial,total:totals.get(subject),tier:search.tier(card),pullOrder:ranks.get(serial)||0};
-      const stamp=kind==='Full Art'&&window.WikiSpecialPrints.edition(serial);
-      const style=search.style(row)||'';
-      const family=style.replace(/^Misprint № .+$/,'Misprint').replace(/^Archive plate .+$/,'Archive plate');
-      if(family)styles.set(family,(styles.get(family)||0)+1);
-      row.family=family;
-      row.special=!!style||['Illustrator','Archive'].includes(card.campaignFinish||kind);
-      row.animated=stamp?.group==='Animated';
+      Object.assign(row,search.describePrint(row));
+      if(topics.has(card.set))row.terms+=' '+search.fold(topics.get(card.set));
+      if(row.family)styles.set(row.family,(styles.get(row.family)||0)+1);
       row.favorite=!!story?.printStars?.[serial];
-      row.terms=fold([card.title,subject,card.article,kind,edition(copy),stamp?.group,card.rarity,serial].filter(Boolean).join(' '));
       return row;
     });
     return {entries,styles};
@@ -326,10 +321,11 @@
     if(room)room.dispatchEvent(new Event('find-friends'));
     else location.hash='friends/add';
   }
-  function pickForExhibit({copies,excluded=[],onPick}) {
+  const showNewTraits=new Set();
+  function pickForExhibit({copies,excluded=[],onPick,filter,filterLabel,filterKey}) {
     const used=new Set(excluded);
     const collection=copies.filter(c=>catalog.has(c.subject)&&!used.has(c.serial));
-    return open(null,null,'exhibit',null,{collection,onPick});
+    return open(null,null,'exhibit',null,{collection,onPick,filter,filterLabel,filterKey});
   }
   function open(id,serial,tab='friends',main=null,exhibit=null) {
     const {d,body,run,reset,status,active,tools:headTools,scroll}=dialog('Friends',main);
@@ -717,12 +713,18 @@
       }
       counts();
       const clear=button('Clear filters',()=>{
-        query.value='';finish.value='';hide.checked=false;paint();
+        query.value='';finish.value='';hide.checked=false;
+        if(exhibit?.filterKey)showNewTraits.delete(exhibit.filterKey);
+        paint();
       },'wf-btn wf-plain');
       summary.append(total);
       if(picker){
         const line=node('label');hide.type='checkbox';
         line.append(hide,'Hide pinned');summary.append(line);
+      }else if(exhibit?.filter){
+        const line=node('label');hide.type='checkbox';
+        hide.checked=showNewTraits.has(exhibit.filterKey);
+        line.append(hide,exhibit.filterLabel);summary.append(line);
       }
       summary.append(clear);
       controls.append(shortcuts,query,fields);
@@ -777,7 +779,7 @@
         return item;
       }
       function paint(preserve=false){
-        const key=finish.value,order=sort.value,terms=fold(query.value.trim()).split(/\s+/).filter(Boolean);
+        const key=finish.value,order=sort.value,terms=search.fold(query.value.trim()).split(/\s+/).filter(Boolean);
         const pinned=new Set(p.pins.map(c=>c.serial));
         full.hidden=!picker||!(pinned.size>=window.OddEngine?.gear?.caseSize?.(p.completed||0));
         manage.hidden=hide.disabled=key==='pinned';
@@ -791,7 +793,8 @@
           if(order.startsWith('price'))for(const row of entries)row.price=window.WikiMarket?.unit?.(row.card,row.kind);
           sorted=entries.slice().sort(search.compare(order));
         }
-        const matches=sorted.filter(row=>(key==='pinned'?pinned.has(row.serial):eligible(row,key))&&(!hide.checked||!pinned.has(row.serial))&&
+        const matches=sorted.filter(row=>(key==='pinned'?pinned.has(row.serial):eligible(row,key))&&
+          (!hide.checked||(exhibit?exhibit.filter(row.copy):!pinned.has(row.serial)))&&
           terms.every(t=>t.startsWith('#')?row.serial.toLowerCase().includes(t.slice(1)):row.terms.includes(t)));
         const copies=matches.map(c=>c.copy);
         for(const b of shortcuts.children)b.setAttribute('aria-pressed',String(key===b.dataset.filter));
@@ -816,7 +819,13 @@
         try{localStorage.setItem(preference,sort.value);}catch{}
         orderPrints();
       };
-      hide.onchange=finish.onchange=query.oninput=()=>paint();
+      hide.onchange=()=>{
+        if(exhibit?.filterKey){
+          if(hide.checked)showNewTraits.add(exhibit.filterKey);else showNewTraits.delete(exhibit.filterKey);
+        }
+        paint();
+      };
+      finish.onchange=query.oninput=()=>paint();
       orderPrints();
     }
     function settings(p) {
@@ -948,7 +957,7 @@
       if(p.pins.length) {
         const pins=caseOrder(p);
         body.append(window.WikiInspectCard.showcase(pins,c=>inspect(p,c,q=>profile(q,true),pins,'Display case')));
-        if(self)body.append(note('Public display case · Your newest pin also appears in Friends. Tap a print to unpin it.'+
+        if(self)body.append(note('Public display case · Friends see a featured pin beside your name. Tap a print to unpin it.'+
           (capacity<12&&p.pins.length>=capacity?' Complete three binders per three extra spaces, up to 12.':'')));
       }else if(self){
         const empty=box('empty-case'),copy=node('span');

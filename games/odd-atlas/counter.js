@@ -35,7 +35,7 @@
       for(const goal of goals.slice().sort((a,b)=>statusOf(a)-statusOf(b))){
         const value=Math.min(goal.n,ex.progress(period,goal)), claimed=period.claimed.includes(goal.key);
         const row=el('div',undefined,'challenge-row'),copy=el('div');
-        const reward=e.challengePack(goal),full=reward&&e.stock().full;
+        const reward=e.challengePack(goal);
         const prize=ex.cash(goal.cash)+(reward?' + '+reward.title+' booster':'');
         copy.append(el('strong',goal.title),el('small',value+' / '+goal.n+' · '+prize));
         const bar=el('progress');bar.max=goal.n;bar.value=value;bar.setAttribute('aria-label',goal.title);copy.append(bar);
@@ -46,7 +46,7 @@
           copy.append(browse);
         }
         const scope=mode;
-        const claim=action(claimed?'Claimed':full?'Open a pack to make room':'Claim reward',async()=>{
+        const claim=action(claimed?'Claimed':'Claim reward',async()=>{
           claim.disabled=true;
           let success;
           try {
@@ -58,7 +58,7 @@
             if(success)window.AtlasFeedback?.reward(body.querySelector('.counter-cash'));
           }
         },'btn btn-light');
-        claim.disabled=claimed||full||value<goal.n;
+        claim.disabled=claimed||value<goal.n;
         row.dataset.state=claimed?'claimed':value>=goal.n?'ready':'active';row.append(copy);
         if(claimed)copy.append(el('small','Claimed','claim-state'));
         else if(value>=goal.n)row.append(claim);

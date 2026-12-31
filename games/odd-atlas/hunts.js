@@ -13,21 +13,18 @@
     return window.ODD_CARDS.filter(card => eligible.has(card.id));
   }
 
-  function routes(card) {
-    const available = packs().map(pack => ({ pack, pool: poolFor(pack) }))
-      .filter(({ pool }) => pool.some(item => item.id === card.id));
-    for (const route of available) route.odds=engine().pullChance(route.pack.id,card.id);
-    return available.sort((a,b)=>b.odds-a.odds || a.pack.price-b.pack.price);
-  }
-
   function recommend(id) {
-    const card = subjects().find(subject => subject.id === id);
-    return card ? routes(card)[0]?.pack || null : null;
+    const card = window.ODD_CARDS.find(subject => subject.id === id);
+    if (!card) return null;
+    const stock = engine().stock().stock;
+    const held = Object.keys(stock).filter(key => stock[key] && engine().pullChance(key,id) > 0);
+    held.sort((a,b) => engine().pullChance(b,id) - engine().pullChance(a,id));
+    if (held.length) return engine().gear.pack(held[0]);
+    return window.OddCatalogBrowser.retailOptions(card,engine())[0]?.pack || null;
   }
 
   const clean = text => String(text).normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const price = pack => engine().stock().stock[pack.id] ? 'In pocket' : engine().state.pocket.unlocked.includes(pack.id) ? 'Available to equip' : 'Store unlock';
+    .toLowerCase().replace(/[^\p{Letter}\p{Number}]+/gu, ' ').trim();
   function element(tag, cls, text) {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
@@ -82,6 +79,7 @@
       clearTimeout(backTimer);
       window.removeEventListener('popstate', back);
       window.removeEventListener('storage', storageChanged);
+      window.removeEventListener('atlas:trade', storageChanged);
       dialog.remove();
       active = null;
       const destination = afterClose;
@@ -113,15 +111,16 @@
     }
     window.addEventListener('popstate', back);
     window.addEventListener('storage', storageChanged);
+    window.addEventListener('atlas:trade', storageChanged);
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
     dialog.addEventListener('close', () => { if (!closing && !disposed) close(); });
     dialog.addEventListener('click', event => { if (event.target === dialog) close(); });
 
     function setGoal(card) {
       const next = card?.id ?? null;
-      engine().setHunt(next);
-      if ((engine().state.hunt || null) !== next) {
-        announce.textContent = 'The hunt could not be updated.';
+      if (!engine().setHunt(next)) {
+        announce.textContent = 'The hunt could not be saved. Try again.';
+        api.toast?.(announce.textContent);
         return false;
       }
       options.onChange?.();
@@ -232,22 +231,6 @@
       }
     }
 
-    function routeReason(card, route) {
-      const { pack, pool } = route;
-      if (pack.atlas) return pack.family+' shelf · '+pool.length+' eligible articles.';
-      if (route.odds) return (route.odds*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'% per pack · any finish.';
-      if (card.packOnly && !pack.parent) return 'This pack carries the exclusive article.';
-      if (card.packOnly) return 'Shares this press insert with ' + packs().find(p => p.id === pack.parent).title + '.';
-      if (pack.focusSet === card.set) {
-        const group = pool.filter(item => item.set === card.set);
-        return 'Four distinct articles from the ' + group.length + ' in ' + setTitle(card.set) + '.';
-      }
-      if (pack.id === 'transit') return 'Mixes the Lost in Transit collection with inventions and desk-drawer finds.';
-      if (pack.id === 'midnight') return 'Draws from all six regular sets.';
-      if (pack.focusSet) return 'This article can appear in the three slots outside ' + setTitle(pack.focusSet) + '.';
-      return 'Both family sets and their press insert share the seven slots.';
-    }
-
     function detail(card, focus) {
       selected = card;
       body.replaceChildren();
@@ -269,30 +252,15 @@
       article.target = '_blank';
       article.rel = 'noopener noreferrer';
       const actions = element('div','oh-actions');
-      actions.append(track, article);
+      const preview = button('oh-quiet',owned(card) ? 'Inspect my copy' : 'Preview in 3D',()=>{
+        if(owned(card))return api.inspect(card.id);
+        const sample={subject:card.id,finish:'Standard',preview:true};
+        window.WikiInspectCard.open([sample],sample,'Article hunt');
+      });
+      actions.append(track, preview, article);
       body.append(returnToSearch, marker, heading, actions);
 
-      const eligible = routes(card);
-      const list = element('div','oh-routes');
-      for (const [index, route] of eligible.entries()) {
-        const { pack } = route;
-        if (index === 1) list.append(element('h4', 'oh-other-heading', 'Also found in'));
-        const entry = element('section', index === 0 ? 'oh-route oh-best' : 'oh-route');
-        const desc = element('div', 'oh-route-copy');
-        if (index === 0) desc.append(element('span','oh-eyebrow','Recommended pack'));
-        const name = element('strong','oh-pack-name',pack.title);
-        const tag = element('span','oh-price',price(pack));
-        const line = element('div','oh-route-title');
-        line.append(name,tag);
-        desc.append(line,element('p','oh-reason',routeReason(card,route)));
-        const choose = button(index === 0 ? 'oh-choose oh-primary' : 'oh-choose', index === 0 ? 'Choose pack' : 'Choose', () => {
-          close(() => options.selectPack?.(pack.id));
-        });
-        choose.setAttribute('aria-label', 'Choose ' + pack.title + ', ' + price(pack));
-        entry.append(desc,choose);
-        list.append(entry);
-      }
-      body.append(list);
+      body.append(window.OddCatalogBrowser.huntRoutes(card,api,close));
       body.scrollTop = 0;
       if (focus) heading.focus({ preventScroll: true });
     }

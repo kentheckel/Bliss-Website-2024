@@ -152,7 +152,25 @@
       const match=candidates(deck,card).find(p=>!loose.has(p.serial)&&!bySerial.has(p.serial));
       if(match)put(deck,card,match);
     }
-    return {bySerial,byDeck,prints,count,targets,candidates,slot,loose};
+    // Discover can preview which pockets a new pin will fill. Project each
+    // binder independently without borrowing an assigned or deliberately
+    // unfiled print. Build this only when the shelf asks for it.
+    let projections;
+    function readyOnPin(deck){
+      if(!projections){
+        projections=new Map();
+        for(const print of prints.values()){
+          if(bySerial.has(print.serial)||loose.has(print.serial))continue;
+          for(const t of targets(print.subject,print)){
+            if(slot(t.deck,t.card))continue;
+            if(!projections.has(t.deck))projections.set(t.deck,new Set());
+            projections.get(t.deck).add(t.card.id);
+          }
+        }
+      }
+      return projections.get(deck)?.size||0;
+    }
+    return {bySerial,byDeck,prints,count,targets,candidates,slot,loose,readyOnPin};
   }
   function write(state,plan){
     const books={};

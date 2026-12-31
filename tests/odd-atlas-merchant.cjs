@@ -64,6 +64,7 @@ test('Traveling merchant compares real draws without altering a collection',asyn
       await press(p.locator('.mast-more summary'));
       await press(p.getByRole('button',{name:'What’s new'}));
     }else await press(notice.getByRole('button',{name:/What’s new/}));
+    await press(p.locator('.desk-release summary').filter({hasText:'A strange classified ad'}));
     await press(p.getByRole('button',{name:'Visit the traveling merchant'}));
     const select=p.getByLabel('Match packs to');
     const pack=p.locator(weekly+' [data-product="weekly-string-theory"]');

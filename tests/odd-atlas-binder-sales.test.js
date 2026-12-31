@@ -293,3 +293,32 @@ test('Exchange checks the saved binder even for a client that sends a protected 
   delete state.story.binderFiles;
   assert.equal(validate(state,'list',{ask:10,copies:[listed]}).copies[0].serial,luna.serial);
 });
+
+test('Discover projects one available print per pocket and respects deliberate removals',()=>{
+  const state=setup();
+  const id='q762',deck=decks.find(d=>!d.binder&&d.cards.some(c=>c.id===id));
+  const prints=[luna.serial,twin.serial];
+  delete state.collection.luna;
+  state.collection[id]={Standard:2,Holographic:0,prints:{Standard:[1,2]},serials:{Standard:prints}};
+  state.story.binderFiles={books:{},loose:[...prints]};
+  assert.equal(g.WikiFiling.index(state).readyOnPin(deck),0);
+  state.story.binderFiles.loose=[];
+  const before=JSON.stringify(state);
+  const filing=g.WikiFiling.index(state),ready=filing.readyOnPin(deck);
+  assert.equal(ready,1);
+  assert.equal(JSON.stringify(state),before);
+  state.pinnedSets=[deck.rewardKey];
+  const pinned=g.WikiFiling.index(state);
+  assert.equal(pinned.count(deck),filing.count(deck)+ready);
+  assert.equal(pinned.readyOnPin(deck),0);
+});
+
+test('A favorite added after review stops a stale sale before submission',()=>{
+  const state=fixture(),input={copies:[twin]};
+  state.story.printStars={[twin.serial]:true};
+  for(const action of ['list','auction','batchList','bulk','fillOffer','bounty']){
+    assert.throws(()=>sales.verify(action,input,null,JSON.stringify(state)),/favorite is protected/);
+  }
+  state.story.excludePrintStars=false;
+  sales.verify('list',input,null,JSON.stringify(state));
+});

@@ -3,8 +3,8 @@ const source=fs.readFileSync(path.join(__dirname,'../games/odd-atlas/account.js'
 const key='odd-atlas.account.collector-test', owner='collector-test';
 const original={version:8,packsOpened:10,sound:false,wallet:{cents:500,marketStamp:'existing-trade'},collection:{example:{Standard:1}},story:{},pocket:{equipped:'midnight',mounts:[{id:'midnight',since:100},{id:'transit',since:100}]}};
 const raw=x=>JSON.stringify(x);
-function server(){
-  let revision=42,snapshot=raw(original),hold;
+function server(start=original){
+  let revision=start?42:0,snapshot=start?raw(start):null,hold;
   return {get revision(){return revision;},get snapshot(){return snapshot;},set snapshot(value){snapshot=value;revision++;},
     // Commit the next write, but let the test control when the client hears back.
     holdNextAck(){let release;hold=new Promise(resolve=>release=resolve);return release;},
@@ -13,7 +13,7 @@ function server(){
       if(options.method==='GET')return response(200,{owner,revision,snapshot});
       if(options.method==='PUT'){
         const data=JSON.parse(options.body);
-        if(data.owner!==owner||data.revision!==revision||JSON.parse(data.snapshot).wallet.marketStamp!==JSON.parse(snapshot).wallet.marketStamp)return response(409,{error:'conflict'});
+        if(data.owner!==owner||data.revision!==revision||JSON.parse(data.snapshot).wallet.marketStamp!==JSON.parse(snapshot)?.wallet.marketStamp)return response(409,{error:'conflict'});
         snapshot=data.snapshot;revision++;
         const ack=response(200,{revision});
         if(hold){const pending=hold;hold=null;await pending;}
@@ -25,12 +25,12 @@ function server(){
 const tick=()=>new Promise(r=>setImmediate(r));
 // Async storage fingerprints can finish later than 100 event-loop ticks on CI.
 const until=async fn=>{const deadline=Date.now()+3000;while(Date.now()<deadline){if(fn())return;await new Promise(resolve=>setTimeout(resolve,5));}throw Error('timed out');};
-async function launch(srv,{disk=new Map(),normalizes=false}={}){
+async function launch(srv,{disk=new Map(),normalizes=false,failKey}={}){
   const calls=[],events=new Map(),docEvents=new Map(),timers=new Set();
   let failPut=false;
   const doc={visibilityState:'visible',hidden:false,querySelectorAll:()=>[],createElement:()=>({}),head:{append:s=>queueMicrotask(s.onload)},dispatchEvent(){},addEventListener:(type,f)=>docEvents.set(type,f)};
   const ctx={console,TextEncoder,crypto:require('node:crypto').webcrypto,AbortController,AbortSignal,Event,CustomEvent:Event,document:doc,navigator:{onLine:true},
-    localStorage:{getItem:k=>disk.get(k)||null,setItem:(k,v)=>disk.set(k,v),removeItem:k=>disk.delete(k)},
+    localStorage:{getItem:k=>disk.get(k)||null,setItem:(k,v)=>{if(k===failKey)throw Error('quota');disk.set(k,v);},removeItem:k=>disk.delete(k)},
     setTimeout:(fn,ms)=>{const t=setTimeout(fn,ms);t.unref();timers.add(t);return t;},clearTimeout:t=>{clearTimeout(t);timers.delete(t);},setInterval:()=>0,
     fetch:async(url,opts)=>{calls.push(opts.method);if(opts.method==='PUT'&&failPut)throw Error('connection suspended');return srv.fetch(url,opts);},
     OddEngine:{storageAvailable:true,state:JSON.parse(disk.get(key)||raw(original)),parseSave:s=>{try{const v=JSON.parse(s);return v.version>9?null:v;}catch{return null;}},
@@ -38,7 +38,16 @@ async function launch(srv,{disk=new Map(),normalizes=false}={}){
     WikiBinderSales:{verify(){}},addEventListener:(type,f)=>events.set(type,f),dispatchEvent(){}};
   // Replicate storage initialization and optional normalization during engine startup, after last-sync metadata was read.
   const append=doc.head.append;doc.querySelectorAll=q=>q==='script[data-game]'?[{dataset:{game:'engine.js'}}]:[];
-  doc.head.append=s=>{if(s.src==='./engine.js'){const next=JSON.parse(disk.get(key)||raw(original));if(normalizes)next.story.dailyMaintenance=true;ctx.OddEngine.state=next;disk.set(key,raw(next));}append(s);};
+  doc.head.append=s=>{
+    if(s.src==='./engine.js'){
+      const slot=ctx.OddAccount.storageKey;
+      const next=JSON.parse(disk.get(slot)||raw(original));
+      if(normalizes)next.story.dailyMaintenance=true;
+      ctx.OddEngine.state=next;
+      if(!ctx.OddAccount.paused)disk.set(slot,raw(next));
+    }
+    append(s);
+  };
   ctx.window=ctx;vm.runInNewContext(source,ctx);
   await until(()=>ctx.OddAccount.phase!=='loading');
   await tick();
@@ -51,6 +60,73 @@ async function launch(srv,{disk=new Map(),normalizes=false}={}){
     focus(){doc.hidden=false;doc.visibilityState='visible';events.get('focus')?.();},
     close(){for(const t of timers)clearTimeout(t);},
     hide(){doc.hidden=true;doc.visibilityState='hidden';docEvents.get('visibilitychange')?.();}};
+}
+async function migrationRecovery(){
+  const guest='odd-atlas.guest',claim=guest+'.claimed';
+  const saved=raw({...original,packsOpened:777,wallet:{cents:12345}});
+  for(const [source,marker] of [[guest,claim],['odd-atlas.collection.v1','odd-atlas.local-collection-owner']]){
+    for(const failKey of [key,marker]){
+      const srv=server(null),disk=new Map([[source,saved]]);
+      const blocked=await launch(srv,{disk,failKey});
+      assert.equal(blocked.account.phase,'error');
+      assert.equal(blocked.account.paused,true);
+      assert.equal(blocked.account.deviceSnapshot,saved,'The original can still be exported');
+      assert.equal(blocked.ctx.OddEngine.state.packsOpened,777);
+      assert.equal(disk.has(marker),false);
+      assert.equal(disk.get(source),saved);
+      if(failKey===key)assert.equal(disk.has(key),false,'Engine must not create a starter save');
+      blocked.focus();blocked.hide();blocked.account.changed();
+      assert.equal(await blocked.account.syncNow(),false);
+      assert.deepEqual(blocked.calls,['GET']);
+      assert.equal(srv.snapshot,null);
+      blocked.close();
+      const retry=await launch(srv,{disk});
+      await until(()=>retry.account.phase==='saved');
+      assert.equal(srv.snapshot,saved);
+      assert.equal(disk.get(key),saved);
+      assert.equal(disk.get(marker),key);
+      assert.equal(srv.revision,1);
+      retry.close();
+    }
+  }
+  // An interrupted migration from an older game must survive sign-out.
+  const disk=new Map([[guest,saved],[claim,key]]);
+  const anonymous={fetch:async()=>({status:401})};
+  const expired=await launch(anonymous,{disk});
+  assert.equal(expired.account.paused,true);
+  assert.equal(expired.account.deviceSnapshot,null);
+  assert.equal(disk.get(guest),saved);
+  expired.close();
+  const srv=server(null),restored=await launch(srv,{disk});
+  await until(()=>restored.account.phase==='saved');
+  assert.equal(srv.snapshot,saved);
+  restored.close();
+  const signedOut=await launch(anonymous,{disk});
+  assert.equal(disk.has(guest),false);
+  assert.equal(disk.has(claim),false);
+  assert.equal(disk.get(key),saved);
+  signedOut.close();
+  // Legacy -> guest -> login must not resurrect the old save for a second guest.
+  const old='odd-atlas.collection.v1',oldOwner='odd-atlas.local-collection-owner';
+  const upgraded=new Map([[old,saved]]);
+  const first=await launch(anonymous,{disk:upgraded});
+  assert.equal(upgraded.get(oldOwner),guest);
+  first.close();
+  const login=await launch(server(null),{disk:upgraded});
+  await until(()=>login.account.phase==='saved');
+  login.account.signingOut();
+  login.close();
+  const blocked=await launch(anonymous,{disk:upgraded,failKey:oldOwner});
+  assert.equal(blocked.account.paused,true);
+  assert.equal(blocked.account.deviceSnapshot,null);
+  assert.equal(upgraded.get(claim),key);
+  blocked.close();
+  const next=await launch(anonymous,{disk:upgraded});
+  assert.equal(upgraded.get(oldOwner),key);
+  assert.equal(upgraded.get(key),saved);
+  assert.equal(next.account.paused,false);
+  assert.notEqual(next.account.deviceSnapshot,saved);
+  next.close();
 }
 async function evictedSlot(){
   const srv=server(), old=JSON.parse(srv.snapshot);
@@ -294,5 +370,6 @@ async function workshopReconciliation(){
   await restartAfterLostAck();
   await binderRewardReceipt();
   await workshopReconciliation();
+  await migrationRecovery();
   console.log('PASS: mount sync, upload recovery, competing edits, Workshop production, purchase protection and future save safety');
 })().catch(e=>{console.error(e);process.exit(1)});

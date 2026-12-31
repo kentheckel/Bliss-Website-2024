@@ -69,7 +69,7 @@ window.createCollectorGear=function({state,pocket,packs,pools,editionChance,edit
     const w=b.workshop,m=b.mounts[i];
     if(!Number.isInteger(i)||i<0||i>=b.mounts.length||!Object.hasOwn(specs,kind)||!w.levels[kind]||
        kind!=='press'&&w.machines.some((k,j)=>j!==i&&k===kind))return false;
-    if(kind==='research'&&(!decks.has(focus)||decks.get(focus).campaign))return false;
+    if(kind==='research'&&(!decks.has(focus)||decks.get(focus).campaign||!research(focus).length))return false;
     if(!manual(kind))id='midnight'; // Compatibility anchor, actual pack chosen at completion.
     const p=packs.get(id);
     if(!p||p.collectorBase)return false;
@@ -102,10 +102,9 @@ window.createCollectorGear=function({state,pocket,packs,pools,editionChance,edit
   const pool=editions.filter(p=>p.atlas&&p.cost>0&&ms(p)<=86400000);
   const history=pool.filter(p=>(p.weeklyIssue||p.merchTopic==='History')&&ms(p)<=43200000);
   const scrap=pool.filter(p=>p.pocketSeries||p.merchTopic==='Everyday Life');
-  function research(key){
+  function research(key,filing=window.WikiFiling.index(state)){
     const deck=decks.get(key);
     if(!deck)return [];
-    const filing=window.WikiFiling.index(state);
     const targets=new Map();
     for(const card of deck.cards)if(!filing.slot(deck,card)){
       for(const id of window.WikiFiling.subjects(deck,card))targets.set(id,card);
@@ -115,12 +114,16 @@ window.createCollectorGear=function({state,pocket,packs,pools,editionChance,edit
       .map(p=>({p,score:pools.get(p.id).reduce((n,c)=>n+(targets.has(c.id)?editionChance(p.id,targets.get(c.id)):0),0)}))
       .filter(r=>r.score>0).sort((a,b)=>b.score-a.score).map(r=>r.p);
   }
+  function researchChoices(key,filing){
+    const level=state.pocket.workshop.levels.research||1;
+    return research(key,filing).slice(0,Math.max(1,5-level));
+  }
   const pickOne=rows=>rows[Math.floor(Math.random()*rows.length)];
   function output(b,i,at,targets){
-    const w=b.workshop,k=w.machines[i],level=w.levels[k];
+    const w=b.workshop,k=w.machines[i];
     if(manual(k))return packs.get(b.mounts[i].id);
     if(k==='travel')return destination(at);
-    if(k==='research')return pickOne(targets.slice(0,Math.max(1,5-level)));
+    if(k==='research')return pickOne(targets);
     if(k==='foundry')return pickOne(scrap.filter(p=>ms(p)<=14400000));
     if(k==='time')return pickOne(history);
     return pickOne(pool);
@@ -149,7 +152,7 @@ window.createCollectorGear=function({state,pocket,packs,pools,editionChance,edit
         const {m,i,d}=jobs[0], at=m.since+d, kind=w.machines[i];
         if(at>now)break;
         if(kind==='research'){
-          targets??=research(w.focus);
+          targets??=researchChoices(w.focus);
           if(!targets.length){idleTarget=w.focus;retryAt=now+60000;}
         }
         const pack=output(b,i,at,targets);
@@ -261,15 +264,17 @@ window.createCollectorGear=function({state,pocket,packs,pools,editionChance,edit
     return packs.get(matches.get(deck.rewardKey));
   }
   function claim(key){
+    const keys=new Set(Array.isArray(key)?key:[key]);
     return change(b=>{
-      const deck=rewards().find(d=>d.rewardKey===key);
-      if(!deck||pocket.view(b).full)return false;
-      pocket.settle(b);
-      const id=booster(deck).id;
-      if(!b.unlocked.includes(id))b.unlocked.push(id);
-      b.stock[id]=(b.stock[id]||0)+1;state.wallet.deckHonors[key].booster=true;return true;
+      const earned=rewards().filter(d=>keys.has(d.rewardKey));
+      if(!earned.length||earned.length!==keys.size)return false;
+      for(const deck of earned){
+        if(!pocket.addReward(b,booster(deck).id))return false;
+        state.wallet.deckHonors[deck.rewardKey].booster=true;
+      }
+      return true;
     });
   }
-  return {specs,speed,offer,build,install,expand,allocate,honors,style,candidates,recycle,take,research,interval,rules,installed,unlock,theme,mount,refill,nowReady,pick,held,counter,qualifies,rewards,booster,claim,
+  return {specs,speed,offer,build,install,expand,allocate,honors,style,candidates,recycle,take,research,researchChoices,interval,rules,installed,unlock,theme,mount,refill,nowReady,pick,held,counter,qualifies,rewards,booster,claim,
     caseSize:n=>Math.min(12,3+3*Math.floor(n/3)),offerSlots:n=>[20,75,200].filter(x=>n>=x).length,pack:id=>packs.get(id)};
 };

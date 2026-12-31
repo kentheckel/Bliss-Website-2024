@@ -1,5 +1,16 @@
 # Odd Atlas release log
 
+## 2026-12-31 · From your first pack to your last card
+
+Open **Packs** to tear your first seal or pick up your closest pinned binder. If you’re tracking a final card, that hunt takes the top spot. The receipt shows which pockets actually filled. Open several packs in a row and you can review each one, with prices and float a tap away.
+
+- **Binders and My Cards** show where a print is filed. Preview a sealed pack you own, see what the shop charges or follow a story reward to its chapter. Your custom lists are still yours, now labeled Reading Lists so they’re easy to tell apart from binders with rewards.
+- **Workshop and challenges** let you claim earned boosters even with a full refill tray. Free production still waits until there’s space. The Research Station shows which targets it can actually pursue.
+- **Friends and Archives** show which prints count toward an exhibit and how to finish it. Story packs, cases and card clues lead back to the relevant activity.
+- **Save & backup** can read the current TXT export. You can review the collection before confirming a restore. If the device can’t finish copying your collection, the game keeps the original.
+
+Installed copies get this edition after the update downloads and you close all open game windows, then reopen the game.
+
 ## 2026-12-31 · Seven figures from the Workshop
 
 Open **Packs → Workshop** and tap a machine to see its labeled illustration. Look for the Luna moth under the Research Station’s lens, the postmark on the Traveling Press and the second hand running backward on the Time Machine.

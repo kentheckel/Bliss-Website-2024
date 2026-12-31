@@ -198,7 +198,7 @@ test('a failed save leaves the wrapper and binder intact', async()=>{
   assert.equal(JSON.stringify(e.state),before);
 });
 
-test('themed challenges grant exactly one sealed booster and wait for shelf space',()=>{
+test('earned challenge boosters fit above the refill limit exactly once, with no extra machine output',async()=>{
   const g=open(),e=g.OddEngine;
   for(const scope of ['daily','weekly','monthly']){
     const period=e.fieldwork(scope),goal=g.OddExchange.goalsFor(scope,period).find(x=>x.deck);
@@ -208,13 +208,50 @@ test('themed challenges grant exactly one sealed booster and wait for shelf spac
       s.wallet[scope][goal.key]=g.OddWorldAtlas.decks.find(d=>d.title===goal.deck).cards.slice(0,goal.n).map(c=>c.id);
       s.pocket.stock={midnight:s.pocket.capacity};s.pocket.since=Date.now();return true;
     });
-    assert.equal(e.collectGoal(goal.key,period.day,scope),false);
-    e.campaignTransaction(s=>{s.pocket.stock.midnight--;return true});
-    const initial=e.stock().stock[reward.id]||0;
-    assert.ok(e.collectGoal(goal.key,period.day,scope));
+    const initial=e.stock().stock[reward.id]||0,balance=e.state.wallet.cents;
+    assert.equal(e.stock().full,true);
+    assert.ok(await e.claimChallenge(goal.key,period.day,scope));
     assert.equal(e.stock().stock[reward.id],initial+1);
+    assert.equal(e.stock().used,e.stock().limit+1);
+    assert.equal(e.state.wallet.cents,balance+goal.cash);
+    assert.equal(await e.gear.refill(),false);
+    assert.ok(e.applySnapshot(JSON.stringify(e.state)));
     assert.equal(e.collectGoal(goal.key,period.day,scope),false);
+    assert.equal(e.state.wallet.cents,balance+goal.cash);
   }
+});
+
+test('paused trays accept binder and Gazette boosters without losing provenance or replaying a claim',async()=>{
+  const storage=new Map(),g=open(storage),e=g.OddEngine;
+  const books=g.OddCatalogBrowser.collectingDecks().filter(d=>e.gear.qualifies(d)).slice(0,2);
+  const keys=books.map(d=>d.rewardKey);
+  const day=e.fieldwork().day,issue=new Date((day-1)*86400000).toISOString().slice(0,10);
+  assert.ok(e.campaignTransaction(s=>{
+    s.wallet.daily.packs=3;
+    for(const d of books)s.wallet.deckHonors[d.rewardKey]={seen:true,cents:e.deckPrize(d)};
+    s.pocket.workshop.limits=[0];
+    s.pocket.stock={midnight:2};
+    s.pocket.purchased={midnight:2};
+    return true;
+  }));
+  const before=JSON.stringify(e.state.pocket.workshop);
+  assert.equal(e.stock().used,0);
+  assert.equal(e.stock().full,true);
+  assert.equal(await e.gear.claim([keys[0],'stale']),false);
+  assert.equal(e.stock().total,2);
+  assert.ok(await e.gear.claim(keys));
+  assert.ok(await e.claimPress(issue,day,'midnight'));
+  assert.equal(e.stock().total,5);
+  assert.equal(e.stock().paid,2);
+  assert.equal(JSON.stringify(e.state.pocket.workshop),before);
+  const fresh=open(storage).OddEngine;
+  assert.equal(await fresh.gear.claim(keys[0]),false);
+  assert.equal(await fresh.claimPress(issue,day,'midnight'),false);
+  assert.equal(await fresh.gear.refill(),false);
+  assert.equal(fresh.stock().total,5);
+  const pack=await fresh.deal('midnight');
+  assert.equal(pack.purchased,false);
+  assert.equal(fresh.stock().paid,2);
 });
 test('each pack deals seven expected subjects and collection progress preserves chase odds',()=>{
   const g=open(),e=g.OddEngine,pack=g.ODD_PACKS.find(p=>p.title==='Top 25 • Issue One');

@@ -250,10 +250,10 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const b=btn(label,()=>navigate(id));b.dataset.mode=id;tools.append(b);
  }
  const bounty=btn('Collector bounties',()=>navigate('bounties')),alerts=btn('Market alerts',()=>navigate('alerts'));
- const offersButton=btn('Standing offers',()=>navigate('offers'));
- offersButton.hidden=true;
- sheet.append(btn('Trades',()=>navigate('trades')),offersButton,bounty,alerts,btn('Bulk sell',()=>window.OddCounter.open('sale',()=>refresh())),
-   node('hr'),btn('Find packs for a deck',()=>window.OddCatalogBrowser.findDeckPacks(e(),goPack)),
+ const offersButton=btn('Standing offers',()=>navigate('offers')),tradesButton=btn('Trades',()=>navigate('trades'));
+ offersButton.hidden=tradesButton.hidden=bounty.hidden=true;
+ sheet.append(tradesButton,offersButton,bounty,alerts,btn('Bulk sell',()=>window.OddCounter.open('sale',()=>refresh())),
+   node('hr'),btn('Find packs for a binder',()=>window.OddCatalogBrowser.findDeckPacks(e(),goPack)),
    btn('Find a specific card',()=>window.OddCatalogBrowser.open(e(),goPack,'index')),
    node('hr'),profileButton,editButton);
  function goPack(id){d.addEventListener('close',()=>choosePack(id),{once:true});d.close();}
@@ -268,8 +268,11 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  }
  async function refresh(message,useCached=false){
    const turn=++generation;
+   if(mode==='alerts'&&!window.OddAccount?.signedIn){status.textContent='';paint();return;}
    try{const next=await book(useCached);if(turn!==generation||!d.open)return;data=next;status.textContent=message||'';
      offersButton.hidden=!Array.isArray(data.offers);
+     tradesButton.hidden=!Array.isArray(data.swaps);
+     bounty.hidden=!Array.isArray(data.bounties);
      const avatar=data.profiles?.[data.profile]?.avatar;
      profileButton.replaceChildren();
      if(avatar){const img=node('img');img.src=avatar;img.alt='';profileButton.append(img);}
@@ -960,7 +963,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  }
  function lotPage(l,draft){
    const notes=detailLayout(l,returnToResults);
-   const minimum=l.leading?l.price:l.price+(l.leader?1:0);
+   const minimum=l.price+(l.leader||l.leading?1:0);
    const ended=l.closed||Date.parse(l.ends)<=Date.now();
    const priceLabel=l.closed?(l.leader?'Winning bid':'Opening price'):l.leader?'Current bid':'Opening bid';
    const bidding=facts([['Seller',auctionSeller(l)+(l.mine?' (you)':l.dealer?' · Game dealer':'')],[priceLabel,ex().cash(l.price)],[l.closed?'Winner':'Leading bidder',l.leading?'You':l.leader||'No bids'],[ended?'Ended':'Ends',new Date(l.ends).toLocaleString()]]);
@@ -979,13 +982,26 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      }
      return;
    }
-   if(ended||l.mine){notes.append(node('p',l.closed?'Auction ended.':ended?'Bidding has ended. Refresh to see the result.':'You listed this card. Other collectors can bid until the auction ends.'));return;}
+   if(ended||l.mine){
+     notes.append(node('p',l.closed?'Auction ended.':ended?'Bidding has ended. The exchange is settling this auction.':'You listed this card. Other collectors can bid until the auction ends.'));
+     if(ended&&!l.closed)notes.append(btn('Refresh auctions',()=>refresh()));
+     return;
+   }
    if(!window.OddAccount?.signedIn){notes.append(signIn());return;}
+   const wallet=e().state.wallet.cents;
+   if(minimum>10000000){bidding.after(node('p','The current bid has reached the auction limit.'));return;}
+   if(!l.leading&&wallet<minimum){
+     bidding.after(node('p','You need '+ex().cash(minimum-wallet)+' more game cash to bid.'));return;
+   }
    const form=node('form',null,'mx-offer'),label=node('label','Your maximum bid in game dollars'),input=node('input');
+   // The exchange keeps prior maxima private. A leading bidder has already
+   // funded their previous maximum and only pays the difference to raise it.
    input.type='number';input.min=(minimum/100).toFixed(2);input.step='0.01';input.required=true;input.placeholder=input.min;
+   input.inputMode='decimal';input.max=l.leading?'100000':(Math.min(10000000,wallet)/100).toFixed(2);
+   if(draft!=null)input.value=draft;
    label.append(input);const submit=btn('Review maximum bid',null);submit.type='submit';
-   form.append(label,node('p','Only the leading maximum is held. Outbid funds and unused game cash return to your balance automatically.'),submit);
-   form.onsubmit=ev=>{ev.preventDefault();const maximum=Math.round(Number(input.value)*100);confirmTrade('Bid up to '+ex().cash(maximum),'Your maximum is private. The auction raises your bid by one cent above competing bids, up to your maximum.','bid',{lot:l.id,maximum},l,()=>lotPage(l));};
+   form.append(label,node('p',l.leading?'You’re leading. Enter more than your previous maximum. Only the increase is held.':'Minimum '+ex().cash(minimum)+' · Available '+ex().cash(wallet)+'. Only the leading maximum is held. Unused game cash returns automatically.'),submit);
+   form.onsubmit=ev=>{ev.preventDefault();if(!input.reportValidity())return;const maximum=Math.round(Number(input.value)*100);confirmTrade('Bid up to '+ex().cash(maximum),'Your maximum is private. The auction raises your bid by one cent above competing bids, up to your maximum.','bid',{lot:l.id,maximum},l,()=>lotPage(l,input.value));};
    bidding.after(form);
  }
  // The dialog is the scroller on iPhone, tablet and desktop. Keep loaded rows
@@ -1254,11 +1270,17 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      if(earlier.childElementCount)section.append(node('h3','Earlier'),earlier);
      return;
    }
-   const active=lots.filter(l=>!l.closed&&Date.parse(l.ends)>Date.now());
+   const now=Date.now(),active=lots.filter(l=>!l.closed&&Date.parse(l.ends)>now);
    const claimed=lots.filter(l=>l.collect);
-   section.append(btn('Refresh auctions',()=>refresh()),node('h3','Open for bidding'),
-     shelf(active,l=>tile(l,['Seller · '+auctionSeller(l),edition(l),(l.leader?'Current bid ':'Opening bid ')+ex().cash(l.price)].join(' · '),'View auction',()=>lotPage(l)),'No open auctions.'));
-   if(claimed.length)section.append(node('h3','Ready to collect'),shelf(claimed,l=>tile(l,[l.mine?'Ended without bids':'You won',edition(l),'Seller · '+auctionSeller(l)].join(' · '),l.mine?'View unsold card':'View won card',()=>lotPage(l)),''));
+   const followed=active.filter(l=>l.mine||l.leading),other=active.filter(l=>!l.mine&&!l.leading);
+   const ending=lots.filter(l=>!l.closed&&Date.parse(l.ends)<=now&&(l.mine||l.leading));
+   const lotTile=l=>tile(l,[l.mine?'Your auction':l.leading?'You’re leading':'Seller · '+auctionSeller(l),edition(l),
+     (l.leader?'Current bid ':'Opening bid ')+ex().cash(l.price),'Ends '+new Date(l.ends).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})].join(' · '),'View auction',()=>lotPage(l));
+   section.append(btn('Refresh auctions',()=>refresh()));
+   if(claimed.length)section.append(node('h3','Ready to collect · '+claimed.length),shelf(claimed,l=>tile(l,[l.mine?'Return or relist':'You won · '+ex().cash(l.price),edition(l),'Seller · '+auctionSeller(l)].join(' · '),l.mine?'View unsold card':'View won card',()=>lotPage(l)),''));
+   if(ending.length)section.append(node('p',ending.length+' of your auctions awaiting settlement. Refresh in a minute.'));
+   if(followed.length)section.append(node('h3','Your auctions and leading bids'),shelf(followed,lotTile,''));
+   if(other.length||!followed.length)section.append(node('h3','Open for bidding'),shelf(other,lotTile,'No open auctions.'));
 
  }
  function offerForm(prefill){
@@ -1388,12 +1410,12 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const inbox=updateHeader();
    balance.textContent=ex().cash(e().state.wallet.cents);
    extra.open=false;
-   summary.classList.toggle('current',['profile','settings','bounties','alerts'].includes(mode));
+   summary.classList.toggle('current',['profile','settings','bounties','alerts','offers','trades'].includes(mode));
    for(const tab of tools.children)tab.setAttribute('aria-pressed',String(tab.dataset.mode===(mode==='sales'?'mine':mode)));
    if(mode==='profile'||mode==='settings'){openProfile(mode==='settings');return;}
    if(inbox)section.replaceChildren();
    else section.replaceChildren(node('h2',mode==='offers'?'Standing offers':mode==='bounties'?'Collector bounties':mode==='auctions'?'24-hour auctions':mode==='alerts'?'Notifications':mode==='list'?'List a card':mode==='mine'?'My listings':'Cards for sale',mode==='buy'?'sr-only':''));
-   if(!window.OddAccount?.signedIn&&!['buy','auctions','bounties','offers'].includes(mode)){section.append(node('p',mode==='alerts'?'Sign in to see notifications.':'Sign in to manage your listings.'),signIn());return;}
+   if(!window.OddAccount?.signedIn&&!['buy','auctions','bounties','offers'].includes(mode)){section.append(node('p',mode==='alerts'?'Sign in to see notifications.':mode==='trades'?'Sign in to trade cards with collectors and game dealers.':'Sign in to manage your listings.'),signIn());return;}
    if(!data){section.append(btn(mode==='alerts'?'Reload notifications':'Reload listings',()=>refresh()));return;}
    if(mode==='trades'){tradeDesk();return;}
    if(mode==='sales'){salesReport();return;}

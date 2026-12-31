@@ -97,7 +97,7 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await page.waitForSelector('.shop-header', { timeout: 20000 });
       const go = async (k) => {
         await page.evaluate((key) => (location.hash = 'story' + (key ? '/' + key : '')), k);
-        await page.waitForSelector(k ? '.club .stage.case-' + k + ',.club .pick-list' : '.cases');
+        await page.waitForSelector(k ? '.ar-room[data-room="' + k + '"] .cabinet' : '.cases');
         await page.waitForTimeout(80);
       };
       const win = () => page.waitForSelector('.cabinet>small:text("CASE CLOSED")');
@@ -165,23 +165,29 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await byText('Seal the estate');
       await win();
       await go('gallery');
-      await page.locator('[aria-label="New exhibit name"]').fill('Beach');
+      await page.locator('[aria-label="Exhibit name"]').fill('Beach');
       await byText('Create exhibit');
-      await byText('+ Add');
-      await page.waitForSelector('.club-thumb');
-      await click('.club-thumb');
+      await byText('Add a card');
+      await click('.wf-card');
+      await click('.ex-view');
       await click('.club-record summary');
       await page.waitForSelector('.club-record strong');
       await checkWidth();
       assert.match(await page.locator('.club-record').textContent(), /The Archives/);
       await click('.club-record button');
       await page.keyboard.press('Escape');
-      const code = await page.evaluate(() => {
-        const ids = Object.keys(OddEngine.state.collection).sort(),
-          d = Math.floor(Date.now() / 86400000);
-        return (d * 1237 + ids[d % ids.length].length * 371).toString(36);
-      });
       await go(8);
+      const target = await page.evaluate(() => {
+        const ids = Object.keys(OddEngine.state.collection).sort(), d = Math.floor(Date.now() / 86400000);
+        return ODD_CARDS.find(c=>c.id===ids[d % ids.length]).title;
+      });
+      await page.getByRole('searchbox', {name:'Search my cards'}).fill(target);
+      await click('.case-8 .pick-list button');
+      await click('.club-record summary');
+      const stamp = await page.locator('.club-record .red-stamp').innerText();
+      const code = stamp.split(' · ')[1].split('').reverse().join('');
+      await page.keyboard.press('Escape');
+      assert.equal(new URL(page.url()).hash, '#story/8');
       await page.locator('[aria-label="Corrected mint mark"]').fill(code);
       await byText('Reconcile');
       await win();
@@ -193,7 +199,11 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await go('watch');
       assert.equal(await page.locator('.pick-list button').first().textContent(), 'The Great Wave');
       await go('mystery');
-      const answer = await page.locator('.case-mystery img').getAttribute('alt');
+      const answer = await page.evaluate(() => {
+        const pool = ODD_CARDS.filter(c => c.fact && c.desc && c.image && !c.source);
+        return pool[(Math.floor(Date.now()/86400000)*17)%pool.length].title;
+      });
+      assert.notEqual(await page.locator('.case-mystery img').getAttribute('alt'), answer);
       await page.locator('.case-mystery input').fill(answer);
       await byText('Identify');
       await byText('$6.00 earned');
@@ -202,7 +212,9 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await page.waitForSelector('.club');
       assert.equal(await page.evaluate(() => AtlasClub.progress().completed), 8);
       await go('gallery');
-      assert.equal(await page.locator('.club-thumb').count(), 1);
+      await click('.ex-library a');
+      await page.waitForSelector('.ex-view');
+      assert.equal(await page.locator('.ex-view').count(), 1);
       await go('weekly');
       assert.ok(await page.locator('.case-weekly button').first().isDisabled());
       await go('race');

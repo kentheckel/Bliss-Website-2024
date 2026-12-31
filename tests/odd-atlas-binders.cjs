@@ -57,6 +57,7 @@ test('One binder library keeps existing pins and freely discovers new sets', asy
 
       await page.goto(url+'#binder');
       await discover.waitFor();
+      await nav.waitFor();
       assert.equal(await nav.count(),1);
       assert.equal(await nav.textContent(),'Binders');
       assert.equal(await page.locator('.nav-link[href="#decks"]').count(),0);

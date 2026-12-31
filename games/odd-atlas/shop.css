@@ -126,6 +126,9 @@ dialog.collector-market-room[open]:has(.shop-mast) {--shop-accent:#733b47;--shop
 .market .gear-row.daily-offer {
   background:#f9e8c1;border:1px dashed #bf904b;border-radius:12px;padding:12px 16px;gap:16px;
 }
+.market .reward-desk {padding:6px 0 8px;grid-template-columns:minmax(0,1fr)}
+.reward-desk .gear-row {overflow-wrap:anywhere}
+.reward-desk .gear-row button {flex:none}
 .daily-offer img {width:50px;height:66px}
 .market .daily-offer strong {font-size:clamp(18px,2.25vw,25px);letter-spacing:-.02em;overflow-wrap:anywhere}
 .market .daily-offer small {color:#70441e;font-weight:550}
@@ -149,6 +152,7 @@ dialog.collector-market-room[open]:has(.shop-mast) {--shop-accent:#733b47;--shop
 .market .market-mount .mount-options button {background:#fffef9}
 
 /* Card listings keep the exact print, asking price and seller together. */
+.collector-market-room .mx-more .menu-sheet button[hidden] {display:none}
 .collector-market-room .mx-quick {display:flex;gap:8px;align-items:center;margin:10px 0 0}
 .collector-market-room .mx-quick .btn {
   min-height:44px;display:flex;align-items:center;gap:7px;border-radius:9px;

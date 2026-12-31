@@ -54,10 +54,10 @@
       const period=engine.fieldwork();
       const claimed=engine.state.story.lastPressIssue>=issue.publication||engine.state.story.pressDay===period.day;
       reward.append(el('strong','Featured booster · '+pack.title),el('p','Open three packs today to earn a related booster. Regular pull odds apply.'));
-      const b=button(claimed?'Filed in your pack pocket':period.packs<3?period.packs+' / 3 opened today':'Claim this issue’s booster',async()=>{
+      const b=button(claimed?'Booster claimed':period.packs<3?period.packs+' / 3 opened today':'Claim this issue’s booster',async()=>{
         b.disabled=true;
-        const ok=await engine.claimPress(issue.publication,period.day,pack.id);
-        b.textContent=ok?'Added to your pack pocket':'Check your pack space or reopen this issue.';
+        const ok=await engine.claimPress(issue.publication,period.day,pack.id).catch(()=>false);
+        b.textContent=ok?'Added to your pack shelf':'Reopen this issue to check your reward.';
         if(ok)api.toast('Booster added');
       });
       b.disabled=claimed||period.packs<3;

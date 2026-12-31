@@ -59,13 +59,10 @@
   quickMarket.type='button';quickMarket.innerHTML=icon('cards')+'Card Marketplace';
   quickMarket.onclick=()=>window.WikiMarket.open();
   account.insertAdjacentHTML('afterbegin',icon('profile',17));
-  const friends=document.createElement('button');
-  friends.type='button';friends.innerHTML=icon('friends')+'Friends';
-  friends.onclick=()=>location.hash='friends';
   const display=document.createElement('button');
   display.type='button';display.innerHTML=icon('profile')+'My profile & display case';
   display.onclick=()=>location.hash='friends/me';
-  tray.append(friends,display,quickMarket);
+  tray.append(display,quickMarket);
   const updateButton=document.createElement('button');
   updateButton.type='button';updateButton.textContent='What’s new';updateButton.onclick=()=>openRelease();
   tray.append(updateButton);
@@ -194,11 +191,29 @@
     const stock=engine.stock().stock;
     return stock[preferred]>0 ? preferred : Object.keys(stock).find(id=>stock[id]>0);
   }
+  let recentBinder;
   function home() {
+    main.onclick=null;
     const count=window.OACampaignCollection.subjectCount(cards,engine.owned);
-    const subjectTotal=window.OACampaignCollection.subjectCount(cards);
-    const setArts = new Map(['aurora','ammonite','astrolabe','cube','greatwave','theremin'].map(id => [byId.get(id).set, byId.get(id).image]));
-    const expanded = main.querySelector('.sets-panel details')?.open;
+    const fresh=!state.packsOpened&&!count;
+    const filing=window.WikiFiling.index(state);
+    const tracked=binder.setProgress(api,filing);
+    // Only suggest real progress. A pin always wins, even before the first pull.
+    const pins=tracked.filter(row=>row.pinned&&!row.complete);
+    const candidates=pins.length ? pins : tracked.filter(row=>row.amount&&!row.complete);
+    const left=row=>row.group.length-row.amount;
+    const activeBook=candidates.slice().sort((a,b)=>left(a)-left(b)||
+      Number(b.deck.rewardKey===recentBinder)-Number(a.deck.rewardKey===recentBinder)||
+      b.amount-a.amount||a.set.title.localeCompare(b.set.title))[0];
+    const lastCard=activeBook&&left(activeBook)===1&&activeBook.group.find(c=>!filing.slot(activeBook.deck,c));
+    const path=row=>row.deck.campaign?'#binder/campaign':'#binder/'+encodeURIComponent(row.set.id);
+    const focus=activeBook;
+    const canDraw=focus&&!lastCard&&activeBook.group.some(card=>!filing.slot(activeBook.deck,card)&&engine.drawable(card.id));
+    const coverFor=({set,group,deck})=>{
+      if(deck.edition)return window.WikiDeckGallery.editionCover(deck);
+      const subject=group.find(card=>filing.slot(deck,card)) || group[0];
+      return window.WikiDeckGallery.cover(subject,set.title,deck.shelf||subject?.atlas?.shelf||'WikiTCG');
+    };
     selectedPack=nextPackId(selectedPack) || state.pocket.equipped;
     const current = room.get(selectedPack);
     const board=window.OddExchange.cadences.flatMap(cadence=>{
@@ -208,54 +223,83 @@
       }));
     });
     const claimable=board.filter(goal=>goal.ready&&!goal.claimed).length;
-    const boardStatus=claimable?claimable+' ready to claim':board.filter(goal=>goal.claimed).length+' of '+board.length+' rewards claimed';
-    const tracked = binder.setProgress(api).filter(row => row.pinned || row.set.second || setArts.has(row.set.id));
-    const finished = tracked.filter(row => row.complete);
-    const pins = tracked.filter(row => row.pinned && !row.complete);
-    const visible = pins.length ? pins.slice(0,9) : tracked.filter(row => !row.complete).sort((a,b)=>Number(!!b.set.second)-Number(!!a.set.second)).slice(0,3);
-    function tile({set,group,amount,pinned}) {
-      const title = escapeHTML(set.title);
-      const id = escapeHTML(set.id);
-      return `<div class="tracked-set"><a class="set-tile" data-set="${id}" href="#binder/${escapeHTML(encodeURIComponent(set.id))}" aria-label="${title}, ${amount} of ${group.length} collected. Open in My Binders."><strong>${title}</strong><span>${amount} / ${group.length}</span></a><button type="button" class="set-pin" data-set-pin="${id}" aria-label="${pinned?'Unpin':'Pin'} ${title}" aria-pressed="${pinned}">${pinned?'Unpin':'Pin'}</button></div>`;
+    const boardStatus=claimable?claimable+' ready to claim':board.filter(row=>row.claimed).length+' of '+board.length+' claimed';
+    const campaign=window.AtlasClub.progress();
+    const heading=fresh?'Your first pack':'Pack room';
+    const intro=fresh?'Open a pack of seven Wikipedia cards. Fill a binder to earn game cash.':'';
+    function tile(row) {
+      const {set,group,amount,pinned}=row;
+      const title=escapeHTML(set.title);
+      return `<div class="tracked-set">
+        <a class="set-tile" data-set="${escapeHTML(set.id)}" href="${escapeHTML(path(row))}">
+          <span class="desk-title"><strong>${title}</strong><span>${amount} / ${group.length} filled</span></span>
+          <progress value="${amount}" max="${group.length}" aria-label="${title} filled"></progress>
+        </a>
+        <button type="button" class="set-pin" data-set-pin="${escapeHTML(set.id)}" aria-label="${pinned?'Unpin':'Pin'} ${title}" aria-pressed="${pinned}">${pinned?'Unpin':'Pin'}</button>
+      </div>`;
     }
-    const progress = visible.map(tile).join('');
-    const pinSummary = pins.length > visible.length ? `Showing the latest 9 of ${pins.length} active pins.` :
-      pins.length ? `${pins.length} active ${pins.length===1?'pin':'pins'}` : 'Pin a binder to track it here.';
-    const campaign = window.AtlasClub.progress();
-    const archived = finished.length ? `<details class="completed-set-list" ${expanded?'open':''}><summary data-set-completed>Completed sets (${finished.length})</summary><div class="set-tiles">${finished.map(tile).join('')}</div></details>` : '';
+    const visible=candidates.filter(row=>row!==activeBook).slice(0,2);
+    if(activeBook)visible.unshift(activeBook);
+    const journal=visible.length?`<section class="side-panel sets-panel">
+      <div class="sets-head"><h2>${pins.length?'Pinned binders':'Binders in progress'}</h2><a href="#binder">My Binders ›</a></div>
+      ${pins.length?'':'<p class="pin-summary">Pin a binder to give its empty pockets priority on future pulls.</p>'}
+      ${visible.map(tile).join('')}
+      <div class="desk-index"><a href="#binder/discover">Discover binders</a><a href="#binder/completed">Completed</a></div>
+      </section>`:`<section class="desk-start side-panel">
+      <div class="desk-stamp" aria-hidden="true"><img src="./assets/cards/luna.webp" alt=""></div>
+      <span class="overline">Collector’s guide</span>
+      <h2>${fresh?'Start with seven':'Choose your next binder'}</h2>
+      <p>${fresh?'Tear the seal and turn over each card. You keep every print in My Cards.':'Pick a subject you like. Pin a binder to track it here.'}</p>
+      <p>Each copy can fill one pocket. A duplicate can go in another binder.</p>
+      <a href="#binder/discover">Explore binders ›</a>
+      </section>`;
     main.innerHTML=`
-      <div class="pagehead"><div><h1>Pack room</h1></div>
-      <div class="collection-count" aria-label="${count} of ${subjectTotal} articles collected">${icon('cards',17)} <b>${count} / ${subjectTotal}</b><span>collected</span></div></div>
+      <div class="pagehead desk-head"><div><h1>${heading}</h1>${intro?'<p>'+intro+'</p>':''}</div>
+      ${fresh?'':`<a class="collection-count" href="#binder/my-cards" aria-label="${count.toLocaleString()} of ${window.OACampaignCollection.subjectCount(cards).toLocaleString()} articles collected. Open My Cards">${icon('cards',17)} <b>${count.toLocaleString()}</b> ${count===1?'article':'articles'} ›</a>`}</div>
       ${engine.storageAvailable?'':'<p class="save-warning">This browser can only save for this session. Copy your save code in the field guide before closing.</p>'}
-      <div class="desk-layout">
+      ${focus?`<div class="desk-focus">
+        <a href="${escapeHTML(path(activeBook))}"><span class="desk-spine" aria-hidden="true">${icon('binder',22)}</span><span>
+        <small>${pins.length?'Closest pin':'Closest binder'} · ${activeBook.amount} / ${activeBook.group.length}</small><strong>${escapeHTML(activeBook.set.title)}</strong></span></a>
+        ${lastCard?'<button type="button" data-desk-last>Find last card ›</button>':canDraw?'<button type="button" data-desk-packs>Find packs ›</button>':`<a class="desk-go" href="${escapeHTML(path(activeBook))}">${left(activeBook)} left ›</a>`}
+      </div>`:''}
+      <div class="desk-layout pack-desk">
         ${room.shelf(current,icon)}
         <div class="rail">
-          <button class="friends-door" type="button" data-friends><span>${icon('friends',22)} Friends</span><small>See pins &amp; add friends ›</small></button>
-          <section class="side-panel story-tile transit-story"><div class="letter-scene" aria-hidden="true"><img src="./assets/cards/curiositycabinet.webp" alt=""></div>
-            <div class="story-inner"><div class="kicker-line"><span class="overline">The Archives</span><span class="series-num">${campaign.completed} / 8</span></div>
-            <h2>Open cases</h2><p>Challenge a friend to a Wiki Race, solve a case or visit your museum.</p><a class="text-link" href="#story">${icon('story',16)} Explore the Archives</a></div>
-          </section>
-          <section class="side-panel fieldwork-card"><div><span class="overline">Fieldwork</span><h2>Field challenges</h2><p>Daily, weekly and monthly goals · ${boardStatus}</p></div><button type="button" class="btn btn-line" data-daily>All challenges</button><div class="field-postings"></div></section>
-          <section class="side-panel sets-panel"><div class="sets-head"><h2>My Binders</h2><a href="#binder">View pins</a></div><p class="pin-summary">${pinSummary}</p>${!pins.length && progress ? '<h3 class="suggested-sets-title">Suggested binders</h3>' : ''}${progress ? '<div class="set-tiles">'+progress+'</div>' : ''}${!pins.length ? '<a class="text-link" href="#binder/discover">Discover binders</a>' : ''}${archived}</section>
+          ${journal}
+          <section class="side-panel fieldwork-card"><div><h2>Challenges</h2><p>${boardStatus}</p></div><button type="button" class="btn btn-line" data-daily>All challenges</button><div class="field-postings"></div></section>
+          <div class="desk-links">
+            <a href="#story">${icon('story',21)}<span><strong>Archives</strong><small>Wiki Race · ${campaign.completed}/8 cases solved</small></span><b>›</b></a>
+            <button type="button" data-friends>${icon('friends',21)}<span><strong>Friends</strong><small>Display cases &amp; trades</small></span><b>›</b></button>
+          </div>
         </div>
       </div>
-      <div class="home-foot"><button type="button" data-sell-cards>Sell cards</button><span aria-hidden="true">·</span>${icon('info',15)} <span>Your mounted wrapper determines the pack refill time.</span><button type="button" id="odds">How pulls work</button><span aria-hidden="true">·</span><button type="button" id="backup">Save &amp; backup</button></div>`;
+      <div class="home-foot"><button type="button" data-sell-cards>Sell cards</button><button type="button" id="odds">How pulls work</button><button type="button" id="backup">Save &amp; backup</button></div>`;
+    if(fresh){
+      // The first decision is which seal to open. Keep the machine accessible
+      // after the pack instead of making it the first thing a guest sees.
+      const shelf=main.querySelector('.shop-hero');
+      const door=shelf.querySelector('.wkshop-door');
+      if(door && shelf.querySelector('.shop-order')){door.classList.add('first-machine');shelf.querySelector('.shop-find').before(door);}
+      const open=main.querySelector('.shop-order [data-open]');
+      if(open)open.lastChild.textContent=' Open my first pack';
+    }
+    main.querySelector('[data-desk-last]')?.addEventListener('click',()=>WikiFinalHunt.open(activeBook.deck,lastCard,api));
+    main.querySelector('[data-desk-packs]')?.addEventListener('click',()=>OddCatalogBrowser.findDeckPacks(api,openShop,activeBook.deck.rewardKey));
     window.WikiFinalHunt?.shortcut(main,api);
     const postings=main.querySelector('.field-postings');
-    const rank=row=>row.claimed?2:row.ready?0:1;
-    const featured=board.slice().sort((a,b)=>rank(a)-rank(b));
-    const selected=featured.filter(row=>row.ready&&!row.claimed).slice(0,3);
-    for(const cadence of window.OddExchange.cadences){
-      if(selected.length>=3)break;
-      const row=featured.find(r=>r.cadence===cadence&&!selected.includes(r));if(row)selected.push(row);
-    }
+    // Highlight a claim or the goal closest to completion. The full counter
+    // retains every cadence. Never make a player hunt for the displayed one.
+    const remaining=board.filter(row=>!row.claimed);
+    const ratio=row=>window.OddExchange.progress(row.period,row.goal)/row.goal.n;
+    const selected=claimable ? remaining.filter(row=>row.ready).slice(0,2)
+      : remaining.sort((a,b)=>ratio(b)-ratio(a)).slice(0,1);
+    postings.hidden=!selected.length;
     for(const {goal,period,cadence,claimed,ready} of selected){
       const reward=engine.challengePack(goal),value=Math.min(goal.n,window.OddExchange.progress(period,goal));
       const row=document.createElement('article'),label=document.createElement('small'),title=document.createElement('strong'),progress=document.createElement('progress'),button=document.createElement('button');
       label.textContent=cadence+' · '+window.OddExchange.cash(goal.cash)+(reward?' + '+reward.title+' booster':'');
       title.textContent=goal.title;progress.max=goal.n;progress.value=value;progress.setAttribute('aria-label',goal.title);
-      button.type='button';button.textContent=claimed?'Claimed':ready?'Claim reward':value+' / '+goal.n;button.disabled=claimed||!ready||!!(reward&&engine.stock().full);
-      if(ready&&!claimed&&reward&&engine.stock().full)button.textContent='Pack pocket full';
+      button.type='button';button.textContent=claimed?'Claimed':ready?'Claim reward':value+' / '+goal.n;button.disabled=claimed||!ready;
       button.onclick=async()=>{
         button.disabled=true;
         let ok;
@@ -285,17 +329,13 @@
     main.querySelector('[data-empty-shop]')?.addEventListener('click',shop);
     main.querySelectorAll('[data-mount-shop]').forEach(b=>b.onclick=()=>openShop(undefined,Number(b.dataset.mountShop)));
     room.tick(main,current.id);
-    main.querySelector('[data-daily]').onclick=()=>window.OddCounter.open('daily',home);
+    main.querySelector('[data-daily]').onclick=()=>window.OddCounter.open(selected[0]?.cadence||'daily',()=>{if(active==='packs')home();});
     main.querySelector('[data-sell-cards]').onclick=()=>window.OddCounter.open('sale',()=>{if(location.hash && location.hash!=='#packs')return;home();main.querySelector('[data-sell-cards]')?.focus({preventScroll:true});});
-    main.querySelector('[data-pool]')?.addEventListener('click',()=>room.openPool(room.get(selectedPack),guideDialog,topBar));
+    main.querySelector('[data-pool]')?.addEventListener('click',()=>room.openPool(room.get(selectedPack),guideDialog,topBar,api));
     main.querySelector('[data-hunt]')?.addEventListener('click',()=>window.OddHunts.open(api,{selectPack:window.OddSelectPack,onChange:home}));
     main.querySelectorAll('[data-open]').forEach(button=>button.onclick=()=>startPack(button.dataset.open));
-    const renderedSets = new Map([...visible,...finished].map(row=>[row.set.id,row]));
-    main.querySelectorAll('[data-set]').forEach(link=>{
-      const {set,group,deck} = renderedSets.get(link.dataset.set);
-      const subject = group.find(card=>card.image===setArts.get(set.id)) || group[0];
-      link.prepend(window.WikiDeckGallery.cover(subject,set.title,deck?.shelf || subject?.atlas?.shelf || 'WikiTCG'));
-    });
+    const renderedSets=new Map(visible.map(row=>[row.set.id,row]));
+    main.querySelectorAll('[data-set]').forEach(link=>link.prepend(coverFor(renderedSets.get(link.dataset.set))));
     main.querySelectorAll('[data-set-pin]').forEach(button => button.onclick = () => {
       const id = button.dataset.setPin;
       if (!engine.setPinned(id, button.getAttribute('aria-pressed') !== 'true')) { toast('This pin could not be saved.'); return; }
@@ -502,7 +542,12 @@
         return;
       }
       const wrapper = window.OddHunts.recommend(best.target.id);
-      if (!wrapper || !engine.setHunt(best.target.id)) return;
+      if(!wrapper){
+        hidePack();
+        window.OddCatalogBrowser.showCardRoutes(best.target,api,window.WikiOpenShop,best.deck);
+        return;
+      }
+      if(!engine.setHunt(best.target.id)){hunt.textContent='Could not save hunt · Retry';return;}
       hidePack();
       window.OddSelectPack(wrapper.id);
       toast('Tracking ' + best.target.title);
@@ -526,35 +571,74 @@
     const upgrade = window.OddPocket.nextUpgrade(state.pocket);
     const threshold = upgrade && state.packsOpened === upgrade.requirement ?
       `<button type="button" class="oc-upgrade" data-pocket-upgrade>${icon('pack',16)} <span>${upgrade.capacity}-slot refill upgrade available</span></button>` : '';
-    const rows = pack.cards.map((pull,index) => {
+    // Show the whole run's progress, with one wrapper's seven prints at a
+    // time. Changing the selected receipt must never open or file a pack.
+    const rowsFor = wrapper => wrapper.cards.map((pull,index) => {
       const card = byId.get(pull.id);
       const treatment = window.WikiPrintTreatment(pull.id,pull.finish,pull.condition,pull.serial);
       const tag = pull.isNew ? 'New' : pull.isNewFinish ? 'New finish' : '';
-      return `<button type="button" class="summary-row" style="--oc-order:${index}" data-inspect="${pull.id}" data-treatment="${escapeHTML(treatment)}" data-finish="${escapeHTML(pull.finish)}" data-print-serial="${escapeHTML(pull.serial||'')}"><img src="${art(pull)}" alt=""><span class="oc-row-copy"><strong>${escapeHTML(card.title)}</strong><small>${escapeHTML(card.rarity)} · ${escapeHTML([edition(pull.finish),treatment].filter(Boolean).join(' · '))}${Number.isInteger(pull.condition)?' · '+(pull.condition/1e6).toFixed(6):''}</small></span>${tag ? `<span class="sum-new">${tag}</span>` : ''}</button>`;
+      return `<button type="button" class="summary-row" style="--oc-order:${index}" data-inspect="${pull.id}" data-treatment="${escapeHTML(treatment)}" data-finish="${escapeHTML(pull.finish)}" data-print-serial="${escapeHTML(pull.serial||'')}"><img src="${art(pull)}" alt=""><span class="oc-row-copy"><strong>${escapeHTML(card.title)}</strong><small>${escapeHTML(card.rarity)} · ${escapeHTML([edition(pull.finish),treatment].filter(Boolean).join(' · '))}</small></span>${tag ? `<span class="sum-new">${tag}</span>` : ''}</button>`;
     }).join('');
     packBody.innerHTML = topBar(room.get(pack.packType).title) + `<div class="reveal-wrap oc-receipt"><div class="oc-receipt-head"><div class="oc-file-seal" aria-hidden="true">${icon('binder',25)}</div><div><h2 id="reveal-title" class="reveal-title">${pack.event?escapeHTML(pack.event):'Added to My Cards'}</h2><p class="reveal-tip">${changes}</p></div></div>${threshold}
-      <div class="summary-list">${rows}</div>
+      <div class="desk-receipt-tools"><button type="button" data-show-values aria-pressed="false">Show prices &amp; float</button></div>
+      <div class="summary-list"></div>
       <div class="reveal-actions"><button class="btn btn-line" data-viewbinder>View binder</button><button class="btn btn-light" data-another>${nextLabel}</button></div></div>`;
-    const rowsByOrder=packBody.querySelectorAll('.summary-row');
-    pack.cards.forEach((pull,index)=>{
-      rowsByOrder[index].after(window.WikiMarketHistory.prices(byId.get(pull.id),pull.finish,pull.serial),window.WikiMarket.revealBounty(pull));
-      if (!window.WikiSpecialPrints.edition(pull.serial)) return;
-      const thumb=binder.cardFace(pull.id,pull.finish,{interactive:false,compact:true,condition:pull.condition,serial:pull.serial});
-      thumb.classList.add('press-receipt-thumb');thumb.inert=true;thumb.setAttribute('aria-hidden','true');
-      rowsByOrder[index].querySelector('img').replaceWith(thumb);
-    });
-    const gains=window.WikiPackProgress.receipt(filedRun,api,hidePack);
+    const {rows:advanced}=window.WikiPackProgress.changes(pulls,api);
+    const gains=window.WikiPackProgress.receipt(filedRun,api,hidePack,advanced);
     const list=packBody.querySelector('.summary-list');
-    if (gains) list.before(gains);
-    if (filedRun.length>1) {
-      const label=document.createElement('h3');
-      label.className='wp-group-label';
-      label.textContent='Last pack · '+room.get(pack.packType).title;
-      list.before(label);
+    const tools=packBody.querySelector('.desk-receipt-tools'),values=tools.querySelector('button');
+    if(gains)tools.before(gains);
+    let visiblePack=pack;
+    function showPrints(){
+      const details=values.getAttribute('aria-pressed')==='true';
+      list.innerHTML=rowsFor(visiblePack);
+      const buttons=list.querySelectorAll('.summary-row');
+      visiblePack.cards.forEach((pull,index)=>{
+        const row=buttons[index],card=byId.get(pull.id);
+        row.onclick=()=>binder.inspect(card.id,api,pull.finish,{serial:pull.serial});
+        if(window.WikiSpecialPrints.edition(pull.serial)){
+          const thumb=binder.cardFace(pull.id,pull.finish,{interactive:false,compact:true,condition:pull.condition,serial:pull.serial});
+          thumb.classList.add('press-receipt-thumb');thumb.inert=true;thumb.setAttribute('aria-hidden','true');
+          row.querySelector('img').replaceWith(thumb);
+        }else if(pull.finish!=='Illustrator' && !(pull.finish==='Full Art' && window.WikiEditions.illustrators.includes(card.id))){
+          window.OddWorldAtlas?.attachImage(row.querySelector('img'),card);
+        }
+        row.after(window.WikiMarket.revealBounty(pull));
+        if(details){
+          if(Number.isInteger(pull.condition))row.querySelector('small').append(' · Float '+(pull.condition/1e6).toFixed(6));
+          row.after(window.WikiMarketHistory.prices(card,pull.finish,pull.serial));
+        }
+      });
     }
+    if(filedRun.length>1){
+      const choose=document.createElement('select');
+      choose.setAttribute('aria-label','Review opened pack');
+      for(let i=filedRun.length-1;i>=0;i--){
+        choose.add(new Option((i+1)+' · '+room.get(filedRun[i].packType).title,String(i)));
+      }
+      choose.onchange=()=>{visiblePack=filedRun[Number(choose.value)];showPrints();};
+      tools.prepend(choose);
+    }
+    values.onclick=()=>{
+      const show=values.getAttribute('aria-pressed')!=='true';
+      values.setAttribute('aria-pressed',String(show));
+      values.textContent=show?'Hide prices & float':'Show prices & float';
+      showPrints();
+    };
+    showPrints();
     if (!gains) offerNextHunt(pack);
     bindPackClose();
-    packBody.querySelector('[data-viewbinder]').onclick=()=>{const id=byId.get(pack.cards[0].id).set;hidePack();navigate(id?'binder/'+encodeURIComponent(id):'binder');};
+    const view=packBody.querySelector('[data-viewbinder]');
+    const lead=advanced[0]?.deck;
+    view.textContent=lead?'View binder':'View My Cards';
+    if(lead){
+      recentBinder=lead.rewardKey;
+      view.setAttribute('aria-label','View binder · '+lead.title);
+    }
+    view.onclick=()=>{
+      hidePack();
+      navigate(!lead?'binder/my-cards':lead.campaign?'binder/campaign':'binder/'+encodeURIComponent(WikiDeckGallery.keyOf(lead)));
+    };
     packBody.querySelector('[data-another]').onclick=()=>{
       const id=nextPackId(pack.packType);
       if(id) startPack(id);
@@ -568,11 +652,6 @@
     packBody.querySelector('[data-pocket-upgrade]')?.addEventListener('click', () => {
       hidePack();
       workshop();
-    });
-    packBody.querySelectorAll('[data-inspect]').forEach(button => {
-      const card = byId.get(button.dataset.inspect);
-      if(button.dataset.finish!=='Illustrator' && !(button.dataset.finish==='Full Art' && window.WikiEditions.illustrators.includes(card.id)))window.OddWorldAtlas?.attachImage(button.querySelector('img'),card);
-      button.onclick = () => binder.inspect(card.id,api,button.dataset.finish,{serial:button.dataset.printSerial});
     });
     packDialog.scrollTop=0;
     packBody.querySelector('#reveal-title').setAttribute('tabindex','-1');
@@ -594,7 +673,10 @@
         const review=document.createElement('button');
         review.type='button';
         review.className='wp-run';
-        review.textContent='View progress · '+filedRun.length+(filedRun.length===1?' pack':' packs');
+        const top=window.WikiPackProgress.changes(filedRun.at(-1).cards,api).rows[0];
+        if(top)recentBinder=top.deck.rewardKey;
+        review.textContent=top ? (top.deck.campaign?'Campaign binder':top.deck.title)+' · '+top.count+'/'+top.total+' · View progress ›'
+          : 'View progress · '+filedRun.length+(filedRun.length===1?' pack':' packs');
         review.onclick=()=>{summary=filedRun.at(-1); drawPack();};
         surface.after(review);
       }
@@ -682,6 +764,12 @@
     ['Friends → My profile','Choose a name and picture. Look for the eight-character friend code when two people have the same name.'],
     ['Pinned cards & exhibits','Pin a favorite to show it beside your name, or arrange up to 12 prints in a themed exhibit. Published exhibits and pins are public.'],
     ['Preview your profile','Check what friends and visitors can see. Use Privacy to share your full collection with friends.']
+  ]},{id:'2026-12-31-collector',title:'From pack to binder',date:'December 31, 2026',
+    action:'Find a binder',visit:()=>navigate('binder/discover'),notes:[
+    ['Pack room','See the pinned binder closest to completion. When it has one empty pocket, find that exact card from here.'],
+    ['Your copies','View pack odds, filter your collection by where a print is filed and jump from a receipt to the binder you advanced.'],
+    ['Rewards','Earned packs fit even when the Workshop is full. Free production still pauses at its usual limit.'],
+    ['Archives','Choose an exhibit for the weekly challenge and see which prints count before you submit it.']
   ]},{id:'2026-12-30-final-hunt',title:'Final Card Hunt & multiplayer Wiki Race',date:'December 30, 2026',
     action:'Open My Binders',visit:()=>navigate('binder'),notes:[
     ['Final Card Hunt','Open a binder with one empty pocket. Check your shelf, compare booster odds and free refills, set a price alert or check friends’ trades.'],
@@ -811,18 +899,21 @@
     const heading=document.createElement('h2');heading.textContent='What’s new';inner.append(heading);
     const actions=new Set();
     for(const r of releases){
+      const item=document.createElement(r===last?'section':'details');
+      item.className='desk-release';
+      const title=document.createElement(r===last?'h3':'summary');
       const date=document.createElement('small');date.textContent=r.date;
-      const title=document.createElement('h3');title.textContent=r.title;
-      inner.append(date,title);
+      const name=document.createElement('span');name.textContent=r.title;
+      title.append(date,name);item.append(title);inner.append(item);
       for(const [label,copy] of r.notes){
-        const item=document.createElement('div');item.className='weekly-release-note';
+        const note=document.createElement('div');note.className='weekly-release-note';
         const strong=document.createElement('strong');strong.textContent=label;
-        const line=document.createElement('p');line.textContent=copy;item.append(strong,line);inner.append(item);
+        const line=document.createElement('p');line.textContent=copy;note.append(strong,line);item.append(note);
       }
       if(r.visit&&!actions.has(r.action)){
         actions.add(r.action);
         const visit=document.createElement('button');visit.type='button';visit.className='btn btn-line';
-        visit.textContent=r.action;visit.onclick=()=>{dialog.close();r.visit();};inner.append(visit);
+        visit.textContent=r.action;visit.onclick=()=>{dialog.close();r.visit();};item.append(visit);
       }
     }
     const close=document.createElement('button');close.type='button';close.className='btn btn-light';close.textContent='Back to the game';close.onclick=()=>dialog.close();
@@ -833,6 +924,12 @@
   function openGuide(tab='') {
     const body=$('#guide-content');
     body.innerHTML=topBar('WikiTCG')+`<div class="guide-inner"><h2 id="guide-title">Field guide</h2>
+    <details ${!tab?'open':''}><summary>How to play</summary>
+      <p><strong>Open a pack.</strong> Pick a wrapper and tear the seal. All seven cards go into My Cards, even if you close the reveal early. The Workshop makes more packs for free while its trays have room.</p>
+      <p><strong>Finish a binder.</strong> Pin a set in Discover. Each print can fill one pocket. Pinning never takes a card out of another binder. Tap an empty pocket for odds, prices or a second copy. The first completion pays the bounty once.</p>
+      <p><strong>Find a favorite.</strong> Tap a card to inspect the print or read its Wikipedia article. A star protects that copy from bulk sales. A display case pin shows it on your profile.</p>
+      <div class="guide-steps"><a href="#binder/discover">Discover binders</a><a href="#story">Play in Archives</a><a href="#friends/me">My profile</a></div>
+    </details>
     <details ${tab==='odds'?'open':''}><summary>How pulls work</summary>
       <p>Articles with more English Wikipedia views receive higher rarity tiers. Tier 10 is the rarest. Tap a card in the binder to compare its chances across packs.</p>
 
@@ -840,7 +937,7 @@
       <p>Readership snapshot · December 2025–November 2026. Each card links to its article and Wikipedia’s page information.</p></details>
     <details><summary>Finishes and editions</summary>
       <p>Your first pack includes a special finish. Eligible subjects can roll an Illustrator Edition (1 in 12) or a Full Art print (1 in 8 on the Full Art roll). Full Art can have original color, Black &amp; White, Gilded, Newspaper, or a special edition tied to its subject. Preview material, print, and animated editions in Binders → Tools → Full Art gallery. Illustrator editions feature alternate artwork inside the usual frame. Look in the article index to see the editions available for a subject. Ordinary pulls that miss those treatments roll a 1 in 8 chance of a holographic finish.</p>
-      <p>The Archives award exclusive foils. Night Inventory remains available under Original campaign. Completing any original set of six reveals another article. File all 36 original articles to finish the Midnight Index. Every article counts once, whichever finish you discover first.</p></details>
+      <p>Solve cases in Archives for exclusive foils. Open Stories there to play Night Inventory. Use the card finder on an empty pocket to see whether it needs a particular edition.</p></details>
     <details ${tab==='save'?'open':''}><summary>Save or transfer your collection</summary><div data-account-panel></div>
       <p><strong>${engine.storageAvailable?'Device saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
       <p>Every print you pull goes to My Cards. Each can fill one binder slot. Pin a binder in Discover to auto-file available copies. Your account keeps your binders, sealed packs and story together. Open this address with the same account on another device.</p>
@@ -855,9 +952,10 @@
     <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Founding cards feature original illustrations and alternate prints. World atlas entries link to Wikipedia and Wikidata. Available Commons images carry a file credit and license in the card reader. Article extracts from Wikipedia are available under CC BY-SA. Additional subject groupings follow the WikiVitals hierarchy. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open an owned card in your binder to read the original article.</p></details>
     <div class="guide-foot"><p>WikiTCG 1.0 · Collector’s field guide</p></div></div>`;
     body.querySelector('[data-close]').onclick=()=>guideDialog.close();
+    for(const link of body.querySelectorAll('.guide-steps a'))link.onclick=()=>guideDialog.close();
     const code=$('#save-code'), message=$('#save-msg'),restore=$('#restore-code');
     accountPanel();
-    let confirmCode='';
+    let confirmCode='',fileRead=0;
     const backup=()=>{
       const raw=window.OddAccount.deviceSnapshot;
       // Export the stored bytes even when the game cannot parse the save.
@@ -873,25 +971,30 @@
       catch{code.focus();code.select();message.textContent='Your code is selected. Use Copy to keep it.';}
       confirmCode='';restore.textContent='Restore a save';
     };
-    code.oninput=()=>{confirmCode='';restore.textContent='Restore a save';message.textContent='';};
+    code.oninput=()=>{fileRead++;confirmCode='';restore.disabled=window.OddAccount.paused;restore.textContent='Restore a save';message.textContent='';};
     const file=$('#save-file');
     file.onchange=async()=>{
       const selected=file.files?.[0];if(!selected)return;
       code.value='';code.oninput();restore.disabled=true;
+      const request=fileRead;
       try{
         if(selected.size>4100000)throw Error();
         const value=(await selected.text()).trim();
-        if(!/^ODDATLAS[1-8]\.[A-Za-z0-9_-]+$/.test(value))throw Error();
-        code.value=value;message.textContent='Backup loaded for review. Nothing has been replaced.';
-      }catch{message.textContent='Choose a WikiTCG backup TXT file. Your collection is unchanged.';}
-      finally{restore.disabled=window.OddAccount.paused;file.value='';}
+        if(request!==fileRead)return;
+        const record=engine.readBackup(value);
+        if(!record)throw Error();
+        code.value=value;
+        const n=Object.keys(record.collection).filter(id=>Object.values(record.collection[id]).some(q=>Number.isSafeInteger(q)&&q>0)).length;
+        message.textContent='Backup ready · '+n.toLocaleString()+' subjects · '+record.packsOpened.toLocaleString()+' packs · '+window.OddExchange.cash(record.wallet.cents)+'. Nothing has been replaced.';
+      }catch{if(request===fileRead)message.textContent='Choose a valid WikiTCG backup TXT file. Your collection is unchanged.';}
+      finally{if(request===fileRead){restore.disabled=window.OddAccount.paused;file.value='';}}
     };
     restore.onclick=()=>{
       const value=code.value.trim();
       if(!value){message.textContent='Choose a backup file or paste a code first.';code.focus();return;}
-      if(confirmCode!==value){confirmCode=value;restore.textContent='Replace current save';message.textContent='Restoring replaces progress on this device. Tap again to confirm.';return;}
-      if(!engine.importSave(value)){message.textContent='That code could not be read. Copy the full code and try again.';confirmCode='';restore.textContent='Restore a save';return;}
-      guideDialog.close(); render(); toast('Collection restored');
+      if(confirmCode!==value){confirmCode=value;restore.textContent='Replace current save';message.textContent=window.OddAccount.signedIn?'Restoring replaces this collection and syncs the replacement to your account. Tap again to confirm.':'Restoring replaces progress on this device. Tap again to confirm.';return;}
+      if(!engine.importSave(value)){message.textContent='Restore failed. Check the code, available space and trade history. Your collection is unchanged.';confirmCode='';restore.textContent='Restore a save';return;}
+      guideDialog.close(); render(); toast(engine.storageAvailable?'Collection restored':'Restored for this session only');
     };
     if(!guideDialog.open)guideDialog.showModal();
     body.querySelector('[data-close]').focus({preventScroll:true});
@@ -899,7 +1002,7 @@
   guideDialog.addEventListener('click',e=>{if(e.target===guideDialog)guideDialog.close();});
   guideDialog.addEventListener('close',()=>{if(engine.peekReward()) queueMicrotask(showRewards);});
   function saveCode(raw){
-    let version=8;try{const v=JSON.parse(raw).version;if(Number.isInteger(v)&&v>0)version=v;}catch{}
+    let version=state.version;try{const v=JSON.parse(raw).version;if(Number.isInteger(v)&&v>0)version=v;}catch{}
     const bytes=new TextEncoder().encode(raw);let binary='';
     for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     return 'ODDATLAS'+version+'.'+btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
@@ -1010,7 +1113,7 @@
       const register=document.createElement('a');register.className='btn btn-line';register.href='./player/?mode=register';register.textContent='Create a player account';target.append(register);
     } else if(a.phase==='offline') {const p=document.createElement('p');p.textContent='Your device keeps any unsynced progress. Stay on this page until it says Saved to account.';target.append(p);}
     else if(a.phase==='switched') button('Reload account',()=>location.reload());
-    else if(a.phase==='error') button('Check for game updates',()=>location.reload());
+    else if(a.phase==='error') button('Reload and retry',()=>location.reload());
     else if(a.signedIn && ['ready','saved'].includes(a.phase)){
       button('My collector profile',()=>{guideDialog.close();location.hash='friends/me';});
       button('Profile settings',()=>window.WikiMarket.settings());

@@ -338,3 +338,23 @@
 .mc-pick .mc-quote {color:#a6efc6;font:600 12px/1.4 system-ui;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .mc-pick .mc-mini .ob-card {text-align:left}
 @media(max-width:420px){.mc-legend {font-size:12px}.mc-pick .mc-quote {font-size:11px}}
+
+#main .copy-page .copy-controls {grid-template-columns:minmax(0,1fr) minmax(0,16%) minmax(0,19%) minmax(0,21%)}
+.mc-results {display:flex;align-items:center;flex-wrap:wrap;gap:0 10px}
+.mc-clear {padding:0;border:0;background:none;color:#eccd8e;min-height:44px;font:600 13px system-ui}
+.mc-jump::after {content:' ›'}
+@media(max-width:900px){
+  #main .copy-page .copy-controls {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #main .copy-page .copy-controls input {grid-column:auto}
+}
+@media(max-width:590px){
+  .mc-bar .mc-results {flex:1;min-width:105px;flex-direction:column;align-items:start}
+  .mc-results .mc-clear {min-height:32px}
+}
+
+#main .copy-page [hidden] {display:none}
+.mc-empty {text-align:center;padding:clamp(18px,5vw,54px) 16px;border:1px solid #44594f;border-radius:15px;background:radial-gradient(ellipse at top,#294237,#14221d 80%)}
+.mc-empty img {display:block;width:min(118px,30vw);height:clamp(106px,22vh,184px);object-fit:contain;margin:0 auto 20px;transform:rotate(-7deg);filter:drop-shadow(4px 6px 6px #0007)}
+.mc-empty h2 {font:500 31px/1.08 var(--serif);margin:0;color:#fff7e5}
+.mc-empty p {max-width:39ch;margin:12px auto 20px;color:#cbd8ce;font:500 15px/1.5 system-ui}
+.mc-info .mc-protected {margin:0;padding:8px 0 12px;color:#efce93;font:600 13px/1.35 system-ui}

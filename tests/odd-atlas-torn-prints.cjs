@@ -58,6 +58,7 @@ test('Extreme wear follows the print from pack to thumbnail to 3D reverse',async
   const before=await save();
   await page.locator('.mast-more summary').tap();
   await page.getByRole('button',{name:'What’s new'}).tap();
+  await page.locator('.desk-release summary').filter({hasText:'Half a card still counts'}).tap();
   await page.getByRole('button',{name:'Inspect four torn prints'}).tap();
   const preview=page.getByRole('dialog',{name:'Half a card · Samples'});
   for(const kind of ['bottom','top','taped','split']){

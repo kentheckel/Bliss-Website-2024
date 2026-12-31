@@ -151,7 +151,8 @@
     const row = el('div', null, 'mh-prices');
     const offer = el('span'), rate = el('strong', '…');
     offer.title = 'Shop buyback rate for eligible extra copies in this finish';
-    offer.append(el('small','Buyback'), rate);
+    const buyback=el('small','Buyback');
+    offer.append(buyback, rate);
     const trigger = el('button'), last = el('strong', '…');
     trigger.type = 'button'; trigger.setAttribute('aria-haspopup','dialog');
     trigger.setAttribute('aria-label', 'Last sold and sales history for '+card.title);
@@ -174,6 +175,7 @@
     }
     function show(data) {
       const value = window.WikiMarket.unit(card,finish);
+      buyback.textContent='Buyback';
       rate.textContent = value ? money(value) : 'No buyback';
       if (copy) {
         const guide = window.WikiCollectionValue.estimate(card,finish,copy.grade,serial,data);
@@ -197,7 +199,12 @@
       show(window.WikiMarket.cachedBook());
     }
     window.WikiMarket.book(true).then(show).catch(() => {
-      rate.textContent = 'Unavailable'; last.textContent = 'Unavailable';
+      // Local pricing still works without a live book. Label the estimate,
+      // since a lower listing can reduce it before checkout.
+      const unit=window.WikiMarket.unit(card,finish);
+      buyback.textContent=unit?'Est. buyback':'Buyback';
+      rate.textContent=unit?money(unit):'No buyback';
+      last.textContent='Unavailable';
     });
     return row;
   }

@@ -67,7 +67,7 @@ test('Workshop phone and tablet',async t=>{
     const click=s=>p.locator(s).first().click();
     const fits=()=>checkLayout(p);
     const machines=selector=>p.locator(selector+' svg.workshop-art').evaluateAll(art=>art.map(svg=>svg.dataset.machine));
-    await p.evaluate(()=>{const e=OddEngine;e.state.packsOpened=1800;e.state.wallet.cents=300000;e.save();});
+    await p.evaluate(()=>{const e=OddEngine;e.state.packsOpened=1800;e.state.wallet.cents=300000;e.setPinned('after-dark',true);e.save();});
     await fits();
     assert.deepEqual(await machines('.wkshop-door'),['press']);
     await click('.wkshop-door');await fits();
@@ -78,6 +78,14 @@ test('Workshop phone and tablet',async t=>{
     await click('[data-w="limits"]');
     await p.waitForFunction(()=>OddEngine.stock().limit===5);
     await click('[data-w="see-research"]');await click('[data-w="build-0"]');await fits();
+    assert.equal(await p.inputValue('[data-focus]'),'set:after-dark');
+    assert.match(await p.locator('[data-focus] option:checked').textContent(),/^★ After Dark/);
+    const choices=await p.evaluate(()=>OddEngine.gear.researchChoices('set:after-dark').map(pack=>pack.title));
+    assert.ok(choices.length>0);
+    assert.ok((await p.textContent('[data-plan]')).includes(choices.join(', ')));
+    await p.fill('[data-book-search]','no such binder 99');
+    assert.ok(await p.isDisabled('[data-w="install"]'));
+    await p.fill('[data-book-search]','after dark');
     await p.selectOption('[data-focus]','set:after-dark');await click('[data-w="install"]');
     await fits();
     await p.waitForFunction(()=>OddEngine.state.pocket.workshop.focus==='set:after-dark');
