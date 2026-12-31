@@ -48,8 +48,8 @@
     window.setTimeout(() => layer.remove(), big ? 2700 : 1500);
   }
 
-  function newPull({ pull, pack, api, anchor, progress }) {
-    if (!pack?.faceUp || !anchor?.isConnected || pack.cards[pack.index]?.serial !== pull?.serial) return;
+  function newPull({ pull, pack, api, anchor, progress, index=pack.index, interactive=false }) {
+    if (!pack?.faceUp || !anchor?.isConnected || index>pack.index || pack.cards[index]?.serial !== pull?.serial) return;
     const room = anchor.closest('.os-room') || anchor.querySelector('.os-room') || anchor;
     pullToast?.();
     if (!progress) {
@@ -66,6 +66,9 @@
         if (window.OddEngine.opening===pack) api.showRewards();
       },700);
     }
+    particles(room.querySelector('.os-stage') || room, 'pull');
+    // The interactive label stays available after the gold animation ends.
+    if(interactive)return;
     const strip = room.querySelector('.os-hint');
     const prior = strip?.textContent;
     const label = el('span', 'oc-pull-count', prior || window.WikiPackProgress.hint([progress]));
@@ -73,7 +76,6 @@
     label.setAttribute('role', 'status');
     if (strip) strip.replaceChildren(label);
     else { label.classList.add('oc-pull-floating'); room.append(label); }
-    particles(room.querySelector('.os-stage') || room, 'pull');
     const clear = () => {
       if (strip?.contains(label)) strip.textContent = prior;
       else label.remove();

@@ -4,6 +4,16 @@
 
 Reopen a case file to pick up where you left off. The Archives shows a Resume shortcut for your latest unfinished puzzle. Moves, radio stations, partial answers and race routes save automatically in this browser. You can leave several puzzles unfinished at once. Daily challenges still reset on schedule, and replaying a solved case keeps the original reward.
 
+## 2026-12-31 · The owl’s ledger
+
+Open the ledger on a Night print to see recorded copies, current listings and auctions, the last sale and the catalog estimate. Only completed trades contribute to the sales history. A copy listed or traded keeps its original serial.
+
+## 2026-12-31 · Choose a binder as you open a pack
+
+Keep swiping to leave each card where it landed. When a copy fits more than one open pocket, tap the gold progress line to see your choices. A star marks a move that would finish a binder. Tap a binder to move just that copy, or close the list to keep its current spot.
+
+Use the back arrow to revisit a card in the same pack. Completed binders stay intact, and your pack summary reflects your choices.
+
 ## 2026-12-31 · The fourth card
 
 Reach Regular and look for a face-down card above the three shared prints. The owl remembers Wanted trades, your collection and cards you’re hunting. A free reveal holds that exact copy for 24 hours. He brings a new offer every four to six days while he has something new for you.

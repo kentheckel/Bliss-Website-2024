@@ -719,13 +719,9 @@
       if(!current) drawPack();
       return current;
     };
-    const hints=pack.replay?[]:window.WikiPackProgress.changes(pack.cards,api).hints;
     cleanupOpening=window.OddStack.mount(surface,{
-      progressHint:i=>window.WikiPackProgress.hint(hints[i]),
+      onProgress:pack.replay ? null : window.WikiPackProgress.opening(pack,api),
       pack, animateEntry, sound:chime, cardFace:binder.cardFace, art:pack.art||room.get(pack.packType).art,
-      onReveal:(pull,current,anchor)=>!pack.replay&&window.WikiPackProgress.reveal({
-        pull,pack:current,api,anchor,progress:hints[current.index]?.[0]
-      }),
       onExtract:()=>advance(engine.extract),
       onFlip:()=>advance(engine.flip),
       onNext:()=>advance(engine.next),
@@ -1183,6 +1179,8 @@
     });
   });
   window.addEventListener('atlas:filing',()=>{
+    // During a reveal the stack owns the progress strip and the reward timing.
+    if(engine.opening)return;
     if(location.hash!=='#binder/campaign' && ['binder','binder/my-cards','packs'].includes(active))render();
   });
   window.addEventListener('atlas:trade',event=>{

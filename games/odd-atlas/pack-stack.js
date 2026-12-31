@@ -96,7 +96,7 @@
     progress.setAttribute('aria-hidden', 'true');
     const expectedCount=options.pack.cards.length;
     for (const ignored of options.pack.cards) progress.append(el('i', ''));
-    const hint = el('p', 'os-hint');
+    const hint = el('div', 'os-hint');
     const primary = el('button', 'os-action');
     primary.type = 'button';
     primary.setAttribute('aria-keyshortcuts', 'ArrowRight');
@@ -115,6 +115,7 @@
     live.setAttribute('aria-atomic', 'true');
     const prices = el('div', 'os-prices');
     footer.append(progress, hint, actions, prices);
+    if(options.onProgress)root.classList.add('wp-opening');
     root.append(titleLine, stage, footer, live);
     container.replaceChildren(root);
 
@@ -270,6 +271,7 @@
     }
 
     function updateControls() {
+      if(hint.contains(document.activeElement))primary.focus({preventScroll:true});
       const remaining = pack.cards.length - viewedIndex;
       const drawing = !pack.extracted;
       const last = remaining === 1;
@@ -307,13 +309,11 @@
       } else {
         const item = pack.cards[viewedIndex];
         const discovery = item.isNew ? 'New article.' : item.isNewFinish ? 'New finish.' : 'Another copy.';
-        const hit=options.progressHint?.(viewedIndex);
-        hint.classList.toggle('wp-hit',Boolean(hit));
-        hint.textContent = hit || discovery + ' ' + (last ? 'Last card in this pack.' : 'Swipe it aside for the next card.');
+        hint.textContent = discovery + ' ' + (last ? 'Last card in this pack.' : 'Swipe it aside for the next card.');
         const print=front.firstElementChild;
         if(print?.dataset.tear){
           const name=print.querySelector('.ob-card-name')?.textContent;
-          hint.textContent=[name,print.dataset.wear,(item.condition/1e6).toFixed(6),hit].filter(Boolean).join(' · ');
+          hint.textContent=[name,print.dataset.wear,(item.condition/1e6).toFixed(6)].filter(Boolean).join(' · ');
         }
         primary.textContent = last ? (!pack.night && window.OddEngine.stock().total ? 'Next pack' : 'View pack summary') : 'Next card';
       }
@@ -393,12 +393,16 @@
         anchor.before(halo);
         after(950,()=>halo.remove());
       }
-      live.textContent = name + ', ' + (pull.finish || 'Standard') + '. ' + hint.textContent;
       if (fresh) {
         if (pull.finish !== 'Standard') audio('foil');
         else if (pull.isNew || pull.isNewFinish) audio('discover');
-        options.onReveal?.(pull,pack,stage);
       }
+      const index=viewedIndex;
+      options.onProgress?.({index, fresh, anchor:stage, strip:hint, primary,
+        torn:!!front.firstElementChild?.dataset.tear,
+        canChoose:()=>liveNodes() && !busy && !pointer && index===viewedIndex});
+      live.textContent = name + ', ' + (pull.finish || 'Standard') + '. ' +
+        (hint.querySelector('.wp-choose')?.getAttribute('aria-label') || hint.textContent);
     }
 
     function review(index) {
@@ -533,13 +537,18 @@
 
     syncDeck();
     updateControls();
-    if (pack.faceUp) stage.dataset.finish = pack.cards[pack.index].finish;
+    if (pack.faceUp) announceCard(false);
     geometry(pack.extracted ? 1 : 0);
     if (options.animateEntry && pack.extracted && !reducedMotion()) root.classList.add('os-arrive');
     listen(primary, 'click', activate);
     const goBack = () => review(viewedIndex - 1);
     listen(previous, 'click', goBack);
     listeners.push(window.OddTear.bindOpeningKeys(root, activate, goBack));
+    const dialog=root.closest('dialog');
+    if(options.onProgress && dialog)listen(dialog,'cancel',event=>{
+      const close=hint.querySelector('.wp-close');
+      if(close){event.preventDefault();close.click();}
+    });
     listen(read, 'click', () => {
       if (!liveNodes() || busy || !pack.faceUp) return;
       const pull = pack.cards[viewedIndex];

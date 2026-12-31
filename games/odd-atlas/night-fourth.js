@@ -150,7 +150,7 @@
       const open=el('div','nf-offer');
       if(fresh)open.dataset.turn='true';
       open.append(preview,words,actions);panel.replaceChildren(open);
-      ctx.ledger?.(words,c);
+      ctx.ledger?.(open,c);
       if(fresh)preview.focus();
     }
     if(mode==='held')return show(ctx.red.fourth,false);
