@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Resume Archives puzzles
+
+Reopen a case file to pick up where you left off. The Archives shows a Resume shortcut for your latest unfinished puzzle. Moves, radio stations, partial answers and race routes save automatically in this browser. You can leave several puzzles unfinished at once. Daily challenges still reset on schedule, and replaying a solved case keeps the original reward.
+
 ## 2026-12-31 · Wikipedia on card previews
 
 Tap **Wikipedia ↗** on a pack receipt, binder page, My Cards stack or marketplace listing to open the article in a new tab. Your place, selected copy and draft prices stay put.

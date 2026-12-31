@@ -83,16 +83,19 @@
     if(t.link)scene.append(link(t.source,t.link));
     return scene;
   }
+  const draft = (t,warn) => WikiArchives.checkpoint('trail-'+t.id,t.ids.join('|'),warn);
   function puzzle(t,body,draw) {
     const msg=node('p');msg.setAttribute('role','status');
     const field=node('div',null,'rh-choices');
+    const checkpoint=draft(t,text=>msg.textContent=text);
+    const saved=checkpoint.data;
     const attempt=guess=>{
       if(!ready(t))return draw();
       if(guess!==solution(t)){
         msg.textContent=t.order?'That order didn’t fit. Tap Reset to try again.':t.code?'Add the punched columns in each row, top to bottom.':'Try another card.';
         return;
       }
-      if(solve(t,guess))draw();
+      if(solve(t,guess)){checkpoint.clear();draw();}
       else msg.replaceChildren(node('span','Could not save the discovery. '),action('Retry',()=>attempt(guess)));
     };
     body.append(node('h3',t.puzzle),field,msg);
@@ -102,18 +105,29 @@
       grid.setAttribute('aria-label','Columns 4, 2, 1. Holes in columns 4 and 1, then 2, then 4 and 2.');
       const digits=node('input');digits.inputMode='numeric';digits.maxLength=3;
       digits.placeholder='Three digits';digits.setAttribute('aria-label',digits.placeholder);
+      digits.value=typeof saved.code==='string'?saved.code.slice(0,3):'';
+      digits.oninput=()=>checkpoint.write(digits.value?{code:digits.value}:null);
       field.append(grid,digits,action('Run the loom',()=>attempt(digits.value.trim())));return;
     }
-    const path=[];
+    const path=t.order && Array.isArray(saved.path) && saved.path.length<=t.ids.length &&
+      new Set(saved.path).size===saved.path.length && saved.path.every(id=>t.ids.includes(id)) ? saved.path : [];
+    const showPath=()=>msg.textContent=path.map(x=>byId.get(x).title).join(' → ');
+    showPath();
+    if(path.length===t.ids.length){
+      if(path.join('|')===solution(t))msg.replaceChildren(action('Retry',()=>attempt(path.join('|'))));
+      else msg.textContent='That order didn’t fit. Tap Reset to try again.';
+    }
     for(const id of t.ids.slice(1).reverse().concat(t.ids[0])){
       const b=action(byId.get(id).title,()=>{
         if(!t.order)return attempt(id);
-        b.disabled=true;path.push(id);msg.textContent=path.map(x=>byId.get(x).title).join(' → ');
+        b.disabled=true;path.push(id);showPath();
+        checkpoint.write({path});
         if(path.length===t.ids.length)attempt(path.join('|'));
       });
+      b.disabled=path.includes(id);
       field.append(b);
     }
-    if(t.order)field.append(action('Reset',draw));
+    if(t.order)field.append(action('Reset',()=>{checkpoint.clear();draw();}));
   }
   function open(t,api,refresh=()=>{}) {
     const dialog=node('dialog',null,'rh-dialog');
@@ -164,7 +178,7 @@
     const update=()=>{if(dialog.open)draw();};
     window.addEventListener('atlas:trade',update);
     dialog.addEventListener('close',()=>{window.removeEventListener('atlas:trade',update);dialog.remove();refresh();},{once:true});
-    draw();dialog.showModal();
+    draw();dialog.showModal();return dialog;
   }
   function attach(parent,id,api) {
     for(const t of trails.filter(t=>t.ids.includes(id))) {
@@ -177,20 +191,35 @@
     }
   }
   function library(board,api) {
+    function read(t) {
+      // Keep the current puzzle addressable on reload and from Resume.
+      const route='#story/trails/'+t.id;
+      history.replaceState(history.state,'',route);
+      const leave=()=>dialog.close();
+      const dialog=open(t,api,()=>{
+        window.removeEventListener('hashchange',leave);
+        if(location.hash===route)history.replaceState(history.state,'','#story/trails');
+        draw();
+      });
+      window.addEventListener('hashchange',leave);
+    }
     function draw(){
       const total=trails.filter(t=>record(t).solved).length;
       board.replaceChildren(node('p',total+' / '+trails.length+' discoveries · Start with one matching card. Identify and own every card at the same time, then solve the puzzle. You keep the cards and unlock an illustrated page. There’s no cash prize.'));
       for(const t of trails) {
         const anchor=t.ids.find(id=>E.owned(id)),r=record(t);
-        const label=r.solved?'View spread':ready(t)?'Solve final puzzle':r.found?'Resume · '+heldClues(t)+'/'+t.ids.length+' matched and owned':anchor?'Open clue':'Find '+byId.get(t.ids[0]).title;
+        const label=r.solved?'View spread':ready(t)?(draft(t).time?'Resume final puzzle':'Solve final puzzle'):r.found?'Resume · '+heldClues(t)+'/'+t.ids.length+' matched and owned':anchor?'Open clue':'Find '+byId.get(t.ids[0]).title;
         board.append(action(t.title+' · '+label,()=>{
           if(!r.found&&!anchor)return window.OddCatalogBrowser.showCardRoutes(byId.get(t.ids[0]),api);
           if(!r.found&&!mark(t,anchor))return api.toast('Could not save. Try again.');
-          open(t,api,draw);
+          read(t);
         },'rh-file'));
       }
     }
     draw();
+    const requested=location.hash.split('/')[2];
+    const active=trails.find(t=>t.id===requested);
+    if(active && !document.querySelector('.rh-dialog[open]'))read(active);
   }
-  window.WikiTrails={attach,library,trails,mark,solve,spread};
+  window.WikiTrails={attach,library,trails,mark,solve,spread,draft};
 })();

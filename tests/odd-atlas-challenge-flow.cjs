@@ -15,9 +15,9 @@ async function start(t) {
   page.on('pageerror',err=>errors.push(err.message));
   page.setDefaultTimeout(6000);
   await page.addInitScript(()=>{
-    let now = Date.UTC(2026,11,31,12);
+    let now = Number(sessionStorage.getItem('today')) || Date.UTC(2026,11,31,12);
     Date.now = ()=>now;
-    window.advance = ()=>{now+=86400000;};
+    window.advance = ()=>{now+=86400000;sessionStorage.setItem('today',now);};
   });
   let target;
   await page.route('**/*',route=>{
@@ -58,6 +58,8 @@ test('a missed detour is replayable and race tours only pay at the counter', asy
   await click('button:text("Race again")');
   await click('a[data-wiki-article="House of the Sun"]');
   await p.waitForSelector('.race-twist[data-met=true]');
+  await p.reload();
+  await p.waitForSelector('.race-twist[data-met=true]');
   await finish();
   await click('.job-strip button');
   assert.equal(await cash(),base);
@@ -67,6 +69,12 @@ test('a missed detour is replayable and race tours only pay at the counter', asy
   assert.ok(earned>base);
   await click('.counter-tabs button:nth-child(2)');
   await click('[data-goal=tour] button');
+  await click('a[data-wiki-article="House of the Sun"]');
+  await p.waitForSelector('.race-clicks:text("1 click")');
+  await p.goto(url+'#story');
+  await click('.ar-continue');
+  await p.waitForSelector('.race-article a');
+  assert.equal(await p.locator('.race-clicks').textContent(),'1 click');
   for(let i=0;i<3;i++){
     await finish();
     await p.waitForSelector('.cabinet h2:text("Route stamped")');
@@ -108,40 +116,63 @@ test('all twelve case remixes can be solved through the board, including replays
             for(const k of [i,j])document.querySelectorAll('.mosaic button')[k].click();
             [tiles[i],tiles[j]]=[tiles[j],tiles[i]];
           }
-          hit('Lift the frame');set('.stage input',71);hit('Remove hidden seal');break;
+          hit('Lift the frame');set('.stage input',71);break;
         }
         case '2':
           for(const n of title==='Backwards broadcast'?[83,49,17]:[49,17,83]){
             set('.stage input[type=range]',n);hit('Replay');
           }
-          set('.stage input[type=text]','416');hit('Transmit');break;
+          set('.stage input[type=text]','416');break;
         case '4':
           for(const id of title==='Spring cleaning'?['slinky','lavalamp','cube']:['lavalamp','slinky','cube']){
             one('.stage [data-id='+id+']').click();
           }
-          hit('Develop corrected print');break;
+          break;
         case '5': {
           const restore=()=>{hit('Trash');hit('Restore guestbook.zip');};
           if(title==='Dumpster diver')restore();
           hit('Inbox');hit('Navigator');set('.stage input','file:///cache/77.htm');hit('Go');
           if(title!=='Dumpster diver')restore();
-          hit('My Files');set('.stage input','Bubble Club');hit('Unzip');break;
+          hit('My Files');set('.stage input','Bubble Club');break;
         }
         case '6':
           for(const [i,direction] of [[3,1],[4,0],[1,0],[5,0],[6,0],[3,1],[6,0],[2,1],[6,0],[5,1],[0,1],[0,1],[0,1]]){
             document.querySelectorAll('.vault button')[i].click();
-            document.querySelectorAll('.case-6>button')[direction].click();
+            if (!one('.case-6 > small').textContent.includes('12 moves')) document.querySelectorAll('.case-6>button')[direction].click();
           }
           break;
         case '7':
           if(title==='Return to sender')for(const i of [2,1,0])document.querySelectorAll('.case-7>button')[i].click();
           for(const i of [2,3,1,4,0,5])document.querySelectorAll('.drawers button')[i].click();
-          hit('Seal the estate');break;
+          break;
       }
     },title);
+    const key = p.url().split('/').at(-1);
+    await p.reload();
+    await p.locator('.case-'+key).waitFor();
+    const finish = {1:'Remove hidden seal',2:'Transmit',4:'Develop corrected print',5:'Unzip',6:'Right →',7:'Seal the estate'};
+    await p.locator('.stage').getByRole('button',{name:finish[key],exact:true}).click();
     assert.equal(await p.evaluate(()=>OddEngine.state.wallet.daily.remix?.length),1,title);
     await p.evaluate(()=>{advance();location.hash='story';});
   }
   assert.equal(played.size,12);
   assert.equal(await p.evaluate(()=>Object.keys(OddEngine.state.story.club.issued).length),6);
+});
+
+
+test('Lost & Found resumes a ticket and records it only after the last match', async t=>{
+  const p=await start(t);
+  await p.goto(url+'#story/lost-found');
+  await p.waitForSelector('.lf-tray');
+  const ids=await p.evaluate(()=>WikiLostFound.round(OddExchange.day()).clues.map(c=>c.id));
+  const match=i=>p.locator('.lf-tray [data-id="'+ids[i]+'"]').click();
+  await match(0);
+  await p.reload();
+  await p.getByText('Clue 2 of 3').waitFor();
+  assert.equal(await p.locator('.lf-tray button:disabled').count(),1);
+  assert.equal(await p.evaluate(()=>OddEngine.state.wallet.daily.lostFound?.length||0),0);
+  await match(1);
+  await match(2);
+  await p.waitForSelector('.lf-receipt');
+  assert.equal(await p.evaluate(()=>OddEngine.state.wallet.daily.lostFound.length),1);
 });

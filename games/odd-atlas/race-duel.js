@@ -267,7 +267,20 @@ window.WikiDuel = (() => {
     }
   }
 
-  function open(board, play) {
+  function resume() {
+    const custom = WikiArchives.checkpoint('duel','#story/duel');
+    const invite = WikiArchives.checkpoint('invite');
+    if (invite.time && typeof invite.scope === 'string' && invite.scope.startsWith(prefix) &&
+        readTicket(invite.scope.slice(prefix.length)) && (!custom.time || invite.time > custom.time)) {
+      return {path:invite.scope.slice('#story/'.length),title:'Friend race',time:invite.time};
+    }
+    if (custom.time) return {path:'duel',title:'Your race',time:custom.time};
+  }
+
+  function open(board, play, warn) {
+    const custom = location.hash === '#story/duel';
+    const checkpoint = window.WikiArchives?.checkpoint(custom ? 'duel' : 'invite',location.hash,warn);
+    const saved = checkpoint?.data;
     const build = () => {
       board.replaceChildren();
       builder(board, run);
@@ -291,12 +304,19 @@ window.WikiDuel = (() => {
             button('New route', build, 'wd-quiet'));
         }
         board.scrollIntoView({block:'start'});
-      });
-      if (!rival) stage.append(button('Change cards', build, 'wd-quiet'));
+      },checkpoint);
+      if (!rival) stage.append(button('Change cards', () => {
+        checkpoint?.clear();
+        build();
+      }, 'wd-quiet'));
     }
     const replay = opponent => run(edge(opponent), opponent);
-    if (location.hash === '#story/duel') return build();
+    if (custom) {
+      if (titleOK(saved?.start) && titleOK(saved.goal) && saved.start !== saved.goal) return run([saved.start,saved.goal]);
+      return build();
+    }
     const runs = readTicket(location.hash.slice(prefix.length));
+    if (runs && saved?.trail) return replay(runs.at(-1));
     if (runs?.length === 2) return compare(board, runs, replay, true);
     if (!runs) {
       const back = node('a', 'Make a new challenge');
@@ -312,5 +332,5 @@ window.WikiDuel = (() => {
       button('Race my friend', () => replay(rival), 'wd-primary'));
     board.append(invite);
   }
-  return {daily, open, challenge: (board, run) => share(board, [run], true)};
+  return {daily, open, resume, challenge: (board, run) => share(board, [run], true)};
 })();

@@ -7,6 +7,17 @@ const {existsSync} = require('node:fs');
 const game = path.resolve(__dirname, '../games/odd-atlas');
 const url = 'http://localhost/games/odd-atlas/';
 
+function localRoute(route) {
+  const u = new URL(route.request().url());
+  if (u.host !== 'localhost') return route.abort();
+  if (u.pathname === '/api/odd-market') {
+    return route.fulfill({json:u.searchParams.get('op') === 'save' ? {guest:true} :
+      {listings:[],sales:[],auctions:[],notices:[]}});
+  }
+  const file = path.resolve(game, u.pathname.slice('/games/odd-atlas/'.length) || 'index.html');
+  return file.startsWith(game+path.sep) && existsSync(file) ? route.fulfill({path:file}) : route.abort();
+}
+
 async function fixture(t, width = 375) {
   const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH || undefined});
   t.after(() => browser.close());
@@ -15,16 +26,7 @@ async function fixture(t, width = 375) {
   p.on('pageerror', error => failures.push(error.message));
   t.after(() => assert.deepEqual(failures, []));
   p.setDefaultTimeout(12000);
-  await p.route('**/*', route => {
-    const u = new URL(route.request().url());
-    if (u.host !== 'localhost') return route.abort();
-    if (u.pathname === '/api/odd-market') {
-      return route.fulfill({json:u.searchParams.get('op') === 'save' ? {guest:true} :
-        {listings:[],sales:[],auctions:[],notices:[]}});
-    }
-    const file = path.resolve(game, u.pathname.slice('/games/odd-atlas/'.length) || 'index.html');
-    return file.startsWith(game+path.sep) && existsSync(file) ? route.fulfill({path:file}) : route.abort();
-  });
+  await p.route('**/*',localRoute);
   return p;
 }
 
@@ -273,6 +275,8 @@ test('Rabbit Holes distinguishes recorded clues from copies you currently own', 
   assert.equal(await p.locator('.rh-choices').count(),0);
   await p.evaluate(()=>OddEngine.grant('pigeonpost'));
   await p.reload();
+  await p.locator('.rh-dialog[open]').getByText('2/2 matched and owned').waitFor();
+  await p.getByRole('button',{name:'Close',exact:true}).click();
   await p.getByText(/Return flight.*Solve final puzzle/).click();
   await p.locator('.rh-choices button').filter({hasText:/Pigeon/i}).click();
   await p.locator('.rh-plate').waitFor();
@@ -426,4 +430,80 @@ test('Return to Sender restores a missed finale delivery without replaying or pa
     assert.deepEqual(await p.evaluate(()=>[OddEngine.state.collection.palimpsest?.Archive,
       OddEngine.state.rewards['story:transit:palimpsest']?.id,OddEngine.state.wallet.cents]),[1,'palimpsest',cents]);
   }
+});
+
+
+test('Rabbit Holes resumes ordered choices and a partial code, and honors Reset',async t=>{
+  const p=await fixture(t);
+  await p.goto(url+'#story/trails');
+  await p.locator('.rh-file').first().waitFor();
+  await p.evaluate(()=>{
+    for(const trail of WikiTrails.trails.slice(1,3)){
+      for(const id of trail.ids){OddEngine.grant(id);WikiTrails.mark(trail,id);}
+    }
+  });
+  await p.reload();
+  await p.getByText(/The red shadow.*Solve final puzzle/).click();
+  const buttons=p.locator('.rh-choices button');
+  await buttons.nth(2).click();
+  await p.reload();
+  await buttons.first().waitFor();
+  assert.equal(await buttons.nth(2).isDisabled(),true);
+  await p.locator('.rh-dialog').getByText('Reset').click();
+  await p.reload();
+  await buttons.first().waitFor();
+  assert.equal(await buttons.nth(2).isDisabled(),false);
+  for(const i of [2,1,0])await buttons.nth(i).click();
+  await p.locator('.rh-plate').waitFor();
+  await p.locator('.rh-close').click();
+  await p.getByText(/The woven program.*Solve final puzzle/).click();
+  await p.getByLabel('Three digits').fill('52');
+  await p.locator('.rh-close').click();
+  await p.goto(url+'#story');
+  await p.locator('.ar-continue').click();
+  await p.locator('.rh-dialog[open]').waitFor();
+  await p.reload();
+  assert.equal(await p.getByLabel('Three digits').inputValue(),'52');
+});
+
+test('Drafts survive closing a tab, stay separate, expire with daily targets and tolerate damaged storage',async t=>{
+  const p=await fixture(t,320);
+  await p.clock.setFixedTime(new Date('2026-12-31T12:00:00Z'));
+  await p.goto(url+'#story/4');
+  await p.locator('.evidence [data-id=cube]').click();
+  await p.goto(url+'#story/mystery');
+  await p.getByLabel('Article title').fill('part');
+  await p.goto(url+'#story/foundry');
+  await p.getByLabel(/Six notes/).fill('E A D');
+  // Reopen from the device store, without session history or live DOM.
+  const copy=await p.context().storageState();
+  const browser=p.context().browser();
+  await p.close();
+  const fresh=await browser.newPage({storageState:copy,serviceWorkers:'block'});
+  fresh.setDefaultTimeout(10000);
+  await fresh.route('**/*',localRoute);
+  await fresh.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'));
+  await fresh.goto(url+'#story/foundry');
+  assert.equal(await fresh.getByLabel(/Six notes/).inputValue(),'E A D');
+  await fresh.goto(url+'#story/mystery');
+  assert.equal(await fresh.getByLabel('Article title').inputValue(),'');
+  await fresh.goto(url+'#story/4');
+  await fresh.locator('.evidence [data-id=cube][aria-pressed=true]').waitFor();
+  await fresh.evaluate(()=>{
+    const key=Object.keys(localStorage).find(k=>k.startsWith('odd-atlas.puzzle.v1.4:'));
+    localStorage.setItem(key,'bad json');
+  });
+  await fresh.reload();
+  await fresh.locator('.evidence [data-id=cube][aria-pressed=false]').waitFor();
+});
+
+test('Night Inventory remembers text before focus leaves the answer',async t=>{
+  const p=await fixture(t);
+  await p.goto(url+'#story');
+  await p.locator('.ar-index').waitFor();
+  await p.evaluate(()=>OddEngine.campaignTransaction(s=>{s.story.niCleared25=true;return true;}));
+  await p.goto(url+'#story/campaign/26');
+  await p.locator('.cw-form input').fill('oct');
+  await p.reload();
+  assert.equal(await p.locator('.cw-form input').inputValue(),'oct');
 });
