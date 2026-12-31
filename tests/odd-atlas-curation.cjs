@@ -299,7 +299,11 @@ test('Gazette distinguishes pack progress, an available issue, a daily claim and
   await p.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'));
   await p.reload();
   await p.locator('.wp-issue').getByText(/already claimed this issue/).waitFor();
-  assert.equal(await p.locator('.wp-issue button').count(),0);
+  // A repeated issue can navigate back to packs, but never claim twice.
+  assert.deepEqual(await p.locator('.wp-issue button').allTextContents(),['Go to Pack Room']);
+  await p.locator('.wp-issue').getByRole('button',{name:'Go to Pack Room'}).click();
+  await p.locator('.shop-hero').waitFor();
+  assert.equal(new URL(p.url()).hash,'#packs');
 });
 
 test('Article hunt uses the card finder, separates buying from previewing and rolls back failed saves', async t => {

@@ -79,7 +79,19 @@
        available.filter(id=>cards.get(id).title.toLowerCase().includes(query))
          .flatMap(id=>copies(id).filter(c=>mode==='Cards'||c.grade>=750000));
      if(mode==='Worn prints')options.sort((a,b)=>b.grade-a.grade);
-     if(!options.length)matches.append(el('p',mode==='Notebooks'?'Complete a binder to display it here.':'No matching prints.'));
+     if(!options.length){
+       const empty=el('div',null,'mu-empty');
+       if(mode==='Notebooks'&&!query){
+         const binders=el('a','Open My Binders','btn btn-line');
+         binders.href='#binder';
+         binders.onclick=()=>d.close();
+         empty.append(el('p','Complete a binder to display it here.'),binders);
+       }else{
+         empty.append(el('p',mode==='Notebooks'?'No matching notebooks.':'No matching prints.'));
+         if(query)empty.append(button('Clear search',()=>{q.value='';search();q.focus();}));
+       }
+       matches.append(empty);
+     }
      const more=button('Show more',page,'btn btn-line mu-more');
      function page(){
        more.remove();

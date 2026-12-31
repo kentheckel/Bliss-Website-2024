@@ -237,9 +237,14 @@
   top:auto;height:13%;bottom:-1px;background:linear-gradient(125deg,#918065,#f2e6c5 24%,#a5987d 50%,#d0b991 80%,#a3895f);
   clip-path:polygon(0 0,18% 100%,82% 100%,100% 0,100% 100%,0 100%);border-radius:0 0 6% 6%/0 0 30% 30%;
 }
-.nb-inspect {position:absolute;inset:0;background:none;border:0;z-index:0;width:100%;height:100%;touch-action:pan-y pinch-zoom}
-.nb-sleeve:has(.nb-inspect)>.ob-card {z-index:1}
-.nb-inspect:focus-visible {outline-color:var(--print);outline-offset:2px;border-radius:5%}
+.nb-inspect,.nb-find {position:absolute;inset:0;background:none;border:0;z-index:0;width:100%;height:100%;touch-action:pan-y pinch-zoom}
+.nb-sleeve:has(.nb-inspect,.nb-find)>.ob-card {z-index:1}
+.nb-inspect:focus-visible,.nb-find:focus-visible {outline-color:var(--print);outline-offset:2px;border-radius:5%}
+.nb-find {z-index:auto}
+/* Keep the printed article link free, including on an unfiled reference. */
+.nb-reference .nb-tag {bottom:24%;pointer-events:none;z-index:2}
+.nb-find .nb-tag {width:max-content;max-width:95%;font-size:clamp(9px,3cqw,14px);letter-spacing:.025em}
+.nb-find .nb-required {display:block;color:#e6c795;overflow-wrap:anywhere}
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   .nb-sleeve:has(.nb-inspect:hover)>.ob-card {transform:translateY(-2%) rotate(-1deg)}
 }

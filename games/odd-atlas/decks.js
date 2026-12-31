@@ -197,7 +197,7 @@
     link.append(fan,text,node('span','›'));
     return link;
   }
-  function fullArtGallery() {
+  function fullArtGallery(api) {
     const dialog=node('dialog',null,'full-art-gallery');
     dialog.setAttribute('aria-label','Full Art gallery');
     const head=node('header'), close=node('button','Close','btn btn-line');
@@ -239,6 +239,16 @@
           caption.textContent=styles[index%styles.length]||'Original color';
           fig.append(window.WikiMarketHistory.prices(cards.get(subject),finish));
         }
+        // A named stamp has exact odds and eligible pockets. Color variants
+        // are examples of a treatment, so only promise a subject search.
+        const card=cards.get(subject);
+        const wanted=previewEdition?{...card,editionKeys:[previewEdition.key],editionLabel:previewEdition.name}:card;
+        const find=node('button',previewEdition?'Find this edition':'Find card · any finish','btn btn-line');
+        find.type='button';
+        find.setAttribute('aria-label',find.textContent+' · '+card.title+(previewEdition?' · '+previewEdition.name:''));
+        find.onclick=()=>window.OddCatalogBrowser.showCardRoutes(wanted,api,undefined,null,null,dialog);
+        fig.append(find);
+        if(previewEdition)fig.append(window.OddCatalogBrowser.binderLinks(card,api,previewEdition));
         grid.append(fig);
       });
     }

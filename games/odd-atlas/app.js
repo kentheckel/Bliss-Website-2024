@@ -175,6 +175,9 @@
     if(!(engine.stock().stock[id]>0))return openShop(engine.gear.pack(id)?.collectorBase||id);
     rememberWrapper(id);
     if(preview){
+      // Empty My Cards offers a first pack. Carry the original task through
+      // the preview so closing the wrapper still offers a way back.
+      if(visit?.path==='binder/my-cards')visit.path='packs';
       if(location.hash!=='#packs')history.pushState(history.state,'','#packs');
       render();
       return startPack(id);
@@ -187,7 +190,44 @@
     if(location.hash===`#${name}`) render();
     else location.hash=name;
   }
-  window.addEventListener('atlas:challenge',event=>navigate('story/'+event.detail));
+  // A shortcut keeps its return action only for this visit, including
+  // redraws after a pack opening or an inventory sync. Never put it in a save.
+  let visit;
+  function visitPage(path,options={}) {
+    // The shop, counter and profile can each have opened the next dialog.
+    for(const d of [...document.querySelectorAll('dialog[open]')].reverse())d.close('navigate');
+    const owner=window.OddAccount.storageKey;
+    // A second shortcut can open on top of a first one (trade → cards → sell
+    // → cards). Restore the older return action underneath the reopened dialog.
+    const previous=visit?.owner===owner && visit?.path===path && visit.options.returnLabel!==options.returnLabel ? visit : null;
+    visit=path==='packs'||path==='binder/my-cards'?{path,owner,options,initial:options,previous}:null;
+    navigate(path);
+    main.scrollTop=0;
+    window.scrollTo({top:0,behavior:'instant'});
+  }
+  binder.openCards=options=>visitPage('binder/my-cards',options);
+  binder.openBook=path=>visitPage(path.replace(/^#/,''));
+  room.open=options=>visitPage('packs',options);
+  function showReturn(heading) {
+    main.querySelector('[data-visit-return]')?.remove();
+    if(!visit || !heading)return;
+    const {returnLabel,onReturn}=visit.options;
+    if(!returnLabel || !onReturn)return;
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='btn btn-line';
+    button.dataset.visitReturn='';
+    button.textContent='← '+returnLabel;
+    button.onclick=()=>{
+      if(!button.isConnected || !visit || visit.owner!==window.OddAccount.storageKey)return;
+      visit=visit.previous;
+      showReturn(heading);
+      onReturn();
+    };
+    heading.before(button);
+  }
+
+  window.addEventListener('atlas:challenge',event=>visitPage('story/'+event.detail));
   function nextPackId(preferred) {
     const stock=engine.stock().stock;
     return stock[preferred]>0 ? preferred : Object.keys(stock).find(id=>stock[id]>0);
@@ -281,6 +321,7 @@
         </div>
       </div>
       <div class="home-foot"><button type="button" data-sell-cards>Sell cards</button><button type="button" id="odds">How pulls work</button><button type="button" id="backup">Save &amp; backup</button></div>`;
+    showReturn(main.querySelector('.desk-head'));
     if(fresh){
       // The first decision is which seal to open. Keep the machine accessible
       // after the pack instead of making it the first thing a guest sees.
@@ -381,6 +422,7 @@
     }
     const route=location.hash==='#binder/my-cards'?'binder/my-cards':location.hash.slice(1).split('/')[0];
     const page=pages.some(p=>p[0]===route)?route:'packs';
+    if(visit && (location.hash!=='#'+visit.path || visit.owner!==window.OddAccount.storageKey))visit=null;
     document.querySelectorAll('[data-page]').forEach(a=>{
       if(a.dataset.page===page) a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
@@ -402,7 +444,11 @@
     else if(page==='friends'){main.onclick=null;window.WikiFriends.render(main);}
     else if(page==='binder' || page==='binder/my-cards') {
       main.onclick=null;
-      binder.render(main,api);
+      binder.render(main,api,visit?.initial);
+      if(visit){
+        visit.initial=null;
+        showReturn(main.querySelector('.copy-head'));
+      }
     }
     else {
       const original = location.hash.match(/^#story\/original\/([123])$/);
@@ -659,6 +705,7 @@
     }
     view.onclick=()=>{
       hidePack();
+      if(!lead && visit?.path==='packs')visit.path='binder/my-cards';
       navigate(!lead?'binder/my-cards':lead.campaign?'binder/campaign':'binder/'+encodeURIComponent(WikiDeckGallery.keyOf(lead)));
     };
     packBody.querySelector('[data-another]').onclick=()=>{

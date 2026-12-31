@@ -94,6 +94,11 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
   assert.equal(await page.locator('.nb-grid .ob-card').count(),4);
   assert.equal(await page.locator('.nb-reference [data-subject=firefly]').count(),1);
   assert.equal(await page.locator('.nb-reference .nb-inspect').count(),0);
+  await page.getByRole('button',{name:/Find copy · Firefly · After Dark/}).tap();
+  await page.locator('.card-finder.fh-dialog .finder-head').waitFor();
+  assert.match(await page.locator('.finder-head').innerText(),/After Dark · 19\/20 filed/);
+  await page.getByRole('button',{name:'Close card finder'}).tap();
+  await waitAt(0);
   assert.equal(await page.locator('.nb-grid [data-subject=luna]').getAttribute('data-finish'),'Illustrator');
   await page.locator('.nb-inspect').first().tap();
   await page.locator('.ob-inspector[open] .ob-close').click();
@@ -149,6 +154,10 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
   await pick('campaign:0').click();
   await waitAt(0);
   await checkSize(812,375,2);
+  await page.locator('.nb-find').first().tap();
+  await page.locator('.card-finder .finder-earn').waitFor();
+  assert.match(await page.locator('.card-finder .finder-packs').innerText(),/chapter 2/);
+  await page.getByRole('button',{name:'Close card finder'}).tap();
   await close();
   const state=await page.evaluate(()=>({cash:OddEngine.state.wallet.cents,holds:JSON.stringify(OddEngine.state.collection)}));
   assert.equal(state.cash,data.cash);

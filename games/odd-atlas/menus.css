@@ -663,3 +663,5 @@ body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
 .release-notice strong {font:600 15px/1.3 system-ui}
 .release-notice button:last-child {flex:none;width:44px;font:400 24px/1 system-ui}
 .release-notice button:focus-visible {outline:2px solid var(--gilt);border-radius:8px}
+
+#main [data-visit-return] {margin-bottom:12px;min-height:42px;max-width:100%;white-space:normal}

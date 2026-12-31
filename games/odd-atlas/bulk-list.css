@@ -12,6 +12,10 @@
 .mx-sell-keep[open] {flex:1 0 100%}
 .mx-sell-keep summary {font:600 14px system-ui;color:var(--pine)}
 .collector-market-room .guide-inner>p.mx-sell-hint {font:400 14px/1.45 system-ui;margin:9px 0}
+.collector-market-room .mx-sell-hint .btn,.collector-market-room .bl-rules>.btn:not(.bl-scope-toggle) {
+  padding:4px 0;min-height:40px;background:none;border:0;color:var(--pine);font:600 14px/1.35 system-ui;
+  text-decoration:underline;text-underline-offset:3px;white-space:normal;
+}
 .favorite-policy.binder-policy {display:flex;align-items:flex-start;gap:9px}
 .binder-policy input {flex:none}
 .binder-policy small {display:inline-block;max-width:42ch;font:400 12px/1.45 system-ui;margin-top:3px}
