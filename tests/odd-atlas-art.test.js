@@ -58,6 +58,30 @@ test('bundled art, scripts and credits are present in the offline edition',()=>{
   }
 });
 
+test('the offline worker can retrieve each visited photo without preloading the expanded gallery',async()=>{
+  const scope='https://example.test/game/',handlers={};
+  const worker={
+    URL,self:{registration:{scope},addEventListener(type,fn){handlers[type]=fn;}},
+    fetch:async()=>{throw Error('offline');},
+    caches:{open:async()=>({match:async key=>({url:key})})}
+  };
+  const installed=vm.runInNewContext(readFileSync(new URL('sw.js',game),'utf8')+'\nnew Set(urls)',worker);
+  function request(url){
+    let result;
+    handlers.fetch({request:new Request(url),respondWith:response=>{result=response;}});
+    return result;
+  }
+  const root=scope+'assets/atlas/prints/';
+  for(const photo of ctx.WikiArticlePhotos.filter(p=>p.asset?.startsWith('prints/'))){
+    const url=scope+'assets/atlas/'+photo.asset;
+    assert.ok(!installed.has(url),photo.asset);
+    assert.equal((await request(url))?.url,url,photo.asset);
+  }
+  for(const file of ['q123.jpg?preview=1','q123.js','private.jpg','other/q123.jpg']){
+    assert.equal(request(root+file),undefined,file);
+  }
+});
+
 test('each photo resolves to a distinct local image with Commons attribution and license terms',()=>{
   const assets=new Set(), titles=new Set(), contents=new Set();
   for(const photo of ctx.WikiArticlePhotos){

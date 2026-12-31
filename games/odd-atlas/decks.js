@@ -197,7 +197,7 @@
     link.append(fan,text,node('span','›'));
     return link;
   }
-  function fullArtGallery(api) {
+  function fullArtGallery(api,photoFilter='all') {
     const dialog=node('dialog',null,'full-art-gallery');
     dialog.setAttribute('aria-label','Full Art gallery');
     const head=node('header'), close=node('button','Close','btn btn-line');
@@ -227,10 +227,11 @@
     const count=node('span',null,'photo-count');
     count.setAttribute('role','status');
     const fold=text=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[’']/g,'');
-    const photoIndex=new Map();
+    const photoIndex=new Map(),viewCounts=new Map();
     for(const [,rows] of groups)if(rows[0].edition.photo){
       for(const row of rows){
         const card=subjectCard(row.subject);
+        viewCounts.set(row.subject,(viewCounts.get(row.subject)||0)+1);
         photoIndex.set(row,fold([card.title,card.article,row.edition.name,row.edition.photo.caption].join(' ')));
       }
     }
@@ -271,10 +272,32 @@
     clear.type='button';
     search.oninput=()=>{page=1;show();};
     clear.onclick=()=>{search.value='';search.oninput();search.focus();};
-    tools.append(search,count,clear,topPager.bar);
+    const filters=node('div',null,'photo-filters');
+    filters.setAttribute('role','group');
+    filters.setAttribute('aria-label','Filter article prints');
+    for(const [id,label] of [['all','All'],['new','New prints'],['pairs','Pairs'],['trios','Trios']]){
+      const button=node('button',label);
+      button.type='button';
+      button.dataset.views=id;
+      button.setAttribute('aria-pressed',String(id===photoFilter));
+      button.onclick=()=>{
+        photoFilter=id;
+        for(const btn of filters.children)btn.setAttribute('aria-pressed',String(btn===button));
+        page=1;show();
+      };
+      filters.append(button);
+    }
+    tools.append(search,filters,count,clear,topPager.bar);
     function photoPage(rows){
       const terms=fold(search.value).split(/\s+/).filter(Boolean);
-      const found=terms.length?rows.filter(row=>terms.every(term=>photoIndex.get(row).includes(term))):rows;
+      // Match a caption within a set and show the other views beside it.
+      // Both two and three divide the page size, keeping each set together.
+      const matches=row=>terms.every(term=>photoIndex.get(row).includes(term));
+      const size=photoFilter==='pairs'?2:photoFilter==='trios'?3:0;
+      const subjects=size?new Set(rows.filter(matches).map(row=>row.subject)):null;
+      const found=rows.filter(row=>size
+        ? viewCounts.get(row.subject)===size&&subjects.has(row.subject)
+        : (photoFilter!=='new'||row.edition.collection===2)&&matches(row));
       const pages=Math.ceil(found.length/pageSize);
       topPager.update(pages);
       bottomPager.update(pages);
