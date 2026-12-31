@@ -37,10 +37,20 @@
       }
       rows.push({...row,count});
     }
+    // Start on the same binder the Pack Room will suggest. Only consider
+    // checklists actually advanced by the new serials, never prior holdings.
+    const first=api.state.packsOpened===1;
     const priority = r => r.count === r.total ? 4 : r.pinned ? 3 :
       r.count === r.total-1 ? 2 : r.deck.second ? 1 : 0;
-    const compare = (a,b) => priority(b)-priority(a) || b.count/b.total-a.count/a.total ||
-      b.gain-a.gain || a.deck.title.localeCompare(b.deck.title);
+    const rank=r=>r.count===r.total?3:r.pinned?2:r.deck.campaign?0:1;
+    const compare = (a,b) => {
+      if(first){
+        return rank(b)-rank(a) || a.missing.length-b.missing.length ||
+          b.count-a.count || a.deck.title.localeCompare(b.deck.title);
+      }
+      return priority(b)-priority(a) || b.count/b.total-a.count/a.total ||
+        b.gain-a.gain || a.deck.title.localeCompare(b.deck.title);
+    };
     return {rows:rows.sort(compare),hints:hints.map(matches=>matches.sort(compare))};
   }
   function hint(matches) {
@@ -244,22 +254,24 @@
     label.classList.add('wp-final-pull');
     label.prepend(book);
   }
-  function receipt(run,api,leave,rows=changes(run.flatMap(pack=>pack.cards),api).rows) {
+  function receipt(run,api,leave,rows=changes(run.flatMap(pack=>pack.cards),api).rows,firstPack=false) {
     const box=el('section','wp-gains');
     if (!rows.length) return null;
     box.setAttribute('aria-label','Binder progress');
     const n=rows.length;
     box.append(el('h3','',n+' binder'+(n===1?'':'s')+' advanced'+(run.length>1?' in '+run.length+' packs':'')));
+    const visible=firstPack?1:3;
     const rest=el('details','wp-rest');
-    rest.append(el('summary','','Show '+(n-3)+' more'));
+    rest.append(el('summary','','Show '+(n-visible)+' more'+(firstPack?(n===2?' binder':' binders'):'')));
     function show({deck,count,total,gain,missing,pinned,lastPull}) {
       const line=el('button','wp-gain');
       line.type='button';
       const last=missing.length===1 && !deck.campaign;
       const words=el('span','wp-words');
+      const closest=firstPack&&deck===rows[0].deck&&!deck.campaign&&!pinned;
       const finisher=lastPull && window.ODD_CARDS.find(c=>c.id===lastPull.id);
       words.append(el('strong','',(pinned?'★ ':'')+deck.title),el('small','',
-        finisher?'Complete ✓ · Final card · '+finisher.title:last?'Find my last card · '+missing[0].title:'+'+gain+' filled · '+missing.length+' left'));
+        finisher?'Complete ✓ · Final card · '+finisher.title:last?'Find my last card · '+missing[0].title:(closest?'Closest · ':'')+'+'+gain+' filled · '+missing.length+' left'));
       const meter=el('progress','');
       meter.max=total; meter.value=count;
       meter.setAttribute('aria-label',deck.title+' collected');
@@ -274,10 +286,14 @@
       };
       return line;
     }
-    rows.slice(0,3).forEach(row=>box.append(show(row)));
-    if (n>3) {
+    rows.slice(0,visible).forEach(row=>box.append(show(row)));
+    const lead=rows[0];
+    if(firstPack&&!lead.deck.campaign&&!lead.pinned&&lead.missing.length){
+      box.append(el('p','wp-first-pin','Open this binder and pin it for free to track it in Packs.'));
+    }
+    if (n>visible) {
       rest.ontoggle=()=>{
-        if (rest.open && rest.childElementCount===1) rows.slice(3).forEach(row=>rest.append(show(row)));
+        if (rest.open && rest.childElementCount===1) rows.slice(visible).forEach(row=>rest.append(show(row)));
       };
       box.append(rest);
     }

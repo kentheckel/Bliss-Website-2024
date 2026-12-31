@@ -180,6 +180,8 @@
     const title=make('h3','Booster packs');
     title.append(make('small',card.editionKeys?'Estimated odds per pack':'Odds per pack · any finish'));
     section.append(title);
+    const guide=window.OddStore?.refillGuide?.([card],retail);
+    if(guide)section.append(guide);
     function preview(pack){
       const id=pack.id;
       const b=action(undefined,()=>{
@@ -278,7 +280,10 @@
       box.append(group);
     }
     shelf('On your shelf',sealed.sort((a,b)=>b.score-a.score),true);
-    shelf('Booster shop',retailOptions(cards,api,options),false);
+    const retail=retailOptions(cards,api,options);
+    const guide=window.OddStore?.refillGuide?.(cards,retail);
+    if(guide)box.append(guide);
+    shelf('Booster shop',retail,false);
     return box;
   }
   function huntRoutes(card,api,close){
@@ -312,6 +317,34 @@
     button.append(words,make('b',print?'Manage':loose?'Choose':'Review'));
     return button;
   }
+  const binderHash=deck=>'#binder/'+encodeURIComponent(WikiDeckGallery.keyOf(deck));
+  // Capture the launch stack once. A trade refresh can redraw this dialog
+  // underneath checkout. Never close the receipt or a new reward as a parent.
+  function binderOrigin(dialog){
+    const start=location.href;
+    const parents=[...document.querySelectorAll('dialog.atlas-browser[open],dialog.counter-dlg[open]')];
+    function closeFinder(){
+      dialog.close();
+      for(const host of parents)if(host.open)host.close();
+    }
+    return (deck,card,back)=>{
+      if(!deck)return;
+      function returnToBinder(){
+        window.OddCelebration.afterRewards(()=>{
+          if(location.href!==start)return;
+          if(back)back();
+          else location.hash=binderHash(deck);
+        });
+      }
+      return {deck,card,closeFinder,returnToBinder};
+    };
+  }
+  function binderButton(origin,text){
+    const b=action(text+' ›',()=>{origin.closeFinder();origin.returnToBinder();});
+    b.className='finder-binder';
+    b.setAttribute('aria-label','Open binder · '+origin.deck.title);
+    return b;
+  }
   function showCardRoutes(card,api,choosePack=window.WikiOpenShop,deck,returnToBinder) {
     const dialog=make('dialog',undefined,'guide-dlg atlas-browser card-finder');
     dialog.setAttribute('aria-label','Find '+card.title);
@@ -322,13 +355,12 @@
     close.setAttribute('aria-label','Close card finder');
     close.className='finder-close';
     close.autofocus=true;
+    const origin=binderOrigin(dialog)(deck,card,returnToBinder);
     function afterFiling(){
-      dialog.close();
-      goBack();
+      origin.closeFinder();
+      origin.returnToBinder();
     }
     const body=make('div',undefined,'finder-body');
-    const goBack=returnToBinder||(()=>{location.hash='binder/'+encodeURIComponent(WikiDeckGallery.keyOf(deck));});
-    const origin=deck && {deck,card,returnToBinder:goBack,closeFinder:()=>dialog.close()};
     function render(){
       const filing=deck ? window.WikiFiling.index(api.state) : null;
       const print=filing?.slot(deck,card);
@@ -342,6 +374,9 @@
       art.replaceChildren(face,make('span','3D'));
       head.replaceChildren(art,title,close);
       status.textContent=deck ? deck.title+' · '+filing.count(deck)+'/'+deck.cards.length+' filed' : api.owned(card.id)?'Collected':'Missing';
+      if(deck && !deck.night && !deck.campaign && (!location.hash || location.hash==='#packs')){
+        status.replaceChildren(binderButton(origin,status.textContent));
+      }
       const owned=filing && ownedChoice(filing,deck,card,print,origin && afterFiling);
       const hunt=!!window.WikiFinalHunt?.final(deck,card,filing);
       dialog.classList.toggle('fh-dialog',hunt);
@@ -366,6 +401,7 @@
     const decks=make('select'),cards=make('select'),wanted=labeled('Wanted card',cards),results=make('div');
     const change=action('‹  Choose another binder',()=>{input.value='';filter();input.focus();});controls.append(labeled('Search binders or cards',input),change,wanted);
     body.append(make('h2','Find packs for a binder'),controls,results);dialog.append(head,body);document.body.append(dialog);
+    const originFor=binderOrigin(dialog);
     let visible=[],current,limit=12;
     function show(){
       results.replaceChildren();wanted.hidden=!current;change.hidden=!current;
@@ -378,14 +414,19 @@
         return;
       }
       const chosen=cards.value?missing.filter(c=>c.id===cards.value):missing;
-      results.append(make('h3',current.title));
-      results.append(make('p',(current.cards.length-missing.length)+' / '+current.cards.length+' filed'));
+      // Keep the reviewed binder and article together through market refreshes.
+      const origin=originFor(current,chosen.length===1?chosen[0]:undefined);
+      const heading=make('div',undefined,'finder-destination');
+      const label=make('div');
+      label.append(make('h3',current.title),make('small',(current.cards.length-missing.length)+' / '+current.cards.length+' filed'));
+      heading.append(label,binderButton(origin,'Open binder'));
+      results.append(heading);
       if(chosen.length===1)results.append(inspectAction(chosen[0],api));
       if(chosen.length===1 && filing.candidates(current,chosen[0]).length){
         results.append(action('Choose a copy you own',()=>window.WikiFilingDialog.open({deck:current,card:chosen[0]})));
       }
       if(!chosen.length){results.append(make('strong','Binder complete'));return;}
-      const routes=routeList(chosen,api,id=>{dialog.close();choosePack(id);});
+      const routes=routeList(chosen,api,id=>{dialog.close();choosePack(id);},origin);
       results.append(routes);
       // Keep the exact story, checklist or held print one tap away.
       if(chosen.length>1)for(const c of chosen.filter(earnedOnly)){
@@ -434,6 +475,7 @@
     let selected=collectingDecks().find(d=>d.rewardKey===deckTitle)||collectingDecks().find(d=>d.title===deckTitle)||collectingDecks()[0];
     let shelf=selected.shelf,articleShelf='',query='',missing=false,limit=40;
     const sorted=[...world.cards].sort((a,b)=>a.article.localeCompare(b.article));
+    const originFor=binderOrigin(dialog);
     let detailCard=null;
     function readingNote(){
       if(!reading)return;
@@ -471,7 +513,7 @@
       inspect.className='wi-trigger';
       inspect.replaceChildren(finderCover(card),make('span',inspect.textContent,'btn btn-line'));
       body.prepend(inspect);body.lastElementChild?.classList.add('edition-notes');
-      body.append(routeList([card],api,id=>{dialog.close();selectPack(id);}));
+      body.append(routeList([card],api,id=>{dialog.close();selectPack(id);},!print?originFor(deck,card):undefined));
       if(ownedStoryPrint(card)){
         const story=printsBySubject.get(card.id).find(print=>api.owned(print.id));
         const serial=api.state.collection[story.id]?.serials?.Archive?.[0];

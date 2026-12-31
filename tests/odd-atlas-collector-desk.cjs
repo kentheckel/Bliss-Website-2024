@@ -18,14 +18,21 @@ test('The offline edition contains the complete runtime and every listed file ex
   }
 });
 
-test('Every ordinary subject has a draw path, each pack has seven expected draws and all checklist IDs resolve',()=>{
-  const g=vm.createContext({crypto,structuredClone,console,TextEncoder,TextDecoder,navigator:{},
-    addEventListener(){},localStorage:{getItem:()=>null,setItem(){}}});
+function gameContext(){
+  const storage=new Map();
+  const g=vm.createContext({crypto,structuredClone,console,TextEncoder,TextDecoder,
+    navigator:{locks:{request:async(_,fn)=>fn()}},addEventListener(){},
+    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
   g.window=g;
   for(const [,file] of read('index.html').matchAll(/data-game="([^"]+)"/g)){
     vm.runInContext(read(file),g,{filename:file});
     if(file==='engine.js')break;
   }
+  return g;
+}
+
+test('Every ordinary subject has a draw path, each pack has seven expected draws and all checklist IDs resolve',()=>{
+  const g=gameContext();
   const e=g.OddEngine,catalog=new Set(g.ODD_CARDS.map(c=>c.id)),retail=new Set(g.OddMerch.editions.map(p=>p.id));
   const reachable=new Set();
   assert.equal(catalog.size,g.ODD_CARDS.length);
@@ -49,6 +56,30 @@ test('Every ordinary subject has a draw path, each pack has seven expected draws
   for(const deck of [...g.OddCatalogBrowser.collectingDecks(),...g.OACampaignCollection.rewardDecks]){
     assert.ok(deck.cards.length&&deck.cards.every(c=>catalog.has(c.id)),deck.title);
     assert.equal(new Set(deck.cards.map(c=>c.id)).size,deck.cards.length,deck.title);
+  }
+});
+
+test('The first receipt leads to the closest pinnable binder in 1,000 starter packs of each kind',async()=>{
+  const g=gameContext(),e=g.OddEngine,fresh=JSON.stringify(e.state);
+  vm.runInContext(read('pack-progress.js'),g);
+  // Seed only subject and finish draws. This checks the real guest deal and
+  // filing code against pocket counts, with no claim about human behavior.
+  let seed=183745;
+  g.Math=Object.assign(Object.create(Math),{random:()=>{
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/2**32;
+  }});
+  for(const id of ['transit','midnight'])for(let i=0;i<1000;i++){
+    assert.ok(e.applySnapshot(fresh));
+    const pack=await e.deal(id);
+    const filing=g.WikiFiling.index(e.state);
+    const books=[...new Set([...filing.bySerial.values()].map(p=>p.deck))].filter(d=>!d.campaign);
+    const {rows}=g.WikiPackProgress.changes(pack.cards,{state:e.state});
+    const gaps=d=>d.cards.length-filing.count(d);
+    const first=rows[0].deck;
+    assert.ok(books.includes(first));
+    assert.equal(gaps(first),Math.min(...books.map(gaps)),id+' draw '+i);
+    e.dismissOpening();
   }
 });
 
@@ -112,7 +143,7 @@ test('Wikipedia opens the current pull without advancing the stack or inspecting
     assert.equal(await p.evaluate(()=>OddEngine.opening.index),i);
   }
   await next.tap();
-  await p.locator('.wp-run').tap();
+  await p.locator('.wp-gains').waitFor();
   const special=pulls.find(pull=>pull.stamped);
   assert.ok(special);
   const receipt=p.locator('.summary-row[data-inspect="'+special.id+'"]');
@@ -133,17 +164,34 @@ test('First pack, real filing, receipt destination, pin, then one missing print 
   await first.tap();
   await p.locator('#pack-dialog [data-open="top"]').tap();
   await p.locator(".os-action").waitFor();
-  const top=await p.evaluate(()=>{
-    const e=OddEngine,pack=e.opening;
-    return WikiPackProgress.changes(pack.cards,{state:e.state}).rows[0]?.deck.id;
+  const {top,title,books}=await p.evaluate(()=>{
+    const e=OddEngine,filing=WikiFiling.index(e.state);
+    const touched=new Set(e.opening.cards.map(c=>filing.bySerial.get(c.serial)?.deck).filter(Boolean));
+    const closest=[...touched].filter(d=>!d.campaign).sort((a,b)=>
+      (a.cards.length-filing.count(a))-(b.cards.length-filing.count(b))||
+      filing.count(b)-filing.count(a)||a.title.localeCompare(b.title))[0];
+    return {top:WikiDeckGallery.keyOf(closest),title:closest.title,books:touched.size};
   });
-  assert.ok(top);
-  for(let i=0;i<9;i++)await p.locator('.os-action[aria-disabled=false],.os-action:not([aria-disabled])').tap();
-  const review=p.locator('.wp-run');
-  await review.waitFor();
-  assert.match(await review.innerText(),/View progress/);
-  await review.tap();
+  const next=p.locator('.os-action[aria-disabled=false],.os-action:not([aria-disabled])');
+  for(let i=0;i<8;i++)await next.tap();
+  assert.equal(await next.textContent(),'See progress');
+  await next.tap();
+  await p.locator('.wp-gains').waitFor();
+  assert.equal(await p.locator('.wp-run,#pack-dialog [data-open]').count(),0);
   assert.equal(await p.locator('.summary-row').count(),7);
+  assert.equal(await p.locator('.wp-gain strong').innerText(),title);
+  assert.equal(await p.locator('.desk-focus strong').innerText(),title);
+  assert.equal(await p.locator('[data-viewbinder]').innerText(),'View '+title);
+  assert.match(await p.locator('.wp-first-pin').innerText(),/pin it for free/i);
+  assert.ok(await p.locator('.wp-gain,.wp-first-pin,[data-viewbinder],[data-another]').evaluateAll(els=>
+    els.length===4 && els.every(el=>{
+      const r=el.getBoundingClientRect();
+      return r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    })),'first binder, pin guidance and both actions are visible without scrolling');
+  await p.locator('.wp-rest summary').tap();
+  await p.locator('.wp-rest .wp-gain').first().waitFor();
+  assert.equal(await p.locator('.wp-gain').count(),books);
+  await p.locator('.wp-rest summary').tap();
   const toggle=p.locator('[data-show-values]');
   assert.equal(await p.locator('.summary-list .mh-prices').count(),0);
   await toggle.tap();
@@ -256,9 +304,15 @@ test('A two-pack receipt switches between the actual seven serials without consu
     await p.locator('.os-action').waitFor();
     packs.push(await p.evaluate(()=>OddEngine.opening.cards.map(c=>c.serial)));
     for(let i=0;i<9;i++)await p.locator('.os-action[aria-disabled=false],.os-action:not([aria-disabled])').tap();
+    if(pack===0){
+      await p.locator('[data-another]').tap();
+      await p.locator('#pack-dialog [data-open="top"]').waitFor();
+      assert.deepEqual(await p.evaluate(()=>[OddEngine.stock().total,OddEngine.state.packsOpened]),[stock-1,1]);
+    }
     await p.locator('.wp-run').waitFor();
   }
   await p.locator('.wp-run').tap();
+  assert.equal(await p.locator('.wp-first-pin').count(),0);
   const select=p.getByLabel('Review opened pack');
   await select.waitFor();
   const readSerials=()=>p.locator('.summary-row').evaluateAll(rows=>rows.map(row=>row.dataset.printSerial));
@@ -269,4 +323,34 @@ test('A two-pack receipt switches between the actual seven serials without consu
   await select.selectOption('1');
   assert.deepEqual(await readSerials(),packs[1]);
   assert.deepEqual(await p.evaluate(()=>[OddEngine.stock().total,OddEngine.state.packsOpened]),[stock-2,2]);
+});
+
+test('A prior collection, eighth invitation and empty shelf still yield one receipt for seven prints',async t=>{
+  const p=await launch(t,768,1024);
+  await p.evaluate(()=>{
+    Math.random=()=>.12;
+    const e=OddEngine;
+    e.grant('luna');
+    e.state.pocket.stock={midnight:0,transit:1};
+    e.state.pocket.workshop.limits.fill(0);
+    // Exercise the extra reveal without modifying the real discovery schedule.
+    e.state.story.nightPost={seed:0,draws:2,first:Math.floor(Date.now()/86400000),limit:15};
+    e.save();
+    window.dispatchEvent(new Event('atlas:restored'));
+  });
+  await p.locator('.shop-order [data-open]').tap();
+  await p.locator('#pack-dialog [data-open="top"]').tap();
+  const next=p.locator('.os-action[aria-disabled=false],.os-action:not([aria-disabled])');
+  for(let i=0;i<9;i++)await next.tap();
+  assert.equal(await next.textContent(),'Flip invitation');
+  await next.tap();
+  assert.equal(await next.textContent(),'See progress');
+  await next.tap();
+  await p.locator('.wp-gains').waitFor();
+  assert.equal(await p.locator('.summary-row').count(),7);
+  assert.equal(await p.locator('[data-another]').textContent(),'Back to packs');
+  await p.locator('[data-another]').tap();
+  await p.locator('#pack-dialog').waitFor({state:'hidden'});
+  assert.equal(await p.locator('.mast-ledger a').innerText(),'8 cards');
+  assert.deepEqual(await p.evaluate(()=>[OddEngine.owned('luna'),OddEngine.stock().total,OddEngine.state.packsOpened]),[true,0,1]);
 });

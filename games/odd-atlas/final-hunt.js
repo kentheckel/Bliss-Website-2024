@@ -164,7 +164,7 @@ window.WikiFinalHunt=(()=>{
       note.append(el('strong','Free refill · Tray '+(i+1)),clock);
       row.append(note);free++;
     }
-    if(!free&&w.machines.some(k=>['press','foil'].includes(k))){
+    if(!free&&!section.querySelector('.refill-guide')&&w.machines.some(k=>['press','foil'].includes(k))){
       const eligible=retail.filter(r=>r.ready&&!r.pack.collectorBase&&r.lock!=='Out of shop today')
         .sort((a,b)=>b.score-a.score||a.price-b.price)[0];
       if(eligible)wrappers.get(eligible.pack.id).append(el('small','Mount in the shop for free refills','fh-mount'));

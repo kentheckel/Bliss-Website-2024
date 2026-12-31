@@ -18,7 +18,7 @@ test('edition finder, friend matches and sale locks all check the physical print
   await page.goto('https://game.example/games/odd-atlas/');
   const assets=[...read('index.html').matchAll(/data-game="([^"]+)"/g)].map(m=>m[1]);
   const files=[...assets.slice(0,assets.indexOf('engine.js')+1),'decks.js','card-almanac.js','market-history.js',
-    'collection-value.js','collector-market.js','inspect-card.js','binder.js','binder-sales.js','compare.js'];
+    'collection-value.js','collector-market.js','inspect-card.js','celebration.js','binder.js','binder-sales.js','compare.js'];
   await page.addScriptTag({content:files.map(read).join('\n;\n')});
   const {id,serial}=await page.evaluate(()=>{
     const deck=OddCatalogBrowser.collectingDecks().find(d=>d.rewardKey==='edition:wood');

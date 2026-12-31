@@ -92,3 +92,6 @@ details.desk-release {border-top:1px solid #45534b}
 .atlas-results.hunt-options .desk-options button {width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;margin-bottom:7px;grid-template-columns:42px minmax(0,1fr)}
 .desk-focus[hidden] {display:none}
 #main > .fh-resume {margin:0 0 14px;border:1px solid #9c8756;border-radius:10px;order:initial}
+.wp-first-pin {margin:0 0 8px;color:#e2e9db;font:400 14px/1.4 system-ui}
+.wp-first-pin + .wp-rest {border-top:1px solid #ffffff20}
+.desk-first-actions .btn {padding-inline:10px;overflow-wrap:anywhere}

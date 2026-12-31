@@ -1904,7 +1904,10 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const missing=deck.cards.filter(card=>!filing.slot(deck,card));
     const cards=missing.length?missing:deck.cards;
     const remaining=new Set(cards.map(c=>c.id));
-    for(const {pack,price,lock} of window.OddCatalogBrowser.retailOptions(cards,api)){
+    const rows=window.OddCatalogBrowser.retailOptions(cards,api);
+    const guide=missing.length&&window.OddStore?.refillGuide?.(cards,rows);
+    if(guide)routes.append(guide);
+    for(const {pack,price,lock} of rows){
       const slots=cards.filter(card=>window.OddEngine.editionChance(pack.id,card)>0);
       if(!slots.some(card=>remaining.has(card.id)))continue;
       for(const card of slots)remaining.delete(card.id);

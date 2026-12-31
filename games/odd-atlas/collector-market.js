@@ -12,6 +12,9 @@ function sellerReceipts(data){
   // A print can change hands more than once. Identify receipts by sale, not serial.
   return (data.sales||[]).filter(s=>s.seller===data.profile).sort((a,b)=>b.id-a.id);
 }
+function auctionPickups(data){
+  return window.OddAccount?.signedIn?(data.auctions||[]).filter(l=>l.collect&&l.closed):[];
+}
 function inboxFor(data){
   const saved=e().state.story.club?.salesRead;
   const read=saved?.profile===data.profile ? saved : null;
@@ -51,9 +54,13 @@ function updateBell(data){
   const count=unread+wanted.length+socialCount+hunts.length;
   const trades=(data.notices||[]).filter(n=>!n.seen && /^Private /.test(n.message)).length;
   window.WikiFriends?.badge({friends:requests,activity:socialCount-requests,trades});
-  bell.title='Notifications · 115 honors Wikipedia’s January 15 birthday';
+  const pickups=auctionPickups(data).length;
+  // A pickup is still actionable after its notice was read. Don't count it twice.
+  bell.toggleAttribute('data-pickup',pickups>0);
+  bell.title=pickups?'Auction cards ready · '+pickups:'Notifications · 115 honors Wikipedia’s January 15 birthday';
   bell.querySelector('span').textContent=count ? (count>115?'115+':String(count)) : '';
   bell.setAttribute('aria-label','Notifications'+(unread?', '+unread+' unread':'')+
+    (pickups?', '+pickups+' auction '+(pickups===1?'card':'cards')+' ready':'')+
     (hunts.length?', '+hunts.length+' final card alerts':'')+(wanted.length?', '+wanted.length+' wishlist listings':'')+(socialCount?', '+socialCount+' friend updates':''));
 }
 function markSalesRead(profile,id,single=false){
@@ -477,7 +484,21 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      const buy=btn('Review purchase',()=>confirmTrade('Buy for '+ex().cash(l.ask),destination,'buy',{serial:l.serial,ask:l.ask},l,()=>listing(l,back)));
      buy.disabled=!enough;box.append(buy);
      if(Array.isArray(data.swaps))box.append(btn('Offer a trade',()=>tradeDesk(l)));
-     if(!enough)box.append(node('span','You need '+ex().cash(l.ask-e().state.wallet.cents)+' more game cash.'));
+     if(!enough){
+       const gap=l.ask-e().state.wallet.cents;
+       box.append(node('span','You need '+ex().cash(gap)+' more game cash.'));
+       // Point to the shortest unclaimed article hunt that covers this gap.
+       // A listing is never reserved while the player earns the balance.
+       for(const scope of ex().cadences){
+         const period=e().fieldwork(scope);
+         const hunt=ex().goalsFor(scope,period).find(g=>g.key==='readingList'&&g.cash>=gap);
+         if(!hunt||period.claimed.includes(hunt.key))continue;
+         const label=scope[0].toUpperCase()+scope.slice(1);
+         box.append(node('small','In Challenges → '+label+', '+(ex().progress(period,hunt)>=hunt.n?
+           'claim your card hunt reward':'find '+hunt.n+' cards in '+hunt.deck)+' for '+ex().cash(hunt.cash)+'.'));
+         break;
+       }
+     }
    }
    const peers=data.listings.filter(p=>p.subject===l.subject&&p.finish===l.finish&&edition(p)===edition(l));
    notes.querySelector('.mx-edition').after(box);
@@ -1185,6 +1206,17 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(alerts){
      const feed=inboxFor(data);
      const {sales,notices,unread,wanted,hunts}=feed;
+     const pickups=auctionPickups(data);
+     if(pickups.length){
+       const returns=pickups.filter(l=>l.mine).length,won=pickups.length-returns;
+       const actions=[returns?returns+' unsold · Return or relist':'',won?won+' won · Collect':''].filter(Boolean);
+       const open=btn(null,()=>navigate('auctions'));
+       open.className='mx-pickup';
+       const words=node('span');
+       words.append(node('strong','Auction cards ready'),node('small',actions.join(' · ')));
+       open.append(words,node('b','Review ›'));
+       section.append(open);
+     }
      if(hunts.length){
        const matches=node('ul',null,'mx-notices');
        for(const {deck,card,offer} of hunts){
@@ -1202,7 +1234,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        location.hash=requests?'friends':'friends/activity';
      });
      social.dataset.friendAlerts='';section.append(social);
-     if(!notices.length&&!wanted.length&&!sales.length&&!hunts.length)section.append(node('p','Outbids, wins, losses and sale receipts will appear here.'));
+     if(!pickups.length&&!notices.length&&!wanted.length&&!sales.length&&!hunts.length)section.append(node('p','Outbids, wins, losses and sale receipts will appear here.'));
      const actions=node('div',null,'mx-read-actions');
      if(unread){
        const input={profile:data.profile,saleThrough:sales[0]?.id,
@@ -1425,7 +1457,8 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    // Never replace an open receipt, a confirmation, or a different player's inbox.
    if(working||mode!=='alerts'||!data||data.profile!==next.profile||!section.querySelector('.mx-read-actions'))return;
    const latest=book=>book.sales?.find(s=>s.seller===book.profile)?.id;
-   if(latest(data)===latest(next))return;
+   const ready=book=>auctionPickups(book).map(l=>l.id).sort().join(',');
+   if(latest(data)===latest(next)&&ready(data)===ready(next))return;
    const scroll=d.scrollTop;
    const anchor=scroll>0 && [...section.querySelectorAll('[data-sale-id]')].find(b=>b.getBoundingClientRect().bottom>head.getBoundingClientRect().bottom);
    const top=anchor && anchor.getBoundingClientRect().top;

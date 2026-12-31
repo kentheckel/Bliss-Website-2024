@@ -1,5 +1,15 @@
 # Odd Atlas release log
 
+## 2026-12-31 · A path to your next card
+
+Your first pack now ends with a receipt showing which binders advanced. Open the highlighted binder or continue to the next seal. Later runs keep the faster card-to-pack flow.
+
+An empty binder shelf offers Pocket Puzzles as a first project. **Where to open** in a binder now includes free refill suggestions.
+
+In **Packs → Find packs**, compare sealed packs, free refills and shop prices. The free suggestion uses estimated matches per minute for the missing pockets. Review the wrapper and tray before switching. Sealed packs stay on the shelf and the replacement starts a fresh timer.
+
+Choose a missing card from a binder and the market remembers that pocket through checkout. A finishing purchase keeps the reward on screen until you dismiss it. In the bell, look for **Auction cards ready** to collect a win or return or relist an unsold print.
+
 ## 2026-12-31 · Resume Archives puzzles
 
 Reopen a case file to pick up where you left off. The Archives shows a Resume shortcut for your latest unfinished puzzle. Moves, radio stations, partial answers and race routes save automatically in this browser. You can leave several puzzles unfinished at once. Daily challenges still reset on schedule, and replaying a solved case keeps the original reward.

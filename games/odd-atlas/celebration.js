@@ -147,8 +147,23 @@
       if (!history.state?.[marker]) history.pushState({ ...(history.state || {}), [marker]: true }, '', location.href);
     } catch { /* A native dialog can also be dismissed using Escape or Close. */ }
   }
+  // Changing the hash during a ceremony looks like pressing Back and files
+  // the prize immediately. Return checkout to its binder only after the last
+  // ceremony has released its history entry. Never persist a navigation.
+  let pendingReturn;
+  function afterRewards(callback) {
+    if (!active && !restoringHistory) return callback();
+    pendingReturn = callback;
+  }
   function releaseHistory(after) {
-    if (!history.state?.[marker]) { after(); return; }
+    function finish() {
+      after();
+      if (active || !pendingReturn) return;
+      const callback = pendingReturn;
+      pendingReturn = undefined;
+      callback();
+    }
+    if (!history.state?.[marker]) { finish(); return; }
     restoringHistory = true;
     let done = false;
     function restored() {
@@ -156,7 +171,7 @@
       done = true;
       window.removeEventListener('popstate', restored);
       restoringHistory = false;
-      after();
+      finish();
     }
     window.addEventListener('popstate', restored, { once: true });
     try { history.back(); } catch { restored(); }
@@ -432,6 +447,7 @@
     }
   }, true);
   window.addEventListener('pagehide', () => {
+    pendingReturn = undefined;
     if (!active) return;
     deferred = { api: active.api, after: active.after };
     active.retire();
@@ -441,5 +457,5 @@
   }
   window.addEventListener('pageshow',resume);
   document.addEventListener('visibilitychange',resume);
-  window.OddCelebration = { showRewards, newPull };
+  window.OddCelebration = { showRewards, newPull, afterRewards };
 })();

@@ -84,6 +84,85 @@
     return hits;
   }
 
+  // Compare expected matches per minute, not the price or number of articles
+  // printed on a wrapper. A sum of marginal chances is never a promise of a hit.
+  function refillPlan(cards,rows){
+    const bag=engine.state.pocket,w=bag.workshop,gear=engine.gear;
+    const manual=w.machines.map((kind,i)=>({kind,i,m:bag.mounts[i]}))
+      .filter(slot=>slot.kind==='press'||slot.kind==='foil');
+    const assigned=new Set(manual.filter(s=>s.m).map(({m})=>merch.canonical(m.id)?.id||m.id));
+    const active=manual.filter(({i})=>w.limits[i]>0);
+    if(!active.length)return null;
+    const covered=cards.filter(c=>active.some(({m})=>m&&engine.editionChance(m.id,c)>0)).length;
+    let next;
+    for(const {i,m,kind} of active){
+      const current=m?cards.reduce((n,c)=>n+engine.editionChance(m.id,c),0)/gear.interval(bag,i):0;
+      for(const {pack,count,score,ready,available} of rows){
+        if(!ready||!available||!score||pack.collectorBase||assigned.has(pack.id))continue;
+        const mounts=bag.mounts.slice();mounts[i]={id:pack.id};
+        const ms=gear.interval({...bag,mounts},i),gain=score/ms-current;
+        if(gain<=0||next&&gain<=next.gain)continue;
+        next={pack,count,ms,gain,slot:i,previous:m?.id,kind};
+      }
+    }
+    return {active,covered,next};
+  }
+
+  function refillGuide(cards,rows){
+    if(!rows.length)return null;
+    const plan=refillPlan(cards,rows);
+    if(!plan)return null;
+    const {active,covered,next}=plan;
+    const label=active.length===1&&active[0].m?engine.gear.pack(active[0].m.id).title:'Your presses';
+    const single=cards.length===1;
+    if(single&&!next)return null;
+    const box=document.createElement('section');
+    box.className='refill-guide';
+    const description=single?'':covered?
+      `${esc(label)} can supply ${covered} of ${cards.length} missing cards.`:
+      `${esc(label)} can’t supply any of these missing cards.`;
+    box.innerHTML=`<strong>Free refills</strong>${description?'<p>'+description+'</p>':''}`;
+    if(!next)return covered?box:null;
+    const {pack,count,ms,slot,previous,kind}=next;
+    const sec=Math.ceil(ms/1000),minutes=Math.floor(sec/60);
+    const duration=[Math.floor(minutes/60)+'h',minutes%60+'m',sec%60+'s'].filter(part=>part[0]!=='0').join(' ');
+    const old=previous&&engine.gear.pack(previous);
+    const subtitle=single?'One pack every '+duration:count+' possible '+(count===1?'match':'matches')+' · every '+duration;
+    box.insertAdjacentHTML('beforeend',`<details><summary><img alt="" src="./${esc(pack.art)}"><span><b>${esc(pack.title)}</b>
+      <small>${subtitle}</small><em>Review free refill ›</em></span></summary>
+      <p>${old?'Replace '+esc(old.title)+' on tray '+(slot+1)+' and restart its timer?':'Use empty tray '+(slot+1)+'?'} You keep all sealed packs.</p>
+      <p>Suggested by estimated matches per minute. The press needs free space to run.</p>
+      <button type="button" data-refill="${esc(pack.id)}">${old?'Switch':'Set up'} for free</button></details>
+      <div role="status"></div>`);
+    const submit=box.querySelector('button'),status=box.querySelector('[role=status]');
+    submit.onclick=async()=>{
+      if(submit.disabled)return;
+      submit.disabled=true;
+      // Guard the reviewed slot inside the same checkout lock as the shop.
+      // A stale switch must not reset a press someone just changed elsewhere.
+      let ok=false;
+      try{ok=await engine.gear.mount(pack.id,slot,{previous,kind});}catch{}
+      if(!ok){
+        status.textContent='Couldn’t switch. Check your Workshop and save, then reopen the finder.';
+        return;
+      }
+      const suffix=()=>{
+        const bag=engine.state.pocket;
+        return window.OddPocket.view(bag).full||bag.workshop.trays[slot].length>=bag.workshop.limits[slot]?
+          ' Open free packs to make room.':'';
+      };
+      box.replaceChildren(status);
+      const receipt=pack.title+' · Tray '+(slot+1)+' · Every '+duration+'.';
+      status.textContent=receipt+suffix();
+      window.dispatchEvent(new Event('wiki:press'));
+      if(window.OddAccount?.signedIn){
+        const synced=await window.OddAccount.syncNow().catch(()=>false);
+        if(!synced&&status.isConnected)status.textContent=receipt+' Saved on this device. Check sync before switching devices.'+suffix();
+      }
+    };
+    return box;
+  }
+
   function open(dialog,topBar,refresh,initialId,actions){
     const body=dialog.querySelector('#guide-content');
     const editions=merch.editions;
@@ -575,6 +654,6 @@
       body.querySelector('[data-store-boosters]').focus({preventScroll:true});
     }
   }
-  window.OddStore={open,enter,remember,switcher,luckyButton,draw};
+  window.OddStore={open,enter,remember,switcher,luckyButton,draw,refillPlan,refillGuide};
 })();
 

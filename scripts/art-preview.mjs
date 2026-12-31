@@ -2,14 +2,13 @@
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {extname,resolve,sep} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const root=fileURLToPath(new URL('../games/odd-atlas/',import.meta.url));
 const mount='/games/odd-atlas/';
 const types={'.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp',
   '.css':'text/css','.js':'text/javascript','.html':'text/html','.webmanifest':'application/manifest+json'};
-const port=Number(process.argv[2]||48981);
-createServer(async (req,res)=>{
+async function serve(req,res){
   try {
     const path=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
     if(path.startsWith('/api/')){
@@ -28,4 +27,15 @@ createServer(async (req,res)=>{
   }catch{ /* Unavailable local fixture. */ }
   res.statusCode=404;
   res.end();
-}).listen(port,'127.0.0.1',()=>console.log('http://127.0.0.1:'+port+mount));
+}
+
+export function guestPreview(){
+  return createServer(serve);
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const server=guestPreview();
+  server.listen(Number(process.argv[2]||48981),'127.0.0.1',()=>{
+    console.log('http://127.0.0.1:'+server.address().port+mount);
+  });
+}
