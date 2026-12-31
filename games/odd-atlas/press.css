@@ -5,6 +5,7 @@
 .wp-lead {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:5%;padding:16px 0;border-top:2px solid}
 .wp-lead .ob-card {width:100%;height:auto;aspect-ratio:5/7;transform:rotate(-3deg)}
 .wp-issue {border:1px solid #796e56;padding:15px;background:#ffe7a77d}
+.wp-news summary {cursor:pointer;font-size:14px;font-weight:600;padding:10px 0;text-decoration:underline;text-underline-offset:3px}
 .wp-news-row {border-top:1px solid #958e77;display:grid;grid-template-columns:1fr auto;align-items:center;padding:10px 0;gap:4px 10px;font-size:.83rem}
 .club .wp-news a {color:#185246;text-decoration:underline;font-weight:700;overflow-wrap:anywhere;background:transparent;padding:0}
 .wp-news-row a {font:700 18px Georgia,serif}

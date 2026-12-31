@@ -3,14 +3,14 @@ window.AtlasClub = (() => {
   const E = window.OddEngine,
     cards = new Map(ODD_CARDS.map((c) => [c.id, c]));
   const cases = [
-    ['The Missing Painting', 'greatwave', 'Restoration studio'],
-    ['The Numbers Station', 'theremin', 'Shortwave receiver'],
-    ['Banana to Jet Ski', 'labyrinth', 'Classic Wiki Race'],
-    ['The Time Traveler', 'camera', 'Photographic evidence'],
-    ['The Internet in 1998', 'bubblewrap', 'Recovered computer'],
-    ['The Heist', 'cube', 'Sliding vault'],
-    ['The Collector’s Estate', 'ammonite', 'Probate ledger'],
-    ['The Impossible Card', 'jackalope', 'Binder anomaly'],
+    ['The Missing Painting', 'greatwave', 'Restore the picture and find its seal'],
+    ['The Numbers Station', 'theremin', 'Decode three radio signals'],
+    ['Banana to Jet Ski', 'labyrinth', 'Follow Wikipedia links to Jet ski'],
+    ['The Time Traveler', 'camera', 'Spot three objects from the future'],
+    ['The Internet in 1998', 'bubblewrap', 'Recover a deleted guestbook'],
+    ['The Heist', 'cube', 'Slide the red card to the exit'],
+    ['The Collector’s Estate', 'ammonite', 'Match objects to their owners'],
+    ['The Impossible Card', 'jackalope', 'Find a code on a card you own'],
   ];
   const day = () => Math.floor(Date.now() / 86400000),
     week = () => Math.floor((day() + 3) / 7);
@@ -40,6 +40,11 @@ window.AtlasClub = (() => {
     img.alt = cards.get(id).title;
     return img;
   }
+  function progressLine(text) {
+    const line = node('div',text,'ar-progress');
+    line.setAttribute('role','status');
+    return line;
+  }
   function input(label, kind = 'text') {
     const i = node('input');
     i.type = kind;
@@ -54,6 +59,9 @@ window.AtlasClub = (() => {
     return select;
   }
   const money = OddExchange.cash;
+  const mysteryPrize = level => 600 - 200 * level;
+  const raceMinimum = 500, raceStep = 150;
+  const racePrize = clicks => Math.max(raceMinimum, 1400 - raceStep * clicks);
   const normalize = value => String(value || '').normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const prompts = ['rarities', 'finishes', 'topics'];
@@ -158,7 +166,7 @@ window.AtlasClub = (() => {
           return false;
         }
         if (key === 'mystery' && a.clue?.day === period) {
-          cents = Math.min(cents, 600 - 200 * a.clue.level);
+          cents = Math.min(cents, mysteryPrize(a.clue.level));
         }
         if (entry) {
           const serial = crypto.randomUUID().replaceAll('-', '').slice(0, 20) + 'zcase' + key;
@@ -208,7 +216,8 @@ window.AtlasClub = (() => {
       note('');
     }
     if (key) window.WikiArchives?.decorate(page, key, {cases, done});
-    if (!key) return window.WikiArchives.render(main, api, {cases, day: day(), week: week(), done, save, exhibitValues});
+    if (!key) return window.WikiArchives.render(main, api, {cases, day: day(), week: week(), done, save, exhibitValues,
+      mysteryPrize, raceRange: money(raceMinimum) + '–' + money(racePrize(1))});
     // Separate from win(): a shared link must never mint a foil or pay cash.
     if (key === 'duel') return WikiDuel.open(board, (stage, pair, rival, finish) =>
       race(stage, note, null, null, {pair, rival, finish}));
@@ -218,10 +227,10 @@ window.AtlasClub = (() => {
       const copy={subject:card.id,finish:'Full Art',preview:true,previewEdition:WikiSpecialPrints.edition('0'.repeat(20)+'zguitarcut')};
       const preview=OddBinder.cardFace(card.id,copy.finish,{interactive:false,previewEdition:copy.previewEdition});
       preview.classList.add('weekly-foundry-preview');
-      board.append(node('small','FOUNDRY / ONE PER COLLECTION'),node('h2','The luthier’s locked cabinet'),
-        window.WikiInspectCard.trigger(preview,[copy],copy,'Foundry'));
+      const inspect = window.WikiInspectCard.trigger(preview,[copy],copy,'Foundry');
+      board.append(node('small','One print per collection'),node('h2','The luthier’s locked cabinet'));
       if(receipt){
-        board.append(node('p','You already claimed this silhouette. Replay is not a second mint.'),link('Return to the Archives',''));
+        board.append(node('p','You already claimed the Guitar Silhouette Full Art.'),inspect,link('Return to the Archives',''));
         return;
       }
       const source=node('a','Read the original Guitar article ↗');source.href=card.url;source.target='_blank';source.rel='noopener noreferrer';
@@ -229,13 +238,16 @@ window.AtlasClub = (() => {
       const claim=button('Unlock the cabinet',async()=>{
         claim.disabled=true;
         try {
+          if(!E.matchesFoundry(answer.value))return note('Check standard tuning. Start with the thickest string and enter six note letters.');
           const serial=await E.claimFoundry(answer.value);
           if(serial){api.toast('Guitar Silhouette filed in My cards');render(main,api);}
-          else note('The lock did not open. Check the standard tuning, from the lowest string to the highest.');
+          else if(E.state.story.foundryGuitar)render(main,api);
+          else note('The notes match, but the print could not be saved. Try again.');
         } catch {note('Could not save this print. Try again.');}
         finally {claim.disabled=false;}
       });
-      board.append(node('p','A luthier left six tuning pegs in a locked cabinet. Find the standard six-string tuning, low to high, to claim the exclusive Guitar Silhouette Full Art.'),source,answer,claim);
+      board.append(node('p','Enter standard guitar tuning from lowest pitch to highest. Use one letter per string, with or without spaces. You can earn the Guitar Silhouette Full Art without owning a Guitar card.'),source,answer,claim,inspect);
+      board.insertBefore(status,inspect);
       answer.addEventListener('keydown',e=>{if(e.key==='Enter')claim.click();});
       return;
     }
@@ -247,7 +259,7 @@ window.AtlasClub = (() => {
     }, draft);
     if (key === 'watch') return watch(board, api);
     if (done(token) && key !== 'weekly') board.append(node('small', 'Already earned · replay for fun'));
-    else if (entry) board.append(node('small', entry[2] + '   /   ' + money(500) + ' + exclusive foil'));
+    else if (entry) board.append(node('small', 'First solve · $5 + foil'));
     const stage = node('div', null, 'stage case-' + key);
     board.append(stage);
     const p = (t) => stage.append(node('p', t));
@@ -257,6 +269,7 @@ window.AtlasClub = (() => {
         guess = input('Article title');
       mystery = card;
       const clue = node('p'), art = image(card.id);
+      const prize = progressLine();
       art.alt = 'Blurred mystery card';
       let level = state().clue?.day === period ? state().clue.level : 0;
       const mask = (t) => t.split(new RegExp(card.title.replace(/[^a-z0-9 ]/gi, '.'), 'ig')).join('▨');
@@ -273,17 +286,20 @@ window.AtlasClub = (() => {
       });
       function show() {
         art.style.filter = 'blur(' + [22, 12, 5][level] + 'px)';
-        clue.textContent = hints[level] + (done(token) ? '' : ' · ' + money(600 - level * 200));
+        clue.textContent = hints[level];
+        prize.textContent = 'Clue ' + (level+1) + '/3' + (done(token) ? ' · Practice' : ' · Solve for ' + money(mysteryPrize(level)));
+        more.textContent = level >= 2 ? 'All clues shown' : done(token) ? 'Reveal clue' : 'Reveal clue · prize drops to ' + money(mysteryPrize(level+1));
         more.disabled = level >= 2;
       }
       const check = () =>
         [card.title, card.article].some(name => name && normalize(name) === normalize(guess.value))
-          ? win(600 - level * 200)
-          : note('Try another subject.');
+          ? win(mysteryPrize(level))
+          : note('Try the full card or article title. Wrong guesses are free.');
       guess.onkeydown = (e) => {
         if (e.key === 'Enter') check();
       };
-      stage.append(art, clue, guess, button('Identify', check), more);
+      p('Enter the full card name or Wikipedia title. Ignore case and accents. Guesses are free.');
+      stage.append(art, prize, clue, guess, button('Identify', check), more);
       show();
       return;
     }
@@ -314,12 +330,15 @@ window.AtlasClub = (() => {
     if (key === 'race' || key === '3') return race(stage, note, win, key === 'race' ? period : 0);
     if (key === '1') {
       p(
-        'The curator cut the wave into nine pieces. Tap two tiles to exchange them. Restore the print to open the wall.',
+        'Tap any two tiles to swap them. Put all nine in place, then lift the frame to find the hidden seal.',
       );
       const grid = node('div', null, 'mosaic'),
         tiles = [4, 2, 8, 6, 0, 1, 7, 3, 5];
+      const progress = progressLine();
       let held = null;
       function paint() {
+        progress.textContent = tiles.filter((x,i)=>x===i).length + '/9 in place' +
+          (held === null ? '' : ' · Tile ' + (held+1) + ' selected');
         grid.replaceChildren();
         tiles.forEach((n, i) => {
           const tile = button('', () => {
@@ -336,17 +355,20 @@ window.AtlasClub = (() => {
                   const light = input('Angle of light', 'range');
                   light.value = 0;
                   const seal = button('Remove hidden seal', () => win());
+                  const signal = progressLine('Move the slider to find the mark.');
                   seal.disabled = true;
                   light.oninput = () => {
                     const distance = Math.abs(71 - Number(light.value));
                     plate.style.opacity = String(Math.max(0.04, 1 - distance / 28));
                     seal.disabled = distance > 3;
+                    signal.textContent = !seal.disabled ? 'Seal visible · Ready to remove' : distance < 28 ? 'Faint seal · Adjust the light' : 'No seal visible';
                   };
                   plate.textContent = '✧   波   ✧';
                   stage.replaceChildren(
-                    node('p', 'A faint watermark. Rake light across the paper until the seal is fully visible.'),
+                    node('p', 'Slide the light across the paper. Stop when the seal is visible, then remove it.'),
                     plate,
                     light,
+                    signal,
                     seal,
                   );
                 }),
@@ -359,32 +381,39 @@ window.AtlasClub = (() => {
           grid.append(tile);
         });
       }
-      stage.append(grid);
+      stage.append(progress, grid);
       paint();
       return;
     }
     if (key === '2') {
       p(
-        'Find three carriers on the dial. Their pulses spell a combination from low frequency to high. Tap the signal to hear it again.',
+        'Tune three stations with the slider or − and +. Count the bars or beeps at each. Enter one digit per station, lowest frequency first.',
       );
       const dial = input('Frequency', 'range'),
         screen = node('output'),
         answer = input('Three digits');
       dial.max = 100;
       dial.value = 0;
-      let found = new Set(),
-        audio;
+      answer.inputMode = 'numeric';
+      answer.maxLength = 3;
+      const signals = [17, 49, 83], pulses = [4, 1, 6], found = new Set();
+      const log = progressLine();
+      const replay = button('Replay', () => tune(true));
+      let audio;
       function tune(sound) {
         const n = Number(dial.value),
-          signals = [17, 49, 83],
           i = signals.indexOf(n),
-          count = [4, 1, 6][i];
+          count = pulses[i];
         const distance = Math.min(...signals.map((f) => Math.abs(f - n)));
         screen.textContent =
           (88 + n / 5).toFixed(1) +
           ' MHz  ' +
           (count ? '▮ '.repeat(count) : '·'.repeat(Math.max(1, 12 - distance)));
         if (count) found.add(i);
+        note('');
+        replay.disabled = !count;
+        log.textContent = found.size + '/3 tuned · ' + signals.map((f,j) =>
+          found.has(j) ? (88+f/5).toFixed(1)+' MHz' : '—').join(' / ');
         if (count && sound && window.AudioContext) {
           audio ??= new AudioContext();
           audio.resume();
@@ -408,46 +437,55 @@ window.AtlasClub = (() => {
       stage.append(
         screen,
         dial,
+        log,
         button('−', () => step(-1)),
-        button('Replay', () => tune(true)),
+        replay,
         button('+', () => step(1)),
         answer,
         button('Transmit', () =>
-          found.size === 3 && answer.value === '416'
+          found.size === signals.length && answer.value.trim() === pulses.join('')
             ? win()
-            : note(found.size + ' of 3 carriers found. Check the pulses.'),
+            : note(found.size < signals.length ? 'Tune each station at least once before transmitting.' : 'Check the number of bars at each frequency, from low to high.'),
         ),
       );
       return;
     }
     if (key === '4') {
-      p('The year is 1905. Remove the three objects a visitor left in the exhibit from the future.');
+      p('The year is 1905. Select exactly three objects invented later, then develop the print. Tap again to deselect.');
       const scene = node('div', null, 'evidence');
-      stage.append(scene);
+      const counter = progressLine('0/3 selected');
+      const selected = new Set();
+      const develop = button('Develop corrected print', () =>
+        selected.size === 3 && ['cube','slinky','lavalamp'].every(id => selected.has(id))
+          ? win() : note('Look for twentieth-century toys and lighting. Tap a selection to change it.'));
+      develop.disabled = true;
+      stage.append(scene,counter);
       for (const x of ['camera', 'cube', 'astrolabe', 'slinky', 'paperclip', 'lavalamp', 'origami', 'orrery']) {
-        const b = button('', () =>
-          b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')),
-        );
+        const b = button('', () => {
+          if (selected.has(x)) selected.delete(x);
+          else if (selected.size === 3) { counter.textContent = '3/3 selected · Deselect one to swap it.'; return; }
+          else selected.add(x);
+          b.setAttribute('aria-pressed',String(selected.has(x)));
+          counter.textContent = selected.size + '/3 selected';
+          develop.disabled = selected.size !== 3;
+          note('');
+        });
+        b.setAttribute('aria-pressed','false');
         b.dataset.id = x;
         b.append(image(x), cards.get(x).title);
         scene.append(b);
       }
-      stage.append(
-        button('Develop corrected print', () => {
-          const selected = [...scene.querySelectorAll('[aria-pressed=true]')];
-          selected.length === 3 && selected.every((b) => ['cube', 'slinky', 'lavalamp'].includes(b.dataset.id))
-            ? win()
-            : note('The negative still has a time distortion. Look for twentieth-century toys and lighting.');
-        }),
-      );
+      stage.append(develop);
       return;
     }
     if (key === '5') {
       const pane = node('div', null, 'desktop'),
         path = input('Local address');
-      p('A vanished fan site survives on this hard drive. Recover its missing guestbook entry.');
+      p('Restore the guestbook from Trash, then unzip it in My Files. Need the key? Read Inbox and use Navigator to find the cached site.');
+      stage.addEventListener('click',()=>note(''),true);
       const open = () => {
-        if (path.value.trim().toLowerCase() !== 'file:///cache/77.htm') return note('404 · File missing.');
+        if (path.value.trim().toLowerCase() !== 'file:///cache/77.htm') return note('File missing. Check the folder in Inbox and keep the original filename.');
+        note('');
         pane.replaceChildren(
           node('p', 'Guest 77 · I hid my backup in the deleted files. The key is the name of this site.'),
           node('h2', 'Bubble Club'),
@@ -465,23 +503,24 @@ window.AtlasClub = (() => {
         ),
         button('Navigator', () => {
           path.value = 'http://members.invalid/77.htm';
-          pane.replaceChildren(path, button('Go', open));
+          pane.replaceChildren(node('p','Edit this address here, then tap Go.'),path, button('Go', open));
         }),
         button('Trash', () =>
           pane.replaceChildren(
             button(restored ? 'Recovered' : 'Restore guestbook.zip', () => {
               restored = true;
-              pane.textContent = 'Restored to My Files.';
+              pane.textContent = 'Restored. Open My Files to unzip the guestbook.';
             }),
           ),
         ),
         button('My Files', () => {
           if (!restored) {
-            pane.textContent = 'Folder empty';
+            pane.textContent = 'Folder empty. Restore the guestbook from Trash first.';
             return;
           }
           const pass = input('Archive key');
           pane.replaceChildren(
+            node('p','Enter the site name as it appears on the cached page. Include spaces.'),
             pass,
             button('Unzip', () =>
               pass.value.trim().toLowerCase() === 'bubble club' ? win() : note('Read the cached page title.'),
@@ -496,7 +535,7 @@ window.AtlasClub = (() => {
     if (key === '6') return vault(stage, win);
     if (key === '7') {
       p(
-        'The ledger was torn apart. Return the three objects to their owners. Tap an object, then a drawer. Open the three envelopes first. The auctioneer mixed up the labels.',
+        'Tap an object, then its owner’s drawer. The dates are birth years. Use the clues if needed, then seal all three drawers.',
       );
       const letters = [
         [
@@ -518,8 +557,17 @@ window.AtlasClub = (() => {
       const items = ['ammonite', 'astrolabe', 'theremin'],
         slots = ['Ada · 1841', 'Bo · 1869', 'Cy · 1908'];
       const held = [null, null, null];
+      const progress = progressLine();
+      const seal = button('Seal the estate', () =>
+        held.join() === 'theremin,astrolabe,ammonite'
+          ? win() : note('Check who was born first. Select an object again to move it.'));
       let pick;
       function draw() {
+        note('');
+        const filled = held.filter(Boolean).length;
+        progress.textContent = filled + '/3 placed · ' + (pick ? 'Choose a drawer for ' + cards.get(pick).title :
+          filled === 3 ? 'Ready to seal' : 'Choose an object');
+        seal.disabled = filled !== 3;
         rack.replaceChildren();
         items.forEach((x) => {
           const b = button(cards.get(x).title, () => {
@@ -533,7 +581,7 @@ window.AtlasClub = (() => {
         slots.forEach((s, i) =>
           rack.append(
             button(s + ' — ' + (held[i] ? cards.get(held[i]).title : 'empty'), () => {
-              if (!pick) return;
+              if (!pick) { progress.textContent = 'Select an object above the drawers first.'; return; }
               held.forEach((v, j) => {
                 if (v === pick) held[j] = null;
               });
@@ -545,37 +593,25 @@ window.AtlasClub = (() => {
         );
       }
       const rack = node('div', null, 'drawers');
-      stage.append(
-        rack,
-        button('Seal the estate', () =>
-          held.join() === 'theremin,astrolabe,ammonite'
-            ? win()
-            : note('Match each object to the notes in the will.'),
-        ),
-      );
+      stage.append(progress,rack,seal);
       draw();
       return;
     }
     if (key === '8') {
-      p(
-        'A phantom was logged against an impossible serial. Find the reversed mint mark in the certificate of a card you own, then return here. The subject changes daily.',
-      );
       const target = anomaly();
       if (!target) {
-        p('Open a pack first to create a record.');
+        p('You need a card from your collection to find the hidden code. Open a regular pack, then return here.');
         return stage.append(button('Go to Pack Room', api.openPacks));
       }
-      p(
-        'The damaged index reads ' +
-          cards.get(target).title.replace(/[aeiou]/gi, '_') +
-          '. Find the red stamp under Print history & population.',
-      );
+      p('Fill in the missing vowels. Search your cards, open any copy of that title and expand Print history & population.');
+      stage.append(progressLine(cards.get(target).title.replace(/[aeiou]/gi, '_')));
+      p('Enter the red Anomaly code backwards. The target can change each day or when your collection changes.');
       const value = input('Corrected mint mark');
       searchOwned(stage, api);
       stage.append(
         value,
         button('Reconcile', () =>
-          anomaly() !== target ? render(main, api) : value.value.trim().toUpperCase() === mark(target) ? win() : note('Read the red stamp backwards.'),
+          anomaly() !== target ? render(main, api) : value.value.trim().toUpperCase() === mark(target) ? win() : note('Reverse just the characters after “Anomaly”. Leave out the word itself.'),
         ),
       );
       return;
@@ -586,7 +622,7 @@ window.AtlasClub = (() => {
     stage.append(
       node(
         'p',
-        'Slide the red card through the right-hand slot. Select a bar and move it along its length. Clear the uprights first.',
+        'Slide OUT to the right edge. Select a bar and use the arrows below. Moves are unlimited.',
       ),
     );
     const grid = node('div', null, 'vault');
@@ -606,7 +642,7 @@ window.AtlasClub = (() => {
       steps = 0;
       draw();
     }
-    function move(dir) {
+    function destination(dir) {
       const a = bars[active],
         h = a[2] > 1,
         x = a[0] + (h ? dir : 0),
@@ -619,8 +655,12 @@ window.AtlasClub = (() => {
         bars.some(([u, v, w, l], i) => i !== active && x < u + w && x + a[2] > u && y < v + l && y + a[3] > v)
       )
         return;
-      a[0] = x;
-      a[1] = y;
+      return [x,y];
+    }
+    function move(dir) {
+      const next = destination(dir);
+      if (!next) return;
+      [bars[active][0],bars[active][1]] = next;
       steps++;
       if (bars[0][0] === 3) win();
       else draw();
@@ -638,7 +678,11 @@ window.AtlasClub = (() => {
       });
       left.textContent = bars[active][2] > 1 ? '← Left' : '↑ Up';
       right.textContent = bars[active][2] > 1 ? 'Right →' : 'Down ↓';
-      count.textContent = steps + ' moves';
+      left.disabled = !destination(-1);
+      right.disabled = !destination(1);
+      count.textContent = (active ? 'Bar ' + active : 'Red card') +
+        (left.disabled && right.disabled ? ' blocked · Move another bar' : ' selected') +
+        ' · ' + steps + (steps === 1 ? ' move' : ' moves');
     }
     const left = button('', () => move(-1)),
       right = button('', () => move(1)),
@@ -748,7 +792,14 @@ window.AtlasClub = (() => {
     hud.append(heading, metrics, trailView);
     frame.append(address, feedback, panel);
     stage.classList.add('wiki-race');
-    stage.append(hud, node('p', 'Follow blue links to the target. Each change of article counts as one click.', 'race-rules'), frame);
+    const paidRace = seed && !done('race'+seed);
+    let rules = 'Reach the target in any number of clicks. This case is separate from the daily race.';
+    if (duel) rules = 'The shorter route wins. Equal clicks tie. Friend races pay no cash or cards.';
+    else if (paidRace) rules = 'Your first finish pays ' + money(racePrize(1)) + ' in one click. Each extra click takes off ' + money(raceStep) + ', down to ' + money(raceMinimum) + '.';
+    else if (seed) rules = 'Practice round. You already earned today’s prize.';
+    stage.append(hud, node('p', 'Follow blue links to the target. Only a change of article counts. Time doesn’t affect your score. ' + rules, 'race-rules'), frame);
+    const potential = node('small');
+    if (paidRace) hud.append(potential);
     const attribution = node('p', 'Wikipedia contributors · ', 'race-attribution');
     const sourceLink = node('a', 'Source article'); sourceLink.href = wikiUrl(start);
     sourceLink.target = '_blank'; sourceLink.rel = 'noopener noreferrer';
@@ -762,6 +813,7 @@ window.AtlasClub = (() => {
     function paint() {
       const clicks = Math.max(0, trail.length - 1);
       count.textContent = clicks + (clicks === 1 ? ' click' : ' clicks');
+      if (paidRace) potential.textContent = 'Finish on the next click for ' + money(racePrize(clicks+1));
       trailView.textContent = trail.length ? trail.join(' → ') : start;
       trailView.scrollLeft = trailView.scrollWidth;
       updateClock();
@@ -783,7 +835,8 @@ window.AtlasClub = (() => {
       if (duel) return duel.finish(summary);
       // Preserve the old one-off Archive foil and the daily reward, with the
       // old six-hop reward floor rather than an artificial six-hop game over.
-      const cents = seed ? Math.max(500, 1400 - 150*hops) : 500;
+      const cents = seed ? racePrize(hops) : 500;
+      if (paidRace) potential.textContent = 'Finish prize · ' + money(cents);
       if (win(cents, summary) === false) {
         feedback.replaceChildren(node('span', 'Target reached! Your reward has not been saved yet. '), button('Retry reward', complete));
       }
@@ -1238,7 +1291,7 @@ window.AtlasClub = (() => {
   function watch(board, api) {
     const search = input('Search all subjects', 'search'),
       list = node('div', null, 'pick-list');
-    board.append(search, list);
+    board.append(node('p','Search a subject and tap the star to follow all its finishes. New listings from other collectors appear in your notification bell.'),search, list);
     let offers = [];
     const show = () => {
       const q = search.value.trim().toLowerCase();
@@ -1252,7 +1305,7 @@ window.AtlasClub = (() => {
       if (!ids.length)
         list.textContent = q
           ? 'No matches.'
-          : 'Search for subjects to follow. New listings appear in your notification bell.';
+          : 'No subjects on your wishlist yet.';
       for (const id of ids) {
         const c = cards.get(id);
         if (!c) continue;

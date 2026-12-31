@@ -172,7 +172,7 @@ window.WikiDuel = (() => {
     const sheet = node('div', '', 'wd-builder');
     const intro = node('header');
     intro.append(node('small', 'PICK    →    RACE    →    SHARE'),
-      node('p', 'Connect two cards using Wikipedia links. Finish to challenge a friend to beat your click count.'));
+      node('p', 'Choose two articles and race between them. Share your link after finishing. The player with fewer clicks wins. Equal clicks tie, regardless of time. No cash or cards are at stake.'));
     sheet.append(intro);
     const catalog = new Map();
     const key = s => s.trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replaceAll('’', "'");
@@ -307,7 +307,7 @@ window.WikiDuel = (() => {
     const invite = node('section', '', 'wd-invite');
     invite.append(node('small','A FRIEND CHALLENGES YOU'), node('h2',edge(rival).join(' → ')),
       node('strong',clicks(rival) + ' · ' + rival.time),
-      node('p','Take fewer clicks to win. Both paths appear at the finish. Play any time, even as a guest.'),
+      node('p','Take fewer clicks to win. Equal clicks tie, even if you finish faster. Both paths appear at the finish. Guests can play too.'),
       button('Race my friend', () => replay(rival), 'wd-primary'));
     board.append(invite);
   }

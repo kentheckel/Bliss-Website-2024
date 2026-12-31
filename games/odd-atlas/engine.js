@@ -1080,20 +1080,29 @@
   }
 
   const challengePacks=new Map();
+  // The Gazette and the claim transaction must agree even when an issue spans two days.
+  function pressStatus(issue,day,s=state) {
+    const today=Math.floor(Date.now()/86400000);
+    const age=today-Date.parse(issue+'T00:00:00Z')/86400000;
+    if(day!==today||day!==s.wallet.daily.day)return 'reset';
+    if(s.story.pressDay===day)return 'today';
+    if(s.story.lastPressIssue>=issue)return 'issue';
+    if(!Number.isInteger(age)||age<1||age>3)return 'expired';
+    return s.wallet.daily.packs<3?'opening':'ready';
+  }
   async function claimPress(issue,day,id) {
     return withPocketLock(()=>campaignTransaction(s=>{
       exchange.roll(s.wallet);
-      const age=Math.floor(Date.now()/86400000)-Date.parse(issue+'T00:00:00Z')/86400000;
-      if(!Number.isInteger(age)||age<1||age>3||day!==s.wallet.daily.day||s.wallet.daily.packs<3||
-         s.story.lastPressIssue>=issue||s.story.pressDay===day||!shopEditions.some(p=>p.id===id&&!p.collectorBase)||
+      if(pressStatus(issue,day,s)!=='ready'||!shopEditions.some(p=>p.id===id&&!p.collectorBase)||
          !pocket.addReward(s.pocket,id))return false;
       s.story.lastPressIssue=issue;s.story.pressDay=day;
       return true;
     },true));
   }
 
+  const matchesFoundry = answer => typeof answer==='string' && answer.replace(/[^a-z]/gi,'').toUpperCase()==='EADGBE';
   async function claimFoundry(answer) {
-    if (typeof answer!=='string' || answer.replace(/[^a-z]/gi,'').toUpperCase()!=='EADGBE') return false;
+    if (!matchesFoundry(answer)) return false;
     return withPocketLock(()=>campaignTransaction((s,credit)=>{
       if(s.story.foundryGuitar) return false;
       const card=cards.find(c=>c.article==='Guitar');
@@ -1275,7 +1284,7 @@
   window.OddEngine = { state, save, campaignTransaction, filePrint, grant, owned, finish, deal, revealNight, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, readBackup, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckDifficulty, deckRewardParts, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, editionChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     honorValue:key=>collectingDecks.has(key)?deckPrize(collectingDecks.get(key)):undefined,
-    claimPress,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
+    claimPress,pressStatus,matchesFoundry,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
 })();
 
 

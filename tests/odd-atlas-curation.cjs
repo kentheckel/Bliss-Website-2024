@@ -225,6 +225,79 @@ test('Editing a public exhibit stages changes until update and supports cancella
   assert.deepEqual(await saved(),[['Claret',false,2]]);
 });
 
+test('Mystery previews the next prize, keeps guesses free and pays the displayed amount once', async t => {
+  const p=await fixture(t);
+  await p.clock.setFixedTime(new Date('2026-12-31T12:00:00Z'));
+  await p.goto(url+'#story/mystery');
+  await p.locator('.case-mystery').waitFor();
+  const cash=()=>p.evaluate(()=>OddEngine.state.wallet.cents);
+  const before=await cash();
+  const guess=p.getByLabel('Article title');
+  await guess.fill('deliberately wrong');
+  await p.getByText('Identify',{exact:true}).click();
+  assert.match(await p.locator('.ar-progress').innerText(),/\$6.00/);
+  await p.getByRole('button',{name:/Reveal clue.*\$4.00/}).click();
+  await p.reload();
+  await p.locator('.case-mystery').waitFor();
+  assert.match(await p.locator('.ar-progress').innerText(),/\$4.00/);
+  await p.getByRole('button',{name:/Reveal clue.*\$2.00/}).click();
+  assert.ok(await p.getByText('All clues shown').isDisabled());
+  assert.equal(await cash(),before);
+  const title=await p.evaluate(()=>{
+    const pool=ODD_CARDS.filter(c=>c.fact&&c.desc&&c.image&&!c.source);
+    return pool[(Math.floor(Date.now()/86400000)*17)%pool.length].title;
+  });
+  await guess.fill(title.toUpperCase());
+  await guess.press('Enter');
+  await p.getByText('$2.00 earned').waitFor();
+  assert.equal(await cash(),before+200);
+  await p.reload();
+  await guess.fill(title);
+  await guess.press('Enter');
+  await p.getByText('Already collected').waitFor();
+  assert.equal(await cash(),before+200);
+});
+
+test('Rabbit Holes distinguishes recorded clues from copies you currently own', async t=>{
+  const p=await fixture(t);
+  await p.goto(url+'#story/trails');
+  await p.locator('.rh-file').first().waitFor();
+  await p.evaluate(()=>{
+    OddEngine.grant('balloonmail');
+    const t=WikiTrails.trails[0];
+    t.ids.forEach(id=>WikiTrails.mark(t,id));
+  });
+  await p.reload();
+  await p.getByText(/Return flight.*1\/2 matched and owned/).click();
+  await p.locator('.rh-slots').getByText(/Need a copy/).waitFor();
+  assert.equal(await p.locator('.rh-choices').count(),0);
+  await p.evaluate(()=>OddEngine.grant('pigeonpost'));
+  await p.reload();
+  await p.getByText(/Return flight.*Solve final puzzle/).click();
+  await p.locator('.rh-choices button').filter({hasText:/Pigeon/i}).click();
+  await p.locator('.rh-plate').waitFor();
+});
+
+test('Gazette distinguishes pack progress, an available issue, a daily claim and a repeated issue',async t=>{
+  const p=await fixture(t);
+  await p.clock.setFixedTime(new Date('2026-12-31T12:00:00Z'));
+  await p.route('**/api/odd-market?op=press',route=>route.fulfill({json:{issue:{
+    publication:'2026-12-30',stories:[{id:'luna',views:100,gain:30}],active:false
+  }}}));
+  await p.goto(url+'#story/press');
+  await p.locator('.wp-issue').getByText('0/3 packs opened today').waitFor();
+  await p.evaluate(()=>OddEngine.campaignTransaction(s=>{s.wallet.daily.packs=3;return true;}));
+  await p.reload();
+  await p.getByText('Claim this issue’s booster').click();
+  await p.locator('.wp-issue').getByText('Booster added to your pack shelf.').waitFor();
+  await p.reload();
+  await p.locator('.wp-issue').getByText(/claimed today/).waitFor();
+  await p.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'));
+  await p.reload();
+  await p.locator('.wp-issue').getByText(/already claimed this issue/).waitFor();
+  assert.equal(await p.locator('.wp-issue button').count(),0);
+});
+
 test('Article hunt uses the card finder, separates buying from previewing and rolls back failed saves', async t => {
   const p=await fixture(t);
   await p.goto(url+'#packs');

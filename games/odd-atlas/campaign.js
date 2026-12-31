@@ -94,7 +94,7 @@
     const {completed,label,href} = progress();
     const head = el('header','cw-head');
     head.append(el('span','cw-kicker','Story campaign · 3 acts'),el('h1','', 'Night Inventory'),
-      el('p','',completed===36?'All 36 chapters complete.':'The museum has closed. Your shift begins.'),
+      el('p','',completed===36?'All 36 chapters complete.':'Finish each chapter to unlock the next. Your first clear earns a story print and $0.10, or $1 and an act pack at each finale. Hints are free.'),
       link(label,href,'cw-primary'));
     page.append(head);
     const meter = el('progress','cw-meter');
@@ -168,7 +168,7 @@
         list.append(li);
       });
     }
-    render();host.append(list,button('Check order',()=>choices.every((v,i)=>v===step.order[i])?api.done():wrong(),'cw-primary'));
+    render();host.append(el('p','','Use the arrows to arrange every item from top to bottom, then check the order.'),list,button('Check order',()=>choices.every((v,i)=>v===step.order[i])?api.done():wrong(),'cw-primary'));
   }
   function scene(host,c) {
     const n=c.n,room=getRoom(n),stepIndex=room.step||0, finished=stepIndex>=c.steps.length;
@@ -212,12 +212,15 @@
     if(c.goal)page.append(el('p','cw-goal',c.goal));
     addNotebook(page,c,room);
     const panel=el('section','cw-controls');
-    panel.append(el('p','cw-step','Action '+(stepIndex+1)+' of '+c.steps.length),el('h2','',step.prompt));
+    const bonus=step.bonus && !window.OACampaignCollection.getReward(n,'discovery');
+    panel.append(el('p','cw-step','Action '+(stepIndex+1)+' of '+c.steps.length+
+      (bonus?' · Earn a discovery print here':cleared(n)?' · Replay':'')),el('h2','',step.prompt));
     page.append(panel);
     if(room.notice)panel.prepend(el('p','cw-reward',room.notice));
     const feedback=el('p','cw-feedback');
     feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
-    function wrong(){feedback.textContent=step.feedback || 'That doesn’t fit. Your other progress is saved. Try another move.';}
+    function wrong(){feedback.textContent=step.feedback || (step.order ? 'Check the sequence from top to bottom. Your order is saved.' :
+      step.answers ? 'Check the wording in the field notebook. Enter only the requested answer.' : 'Try another choice. Hints are free.');}
     const valid=()=>page.isConnected && (getRoom(n).step||0)===stepIndex;
     const api={
       state:room.board||{},
@@ -252,6 +255,7 @@
       const form=el('form','cw-form'),input=el('input','');
       input.setAttribute('aria-label',step.prompt);input.autocomplete='off';input.maxLength=180;
       input.value=api.state.draft||'';input.onchange=()=>api.save({draft:input.value});
+      panel.append(el('p','','Enter just the answer. Capitalization and accents don’t matter.'));
       const submit=el('button','cw-primary','Check');submit.type='submit';
       form.onsubmit=e=>{e.preventDefault();step.answers.some(a=>normalized(a)===normalized(input.value))?api.done():wrong();};form.append(input,submit);panel.append(form);
     }
@@ -261,7 +265,7 @@
     const showHints=()=>{
       hints.replaceChildren();
       if(count>0) hints.append(el('p','cw-hint',c.hints[count-1]));
-      if(count<c.hints.length)hints.append(button(count?'Next hint':'Ask for a hint',()=>{count++;change(n,{hint:count});showHints();}));
+      if(count<c.hints.length)hints.append(button((count?'Next hint':'Free hint')+' · '+(count+1)+'/'+c.hints.length,()=>{count++;change(n,{hint:count});showHints();}));
     };
     showHints();page.append(hints);
   }

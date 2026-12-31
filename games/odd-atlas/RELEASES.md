@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Archives challenge instructions
+
+Case files preview the task and show progress during the puzzles. Mystery Card previews the next clue’s cost, Wiki Race explains how clicks affect the prize, and the Gazette separates packs opened from booster eligibility. Rabbit Holes shows which clues you’ve matched and which cards you still need to own. Story pages explain first-time rewards, free hints and finishing steps. Existing saves and reward amounts carry over.
+
 ## 2026-12-31 · Wikipedia links on 3D cards
 
 Tap **Wikipedia ↗** at the bottom left of a 3D card to open its article in a new tab. The card stays face up, even when enlarged. Tap elsewhere on the card to flip it.
