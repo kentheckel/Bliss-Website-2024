@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="680" viewBox="0 0 960 680">
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#3ab4aa"/><stop offset=".62" stop-color="#135064"/><stop offset="1" stop-color="#0a1c36"/>
+    </radialGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fff4bc"/><stop offset=".57" stop-color="#ffc366"/><stop offset="1" stop-color="#ee6448"/>
+    </linearGradient>
+    <linearGradient id="iron" x1=".1" x2=".95" y2=".5">
+      <stop stop-color="#338387"/><stop offset=".24" stop-color="#0b4458"/><stop offset=".7" stop-color="#091932"/><stop offset="1" stop-color="#174051"/>
+    </linearGradient>
+    <radialGradient id="pulse">
+      <stop stop-color="#fffacf"/><stop offset=".16" stop-color="#ffe26c"/><stop offset=".22" stop-color="#fc832d"/><stop offset=".54" stop-color="#f04927" stop-opacity=".72"/><stop offset="1" stop-color="#cf294d" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="engraved" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M0 1H5" stroke="#070e29" stroke-opacity=".22" stroke-width="1.5"/>
+    </pattern>
+    <g id="star" fill="#fff1c6"><path d="M0-18 3-3 12 0 3 3 0 18-3 3-12 0-3-3Z"/></g>
+    <g id="node" stroke="#ffcb67" stroke-width="3">
+      <circle r="10" fill="#0b2437"/><circle r="4" fill="#ffe59d" stroke="none"/>
+    </g>
+    <g id="trace">
+      <path d="M-1 0H97l40-40h60l74-74h64m-336 127h104l40-40h61l73-73h58M-1 26h113l40-40h59l74-74h62" fill="none" stroke="currentColor" stroke-width="3"/>
+      <g fill="currentColor"><circle cx="335" cy="-114" r="5"/><circle cx="335" cy="-100" r="5"/><circle cx="347" cy="-88" r="5"/></g>
+    </g>
+    <path id="head" d="M285 696c31-69 64-115 57-184-4-51-81-106-81-224 0-117 97-196 217-196 121 0 198 75 206 187l-11 30c-2 10 24 35 51 73 5 10 2 18-8 20l-40 6-2 22 14 18-15 12 8 15-14 17 4 27c4 31-17 43-44 38l-87-16 10 56c3 18 34 43 103 99Z"/>
+  </defs>
+  <rect width="960" height="680" fill="url(#sky)"/>
+  <g transform="translate(480 315)">
+    <g fill="none" stroke="#64bbb7">
+      <circle r="310" stroke-width="2"/><circle r="323" stroke-dasharray="2 8" stroke-width="12"/>
+      <circle r="382"/><circle r="412" stroke-dasharray="10 8"/>
+      <path d="M-450 0H450M0-350V350M-306-306 306 306M-306 306 306-306" stroke-opacity=".55"/>
+    </g>
+    <circle r="287" fill="url(#sun)"/><circle r="294" stroke="#ffca72" stroke-width="3" fill="none"/>
+    <circle r="278" fill="url(#engraved)"/>
+  </g>
+  <use xlink:href="#star" x="155" y="99"/><use xlink:href="#star" x="795" y="163"/>
+  <use xlink:href="#star" x="882" y="444"/><use xlink:href="#star" x="217" y="545"/>
+  <g color="#4eafa9"><use xlink:href="#trace" transform="translate(960 231) scale(-.73 .73)"/>
+    <use xlink:href="#trace" transform="translate(0 626) scale(1.15 1.15)"/>
+    <use xlink:href="#trace" transform="translate(960 522) scale(-1.2 -1.2)"/>
+  </g>
+  <use xlink:href="#head" fill="url(#iron)" stroke="#ffed92" stroke-width="6"/>
+  <use xlink:href="#head" fill="url(#engraved)"/>
+  <!-- Etched planes of the cheek, jaw and collar -->
+  <path fill="#298589" d="m495 533 45 8 10 56q5 16 85 83H477l-25-80 55 49Z"/>
+  <path fill="#061832" d="m415 414 92 111 131 31-9 1-89-15 4 37-68-27Z"/>
+  <path fill="#1e6271" d="m581 358 73-15-62 50-33 78-21-45Z"/>
+  <path fill="#70cabe" d="m575 305 98-18-28 32-80 11Z"/>
+  <path fill="#f6bc55" d="m578 319 81-17-19 20-54 5Z"/>
+  <path d="m603 317 35-6-7 11-25 2Z" fill="#fffbd4"/>
+  <path fill="#15314b" d="m660 338 46 51-41-5-21 20Z"/>
+  <path d="M681 412h-31l-14-13 19-8m-29 57h55m-57 13h44m-42 12h38" fill="none" stroke="#5eb9ac" stroke-width="4"/>
+  <path fill="none" stroke="#2a9ca2" stroke-width="3" d="m422 418 65 85 96 23m-26-10-76-90v-47l-54-50h-39m23 115 64 87 60 14m-8 46 93 93m-148-79 71 79M59 56h112l104 104m593 154h92"/>
+  <g fill="none" stroke="#77e2c4" stroke-width="3">
+    <path d="M285 314q-13-192 186-202m-173 195q-11-173 169-184m-156 157c0-60 37-100 78-120"/>
+    <path d="M315 682c130-249-118-257-12-402m27 402c116-249-124-261-10-401m30 401c116-249-119-251-24-373m44 373c116-249-110-267-10-373m32 373c103-249-106-268-16-371"/>
+  </g>
+  <path d="M-5 159h102l81 81h190M-5 176h95l79 79h192M-5 193h83l79 79h160" stroke="#6edcbe" stroke-width="4" fill="none"/>
+  <g color="#ffca68"><use xlink:href="#trace" transform="translate(0 434) scale(1.06)"/></g>
+  <g fill="none" stroke="#f7bc51" stroke-width="3" stroke-linejoin="round">
+    <path d="m336 221 61-50 71-20 78 5 60 40 28 58-84 30-58 65-72-32-57-28-27-68 75 23 57-93 25 94 53-89 4 128-57-39-82-1 9 73 73-72-1 104"/>
+    <path d="m397 171 14 73 81 105m-129-60 48-45 135-88m-78-5 82 133-130 33-23-146 96 74 113-49-56 88m-58 65 42 47 72-200" stroke-width="1.6"/>
+  </g>
+  <path d="M397 171h-93l-67-67h-47M606 196h84l75 75h200M634 254h44l46 46h236m-438 63 31-42 68-8M420 317l-67 67v41" fill="none" stroke="#f6b253" stroke-width="4"/>
+  <circle cx="493" cy="245" r="118" fill="url(#pulse)"/>
+  <g fill="none" stroke="#fff5b8"><circle cx="493" cy="245" r="34" stroke-width="3"/>
+    <circle cx="493" cy="245" r="45" stroke-width="2" stroke-dasharray="2 4"/>
+    <path d="M415 245h157M493 167v156" stroke-width="2"/></g>
+  <use xlink:href="#node" x="336" y="221"/><use xlink:href="#node" x="397" y="171"/>
+  <use xlink:href="#node" x="468" y="151"/><use xlink:href="#node" x="546" y="156"/>
+  <use xlink:href="#node" x="606" y="196"/><use xlink:href="#node" x="634" y="254"/>
+  <use xlink:href="#node" x="550" y="284"/><use xlink:href="#node" x="492" y="349"/>
+  <use xlink:href="#node" x="420" y="317"/><use xlink:href="#node" x="363" y="289"/>
+  <use xlink:href="#node" x="411" y="244"/><use xlink:href="#node" x="534" y="396"/>
+  <circle cx="493" cy="245" r="15" fill="#fffcc8"/>
+</svg>

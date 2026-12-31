@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="680" viewBox="0 0 960 680">
+  <defs>
+    <radialGradient id="dusk" cx=".53" cy=".68" r=".73">
+      <stop stop-color="#fad3f9"/><stop offset=".22" stop-color="#bf76ee"/><stop offset=".43" stop-color="#5358df"/>
+      <stop offset=".7" stop-color="#222588"/><stop offset="1" stop-color="#090b37"/>
+    </radialGradient>
+    <radialGradient id="moon" cx=".3" cy=".39" r=".7">
+      <stop stop-color="#233392"/><stop offset=".7" stop-color="#564bbe"/><stop offset=".93" stop-color="#fe88e8"/><stop offset="1" stop-color="#fff3ae"/>
+    </radialGradient>
+    <linearGradient id="mist" x2=".1" y2="1">
+      <stop stop-color="#4731a0"/><stop offset="1" stop-color="#a16ee3"/>
+    </linearGradient>
+    <linearGradient id="stone" x2=".3" y2="1">
+      <stop stop-color="#182369"/><stop offset=".7" stop-color="#342396"/><stop offset="1" stop-color="#714dbc"/>
+    </linearGradient>
+    <linearGradient id="river" x2=".05" y2="1">
+      <stop stop-color="#c3ceff"/><stop offset=".23" stop-color="#3ae9ef"/>
+      <stop offset=".69" stop-color="#12489c"/><stop offset="1" stop-color="#101050"/>
+    </linearGradient>
+    <linearGradient id="stream" x2="0" y2="1">
+      <stop stop-color="#6afff7"/><stop offset=".42" stop-color="#379af7"/><stop offset="1" stop-color="#f0fff6"/>
+    </linearGradient>
+    <linearGradient id="fern" x2=".25" y2="1">
+      <stop stop-color="#8cfff2"/><stop offset=".42" stop-color="#0cc4c9"/><stop offset=".9" stop-color="#132687"/>
+    </linearGradient>
+    <linearGradient id="bloom" x2=".15" y2="1">
+      <stop stop-color="#ffe99c"/><stop offset=".15" stop-color="#ff91ef"/><stop offset=".53" stop-color="#eb36c8"/>
+      <stop offset="1" stop-color="#481b92"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#ff98ce" stop-opacity=".86"/><stop offset=".3" stop-color="#e947d3" stop-opacity=".62"/>
+      <stop offset="1" stop-color="#a624d8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tree" x2=".2" y2="1">
+      <stop stop-color="#76fcee"/><stop offset=".27" stop-color="#1489a7"/><stop offset=".74" stop-color="#232488"/><stop offset="1" stop-color="#121456"/>
+    </linearGradient>
+    <pattern id="sky" width="283" height="176" patternUnits="userSpaceOnUse">
+      <path d="m28 28 3-9 2 9 8 3-8 2-2 9-3-9-9-2Z" fill="#bafcff"/>
+      <g fill="#ddd4ff">
+        <circle cx="33" cy="88" r="2"/><circle cx="114" cy="53" r="2.2"/><circle cx="170" cy="93" r="3"/>
+        <circle cx="123" cy="124" r="1.4"/><circle cx="73" cy="49" r="2"/><circle cx="156" cy="21" r="1.7"/>
+        <circle cx="252" cy="111" r="2"/><circle cx="211" cy="121" r="1.7"/><circle cx="265" cy="43" r="1.9"/>
+        <circle cx="40" cy="145" r="1"/><circle cx="62" cy="111" r="1"/><circle cx="153" cy="130" r="1.2"/>
+      </g>
+    </pattern>
+    <g id="palm">
+      <path d="M0 0Q-31-79 17-157Q-23-76 13-1Z" fill="#100c46"/>
+      <path d="M13-147Q-11-173-58-155Q-31-195 7-176Q-2-201-19-209Q22-211 28-175Q58-206 83-187Q55-182 47-166Q90-177 100-134Q68-158 33-149Q79-148 67-102Q46-137 13-147" fill="url(#tree)"/>
+      <g fill="none" stroke="#43dfe7" stroke-width="2">
+        <path d="M-48-158q44-21 60 4m16-24q23-34 56-9M47-166q37-9 53 31M33-149q43 9 34 47M-16-208q24 8 30 37"/>
+      </g>
+    </g>
+    <g id="cascade">
+      <path d="M0 0C14-5 16-3 32-3 59 48 37 135 71 190Q34 200-21 190C18 145-17 51 0 0Z" fill="url(#stream)"/>
+      <path d="M3-1C-5 48 20 139-6 180M25-4C48 38 23 99 54 185M12 2C9 14 32 79 15 160" stroke="#dcfff9" stroke-width="3" fill="none"/>
+      <ellipse cx="30" cy="189" rx="69" ry="10" fill="#f4ffe8"/>
+    </g>
+    <g id="frond">
+      <path d="M0 0Q-62-114 20-201C11-144 55-113 0 0Z" fill="url(#fern)"/>
+      <path d="M1-4Q-16-104 17-190M-5-63l31-41M-6-82l-20-40M-5-107l26-35M1-129l-16-24" fill="none" stroke="#113271" stroke-width="3"/>
+    </g>
+    <g id="plant">
+      <use xlink:href="#frond" transform="rotate(-62) scale(1 .68)"/>
+      <use xlink:href="#frond" transform="rotate(-36) scale(.85 .91)"/>
+      <use xlink:href="#frond" transform="rotate(-9) scale(1 1.1)"/>
+      <use xlink:href="#frond" transform="rotate(21) scale(.84 .79)"/>
+      <use xlink:href="#frond" transform="rotate(51) scale(.8 .67)"/>
+    </g>
+    <g id="petal">
+      <path d="M0 0C-5-21-28-54 3-103 12-75 28-31 0 0Z" fill="url(#bloom)" stroke="#ff93dd" stroke-width="2"/>
+      <path d="M1-2Q7-40 3-95" fill="none" stroke="#ffd5de" stroke-width="2"/>
+    </g>
+    <g id="flower">
+      <circle cy="-31" r="140" fill="url(#glow)"/>
+      <use xlink:href="#petal" transform="rotate(-82) scale(.8)"/><use xlink:href="#petal" transform="rotate(82) scale(.8)"/>
+      <use xlink:href="#petal" transform="rotate(-44)"/><use xlink:href="#petal" transform="rotate(44)"/>
+      <use xlink:href="#petal"/>
+      <path d="M-19-11Q-2-19-30-36M4-18Q9-32 18-41M-3-22V-54" fill="none" stroke="#fff5b6" stroke-width="3"/>
+      <g fill="#fff799"><circle cy="-54" r="5"/><circle cx="-30" cy="-36" r="5"/><circle cx="18" cy="-41" r="6"/></g>
+      <use xlink:href="#petal" transform="rotate(-111) scale(.9 .59)"/><use xlink:href="#petal" transform="rotate(111) scale(.9 .59)"/>
+      <circle r="14" fill="#ffe08c"/>
+    </g>
+    <g id="spore">
+      <circle r="4" fill="#e6ff9e"/>
+      <circle r="9" fill="none" stroke="#dafa85" stroke-width="3" opacity=".5"/>
+    </g>
+  </defs>
+  <rect width="960" height="680" fill="url(#dusk)"/>
+  <rect width="960" height="430" fill="url(#sky)"/>
+  <path d="M108 200 491 29 236 151 423 82Z" fill="#8bfaf5" opacity=".5"/>
+  <circle cx="506" cy="187" r="129" fill="url(#moon)" stroke="#f6b8f7" stroke-width="3"/>
+  <path d="M407 107C448 137 484 170 577 189Q437 169 397 125M383 194Q473 240 578 248Q467 252 385 203M454 95Q508 140 605 160Q493 143 454 95" fill="#d989f3" opacity=".31"/>
+  <circle cx="683" cy="99" r="31" fill="url(#moon)"/>
+  <path d="M60 254 484 224 376 240 622 223 184 292ZM416 277 828 229 737 253 878 246 713 290Z" fill="#edc7ff" opacity=".56"/>
+  <!-- Stone needles enclose the river valley -->
+  <path d="M0 495V248L294 209Q394 255 405 387L428 288 459 291 479 373 528 398 547 306 580 281 601 378 636 341 654 218 701 205 701 190 753 183 818 400H960V495Z" fill="url(#mist)"/>
+  <path d="M0 473V148L224 197 266 179 330 214 353 299 370 290 389 429 472 470 520 439 577 427 616 328 693 315 720 265 765 242 960 229V476Z" fill="url(#stone)"/>
+  <path d="M285 205 323 226 352 319 362 311 373 375 343 336 321 331ZM616 325 697 317 651 351 639 393 579 432Z" fill="#7065df"/>
+  <use xlink:href="#palm" transform="translate(617 329) scale(.43)"/>
+  <use xlink:href="#palm" transform="translate(653 320) scale(.28)"/>
+  <path d="M570 351q29-63 149-37l-64 15-17 48-2-38Z" fill="#39248f"/>
+  <path d="M0 419 175 424 261 396 373 442 457 455 597 432 662 406 740 445H960V680H0Z" fill="url(#river)"/>
+  <use xlink:href="#cascade" transform="translate(311 241) scale(.95 1.1)"/>
+  <use xlink:href="#cascade" transform="translate(251 212) scale(1.32 1.23)"/>
+  <use xlink:href="#cascade" transform="translate(604 325) scale(.57 .64)"/>
+  <path d="M154 456h238l-72 8 140 10-252 5Zm345 20 191-14-21 15-63-3Zm-190 29 252-12-93 8 23 4-122 5Zm157 31 252-11-131 14Zm-113 36 167-11-61 13Z" fill="#dbffff" opacity=".87"/>
+  <path d="M390 470h203l-66 4-102 4 75 3-121 2ZM256 523l157-6-104 17 70 2-85 6ZM413 583l231-21-94 19-90 5 100 6-207 5Z" fill="#6c75e8"/>
+  <path d="M0 466V179L85 161 140 181 211 155 232 255 212 292 248 347 213 388 270 439Z" fill="#16104f"/>
+  <path d="M960 96 823 115 795 236 759 242 729 334 746 360 670 388 667 419 604 455 960 494Z" fill="#1a1254"/>
+  <path d="M222 231 202 354 173 301 202 264 190 203ZM830 180 792 367 748 389 763 332 753 284Z" fill="#18469a"/>
+  <use xlink:href="#palm" transform="translate(763 310) scale(.97)"/>
+  <use xlink:href="#palm" transform="translate(707 396) scale(-.67 .67)"/>
+  <use xlink:href="#palm" transform="translate(193 214) scale(-.92 .92)"/>
+  <use xlink:href="#palm" transform="translate(279 204) scale(-.61 .61)"/>
+  <path d="M0 216C93 130 177 94 329 211Q247 187 215 260L159 194 76 284ZM662 425Q662 350 737 356L719 369 690 401Z" fill="url(#tree)"/>
+  <path d="M0 412 175 390 271 487 313 501 374 522 280 546 390 585 467 625 630 610 572 583 693 566 612 524 748 483 791 418 960 421V680H0Z" fill="#080c38"/>
+  <use xlink:href="#plant" transform="translate(63 501) rotate(20) scale(1.19)"/>
+  <use xlink:href="#plant" transform="translate(833 554) rotate(-10) scale(1.27)"/>
+  <use xlink:href="#plant" transform="translate(251 537) rotate(6) scale(.7)"/>
+  <use xlink:href="#plant" transform="translate(638 550) rotate(17) scale(.51)"/>
+  <use xlink:href="#plant" transform="translate(195 737) rotate(23) scale(.94)"/>
+  <use xlink:href="#plant" transform="translate(476 727) rotate(5) scale(.63)"/>
+  <use xlink:href="#plant" transform="translate(894 704) rotate(-19) scale(.88)"/>
+  <use xlink:href="#flower" transform="translate(190 498) rotate(17) scale(1.17)"/>
+  <use xlink:href="#flower" transform="translate(313 578) rotate(26) scale(.64)"/>
+  <use xlink:href="#flower" transform="translate(735 545) rotate(-17) scale(1.29)"/>
+  <use xlink:href="#flower" transform="translate(568 651) rotate(13) scale(.73)"/>
+  <use xlink:href="#spore" x="350" y="339"/><use xlink:href="#spore" x="710" y="385"/>
+  <use xlink:href="#spore" x="437" y="411"/><use xlink:href="#spore" x="578" y="363"/>
+  <use xlink:href="#spore" x="272" y="355"/><use xlink:href="#spore" x="489" y="293"/>
+  <use xlink:href="#spore" x="154" y="270"/><use xlink:href="#spore" x="829" y="238"/>
+</svg>

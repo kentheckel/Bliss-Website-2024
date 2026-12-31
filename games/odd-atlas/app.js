@@ -601,7 +601,8 @@
           thumb.classList.add('press-receipt-thumb');thumb.inert=true;thumb.setAttribute('aria-hidden','true');
           row.querySelector('img').replaceWith(thumb);
         }else if(pull.finish!=='Illustrator' && !(pull.finish==='Full Art' && window.WikiEditions.illustrators.includes(card.id))){
-          window.OddWorldAtlas?.attachImage(row.querySelector('img'),card);
+          const image=row.querySelector(':scope > img');
+          if(image)window.OddWorldAtlas?.attachImage(image,card);
         }
         row.after(window.WikiMarket.revealBounty(pull));
         if(details){

@@ -1546,7 +1546,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     panel.addEventListener('atlas:art-loaded',event=>{
       if(!event.target.closest('.ob-face-frame') || event.target.closest('.mc-exiting'))return;
       const data=event.detail;
-      const source=el('a','',data.credit);source.href=data.url;source.target='_blank';source.rel='noopener noreferrer';
+      const source=el(data.url?'a':'span','',data.credit);
+      if(data.url){source.href=data.url;source.target='_blank';source.rel='noopener noreferrer';}
       const terms=el(data.licenseUrl?'a':'span','',data.license);
       if(data.licenseUrl){terms.href=data.licenseUrl;terms.target='_blank';terms.rel='noopener noreferrer';}
       credit.replaceChildren(source,' · ',terms);

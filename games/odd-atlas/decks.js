@@ -158,7 +158,7 @@
     else if(shelf)img.src='assets/cards/'+(images[shelf]||'cardcatalog')+'.webp';
     img.addEventListener('load',()=>{frame.classList.add('has-image');});
     frame.append(img);
-    if(!portrait&&card?.source==='catalog'&&!studio.has(card.id)&&!['q171344','q130777'].includes(card.id)&&(card.atlas.filename||!shelf))window.OddWorldAtlas.attachImage(img,card);
+    if(!portrait&&card?.source==='catalog'&&!studio.has(card.id)&&!['q171344','q130777'].includes(card.id))window.OddWorldAtlas.attachImage(img,card);
     return frame;
   }
   // Each volume has a small foil die on its spine. Art is independent of

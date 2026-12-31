@@ -46,6 +46,9 @@
     }
     const src=meta?.src||img?.getAttribute('src');
     if(!src)return null;
+    return decodeArt(src,meta);
+  }
+  async function decodeArt(src,meta) {
     const image=new Image();
     image.crossOrigin='anonymous';image.referrerPolicy='no-referrer';image.src=src;
     await image.decode();
@@ -122,7 +125,7 @@
     const info=art?.meta;
     if(info){
       write(info.credit+' · '+info.license,540,1256,'22px sans-serif','#c8d7cd','center');
-      write(info.url,540,1284,'19px sans-serif','#c8d7cd','center');
+      if(info.url)write(info.url,540,1284,'19px sans-serif','#c8d7cd','center');
     }else star(540,1260,24,foil);
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error()),'image/png'));
   }
@@ -134,9 +137,13 @@
     area.append(placeholder);
     let timer;
     try{
-      const art=await Promise.race([artwork(card,copy).catch(()=>null),
+      let art=await Promise.race([artwork(card,copy).catch(()=>null),
         new Promise(resolve=>{timer=setTimeout(()=>resolve(null),6000);})]);
       if(!dialog.open)return;
+      if(!art && card.source==='catalog'){
+        const fallback=OddWorldAtlas.illustration(card);
+        art=await decodeArt(fallback.src,fallback).catch(()=>null);
+      }
       const blob=await poster(card,copy,art).catch(()=>poster(card,copy,null));
       if(!dialog.open)return;
       const url=URL.createObjectURL(blob),image=el('img');

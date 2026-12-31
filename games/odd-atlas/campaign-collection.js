@@ -268,8 +268,8 @@
   }
   function artwork(card) {
     const img=el('img','oc-art');img.alt='';img.decoding='async';img.draggable=false;
-    if(card.image)img.src=card.image;
-    else if(card.atlas)window.OddWorldAtlas.attachImage(img,card);
+    if(card.source==='catalog')window.OddWorldAtlas.attachImage(img,card);
+    else if(card.image)img.src=card.image;
     return img;
   }
   function cardFace(card,opts={}) {
@@ -338,12 +338,13 @@
     const credits=creditLine(card);
     if(credits)details.append(credits);
     else if(card.source==='catalog' && window.OddWorldAtlas?.art) {
-      window.OddWorldAtlas.art(card).then(asset=>{
-        if(!asset || !dlg.isConnected)return;
-        const line=el('p','oc-credit',asset.credit+' · ');
-        line.append(link(asset.license,asset.licenseUrl || asset.url,true),document.createTextNode(' · '),link('Original file',asset.url,true));
+      const line=el('p','oc-credit');
+      hero.addEventListener('atlas:art-loaded',({detail:asset})=>{
+        line.textContent=asset.credit+' · ';
+        if(asset.url)line.append(link(asset.license,asset.licenseUrl || asset.url,true),' · ',link('Original file',asset.url,true));
+        else line.append(asset.license);
         details.append(line);
-      }).catch(()=>{});
+      });
     }
     const panel=el('div','oc-dialog-panel');panel.append(hero,details);
     dlg.append(close,panel);document.body.append(dlg);
