@@ -5,7 +5,7 @@
 const edition = "wikitcg-article-collection-3";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
-const cacheName = cachePrefix + edition + ':open-stacks-8:art-mats';
+const cacheName = cachePrefix + edition + ':open-stacks-9:art-mats';
 
 const cardIds = [
   "luna", "aurora", "firefly", "pulsar", "chladni", "lighthouse",
