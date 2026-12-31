@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Open a binder from the gallery
+
+Opening a binder through the Full Art gallery, Marketplace and Find packs now closes the gallery and shows the selected checklist.
+
 ## 2026-12-31 · Choose binders on the pack summary
 
 Keep swiping and sort your pulls together. Tap **View progress** on the next sealed pack or reach the end of the run, then pick an opened pack. Tap the gold binder line under a card to move that copy to another open slot. The summary updates across the run. Leaving the card alone keeps its original placement.

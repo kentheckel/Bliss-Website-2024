@@ -155,6 +155,23 @@ test('the edition shelf, exact finish finder and interactive samples work on tou
   await page.locator('[data-set-pin="edition:gems"][aria-pressed=true]').waitFor();
   assert.deepEqual(errors,[]);
 
+  await t.test('Open binder from the market pack finder dismisses the entire Full Art gallery stack',async()=>{
+    await page.locator('.binder-tools summary').tap();
+    await page.getByRole('button',{name:'Full Art gallery'}).tap();
+    await groupPicker.selectOption('From the article');
+    await gallery.getByRole('button',{name:/Find this edition/}).first().tap();
+    await page.locator('.card-finder .finder-market-link').tap();
+    await menu.locator('summary').tap();
+    await menu.getByText('Find packs for a binder').tap();
+    const finder=page.getByRole('dialog',{name:'Find packs for a binder'});
+    await finder.getByRole('searchbox').fill('Pocket Puzzles');
+    await finder.getByRole('button',{name:'Open binder · Pocket Puzzles'}).tap();
+    await page.locator('.binder-cover').getByText('Pocket Puzzles',{exact:true}).waitFor();
+    assert.deepEqual(await page.locator('dialog[open]').evaluateAll(ds=>ds.map(d=>d.className)),[]);
+    await page.locator('.binder-back').tap();
+    assert.equal(new URL(page.url()).hash,'#binder');
+  });
+
   await page.locator('.binder-tools summary').tap();
   await page.getByRole('button',{name:'Full Art gallery'}).tap();
   await groupPicker.selectOption('Die-cut curiosities');
