@@ -1,5 +1,13 @@
 # Odd Atlas release log
 
+## 2026-12-31 · The Sorting Room
+
+Open **Archives → Challenges** to try a free daily puzzle. Spot a misplaced card, match a caption, restore missing vowels or guess which article drew more readers. Misses give hints. The answer reveals the card’s description and a link to its article. The monthly set has four drawers of six puzzles, and saves after each correct answer.
+
+Lost & Found now has 180 clues across 60 subjects. Check your ticket for a field note about each returned item.
+
+Starting January 1 UTC, the daily race cycles through 1,024 different pairs. Quick wins like opening a free pack alternate with double bills. The monthly Wiki Race tour grows to 12 routes, and The director’s cut brings each file back with a second twist. December routes and prizes stay in place until reset.
+
 ## 2026-12-31 · A path to your next card
 
 Your first pack now ends with a receipt showing which binders advanced. Open the highlighted binder or continue to the next seal. Later runs keep the faster card-to-pack flow.

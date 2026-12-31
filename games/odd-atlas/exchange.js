@@ -161,7 +161,7 @@
   const list=(v,max)=>Array.isArray(v)&&v.length<=max&&v.every(s=>typeof s==='string'&&s.length<=64);
   const metricLimits={filedSubjects:48,inspectSets:16,dailyDeck:8,rarities:12,activeDays:7};
   const challengeLimits={legacyRewards:6,readingList:8,stunt:1,lostFound:1,remix:1,doubleBill:2,
-    mysterySolved:1,tour:6,caseChain:3,returns:3,remixRun:6,nightShift:7};
+    mysterySolved:1,tour:12,caseChain:3,returns:3,remixRun:12,nightShift:7,sorting:24,quick:1};
   function validPeriod(d,extended) {
     return d && counter(d.day) && Number.isFinite(dayDate(d.day).getTime()) && counter(d.packs) &&
       ['seen','sets','wraps','claimed'].every(k=>list(d[k],10000)) && (!extended||list(d.deckArticles,80)) &&
@@ -197,6 +197,7 @@
   function onFile(wallet) {
     const period=roll(wallet);
     period.packs=Math.min(Number.MAX_SAFE_INTEGER,period.packs+1);
+    if (period.packs===1) WikiChallenges.record(wallet,{path:'packs'});
   }
   const storyRewards=[
     {id:'cinema',title:'The Last Showing',cents:150,test:s=>s.step===8 && (!s.lanternRequired || s.lanternSolved)},

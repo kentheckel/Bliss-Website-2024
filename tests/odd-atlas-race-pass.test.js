@@ -46,7 +46,7 @@ test('punctuation and numbers are not letters, and repeats cannot supply a secon
 
 test('each circuit changes opponents, with independent weekly and monthly pools', () => {
   const weekly = new Set(), monthly = new Set();
-  for (const [cadence, count, pool, endpoints] of [['weekly', 3, 15, weekly], ['monthly', 6, 24, monthly]]) {
+  for (const [cadence, count, pool, endpoints] of [['weekly', 3, 15, weekly], ['monthly', 12, 24, monthly]]) {
     const pairs = new Set(), starts = new Set(), tasks = new Set();
     for (let index = 4000; index < 4000 + pool * pool / count; index++) {
       const board = courses(cadence, index);

@@ -299,7 +299,8 @@
     const remaining=board.filter(row=>!row.claimed);
     const ratio=row=>window.OddExchange.progress(row.period,row.goal)/row.goal.n;
     const selected=claimable ? remaining.filter(row=>row.ready).slice(0,2)
-      : remaining.filter(row=>!WikiChallenges.waiting(state.wallet,row.goal,row.period))
+      : remaining.filter(row=>!WikiChallenges.waiting(state.wallet,row.goal,row.period) &&
+          !WikiChallenges.tooLate(state.wallet,row.goal,row.period))
           .sort((a,b)=>ratio(b)-ratio(a)).slice(0,1);
     postings.hidden=!selected.length;
     for(const {goal,period,cadence,ready} of selected){
@@ -780,7 +781,12 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-31-first-steps',title:'A path to your next card',date:'December 31, 2026',notes:[
+  const releases=[{id:'2026-12-31-sorting-room',title:'The Sorting Room',date:'December 31, 2026',
+    action:'View challenges',visit:()=>window.OddCounter.open('daily',()=>{if(active==='packs')home();}),notes:[
+    ['One minute at the desk','Find a misplaced card, rescue a caption, replace the missing vowels or guess what Wikipedia readers loved. Play for free.'],
+    ['A month of puzzles','Sort four drawers of six puzzles. Every correct answer saves your place.'],
+    ['Starting January 1 UTC','Watch for quick wins alongside the daily hunts. The monthly tour grows to 12 races and each of the six case files gets an encore with a different twist.']
+  ]},{id:'2026-12-31-first-steps',title:'A path to your next card',date:'December 31, 2026',notes:[
     ['First pack','See which binders your first seven prints advanced before starting the next pack. Later packs still open in a row.'],
     ['A first project','New to binders? Try Pocket Puzzles on an empty shelf. In a binder, open Where to open to compare packs and free refills.'],
     ['Free refills','In Packs, choose Find packs. Compare the cards your press can supply and review a free switch. Changing a pack restarts that timer.'],

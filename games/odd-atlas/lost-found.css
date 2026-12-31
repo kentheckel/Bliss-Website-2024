@@ -97,3 +97,26 @@
   .lf-print:disabled::after,.lf-receipt .lf-print::after {animation:lf-stamp .22s ease-out}
   @keyframes lf-stamp {from {transform:scale(1.6) rotate(-18deg);opacity:.2}}
 }
+
+/* The receipt keeps all three discoveries readable after the last match. */
+.lf-receipt .lf-print span {margin-block:0}
+.lf-fact {
+  margin:4px 4px 8px;
+  font:450 14px/1.4 system-ui;
+  color:#274639;
+  text-wrap:pretty;
+}
+@media (max-width:620px) {
+  .lf-receipt {grid-template-columns:1fr}
+  .club .lf-receipt .lf-print {
+    display:grid;
+    grid-template-columns:26% 1fr;
+    gap:3px 10px;
+    text-align:left;
+    padding:7px;
+  }
+  .lf-receipt .lf-print img {grid-row:span 2;align-self:center;aspect-ratio:1}
+  .lf-receipt .lf-print span {padding:3px 28px 0 0;font-size:15px}
+  .lf-fact {margin:0 2px 3px 0;font-size:13px}
+  .lf-receipt .lf-print::after {top:5px;right:5px;width:21px;height:21px}
+}

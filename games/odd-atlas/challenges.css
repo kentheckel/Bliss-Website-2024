@@ -70,3 +70,34 @@ dialog.challenge-board {width:min(680px,calc(100% - 20px));overflow-wrap:anywher
   .club .job-strip {grid-template-columns:minmax(0,1fr)}
   .club .job-strip :is(button,a) {grid-area:auto;justify-self:start}
 }
+
+.sorting-room {color:#f5eedc;padding:4px 6px 12px;overflow-wrap:anywhere}
+.sorting-room .sort-meta {margin:22px 0 6px;color:#a5ccb6;font:600 12px/1.4 var(--mono);text-transform:uppercase}
+.sorting-room h2 {font:600 clamp(28px,5vw,42px)/1.1 var(--serif);letter-spacing:-.04em;margin:6px 0 16px}
+.sort-drawers,.sort-options {display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.sort-drawers progress {width:100%;accent-color:#edcf8c;height:9px}
+.sorting-room .sort-clue,.sorting-room .sort-solved {
+  color:#22352e;background:#f0e7cd;border-radius:4px 12px 4px 4px;padding:20px;
+  box-shadow:inset 5px 0 #c78d43,0 4px 8px #0002;margin:15px 0 18px
+}
+.sorting-room .sort-solved {background:#d7e7d8;box-shadow:inset 5px 0 #66917a}
+.sorting-room :is(.sort-clue,.sort-solved) strong {display:block;color:#182d26;font:700 23px/1.2 var(--serif)}
+.sorting-room :is(.sort-clue,.sort-solved) p,.sorting-room .sort-solved :is(small,ol,a) {
+  font:500 16px/1.45 system-ui;color:#314b42;margin:10px 0 0
+}
+.sorting-room .sort-solved small {display:block;font:600 12px/1.5 var(--mono);margin:0 0 8px;text-transform:uppercase}
+.sorting-room .sort-solved ol {padding-left:1.35em;font-size:14px}
+.sorting-room .sort-solved a {display:inline-block;text-decoration:underline;text-underline-offset:3px}
+.sort-options {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sorting-room .sort-options button {
+  white-space:normal;min-height:68px;line-height:1.3;padding:12px 10px;background:#2c423a;
+  border:1px solid #617f71;letter-spacing:0;font-size:16px;color:#fff8e8
+}
+.sorting-room .sort-options button:enabled:hover {background:#426450}
+.sorting-room .sort-options button:disabled {opacity:.55;text-decoration:line-through}
+.sorting-room .sort-feedback {font:500 15px/1.45 system-ui;color:#f4dda9;margin:15px 0}
+@media(max-width:450px){
+  .sort-options {grid-template-columns:1fr;gap:7px}
+  .sorting-room .sort-options button {min-height:46px}
+  .sorting-room :is(.sort-clue,.sort-solved) {padding:14px 16px}
+}

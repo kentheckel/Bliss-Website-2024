@@ -26,7 +26,7 @@ function game() {
   const count = (scope,key) => x.progress(e.fieldwork(scope),goal(scope,key));
   const visit = (path,details) => x.onArchive(e.state.wallet,{path,...details});
   const advance = days => { now += days*day; e.fieldwork(); };
-  return {e,x,goal,count,visit,advance,storage:context.localStorage,catalog:context.OddCatalogBrowser};
+  return {e,x,goal,count,visit,advance,sorting:context.WikiSortingRoom,storage:context.localStorage,catalog:context.OddCatalogBrowser};
 }
 
 test('boards rotate by period and every card hunt has distinct, accessible articles', () => {
@@ -202,4 +202,99 @@ test('upgrade keeps earned unpaid goals until reset without unlocking more retir
   const invalid = structuredClone(e.state);
   invalid.wallet.weekly.returns = ['1','1','1'];
   assert.equal(e.parseSave(JSON.stringify(invalid)),null);
+});
+
+const first = Date.UTC(2027,0,1)/day;
+test('a year of short daily puzzles with distinct answers, four choices and attainable quick wins', () => {
+  const {e,x,goal,advance,visit,count,sorting}=game();
+  advance(first-e.fieldwork().day);
+  const answers=new Set(), quick=new Set(), modes=new Set();
+  for (let i=0;i<365;i++,advance(1)) {
+    const ticket=sorting.ticket('daily',first+i);
+    const {answer,choices}=ticket;
+    answers.add(answer.id);modes.add(ticket.title);
+    assert.equal(choices.length,4);
+    assert.equal(new Set(choices.map(c=>c.article)).size,4);
+    assert.equal(ticket.title,goal('daily','sorting').title);
+    assert.ok(choices.includes(answer));
+    assert.ok(choices.every(c=>ticket.explain(c).includes(c.article)));
+    if(ticket.ranking){
+      assert.ok(choices.every(c=>c.readershipPeriod===answer.readershipPeriod));
+      const values=choices.map(c=>c.readership);
+      assert.equal(answer.readership,ticket.prompt.includes('most')?Math.max(...values):Math.min(...values));
+      assert.equal(values.filter(v=>v===answer.readership).length,1);
+    }
+    assert.ok(x.goalsFor('daily',e.fieldwork()).length===6);
+    const q=goal('daily','quick');
+    if(!q){assert.ok(goal('daily','doubleBill'));continue;}
+    quick.add(q.title);
+    visit('duel');
+    assert.equal(count('daily','quick'),0);
+    if(q.path==='packs') x.onFile(e.state.wallet);
+    else visit(q.anyCase?'6':q.path);
+    assert.equal(count('daily','quick'),1);
+  }
+  assert.equal(quick.size,4);
+  assert.equal(modes.size,4);
+  assert.equal(answers.size,365);
+});
+test('sorting progress handles wrong choices, stale tickets, failed writes and duplicate claims', async () => {
+  const {e,goal,advance,count,sorting,storage}=game();
+  advance(first-e.fieldwork().day);
+  const daily=sorting.ticket('daily',first);
+  const solve=(i,id)=>sorting.solve(e,'monthly',first,i,id);
+  assert.equal(sorting.solve(e,'daily',first,0,daily.choices.find(c=>c!==daily.answer).id),false);
+  assert.equal(count('daily','sorting'),0);
+  assert.ok(sorting.solve(e,'daily',first,0,daily.answer.id));
+  assert.equal(count('monthly','sorting'),0);
+  const write=storage.setItem;
+  storage.setItem=()=>{throw new Error('full');};
+  assert.equal(solve(0,sorting.ticket('monthly',first).answer.id),false);
+  assert.equal(count('monthly','sorting'),0);
+  storage.setItem=write;
+  const answers=new Set();
+  for(let i=0;i<24;i++){
+    const {answer}=sorting.ticket('monthly',first,i);
+    answers.add(answer.id);
+    assert.ok(solve(i,answer.id));
+    assert.equal(solve(i,answer.id),false);
+    assert.ok(e.applySnapshot(JSON.stringify(e.state)));
+    assert.equal(count('monthly','sorting'),i+1);
+  }
+  assert.equal(answers.size,24);
+  const reward=goal('monthly','sorting').cash;
+  const before=e.state.wallet.cents;
+  assert.ok(await e.claimChallenge('sorting',first,'monthly'));
+  assert.equal(await e.claimChallenge('sorting',first,'monthly'),false);
+  assert.equal(e.state.wallet.cents,before+reward);
+  advance(31);
+  assert.equal(count('monthly','sorting'),0);
+  assert.equal(solve(0,sorting.ticket('monthly',first).answer.id),false);
+});
+test('January expands both monthly circuits without extending or reordering December receipts', () => {
+  const {e,goal,count,advance,visit}=game();
+  advance(first-e.fieldwork().day-1);
+  for (const key of ['tour','remixRun'])assert.equal(goal('monthly',key).n,6);
+  assert.equal(goal('daily','remix').title,'Gone in thirteen');
+  advance(1);
+  const stops=['Rome','Paris','Oxford','Otter','Alaska','House of the Sun','Lima','Mathematics'];
+  for (const step of goal('monthly','tour').steps) {
+    visit(step.path,{trail:[step.pair[0],...stops,step.pair[1]]});
+  }
+  assert.equal(count('monthly','tour'),12);
+  const options={
+    1:[{swaps:6,light:68},{swaps:8,light:73},{light:71}],
+    2:['210','102','202','111'].map(radio=>({radio})),
+    4:['lavalamp,slinky,cube','slinky,lavalamp,cube','cube,lavalamp,slinky','cube,slinky,lavalamp'].map(picks=>({picks})),
+    5:['inbox,cache,restore','restore,inbox,cache','inbox,restore,cache','cache,restore,inbox'].map(desktop=>({desktop})),
+    6:[13,15,17].map(moves=>({moves})),7:['210','','2','010'].map(letters=>({letters}))
+  };
+  const {steps}=goal('monthly','remixRun');
+  assert.equal(new Set(steps.map(s=>s.title)).size,12);
+  for(const [i,s] of steps.entries()){
+    visit(s.path,options[s.path].find(s.met));
+    assert.equal(count('monthly','remixRun'),i+1);
+    assert.ok(e.applySnapshot(JSON.stringify(e.state)));
+  }
+  assert.equal(count('monthly','remixRun'),12);
 });
