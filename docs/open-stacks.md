@@ -1,4 +1,4 @@
-# WikiTCG Open Stacks
+# WikiTCG article catalog and compact saves
 
 The expansion started at `e95b83e` and was integrated with subsequent main changes on `feature/open-stacks-release`. Verification uses synthetic collectors.
 
@@ -13,9 +13,11 @@ The expansion started at `e95b83e` and was integrated with subsequent main chang
 
 Pack room uses `OACampaignCollection.subjectCount(ODD_CARDS)`. The legacy campaign accounts for the difference of 46 from the article index. The catalog has 22,772 rows including alternate prints. A second finish or a duplicate leaves the unique total unchanged.
 
-Select **Open Stacks** in Pack room to browse all 160 boosters. Filter by volume or search for a subject. For example, “Big Crunch” finds **Beyond the Milky Way** in **The Deep Sky**. **Binders → Discover → Open Stacks** contains the checklists. One physical print can fill one pocket. Completing a subject list can still leave gaps in overlapping binders.
+Pack room shows one unique article count. The Booster Shop, **Binders → Discover** and the article index use the existing subject shelves. For example, choose **Science** and search for “Big Crunch” to find **Beyond the Milky Way**. Search for **The Deep Sky** to find its five packs or six checklists. One physical print can fill one pocket. Completing a subject list can still leave gaps in overlapping binders.
 
 Each booster costs 149 game cents and has a ten-minute base refill on the free Printing Press. These are initial balance choices. The existing seven-distinct-subject draw and finish rules apply. New packs have their own pools, outside the reservation calendar and limited dealer rotations. They support sealed listings and purchases. Old pools, article numbers, IDs, checklists, pins, rewards and annual rarity ranks stay in place.
+
+The 34 full collections still use their issued set IDs. The other 165 checklists retain their original `atlas:Open Stacks/…` keys for bookmarks, saves, pins, filing and rewards. Their display shelf comes from the same category mapping as the articles. Workshop rotations stay fixed when shop topics change.
 
 ## Save contract
 
@@ -70,7 +72,7 @@ The save capacity test uses one real catalog entry per subject, purchased and ea
 | Exported backup | 2,826,783 characters |
 | Nested account write | 2,224,111 bytes |
 
-The first mobile pilot purchase restored all seven Night Tracks prints after reload and again after adding the other volumes. A second purchase in The Deep Sky increased both progress counts to 14. The 160-pack test mounts, buys and opens every booster and restores all 1,120 purchased prints with their original serial, grade and source. The original pilot verification also exercised offline reload. The integrated release checks the entire service worker manifest and records its content digest on the build host.
+The first mobile pilot purchase restored all seven Night Tracks prints after reload and again after adding the other volumes. A second purchase in The Deep Sky brought the collected total to 14. The 160-pack test mounts, buys and opens every booster and restores all 1,120 purchased prints with their original serial, grade and source. The original pilot verification also exercised offline reload. The integrated release checks the entire service worker manifest and records its content digest on the build host.
 
 The integrated run passed 313 Node tests and four Python tests, including compact Friends, Archives drafts, progression, Owl and numbered and monthly prints. The static build included all 160 valid wrapper SVGs. The generated catalog script is 1,573,485 bytes, about 640 KB gzipped. On a local Chromium run with 45,484 prints, exporting the backup took about 155 ms and a save about 175 ms. These measurements used desktop hardware and emulated viewport widths from 320 to 1,280 pixels. They do not predict physical phone performance.
 

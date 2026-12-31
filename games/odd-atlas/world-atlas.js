@@ -41,7 +41,8 @@
     return card;
   });
   const sourceShelves={"Health, medicine, and disease":"Science","Technology":"Technology","History":"History","Politics and economics":"Society","Arts":"Arts & Music","Animals":"Living World","Physical geography":"World Atlas","Social studies":"Society","Mathematics":"Mathematics","Sports, games and recreation":"Everyday Life","Philosophy and religion":"Faith & Ideas","Earth science":"Science","Culture":"Society","Countries and subdivisions":"World Atlas","Plants, fungi, and other organisms":"Living World","Physics":"Science","Astronomy":"Science","Everyday life":"Everyday Life","Chemistry":"Science","Cities":"World Atlas","Biology, biochemistry, anatomy, and physiology":"Living World","Miscellaneous":"General reference","Basics and measurement":"Science","Top 25 Report":"Chart issue","Entertainers, directors, producers, and screenwriters":"People","Sports figures":"People","Military personnel, revolutionaries, and activists":"People","Artists, musicians, and composers":"People","Politicians and leaders":"People","Writers and journalists":"People","Religious figures":"People","Philosophers, historians, and social scientists":"People","Scientists, inventors, and mathematicians":"People","Impossible Machines":"Odd Atlas","Captured in Time":"Odd Atlas","Midnight archive":"Odd Atlas","Midnight Ocean":"Odd Atlas","Off the Map":"Odd Atlas","Messages Across Time":"Odd Atlas"};
-  for(const card of cards)card.atlas.shelf=sourceShelves[card.atlas.category] || card.atlas.category;
+  const shelfFor=category=>sourceShelves[category] || category;
+  for(const card of cards)card.atlas.shelf=shelfFor(card.atlas.category);
   window.ODD_SETS.push(...topicSets.values());
   const decks = window.OddDeckIndex.map(([title,shelf,indices]) =>
     ({title,shelf,cards:indices.map(index => cards[index])}));
@@ -101,7 +102,7 @@
     const licenseUrl = meta.LicenseUrl?.value?.replace(/^http:/,'https:');
     const artist=plain(meta.Artist?.value);
     // A generic source credit cannot identify the author of a BY image.
-    // Open Stacks keeps the article text when these details are absent.
+    // A catalog card keeps the article text when these details are absent.
     if(requireArtist && /^CC[ -]BY/i.test(license) &&
       (!artist || /no machine-readable author|assumed \(based|unknown author|author unknown|anonymous|attributed to|author not given/i.test(artist) ||
        /^(?:unknown|anonymous|uncredited|own work|wikimedia commons|see (?:page|file)|not specified)\b/i.test(artist) ||
@@ -122,7 +123,7 @@
   }
 
   async function findArt(card) {
-    // Open Stacks pins the article image reviewed at import. Only that file
+    // This import pins the article image reviewed at import. Only that file
     // can be shown. If unavailable, keep the text layout from the article.
     if(card.folio)return card.atlas.filename ? commonsImage(card.atlas.filename,true) : null;
     // Ask Wikipedia for the article's lead file. A historical hint or a
@@ -313,7 +314,7 @@
       attachments.get(image)?.();
     }
   });
-  window.OddWorldAtlas={cards,byId,decks,shelves,sources,decksById,art,attachImage,artCache,acceptsArt,localArt};
+  window.OddWorldAtlas={cards,byId,decks,shelves,shelfFor,sources,decksById,art,attachImage,artCache,acceptsArt,localArt};
   delete window.OddCatalogChunks;delete window.OddCatalogCategories;delete window.OddPackIndex;delete window.OddDeckIndex;
 })();
 

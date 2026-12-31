@@ -255,14 +255,14 @@ function titleLines(title){
 function stacksWrapper(pack){
   const {title,topic,category}=pack;
   const {base,edge,art}=plateArt(pack);
-  const subject=(topicNames[topic]||topic||category).toUpperCase();
+  const subject=topicNames[topic]||topic||category;
   const lines=titleLines(title);
   const size=Math.min(lines.length===1?31:25,Math.floor(230/Math.max(...lines.map(em))));
   const label=(y,text,px,spacing=0,color=paper,face='Georgia,serif')=>
     `<text y="${y}" x="150" font-family="${face}" font-size="${px}" letter-spacing="${spacing}" fill="${color}">${xml(text)}</text>`;
   const emblem='M26 270V89Q46 89 46 69H254Q254 89 274 89V270Z';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="430" viewBox="0 0 300 430" role="img">
-<title>WikiTCG · ${xml(title)} · Open Stacks</title>
+<title>WikiTCG · ${xml(title)} · ${xml(subject)}</title>
 <defs>
 <linearGradient id="spine" x2="0" y2="1"><stop stop-color="${edge}"/><stop offset=".7" stop-color="${base}"/><stop offset="1" stop-color="${edge}"/></linearGradient>
 <pattern id="seam" width="5" height="6" patternUnits="userSpaceOnUse"><path d="M0 0V6" stroke="${gold}" stroke-width="3" opacity=".45"/></pattern>
@@ -272,14 +272,14 @@ function stacksWrapper(pack){
 <rect x="5" y="2" width="290" height="426" rx="4" stroke="${gold}" fill="url(#spine)"/>
 <path d="M6 4H294V21H6ZM6 409H294V426H6Z" fill="url(#seam)"/>
 ${line('M6 21H294M6 409H294M28 29H272Q272 39 282 39V391Q272 391 272 401H28Q28 391 18 391V39Q28 39 28 29Z',gold)}
-${line('M32 49H91M209 49H268M32 292H85M215 292H268M48 373H252',gold)}
+${line('M32 49H91M209 49H268M32 292H126M174 292H268M48 373H252',gold)}
 <g clip-path="url(#plate)"><g transform="translate(150 170) scale(.51)">${art}</g></g>
 ${line(emblem,gold,2)}
 <g font-weight="bold" text-anchor="middle">
 ${label(56,'WikiTCG',19,1)}
-${label(296,'OPEN STACKS',12,2,gold)}
+${star(136,292,3)+star(150,292,8)+star(164,292,3)}
 ${lines.map((line,i)=>label(lines.length===1?338:322+i*25,line,size)).join('')}
-${label(365,subject,Math.min(12,Math.floor(230/subject.length)),1.3,gold,'Arial,sans-serif')}
+${label(365,subject.toUpperCase(),Math.min(12,Math.floor(230/subject.length)),1.3,gold,'Arial,sans-serif')}
 ${label(391,'SEVEN ARTICLE CARDS',10,1.4,paper,'Arial,sans-serif')}
 </g></g></svg>`;
 }

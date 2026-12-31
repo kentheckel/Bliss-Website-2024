@@ -531,6 +531,7 @@
       numbers.append(node('span',amount+' / '+deck.cards.length),node('span',left===1||view.sort==='closest'?left+' left':Math.floor(row.percent*100)+'%'));
       open.append(art,meta,title);
       if(q&&!deck.title.toLowerCase().includes(q)){
+        if(deck.volume?.toLowerCase().includes(q))open.append(node('small',deck.volume,'binder-match'));
         const match=deck.cards.find(c=>matches(c,q));
         if(match)open.append(node('small','Includes '+(match.editionLabel||match.article||match.title),'binder-match'));
       }
@@ -573,7 +574,7 @@
     function update(){
       const q=filter.value.trim().toLowerCase();
       const found=entries.filter(({deck,order})=>(!fresh.checked||!order)&&(!shelf.value||shelfOf(deck)===shelf.value)&&
-        (!q||deck.title.toLowerCase().includes(q)||deck.cards.some(card=>matches(card,q))));
+        (!q||deck.title.toLowerCase().includes(q)||deck.volume?.toLowerCase().includes(q)||deck.cards.some(card=>matches(card,q))));
       if(door)door.hidden=!!(q||shelf.value||fresh.checked);
       hint.hidden=view.sort!=='value';
       if(!hint.hidden)for(const row of found)row.value??=row.deck.cards.reduce((sum,c)=>sum+
