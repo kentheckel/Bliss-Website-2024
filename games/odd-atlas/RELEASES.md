@@ -4,6 +4,14 @@
 
 Keep swiping and sort your pulls together. Tap **View progress** on the next sealed pack or reach the end of the run, then pick an opened pack. Tap the gold binder line under a card to move that copy to another open slot. The summary updates across the run. Leaving the card alone keeps its original placement.
 
+## 2026-12-31 · 512 new Full Art editions
+
+Frank Lloyd Wright’s standard card shows his portrait. Look for his Home and Studio and the Walter Gale House as two separate Full Art prints of the same architect. Look for Alan Turing’s teddy bear or Halley’s Comet in the Bayeux Tapestry. Search and compare all 412 prints in **My Binders → Tools → Full Art gallery → From the article**. Every photo stays with its print through trades.
+
+Paper Trail, Handcrafted, Into the Wild and After Hours add 25 designs each. Try a newspaper front page on Typewriter, a walnut veneer on Walnut or a brass hour ring on Time. Choose another subject below a preview and open **Estimated pack odds** to see where that edition drops. The usual Full Art and stamp rolls still apply. More possible stamps on a subject make each individual stamp rarer. Issued numbers, existing edition binder lists and claimed rewards carry over.
+
+Catalog cards show a Wikipedia image when one is available for reuse. When the image is missing or unavailable, the card fills with an article introduction, facts and a source link. See the [design index and credits](../../docs/article-prints.md).
+
 ## 2026-12-31 · Resume Archives puzzles across devices
 
 Start a puzzle on your phone and finish on your computer. Wait for **Saved to account**, then open **Archives → Resume** on the other device with the same account. For an older puzzle, open the game once on the device where you started it so it can sync. Guest drafts stay in that browser unless you transfer your guest collection to a new account. Each puzzle saves separately. If you play the same puzzle on two devices, the latest move or reset wins.

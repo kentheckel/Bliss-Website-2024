@@ -7,12 +7,15 @@
 .atlas-results button{height:auto;min-width:0;white-space:normal;justify-content:space-between;gap:.6rem;text-align:left}
 .atlas-results small{opacity:.74;font-weight:400}.atlas-browser a{margin:.35rem}
 .atlas-browser .guide-inner>button,.atlas-browser .guide-inner>a{margin:.25rem .3rem .4rem 0}
-.ob-card[data-origin="catalog"] .ob-art{background:radial-gradient(ellipse at 60% 20%,#425464,#14212b);overflow:hidden}
+.ob-card[data-origin="catalog"]:not(:where([data-press^="wp"])) .ob-art{background:radial-gradient(ellipse at 60% 20%,#425464,#14212b);overflow:hidden}
 .ob-card[data-origin="catalog"] .ob-card-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+
+.ob-card[data-origin="catalog"]:not(.ob-fullart) .ob-card-desc {padding-bottom:0}
+.ob-card[data-origin="catalog"][data-long-title=short]:not(.ob-fullart,.has-atlas-facts) .ob-card-desc {-webkit-line-clamp:5}
 
 .summary-hunt{border-top:1px solid #43505b;margin-top:1rem;padding:.8rem 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem}.summary-hunt p{margin:0}.summary-hunt button{max-width:100%;white-space:normal;text-align:left}
 
-/* The index plate doubles as an offline print while the article photograph loads. */
+/* Index plates for compact surfaces that have no article body. */
 .ob-art[data-ink]{--plate-bg:#254341;--plate-line:#759a89;--plate-type:#f9f2d9}
 .ob-art[data-ink="1"]{--plate-bg:#49394c;--plate-line:#a58ba1}
 .ob-art[data-ink="2"]{--plate-bg:#31435a;--plate-line:#8ba7bc}

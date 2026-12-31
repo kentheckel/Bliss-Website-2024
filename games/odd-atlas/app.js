@@ -858,7 +858,12 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-31-sorting-room',title:'The Sorting Room',date:'December 31, 2026',
+  const releases=[{id:'2026-12-31-word-prints',title:'512 new Full Art editions',date:'December 31, 2026',
+    action:'See the new prints',visit:()=>window.WikiDeckGallery.fullArtGallery(api),notes:[
+    ['From the article','Frank Lloyd Wright can appear as a portrait, his Home and Studio, or the Walter Gale House. Search 412 prints for another view from the same Wikipedia page. Look for Alan Turing’s teddy bear or Halley’s Comet in the Bayeux Tapestry. When an article has no usable image, read the entry on the card.'],
+    ['From a hundred words','Find a telegram in Paper Trail, a hardwood veneer in Handcrafted, a reef in Into the Wild or a pinball table in After Hours. Each series has 25 prints.'],
+    ['Try them on','Open My Binders → Tools → Full Art gallery. Compare a photo with the standard card, or choose a subject beneath a themed print. Open Estimated pack odds to see which boosters can drop that exact print.']
+  ]},{id:'2026-12-31-sorting-room',title:'The Sorting Room',date:'December 31, 2026',
     action:'View challenges',visit:()=>window.OddCounter.open('daily',()=>{if(active==='packs')home();}),notes:[
     ['One minute at the desk','Find a misplaced card, rescue a caption, replace the missing vowels or guess what Wikipedia readers loved. Play for free.'],
     ['A month of puzzles','Sort four drawers of six puzzles. Every correct answer saves your place.'],
@@ -1071,7 +1076,7 @@
     <details><summary>How discovery is measured</summary>
       <p>To balance hidden clues, the game counts first visits using a random code saved with your collection. It records the timing of your first week, pack milestones, invitation delivery and opening, and the route and recent clue when you find a secret. No names, friend lists, cards or search text are included.</p>
       <p>New reports clear measurements older than 90 days. Global Privacy Control and Do Not Track turn reporting off.</p></details>
-    <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Founding cards feature original illustrations and alternate prints. World atlas entries link to Wikipedia and Wikidata. Available Commons images carry a file credit and license in the card reader. Article extracts from Wikipedia are available under CC BY-SA. Additional subject groupings follow the WikiVitals hierarchy. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open an owned card in your binder to read the original article.</p></details>
+    <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Founding cards feature original illustrations and alternate prints. World atlas entries link to Wikipedia and Wikidata. Available Commons images carry a file credit and license in the card reader. Shortened excerpts by Wikipedia contributors are available under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Additional subject groupings follow the WikiVitals hierarchy. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open a card’s Wikipedia link to read the article and choose View history to see its contributors.</p></details>
     <div class="guide-foot"><p>WikiTCG 1.0 · Collector’s field guide</p></div></div>`;
     body.querySelector('[data-close]').onclick=()=>guideDialog.close();
     for(const link of body.querySelectorAll('.guide-steps a'))link.onclick=()=>guideDialog.close();

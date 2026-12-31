@@ -1,0 +1,200 @@
+/* Botanical labels, survey plates and natural history prints. */
+.ob-card[data-press=wpjuniper] {
+  --stock:#103a32; --paper:#ffedb7;
+  --texture:repeating-linear-gradient(90deg,#d9ffbc10 0 .24cqw,transparent .3cqw 1.1cqw),linear-gradient(135deg,#3e7965,transparent 25%,#00271c);
+  --rim:inset 0 0 0 1cqw #16352c,inset 0 0 0 1.4cqw #e9b95b,inset 0 0 0 2.5cqw #183a32,inset 0 0 0 2.8cqw #c79855;
+}
+.ob-card[data-press=wpjuniper] .ob-art { border-radius:14% 3%; border:.85cqw double #ffe79c }
+.ob-card[data-press=wpjuniper] .ob-card-name { font-variant:small-caps; color:#ffda83 }
+
+.ob-card[data-press=wpglacier] {
+  --stock:#cceff3; --paper:#092942;
+  --texture:repeating-linear-gradient(173deg,#e3ffff 0 .5cqw,transparent .8cqw 3cqw,#2985bc24 4.5cqw 5cqw),linear-gradient(115deg,#d9ffff,#5ba8cc 42%,#daf9ff 80%);
+  --rim:inset 1.1cqw 0 0 #f3ffff,inset -1.8cqw 0 0 #3e83a8;
+}
+.ob-card[data-press=wpglacier] .ob-art { border:0; inset-inline:3%; background:#2b87a4 }
+.ob-card[data-press=wpglacier] .ob-card-name { font-family:var(--ob-mono); letter-spacing:-.05em }
+
+.ob-card[data-press=wpmarigold] {
+  --stock:#6a182b; --paper:#fff1ac;
+  --texture:radial-gradient(circle,#ffd574 0 .7cqw,transparent .8cqw) 0 0/6cqw 6cqw,linear-gradient(100deg,#792533,#a53328,#65202d);
+  --rim:inset 0 0 0 1.2cqw #ff9626,inset 0 0 0 2cqw #852f24;
+}
+.ob-card[data-press=wpmarigold] .ob-band { background:var(--stock) }
+.ob-card[data-press=wpmarigold] .ob-art { border:.85cqw solid #ffb324; border-radius:0 0 48% 48%; background:#cf7334 }
+
+.ob-card[data-press=wptide] {
+  --stock:#f3edce; --paper:#112f45;
+  --texture:linear-gradient(90deg,#1647552b 1px,transparent 1px) 0 0/5cqw 5cqw,linear-gradient(#16475529 1px,transparent 1px) 0 0/5cqw 5cqw;
+  --rim:inset 0 0 0 1.5cqw #194265;
+}
+.ob-card[data-press=wptide] .ob-art { border:.6cqw solid #16465a; background:#0c536b }
+.ob-card[data-press=wptide] .ob-card-name { font-family:var(--ob-mono); letter-spacing:-.05em }
+
+.ob-card[data-press=wpkelp] {
+  --stock:#073a3e; --paper:#faf5b6;
+  --texture:repeating-linear-gradient(110deg,transparent 0 5cqw,#beebc014 8cqw,transparent 12cqw),linear-gradient(#275f51,#04282e 80%);
+  --rim:inset 0 0 4cqw #001a23;
+}
+.ob-card[data-press=wpkelp] .ob-art { inset-inline:0; border:none; border-radius:50% 50% 0 0; background:linear-gradient(#aecc77,#178989,#03273a) }
+
+.ob-card[data-press=wpthunder] {
+  --stock:#12273d; --paper:#caffed;
+  --texture:repeating-radial-gradient(circle at 50% 40%,transparent 0 9cqw,#aacfe41f 9.2cqw 9.5cqw);
+  --rim:inset .9cqw 0 #4dd5c8,inset -.9cqw 0 #ef7b31;
+}
+.ob-card[data-press=wpthunder] .ob-art { border:.5cqw solid #8ddfe8; background:#134453 }
+.ob-card[data-press=wpthunder] .ob-card-name { font-family:var(--ob-mono); color:#ffdf50 }
+
+.ob-card[data-press=wpmoth] {
+  --stock:#301e22; --paper:#ffe6c1;
+  --texture:repeating-radial-gradient(ellipse 8% 90% at 20% 70%,#6d473c,transparent .95cqw,#482429 2.2cqw);
+  --rim:inset 0 0 0 1.4cqw #341f22,inset 0 0 0 1.9cqw #e6b97b,inset 0 0 5cqw #1e0c17;
+}
+.ob-card[data-press=wpmoth] .ob-art { background:#44847a; border:1.5cqw ridge #ab774a }
+.ob-card[data-press=wpmoth] .ob-card-name { font-style:italic }
+
+.ob-card[data-press=wpember] {
+  --stock:#23171a; --paper:#ffe6bc;
+  --texture:repeating-linear-gradient(70deg,#ffffff08 0 .3cqw,transparent .5cqw 3cqw),linear-gradient(110deg,#7f2b20,#161416 35%,#552625);
+  --rim:inset 0 0 .9cqw #ff9d41,inset 0 0 4cqw #d94217;
+}
+.ob-card[data-press=wpember] .ob-art { inset-inline:2%; border:none; background:#ae4327 }
+.ob-card[data-press=wpember] .ob-card-name { color:#ffb354 }
+
+.ob-card[data-press=wpcanyon] {
+  --stock:#f7c882; --paper:#431d24;
+  --texture:repeating-linear-gradient(4deg,#a346341c 0 1cqw,transparent 1.1cqw 1.9cqw,#b14b3914 2cqw 4cqw);
+  --rim:inset 0 0 0 1cqw #722d2a,inset 0 0 0 1.7cqw #ffd39c;
+}
+.ob-card[data-press=wpcanyon] .ob-art { border-radius:42% 42% 0 0; border:.8cqw solid #652d2f; background:#82beb8 }
+.ob-card[data-press=wpcanyon] .ob-card-name { font-weight:900; font-family:Georgia,serif }
+
+.ob-card[data-press=wpfossil] {
+  --stock:#d7bb89; --paper:#382210;
+  --texture:radial-gradient(circle,#6030175c 0 .33cqw,transparent .47cqw) 1cqw 0/3cqw 4cqw,repeating-linear-gradient(169deg,#724b292c 0 .5cqw,transparent 1cqw 4cqw);
+  --rim:inset 0 0 2.8cqw #522c20;
+}
+.ob-card[data-press=wpfossil] .ob-art { background:#836547; border:1.2cqw solid #41281a; transform:rotate(-1.4deg) }
+.ob-card[data-press=wpfossil] .ob-card-name { font-family:var(--ob-mono) }
+
+.ob-card[data-press=wporchard] {
+  --stock:#165840; --paper:#fff4bd;
+  --texture:repeating-conic-gradient(at 50% 50%,#11352730 0 6deg,#75b84433 6deg 12deg);
+  --rim:inset 0 0 0 1.1cqw #f7d275,inset 0 0 0 2cqw #be4226;
+}
+.ob-card[data-press=wporchard] .ob-art { border:1.2cqw solid #ffca45; background:#da8035; --blend:normal }
+.ob-card[data-press=wporchard] .ob-card-name { color:#ffda73; font-style:italic; font-weight:900 }
+
+.ob-card[data-press=wpcoral] {
+  --stock:#00394e; --paper:#ffefd9;
+  --texture:repeating-radial-gradient(ellipse 60% 40% at 80% 50%,transparent 0 5.8cqw,#78fee422 6cqw 6.8cqw);
+  --rim:inset 0 0 0 1.4cqw #fc8376;
+}
+.ob-card[data-press=wpcoral] .ob-art { border-radius:50% 50% 8% 8%; background:linear-gradient(#a8f4db,#0e95aa,#082e46); border:.6cqw solid #f9a593 }
+.ob-card[data-press=wpcoral] .ob-card-name { color:#ffab8a }
+
+.ob-card[data-press=wpavalanche] {
+  --stock:#f0f5ea; --paper:#102b45;
+  --texture:repeating-linear-gradient(135deg,#588eab22 0 1.8cqw,transparent 1.8cqw 4cqw);
+  --rim:inset 1.5cqw 0 #de4022,inset -1.5cqw 0 #de4022;
+}
+.ob-card[data-press=wpavalanche] .ob-art { inset-inline:3%; border:none; background:#457e9e }
+.ob-card[data-press=wpavalanche] .ob-card-name { font:900 italic 7.4cqw/1.05 system-ui; color:#ad240e }
+
+.ob-card[data-press=wpaurora] {
+  --stock:#0a1934; --paper:#c6ffe5;
+  --texture:radial-gradient(circle,#fff8 0 .26cqw,transparent .44cqw) 0 0/10cqw 8cqw,linear-gradient(126deg,#14234e,#4d3282 28%,#1b6970 56%,#142541 76%);
+  --rim:inset 0 0 2.5cqw #0e132a;
+}
+.ob-card[data-press=wpaurora] .ob-art { inset-inline:0; border:none; background:#26497d }
+
+.ob-card[data-press=wplightning] {
+  --stock:#41176a; --paper:#fffddd;
+  --texture:radial-gradient(circle,#230d41 0 .94cqw,transparent 1cqw) 0 0/3cqw 3cqw;
+  --rim:inset 0 0 0 1.2cqw #fff340;
+}
+.ob-card[data-press=wplightning] .ob-art { transform:rotate(-2deg); border:1.6cqw solid #19082a; background:#834bd4; box-shadow:1.4cqw 1.4cqw #f456a4 }
+.ob-card[data-press=wplightning] .ob-card-name { color:#fff349; font:italic 900 7.5cqw/1.04 system-ui; text-shadow:.5cqw .5cqw #180726 }
+
+.ob-card[data-press=wpsandstorm] {
+  --stock:#f7db9f; --paper:#442014;
+  --texture:repeating-radial-gradient(ellipse 130% 42% at 90% 14%,transparent 0 3cqw,#cd673033 3.1cqw 3.7cqw);
+  --rim:inset 0 0 0 .9cqw #9b492f;
+}
+.ob-card[data-press=wpsandstorm] .ob-art { border:none; inset-inline:3%; background:#c27e50; border-radius:48% 2% }
+.ob-card[data-press=wpsandstorm] .ob-card-name { font-style:italic }
+
+.ob-card[data-press=wpfeather] {
+  --stock:#073748; --paper:#ffefba;
+  --texture:repeating-conic-gradient(from 30deg at 15% 70%,#ddef940e 0 1deg,transparent 1.2deg 3deg),linear-gradient(100deg,#06404b,#1e2556,#02615c);
+  --rim:inset 0 0 0 .9cqw #d4b25a,inset 0 0 0 2cqw #066269,inset 0 0 0 2.5cqw #d4b25a;
+}
+.ob-card[data-press=wpfeather] .ob-art { border-radius:50% 50% 2% 2%; background:#0f7381; border:1cqw double #e6d482 }
+
+.ob-card[data-press=wprain] {
+  --stock:#182f52; --paper:#d9f7ff;
+  --texture:repeating-linear-gradient(108deg,transparent 0 3.6cqw,#cdeeff26 3.8cqw 4.1cqw),linear-gradient(130deg,#355977,#122d4e 65%);
+  --rim:inset 0 0 1cqw #ecffff,inset 0 0 3cqw #72ace6;
+}
+.ob-card[data-press=wprain] .ob-art { border-radius:5%; border:.8cqw solid #d2edff; background:#34819e }
+.ob-card[data-press=wprain] .ob-card-name { font-family:system-ui; font-weight:400 }
+
+.ob-card[data-press=wpaquarium] {
+  --stock:#082445; --paper:#d2fffc;
+  --texture:linear-gradient(105deg,#0c566d,transparent 25%,transparent 70%,#124c6c);
+  --rim:inset 0 0 0 1.5cqw #05162f,inset 0 0 0 1.9cqw #54d2da;
+}
+.ob-card[data-press=wpaquarium] .ob-art { border-radius:18%; border:1.4cqw solid #011a3a; box-shadow:0 .7cqw #54d2da; background:linear-gradient(#1cc9c5,#093f92); --blend:normal }
+.ob-card[data-press=wpaquarium] .ob-card-name { color:#ffcf84 }
+
+.ob-card[data-press=wprose] {
+  --stock:#ffebd8; --paper:#6b1937;
+  --texture:radial-gradient(circle,#b944652e 0 .6cqw,transparent .7cqw) 0 0/5cqw 5cqw,repeating-linear-gradient(90deg,#ef88961c 0 3cqw,transparent 3cqw 6cqw);
+  --rim:inset 0 0 0 1cqw #a23952,inset 0 0 0 2cqw #fff7df,inset 0 0 0 2.3cqw #58856a;
+}
+.ob-card[data-press=wprose] .ob-art { background:#d48088; border:1.2cqw double #89324e; border-radius:2% 42%; --blend:normal }
+.ob-card[data-press=wprose] .ob-card-name { font-style:italic; font-family:Georgia,serif }
+
+.ob-card[data-press=wpfirefly] {
+  --stock:#061f26; --paper:#edfbb4;
+  --texture:radial-gradient(circle at 8% 22%,#d2ee6e59,transparent 15%),radial-gradient(circle at 90% 60%,#4f963f99,transparent 26%);
+  --rim:inset 0 0 3cqw #0008;
+}
+.ob-card[data-press=wpfirefly] .ob-art { border:0; inset-inline:0; background:linear-gradient(#13294d,#206343); border-radius:36% 36% 0 0 }
+.ob-card[data-press=wpfirefly] .ob-card-name { color:#efff84 }
+@media (prefers-reduced-motion:no-preference) {
+  .ob-card[data-press=wpfirefly]:not(.ob-compact) .wp-glimmers { animation:wp-glow 3s ease-in-out infinite alternate }
+}
+@keyframes wp-glow { from { opacity:.47 } to { opacity:1; transform:translateY(-2%) } }
+
+.ob-card[data-press=wpsalt] {
+  --stock:#e7f7ef; --paper:#063f50;
+  --texture:repeating-linear-gradient(55deg,transparent 0 9cqw,#8fcabc66 9.1cqw 9.5cqw),repeating-linear-gradient(-55deg,transparent 0 9cqw,#8fcabc66 9.1cqw 9.5cqw);
+  --rim:inset 0 0 0 1cqw #9bccc9;
+}
+.ob-card[data-press=wpsalt] .ob-art { inset-inline:3%; background:#67bbbf; border:1cqw solid #fff; box-shadow:0 1.1cqw 0 #65a5ad }
+
+.ob-card[data-press=wpvine] {
+  --stock:#411936; --paper:#ffe6b3;
+  --texture:repeating-linear-gradient(90deg,#28072244 0 .4cqw,transparent .5cqw 2cqw),linear-gradient(135deg,#491533,#67264a,#390c37);
+  --rim:inset 0 0 0 1.2cqw #310f2f,inset 0 0 0 1.6cqw #d3ac6d;
+}
+.ob-card[data-press=wpvine] .ob-art { background:#884968; border-radius:3% 3% 46% 46%; border:.85cqw double #f4d480 }
+.ob-card[data-press=wpvine] .ob-card-name { font-variant:small-caps; color:#fcdc8c }
+
+.ob-card[data-press=wpalpine] {
+  --stock:#144654; --paper:#fcf7c6;
+  --texture:repeating-linear-gradient(-48deg,#d3fafa12 0 .25cqw,transparent .3cqw .8cqw);
+  --rim:inset 0 0 0 1.1cqw #f57436,inset 0 0 0 1.8cqw #ffefbf;
+}
+.ob-card[data-press=wpalpine] .ob-art { border:1cqw solid #f28342; background:#487891; border-radius:14% 14% 2% 2% }
+.ob-card[data-press=wpalpine] .ob-card-name { font-family:system-ui; font-weight:900; color:#ffe59e }
+
+.ob-card[data-press=wpmangrove] {
+  --stock:#113d36; --paper:#fcf6d2;
+  --texture:repeating-linear-gradient(168deg,#7cd19413 0 2cqw,transparent 2.4cqw 4cqw),linear-gradient(90deg,#0b312b,#205346,#092821);
+  --rim:inset 0 0 3cqw #051b1b;
+}
+.ob-card[data-press=wpmangrove] .ob-art { inset-inline:0; border:none; background:linear-gradient(#bdcd90,#319683); --blend:normal }
+.ob-card[data-press=wpmangrove] .ob-card-name { font-style:italic }

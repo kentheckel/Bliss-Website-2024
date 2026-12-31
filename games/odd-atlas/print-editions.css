@@ -825,3 +825,31 @@
   60% { translate:4% -8%; opacity:1 }
   to { translate:10% 3%; opacity:.4 }
 }
+
+/* The word editions print their decoration separately, over the original
+   illustration. It never captures input or replaces a photograph's credit. */
+.wp-plate {
+  display:block; position:absolute; inset:0; width:100%; height:100%;
+  z-index:3; color:var(--paper); pointer-events:none;
+}
+.ob-card[data-press^="wp"] {
+  --blend:normal;
+  & .ob-art:has(.ob-illustration[data-ready=true]) .atlas-type-plate {visibility:hidden}
+  & .ob-art .press-cube {inset:13%}
+  & .ob-print-kind {color:var(--paper)}
+  & .ob-band {background:linear-gradient(var(--stock),color-mix(in srgb,var(--stock) 74%,transparent))}
+  & .ob-card-body {background:linear-gradient(transparent,var(--stock) 11%)}
+  & .ob-card-body .ob-card-desc {font-size:3.85cqw; line-height:1.18; -webkit-line-clamp:2}
+  & .ob-card-name {overflow-wrap:anywhere}
+  & .ob-finish {white-space:normal; text-align:right; line-height:1.08}
+}
+.full-art-grid figure {min-width:0}
+.full-art-grid .print-subject {
+  margin-top:.7rem; width:100%; max-width:100%; min-height:2.6rem;
+  padding:.5rem .6rem; border-color:#776849; color:#ffedc7; font-size:.89rem;
+}
+.full-art-grid .print-odds {font-size:.86rem;line-height:1.35}
+.print-odds summary {cursor:pointer;color:#f5d59d;padding:.65rem 0}
+.print-odds ul {list-style:none;margin:0;padding:0}
+.print-odds li {padding:.5rem 0;border-top:1px solid #ffffff24}
+.print-odds small {display:block;color:#c9bfb1}

@@ -210,17 +210,110 @@
     const choice=node('select');
     const specimens = window.WikiSpecialPrints.series;
     const cardsByArticle = new Map(window.ODD_CARDS.filter(card=>!card.campaignFinish).map(card=>[card.article,card]));
-    for (const group of specimens.keys()) choice.add(new Option(group, group));
+    const subjectCard=subject=>cards.get(subject)||cardsByArticle.get(subject);
+    const priority=rows=>rows[0].edition.photo?2:rows[0].subjects?1:0;
+    const groups=[...specimens].sort(([,a],[,b])=>priority(b)-priority(a));
+    for (const [group,rows] of groups) choice.add(new Option(group+' · '+rows.length,group));
     choice.add(new Option('Featured prints',''));
     for(const id of plates)choice.add(new Option(cards.get(id).title,id));
     const filter=node('label','Compare prints');filter.append(choice);
     const grid=node('div',null,'full-art-grid');
+    // Page the article photos before creating faces, image requests or inspector
+    // copies. Keep the series order so the two Wright prints stay together.
+    const pageSize=12;
+    const tools=node('div',null,'photo-tools'),search=node('input',null,'photo-search');
+    search.type='search';search.placeholder='Search cards, editions or captions';
+    search.setAttribute('aria-label',search.placeholder);
+    const count=node('span',null,'photo-count');
+    count.setAttribute('role','status');
+    const fold=text=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[’']/g,'');
+    const photoIndex=new Map();
+    for(const [,rows] of groups)if(rows[0].edition.photo){
+      for(const row of rows){
+        const card=subjectCard(row.subject);
+        photoIndex.set(row,fold([card.title,card.article,row.edition.name,row.edition.photo.caption].join(' ')));
+      }
+    }
+    let page=1;
+    function turn(to){
+      page=to;
+      show();
+      dialog.scrollTop=0;
+      // Keep keyboard navigation at the top of the newly selected page.
+      topPager.jump.focus({preventScroll:true});
+    }
+    function pager(position){
+      const bar=node('nav',null,'photo-pager');
+      bar.setAttribute('aria-label','Photo pages, '+position);
+      const prev=node('button','Previous','photo-prev'),next=node('button','Next','photo-next');
+      prev.type=next.type='button';
+      prev.onclick=()=>turn(page-1);
+      next.onclick=()=>turn(page+1);
+      const jump=node('select',null,'photo-page');
+      jump.setAttribute('aria-label','Photo page, '+position);
+      jump.onchange=()=>turn(Number(jump.value));
+      bar.append(prev,jump,next);
+      function update(pages){
+        bar.hidden=pages<=1;
+        if(bar.hidden)return;
+        if(jump.options.length!==pages){
+          jump.replaceChildren();
+          for(let i=1;i<=pages;i++)jump.add(new Option('Page '+i+' of '+pages,i));
+        }
+        jump.value=String(page);
+        prev.disabled=page===1;
+        next.disabled=page===pages;
+      }
+      return {bar,jump,update};
+    }
+    const topPager=pager('above prints'),bottomPager=pager('below prints');
+    const clear=node('button','Clear search','photo-clear');
+    clear.type='button';
+    search.oninput=()=>{page=1;show();};
+    clear.onclick=()=>{search.value='';search.oninput();search.focus();};
+    tools.append(search,count,clear,topPager.bar);
+    function photoPage(rows){
+      const terms=fold(search.value).split(/\s+/).filter(Boolean);
+      const found=terms.length?rows.filter(row=>terms.every(term=>photoIndex.get(row).includes(term))):rows;
+      const pages=Math.ceil(found.length/pageSize);
+      topPager.update(pages);
+      bottomPager.update(pages);
+      const start=(page-1)*pageSize;
+      const end=Math.min(start+pageSize,found.length);
+      count.textContent=found.length?(start+1)+'–'+end+' of '+found.length+' photo edition'+(found.length===1?'':'s'):'No photo editions match.';
+      clear.hidden=found.length!==0;
+      return found.slice(start,end);
+    }
+    function packOdds(copy){
+      const details=node('details',null,'print-odds');
+      const list=node('ul');
+      details.append(node('summary','Estimated pack odds'),list);
+      function update(){
+        if(!details.open||!copy.previewEdition)return;
+        const card={...cards.get(copy.subject),editionKeys:[copy.previewEdition.key]};
+        const options=window.OddCatalogBrowser.retailOptions(card,window.OddEngine);
+        list.replaceChildren();
+        for(const {pack,score,lock} of options){
+          const pct=(100*score).toLocaleString(undefined,{maximumSignificantDigits:3});
+          const row=node('li',pack.title+' · '+pct+'%');
+          if(lock)row.append(node('small',lock));
+          list.append(row);
+        }
+        if(!options.length)list.append(node('li','No eligible packs in the shop today.'));
+      }
+      details.ontoggle=update;
+      return {details,update};
+    }
     function show(){
       grid.replaceChildren();
-      const group=specimens.get(choice.value);
+      const series=specimens.get(choice.value);
+      const photos=!!series?.[0]?.edition.photo;
+      tools.hidden=!photos;
+      if(!photos)bottomPager.bar.hidden=true;
+      const group=photos?photoPage(series):series;
       const ids=choice.value?styles.map(()=>choice.value):plates;
       const previews=group?group.map(({edition,subject})=>{
-        const card=cards.get(subject)||cardsByArticle.get(subject);
+        const card=subjectCard(subject);
         return {subject:card.id,finish:'Full Art',preview:true,previewEdition:edition};
       }):ids.map((id,index)=>{
         const style=styles[index%styles.length];
@@ -231,29 +324,66 @@
       });
       previews.forEach((copy,index)=>{
         const {subject,finish,grade,previewEdition}=copy;
-        const face=window.OddBinder.cardFace(subject,finish,{condition:grade,previewEdition,interactive:false});
         const fig=node('figure'),caption=node('figcaption');
-        fig.append(window.WikiInspectCard.trigger(face,previews,copy,'Full Art gallery'),caption);
-        if(previewEdition)caption.append(node('strong',previewEdition.name),node('span',group[index].detail));
-        else{
+        const find=node('button',null,'btn btn-line');
+        find.type='button';
+        let links;
+        function renderPrint(){
+          const face=window.OddBinder.cardFace(copy.subject,copy.finish,{condition:grade,previewEdition:copy.previewEdition,interactive:false});
+          const trigger=window.WikiInspectCard.trigger(face,previews,copy,'Full Art gallery');
+          if(fig.firstChild)fig.firstChild.replaceWith(trigger);
+          else fig.append(trigger,caption,find);
+          // Follow the current preview when comparing a photo or choosing a
+          // new subject. Only a named edition has a specific stamp to find.
+          const card=cards.get(copy.subject),edition=copy.previewEdition;
+          const wanted=edition?{...card,editionKeys:[edition.key],editionLabel:edition.name}:card;
+          find.textContent=edition?'Find this edition':'Find card · any finish';
+          find.setAttribute('aria-label',find.textContent+' · '+card.title+(edition?' · '+edition.name:''));
+          find.onclick=()=>window.OddCatalogBrowser.showCardRoutes(wanted,api,undefined,null,null,dialog);
+          links?.remove();
+          if(edition){
+            links=window.OddCatalogBrowser.binderLinks(card,api,edition);
+            fig.append(links);
+          }
+        }
+        renderPrint();
+        if(previewEdition){
+          const {detail,subjects}=group[index];
+          caption.append(node('strong',previewEdition.name),node('span',detail));
+          if(previewEdition.photo){
+            const compare=node('button','Show standard card','view-compare');
+            compare.type='button';
+            const odds=packOdds(copy);
+            compare.onclick=()=>{
+              const standard=!!copy.previewEdition;
+              copy.finish=standard?'Standard':'Full Art';
+              copy.previewEdition=standard?undefined:previewEdition;
+              compare.textContent=standard?'Show photo edition':'Show standard card';
+              odds.details.hidden=standard;
+              if(!standard)odds.update();
+              renderPrint();
+            };
+            caption.append(compare,odds.details);
+          } else if (subjects) {
+            const picker=node('select',null,'print-subject');
+            picker.setAttribute('aria-label','Preview '+previewEdition.name+' on another card');
+            for (const card of [...subjects.map(subjectCard),cards.get('cube')]) {
+              picker.add(new Option(card.title,card.id));
+            }
+            // The inspector navigates the same ephemeral copies. No inventory writes.
+            const odds=packOdds(copy);
+            picker.onchange=()=>{copy.subject=picker.value;renderPrint();odds.update();};
+            caption.append(picker,odds.details);
+          }
+        } else {
           caption.textContent=styles[index%styles.length]||'Original color';
           fig.append(window.WikiMarketHistory.prices(cards.get(subject),finish));
         }
-        // A named stamp has exact odds and eligible pockets. Color variants
-        // are examples of a treatment, so only promise a subject search.
-        const card=cards.get(subject);
-        const wanted=previewEdition?{...card,editionKeys:[previewEdition.key],editionLabel:previewEdition.name}:card;
-        const find=node('button',previewEdition?'Find this edition':'Find card · any finish','btn btn-line');
-        find.type='button';
-        find.setAttribute('aria-label',find.textContent+' · '+card.title+(previewEdition?' · '+previewEdition.name:''));
-        find.onclick=()=>window.OddCatalogBrowser.showCardRoutes(wanted,api,undefined,null,null,dialog);
-        fig.append(find);
-        if(previewEdition)fig.append(window.OddCatalogBrowser.binderLinks(card,api,previewEdition));
         grid.append(fig);
       });
     }
     choice.onchange=show;
-    dialog.append(head,node('p','Tap any sample to turn it in 3D. Choose a named card to compare its finishes.'),filter,grid);
+    dialog.append(head,node('p','Tap a print to see it in 3D. Compare article photos with the standard card or choose another series to try a design on different subjects.'),filter,tools,grid,bottomPager.bar);
     document.body.append(dialog);show();dialog.showModal();
   }
   // Two catalogs use different capitalization for the same shelf.

@@ -853,7 +853,7 @@
     if(stamp){
       const choices=window.WikiSpecialPrints.pool(card);
       const preferred=choices.filter(item=>source.style==='motion'?item.group==='Animated':
-        source.style==='material'?item.group==='Materials'||['ice','wood','metal','stone','glass'].includes(item.key):false);
+        source.style==='material'?item.group==='Materials'||item.group==='Handcrafted'||['ice','wood','metal','stone','glass'].includes(item.key):false);
       const list=preferred.length?preferred:choices;
       print.serial=print.serial.slice(0,20)+'z'+list[Math.floor(Math.random()*list.length)].key;
     }

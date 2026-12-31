@@ -38,7 +38,10 @@
   async function artwork(card,copy){
     const face=OddBinder.cardFace(card.id,copy.finish,{serial:copy.serial,condition:copy.grade,compact:true,interactive:false});
     const img=face.querySelector('.ob-illustration')||face.querySelector('img');
-    let meta=img?.hasAttribute('data-atlas-art-id')?await OddWorldAtlas.art(card):null;
+    const atlas=img?.hasAttribute('data-atlas-art-id');
+    const edition=window.WikiSpecialPrints?.edition(copy.serial);
+    let meta=atlas?await OddWorldAtlas.art(card,edition):null;
+    if(atlas&&!meta)return null;
     if(card.campaignCompanion){
       const line=OACampaignCollection.creditLine(card),links=line?.querySelectorAll('a');
       if(links?.length>=2)meta={credit:line.firstChild.textContent.replace(/ · $/,''),
@@ -46,7 +49,17 @@
     }
     const src=meta?.src||img?.getAttribute('src');
     if(!src)return null;
-    return decodeArt(src,meta);
+    const art=await decodeArt(src,meta);
+    if(art&&copy.finish==='Full Art'&&edition?.word&&edition.plate&&!edition.photo){
+      // Only the game's fixed vector ornaments enter this image. Never serialize
+      // the card DOM, article text, player fields or remote photography into SVG.
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="916" height="652" '+
+        'viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" color="#202122">'+
+        edition.plate+'</svg>';
+      const plate=await decodeArt('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)).catch(()=>null);
+      art.plate=plate?.image;
+    }
+    return art;
   }
   async function decodeArt(src,meta) {
     const image=new Image();
@@ -59,7 +72,7 @@
   function poster(card,copy,art){
     const canvas=el('canvas');canvas.width=1080;canvas.height=1350;
     const c=canvas.getContext('2d');
-    const brass='#ebca8d',paper='#fff5d9',ink='#102822';
+    const brass='#ebca8d',paper='#fff5d9';
     const foil=c.createLinearGradient(0,0,1080,1150);
     const colors=copy.finish==='Holographic'?['#ecaacc','#cdf9ef','#ffe1a4','#afc8ff','#ffc7dd']:
       ['#aa7944',brass,'#fff3cf','#cca05c','#f7da98'];
@@ -80,6 +93,73 @@
       }
       c.closePath();c.fillStyle=color;c.fill();
     }
+    // Reflow the entry into the whole image and title area. No network read
+    // is needed to share a card from an offline collection.
+    function article(){
+      const ink='#202122',blue='#315ea9',rule='#a2a9b1',width=816;
+      const note=window.ODD_ARTICLE_NOTES?.[card.id];
+      const info=window.WikiAlmanac?.current?.(card);
+      const lead=info?.lead||card.desc||note?.shortLead||card.printLead||note?.text||'';
+      const entry=(info?.paragraph||card.atlas?.intro||lead).replace(/\s*\(\s*\)/g,'').trim();
+      const facts=[...(info?.facts?.length?info.facts:note?.facts||[])];
+      if(card.atlas?.category)facts.push(['Category',card.atlas.category]);
+      if(card.atlas?.qid)facts.push(['Wikidata',card.atlas.qid]);
+      if(Number.isSafeInteger(card.readership)&&card.readershipPeriod){
+        facts.push(['Page views',card.readership.toLocaleString('en-US')+' · '+card.readershipPeriod]);
+      }
+      function lines(text,font){
+        c.font=font;
+        const result=[];
+        let line='';
+        for(const word of text.split(/\s+/)){
+          const next=line?line+' '+word:word;
+          if(line&&c.measureText(next).width>width){result.push(line);line=word;}
+          else line=next;
+        }
+        if(line)result.push(line);
+        return result;
+      }
+      frame(78,182,924,830,16,foil);
+      frame(82,186,916,822,12,'#fff');
+      write('Wikipedia',132,254,'42px Georgia,serif',ink);
+      write('The Free Encyclopedia',948,251,'26px Georgia,serif','#54595d','right');
+      frame(132,278,width,2,1,rule);
+      let y=300;
+      const title=card.title;
+      const size=lines(title,'66px Georgia,serif').length>2?46:66;
+      const heading=size+'px Georgia,serif';
+      for(const line of lines(title,heading)){
+        y+=size+4;
+        write(line,132,y,heading,ink,'left',width);
+      }
+      frame(132,y+17,width,2,1,rule);
+      y+=43;
+      // Prefer the complete lead. Reduce type for long entries before trimming.
+      let font,body,step;
+      for(const px of [42,38,34,30]){
+        font=px+'px sans-serif';
+        body=lines(entry,font);
+        step=Math.round(px*1.3);
+        if(y+step*body.length<=951)break;
+      }
+      const limit=Math.floor((951-y)/step);
+      for(const [i,line] of body.slice(0,limit).entries()){
+        const text=i===limit-1&&body.length>limit?line+'…':line;
+        write(text,132,y+step-10,font,ink,'left',width);
+        y+=step;
+      }
+      y+=24;
+      for(const [key,value] of facts){
+        if(y+64>971)break;
+        frame(132,y,width,64,0,'#f8f9fa');
+        frame(132,y,246,64,0,'#eaecf0');
+        frame(132,y,width,1,0,rule);
+        write(key,148,y+42,'bold 28px sans-serif',ink,'left',214);
+        write(value,395,y+42,'29px sans-serif',blue,'left',537);
+        y+=64;
+      }
+      write(label(card,copy).toUpperCase(),540,1076,'bold 31px monospace',brass,'center');
+    }
     const field=c.createRadialGradient(256,74,30,480,630,1010);
     field.addColorStop(0,'#315d4a');field.addColorStop(1,'#091713');
     c.fillStyle=field;c.fillRect(0,0,1080,1350);
@@ -88,35 +168,28 @@
     write('WikiTCG',178,134,'64px Georgia,serif');
     write((card.rarity||'Collector').toUpperCase()+'   /   № '+String(card.number).padStart(3,'0'),996,122,
       'bold 29px monospace',brass,'right',470);
-    frame(78,182,924,660,16,foil);
-    frame(82,186,916,652,12,art?'#e6e5d4':ink);
-    c.save();c.clip();
     if(art){
+      frame(78,182,924,660,16,foil);
+      frame(82,186,916,652,12,'#e6e5d4');
+      c.save();c.clip();
       const image=art.image,scale=Math.min(916/image.naturalWidth,652/image.naturalHeight);
       const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
       c.drawImage(image,540-w/2,512-h/2,w,h);
-    }else{
-      for(let i=1;i<22;i++){
-        c.beginPath();c.arc(540,512,i*24,0,Math.PI*2);c.strokeStyle='#e4efb828';c.stroke();
+      if(art.plate)c.drawImage(art.plate,82,186,916,652);
+      c.restore();
+      if(art.meta?.caption)write(art.meta.caption,540,871,'22px sans-serif','#c8d7cd','center');
+      write(label(card,copy).toUpperCase(),540,909,'bold 31px monospace',brass,'center');
+      const title=card.title;
+      c.font='90px Georgia,serif';
+      if(c.measureText(title).width<=1100||!title.includes(' ')){
+        write(title,540,1049,'90px Georgia,serif',paper,'center');
+      }else{
+        const breaks=[...title.matchAll(/ /g)].map(m=>m.index);
+        const middle=breaks.sort((a,b)=>Math.abs(a-title.length/2)-Math.abs(b-title.length/2))[0];
+        write(title.slice(0,middle),540,994,'67px Georgia,serif',paper,'center');
+        write(title.slice(middle+1),540,1068,'67px Georgia,serif',paper,'center');
       }
-      star(540,319,53,foil);
-      const words=card.title.match(/[\p{L}\p{N}]+/gu)||[card.title];
-      const initials=(words.length===1?[...words[0]].slice(0,2).join(''):[...words[0]][0]+[...words.at(-1)][0]);
-      write(initials.toUpperCase(),540,595,'250px Georgia,serif',foil,'center',800);
-      write('A T L A S   I N D E X',540,704,'26px monospace',brass,'center');
-    }
-    c.restore();
-    write(label(card,copy).toUpperCase(),540,909,'bold 31px monospace',brass,'center');
-    const title=card.title;
-    c.font='90px Georgia,serif';
-    if(c.measureText(title).width<=1100||!title.includes(' ')){
-      write(title,540,1049,'90px Georgia,serif',paper,'center');
-    }else{
-      const breaks=[...title.matchAll(/ /g)].map(m=>m.index);
-      const middle=breaks.sort((a,b)=>Math.abs(a-title.length/2)-Math.abs(b-title.length/2))[0];
-      write(title.slice(0,middle),540,994,'67px Georgia,serif',paper,'center');
-      write(title.slice(middle+1),540,1068,'67px Georgia,serif',paper,'center');
-    }
+    }else article();
     frame(80,1109,920,2,1,foil);
     write('FLOAT',82,1161,'24px monospace',brass);
     write(condition(copy),82,1211,'bold 39px monospace');
@@ -126,6 +199,9 @@
     if(info){
       write(info.credit+' · '+info.license,540,1256,'22px sans-serif','#c8d7cd','center');
       if(info.url)write(info.url,540,1284,'19px sans-serif','#c8d7cd','center');
+    }else if(!art&&card.url){
+      write('Wikipedia contributors · CC BY-SA',540,1256,'22px sans-serif','#c8d7cd','center');
+      write(card.url,540,1284,'19px sans-serif','#c8d7cd','center');
     }else star(540,1260,24,foil);
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error()),'image/png'));
   }
@@ -137,13 +213,9 @@
     area.append(placeholder);
     let timer;
     try{
-      let art=await Promise.race([artwork(card,copy).catch(()=>null),
+      const art=await Promise.race([artwork(card,copy).catch(()=>null),
         new Promise(resolve=>{timer=setTimeout(()=>resolve(null),6000);})]);
       if(!dialog.open)return;
-      if(!art && card.source==='catalog'){
-        const fallback=OddWorldAtlas.illustration(card);
-        art=await decodeArt(fallback.src,fallback).catch(()=>null);
-      }
       const blob=await poster(card,copy,art).catch(()=>poster(card,copy,null));
       if(!dialog.open)return;
       const url=URL.createObjectURL(blob),image=el('img');

@@ -176,12 +176,18 @@ files.push('night-twelve.js','night-twelve.css');
 files.push('night-reply.js','night-reply.css');
 files.push('night-ledger.js','night-ledger.css');
 files.push('night-fourth.js','night-fourth.css');
-files.push('assets/cards/social-media.webp','atlas-illustrations.js','data/art-supplements.js',
-  'assets/atlas/q355.webp','assets/atlas/q183337.jpg',
-  ...['q11660','q18756','q24871','q290','q9448','q1215884','q19020','q8216','q79037','q8398'].map(id=>'assets/atlas/'+id+'.svg'));
+for (const series of ['paper','textile','wild','sky']) {
+  files.push('press-'+series+'.js', 'press-'+series+'.css');
+}
+files.push('assets/cards/social-media.webp','data/art-supplements.js','data/article-leads.js','data/article-photos.js','article-prints.css',
+  'assets/atlas/q355-article.png',
+  ...['q11471','q23054','q2513','q5604','q5604-home','q5604-gale'].map(id=>'assets/atlas/'+id+'.jpg'),
+  ...['q8216','q11660','q9448','q183337','q18756','q19020','q1215884'].map(id=>'assets/atlas/'+id+'-article.jpg'),
+  ...['q405','q111','q193','q2','q118841','q351','q33609','q33741','q26685','q7343'].map(id=>'assets/atlas/'+id+'-view.jpg'));
 const urls = files.map(path => new URL(path, scope).href);
 const optionalTags = new URL("data/article-search-tags.js", scope).href;
 const allowed = new Set([...urls, optionalTags]);
+const photoRoot = new URL("assets/atlas/prints/", scope).href;
 const indexUrl = new URL("index.html", scope).href;
 
 async function validate(url, response) {
@@ -249,14 +255,23 @@ self.addEventListener("fetch", event => {
   if (url.origin !== scope.origin || url.search) return;
   url.hash = "";
   const key = url.href === indexUrl ? scope.href : url.href;
-  if (!allowed.has(key)) return;
+  // Store the large collection of second views only when a collector opens one.
+  const photo = key.startsWith(photoRoot) && /^q\d{1,11}\.jpg$/.test(key.slice(photoRoot.length));
+  if (!photo && !allowed.has(key)) return;
   if (request.mode === "navigate" && key !== scope.href) return;
 
   event.respondWith((async () => {
     try {
       // Online access always goes through the owner's normal sign-in flow.
       // HTTP denials, sign-in redirects, and server errors pass through intact.
-      return await fetch(request, { cache: "no-cache" });
+      const response = await fetch(request, { cache: "no-cache" });
+      if (photo && await validate(key, response)) {
+        try {
+          const cache = await caches.open(cacheName);
+          await cache.put(key, response.clone());
+        } catch { /* Full storage must not hide the online photo. */ }
+      }
+      return response;
     } catch (networkError) {
       const saved = await (await caches.open(cacheName)).match(key);
       if (saved) return saved;

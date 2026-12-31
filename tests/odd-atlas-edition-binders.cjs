@@ -66,16 +66,56 @@ test('the edition shelf, exact finish finder and interactive samples work on tou
   await check('tablet');
   await page.locator('.binder-tools summary').tap();
   await page.getByRole('button',{name:'Full Art gallery'}).tap();
-  for(const [group,count] of [['Materials',17],['Animated',20]]){
-    await page.locator('.full-art-gallery select').selectOption(group);
+  const gallery=page.locator('.full-art-gallery'), groupPicker=gallery.locator('label select');
+  const search=gallery.locator('.photo-search'), tools=gallery.locator('.photo-tools');
+  const keys=()=>gallery.locator('.full-art-grid [data-press]').evaluateAll(faces=>faces.map(face=>face.dataset.press));
+  const all=await page.evaluate(()=>WikiSpecialPrints.series.get('From the article').map(row=>row.edition.key));
+  await groupPicker.selectOption('From the article');
+  await page.setViewportSize({width:375,height:812});
+  assert.deepEqual(await keys(),all.slice(0,12));
+  assert.ok(await tools.locator('.photo-prev').isDisabled());
+  await tools.locator('.photo-next').tap();
+  assert.deepEqual(await keys(),all.slice(12,24));
+  const photoSample=gallery.locator('.full-art-grid figure').first();
+  const face=photoSample.locator('.ob-card');
+  const subject=await face.getAttribute('data-subject');
+  await photoSample.locator('.view-compare').tap();
+  assert.equal(await face.getAttribute('data-finish'),'Standard');
+  assert.equal(await face.getAttribute('data-subject'),subject);
+  assert.ok(await photoSample.locator('.print-odds').isHidden());
+  assert.ok(await photoSample.getByRole('button',{name:/Find card · any finish/}).isVisible());
+  await photoSample.locator('.view-compare').tap();
+  assert.equal(await face.getAttribute('data-press'),all[12]);
+  assert.ok(await photoSample.locator('.print-odds').isVisible());
+  assert.ok(await photoSample.getByRole('button',{name:/Find this edition/}).isVisible());
+  await gallery.locator('.full-art-grid + .photo-pager .photo-prev').tap();
+  assert.deepEqual(await keys(),all.slice(0,12));
+  const last=Math.ceil(all.length/12);
+  await tools.locator('.photo-page').selectOption(String(last));
+  assert.deepEqual(await keys(),all.slice((last-1)*12));
+  assert.ok(await tools.locator('.photo-next').isDisabled());
+  await search.fill('Frank Lloyd Wright');
+  assert.deepEqual(await keys(),['wrighthome','wrightgale']);
+  await search.fill('gale walter');
+  assert.deepEqual(await keys(),['wrightgale']);
+  await search.fill('wright 1889');
+  assert.deepEqual(await keys(),['wrighthome']);
+  await search.fill('no_such_photo_edition');
+  assert.deepEqual(await keys(),[]);
+  await tools.locator('.photo-clear').tap();
+  assert.deepEqual(await keys(),all.slice(0,12));
+  await check('gallery-photos');
+  await page.setViewportSize({width:820,height:1180});
+  for(const [group,count] of [['Materials',17],['Animated',20],['Paper Trail',25],['Handcrafted',25],['Into the Wild',25],['After Hours',25]]){
+    await groupPicker.selectOption(group);
+    assert.ok(await tools.isHidden());
     assert.equal(await page.locator('.full-art-grid [data-press]').count(),count);
     await page.locator('.full-art-grid figure').last().scrollIntoViewIfNeeded();
     await check('gallery-'+group);
   }
   // Igneous rock has two edition binders, but this sample fits only Fire & Glass.
   await page.setViewportSize({width:375,height:812});
-  const gallery=page.locator('.full-art-gallery');
-  await gallery.locator('select').selectOption('Materials');
+  await groupPicker.selectOption('Materials');
   const sample=gallery.locator('figure').filter({hasText:'Obsidian Glass'}).first();
   const links=sample.locator('.atlas-binder-links a');
   assert.deepEqual(await links.allTextContents(),['Fire & Glass']);
@@ -117,7 +157,7 @@ test('the edition shelf, exact finish finder and interactive samples work on tou
 
   await page.locator('.binder-tools summary').tap();
   await page.getByRole('button',{name:'Full Art gallery'}).tap();
-  await gallery.locator('select').selectOption('Die-cut curiosities');
+  await groupPicker.selectOption('Die-cut curiosities');
   await gallery.getByRole('button',{name:/Find this edition.*Guitar Silhouette/}).tap();
   assert.equal(await page.locator('.card-finder [data-route-pack]').count(),0);
   await page.getByRole('button',{name:'Open The Lost Guitar'}).tap();
@@ -140,7 +180,7 @@ test('the edition shelf, exact finish finder and interactive samples work on tou
   await page.evaluate(()=>{location.hash='binder';});
   await page.locator('.binder-tools summary').tap();
   await page.getByRole('button',{name:'Full Art gallery'}).tap();
-  await gallery.locator('select').selectOption('luna');
+  await groupPicker.selectOption('luna');
   await gallery.getByRole('button',{name:/Find card · any finish/}).first().tap();
   await page.locator('.finder-sealed').first().waitFor();
   assert.equal(await page.locator('.edition-need').count(),0);

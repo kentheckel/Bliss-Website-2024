@@ -1,5 +1,7 @@
 # WikiTCG card artwork audit
 
+> Historical results for the December 30 build. The current catalog uses licensed article images and a text layout when an image is unavailable. See [article prints and the 100-word brainstorm](article-prints.md) for the new behavior, sources and verification.
+
 The December 30, 2026 local build covers all **10,000 original cards** and **1,333 expansion cards** in the article catalog. The original catalog had 1,256 gaps and the expansions had 190. Every card decoded an image with the offline path selected.
 
 [Full audit by card](card-art-audit.csv) · [Tier 10 previews](card-art-preview.png) · [Category illustrations](category-art-preview.png)
