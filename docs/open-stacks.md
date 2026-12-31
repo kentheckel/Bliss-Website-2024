@@ -35,6 +35,8 @@ The first 150 records reproduce six curated animal packs and eleven thematic not
 
 The importer uses 30 days of English Wikipedia readership for November 2026 and the existing Discovery thresholds. Older annual ranks remain separate. All 11,379 new records matched the cached article, source section, description and 341,370 daily values. The 11,078 original Commons candidates were screened for license, host and attribution. The final display choice is pinned separately from selection. It includes reviewed alternative files, plus article text for subjects with unresolved credits or sensitive imagery. A file must still pass the current license, host and author checks in the game. A missing file or offline connection gets the article text. The review checks metadata, links and decoding. It does not represent a visual inspection of every photograph.
 
+The final audit decoded 10,769 distinct Commons thumbnails for 11,065 cards. Of these, 4,216 are marked public domain, 443 CC0 and 6,110 CC BY or BY-SA. The audit found no missing attribution links. Another 314 entries intentionally use the local article design, including 38 whose sampled thumbnails exceeded 1 MB. All 11,379 article layouts were tested at a 210-pixel card width. The review includes 112 replacement image choices. Rerun the audit against the compiled catalog to detect future changes.
+
 ### Master spreadsheet
 
 `node scripts/atlas-master.mjs --out .context/master.json` exports the card rows and checklists from the integrated game. It does not write to Google Sheets. The master was reconciled by card ID and by shelf plus checklist name. The append filled 164 older portrait gaps, 11,379 new subjects and 232 missing checklists. The original rows retain historical values and editorial notes. Each new Open Stacks subject has a Wikipedia link and the source list, section, article and revision IDs, and November 2026 readership in a note. Recheck the export before each future append.
@@ -68,13 +70,13 @@ The save capacity test uses one real catalog entry per subject, purchased and ea
 | Exported backup | 2,826,783 characters |
 | Nested account write | 2,224,111 bytes |
 
-The first mobile pilot purchase restored all seven Night Tracks prints after reload and again after adding the other volumes. A second purchase in The Deep Sky increased both progress counts to 14. The 160-pack test mounts, buys and opens every booster and restores all 1,120 purchased prints with their original serial, grade and source. The offline worker installed 625 entries and reloaded the game after the local server stopped.
+The first mobile pilot purchase restored all seven Night Tracks prints after reload and again after adding the other volumes. A second purchase in The Deep Sky increased both progress counts to 14. The 160-pack test mounts, buys and opens every booster and restores all 1,120 purchased prints with their original serial, grade and source. The original pilot verification also exercised offline reload. The integrated release checks the entire service worker manifest and records its content digest on the build host.
 
-The initial local run passed 200 Node tests and four Python tests. The integrated checks also include compact Friends, progression, Owl and numbered prints. The static build included all 160 valid wrapper SVGs. The generated catalog script is 1,573,485 bytes, about 640 KB gzipped. On a local Chromium run with 45,484 prints, exporting the backup took about 155 ms and a save about 175 ms. These measurements used desktop hardware and emulated viewport widths from 320 to 1,280 pixels. They do not predict physical phone performance.
+The integrated run passed 297 Node tests and four Python tests, including compact Friends, Archives drafts, progression, Owl and numbered and monthly prints. The static build included all 160 valid wrapper SVGs. The generated catalog script is 1,573,485 bytes, about 640 KB gzipped. On a local Chromium run with 45,484 prints, exporting the backup took about 155 ms and a save about 175 ms. These measurements used desktop hardware and emulated viewport widths from 320 to 1,280 pixels. They do not predict physical phone performance.
 
 ```sh
 node --test tests/odd-atlas-*.test.js \
-  tests/wikitcg-{compact-exchange,friend-trades,workshop-exchange,social,atlas-commerce,discovery-gateway,social-wire,owl,twelve,progression}.test.js \
+  tests/wikitcg-{compact-exchange,friend-trades,workshop-exchange,social,atlas-commerce,discovery-gateway,social-wire,owl,twelve,progression,card-renderers,archive-navigation}.test.js \
   tests/odd-atlas-{cross-device,feedback,final-hunt,final-pull,issued-print,night-books,night-bounties,night-club,night-discovery,night-invite,night-packs,night-referrals,night-reply,night-room,night-spacewalk,race-duel,save-recovery}.cjs
 npm run build
 git diff --check
