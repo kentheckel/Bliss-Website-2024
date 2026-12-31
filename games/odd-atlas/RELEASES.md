@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · The owl’s ledger
+
+Open the ledger on a Night print to see recorded copies, current listings and auctions, the last sale and the catalog estimate. Only completed trades contribute to the sales history. A copy listed or traded keeps its original serial.
+
 ## 2026-12-31 · Choose a binder as you open a pack
 
 Keep swiping to leave each card where it landed. When a copy fits more than one open pocket, tap the gold progress line to see your choices. A star marks a move that would finish a binder. Tap a binder to move just that copy, or close the list to keep its current spot.

@@ -432,6 +432,7 @@
         if(Number.isInteger(c.grade))info.append(text('p','grade','Float '+(c.grade/1e6).toFixed(6)));
         if(c.serial)info.append(text('span','serial','#'+c.serial));
       }
+      window.WikiOwlLedger?.add(info,c);
       const detail=extra?.(c);
       if(detail)info.append(detail);
       if(card?.desc)info.append(text('p','description',card.desc));
