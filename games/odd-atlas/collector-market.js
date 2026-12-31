@@ -382,7 +382,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  function edition(copy){return window.WikiPrintTreatment(copy.subject,copy.finish,copy.grade,copy.serial)||copy.finish;}
  function face(copy){
    const stage=node('div',null,'mx-stage'),card=window.OddBinder.cardFace(copy.subject,copy.finish,{condition:copy.grade,serial:copy.serial,interactive:false,compact:true});
-   card.inert=true;stage.append(card);return stage;
+   stage.append(card);return stage;
  }
  // Trade and offer previews have their own controls below the art. Inspection
  // must never submit a trade or change the print selected for sale.

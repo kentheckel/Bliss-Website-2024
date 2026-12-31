@@ -36,8 +36,7 @@
      const deck=books().find(d=>d.rewardKey===c.book);
      return deck?WikiNotebooks.cover(deck,c.style||'fern'):el('span','Notebook');
    }
-   const face=OddBinder.cardFace(c.id,c.finish,{condition:c.grade,serial:c.serial,interactive:false,compact:true});
-   face.inert=true;return face;
+   return OddBinder.cardFace(c.id,c.finish,{condition:c.grade,serial:c.serial,interactive:false,compact:true});
  }
  function compare(id,selected,choose){
    const d=dialog(cards.get(id).title),list=copies(id),old=list.find(c=>c.serial===selected);

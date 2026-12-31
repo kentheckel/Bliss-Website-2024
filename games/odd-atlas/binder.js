@@ -422,6 +422,16 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     print.append(seam,message);
   }
 
+  // Printed links keep their native navigation, even inside a swipe or inspect control.
+  function articleLink(cls, label, href) {
+    const link = el('a', cls, label);
+    link.href = href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    for (const type of ['pointerdown', 'pointerup', 'click']) link.addEventListener(type, event => event.stopPropagation());
+    return link;
+  }
+
   /** Create a scalable printed card. The caller owns its width and surrounding controls. */
   function cardFace(id, finish = 'Standard', opts = {}) {
     const card = cardById(id);
@@ -508,15 +518,11 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const bottom = el('div', 'ob-bottom');
     const edition = el('span', 'ob-finish', finishNames[editionKey]);
     if (holographic) edition.prepend(glyph('foil'));
-    const source = el('a', 'ob-card-source', 'Wikipedia');
-    source.href = card.url;
-    source.target = '_blank';
-    source.rel = 'noopener noreferrer';
+    const source = articleLink('ob-card-source', 'Wikipedia', card.url);
     source.setAttribute('aria-label', 'Read ' + card.article + ' on Wikipedia (opens in a new tab)');
     const mark = el('span', 'ob-source-mark', '↗');
     mark.setAttribute('aria-hidden', 'true');
     source.append(mark);
-    for (const type of ['pointerdown', 'pointerup', 'click']) source.addEventListener(type, event => event.stopPropagation());
     bottom.append(source);
     if(Number.isInteger(opts.condition))bottom.append(el('span','ob-float',(opts.condition/1000000).toFixed(6)));
     if(excerpt){
@@ -556,16 +562,15 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       if (special.key === 'article') {
         const section=wikiSectionPrints[id];
         const article=el('div','press-article');
-        article.append(el('div','press-running-head','Wikipedia'),el('h3','',card.title));
+        const masthead=el('div','press-running-head');
+        masthead.append(articleLink('', 'Wikipedia', card.url));
+        article.append(masthead,el('h3','',card.title));
         const figure=el('figure','');
         const thumbnail=el('img','');thumbnail.src=card.image;thumbnail.alt='';
         figure.append(thumbnail,el('figcaption','',card.title));
         article.append(figure,el('p','',card.desc));
         if (section) {
-          const link=el('a','',section.heading);
-          link.href=card.url.split('#')[0]+'#'+encodeURIComponent(section.anchor);
-          link.target='_blank';link.rel='noopener';
-          for(const event of ['pointerdown','pointerup','click'])link.addEventListener(event,e=>e.stopPropagation());
+          const link=articleLink('',section.heading,card.url.split('#')[0]+'#'+encodeURIComponent(section.anchor));
           article.append(link,el('p','',section.text));
           source.href=link.href;
         }
@@ -757,10 +762,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
   }
 
   function miniPrint(copy){
-    const face=cardFace(copy.card.id,copy.kind,{interactive:false,compact:true,condition:copy.grade,serial:copy.serial});
-    face.inert=true;
-    face.setAttribute('aria-hidden','true');
-    return face;
+    return cardFace(copy.card.id,copy.kind,{interactive:false,compact:true,condition:copy.grade,serial:copy.serial});
   }
 
   // The ribbon belongs to the print currently in front, never the whole fan.
@@ -874,7 +876,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     fan.onpointermove=fan.onpointerup=fan.onpointercancel=fan.onlostpointercapture=track;
     // A drag can still generate a click, even when it hits the end of the fan.
     fan.addEventListener('click',e=>{
-      if(ignoreClick&&e.detail){e.preventDefault();e.stopImmediatePropagation();}
+      if(ignoreClick&&e.detail&&!e.target.closest('a[href]')){e.preventDefault();e.stopImmediatePropagation();}
     },true);
     fan.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight');
     fan.onkeydown=e=>{
@@ -1318,6 +1320,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       face.style.clipPath='polygon('+pieces.flat().join(',')+')';
     }
     if(kind==='top')face.querySelectorAll('.ob-bottom a,.oc-face-foot a').forEach(link=>link.inert=true);
+    if(kind==='bottom')face.querySelectorAll('.press-running-head a').forEach(link=>link.inert=true);
   }
 
   function applyWear(face,id,grade){

@@ -124,7 +124,6 @@
     if(serial)pocket.dataset.serial=serial;
     const previewEdition=!print && card.editionKeys ? window.WikiSpecialPrints.byKey(card.editionKeys[0]) : undefined;
     const face=window.OddBinder.cardFace(subject,finish,{compact:true,interactive:false,condition,serial,previewEdition});
-    face.inert = true;
     pocket.append(face);
     const changeable=deck && filing.candidates(deck,card).length>(print?1:0);
     if (print || !deck) {
@@ -359,7 +358,7 @@
     // bubbles when the book takes over the drag and must not end the turn.
     book.onlostpointercapture=e=>{if (e.target===book) release(e);};
     book.addEventListener('click',e=>{
-      if (ignoreClick && e.detail) {e.preventDefault();e.stopPropagation();}
+      if (ignoreClick && e.detail && !e.target.closest('a[href]')) {e.preventDefault();e.stopPropagation();}
     },true);
     dialog.onkeydown=e=>{
       if (e.target.closest('dialog')!==dialog || e.target===jump || e.altKey || e.metaKey || e.ctrlKey) return;

@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Wikipedia on card previews
+
+Tap **Wikipedia ↗** on a pack receipt, binder page, My Cards stack or marketplace listing to open the article in a new tab. Your place, selected copy and draft prices stay put.
+
 ## 2026-12-31 · The Reply
 
 Hold an Invisible Ink Arecibo message for seven days, then tilt it in 3D and check the counter. The receiver remembers what you’ve found. Scanning a card leaves it in your collection, including its binder assignment.

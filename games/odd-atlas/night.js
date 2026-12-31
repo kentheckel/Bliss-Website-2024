@@ -67,11 +67,7 @@
       throw Error('Unrecognized print');
     return crypto.randomUUID().replaceAll('-','').slice(0,20)+(key?'z'+key:'');
   };
-  const card = c => {
-    const face=OddBinder.cardFace(c.subject,c.finish,{condition:c.grade,serial:c.serial,compact:true,interactive:false});
-    face.inert=true;
-    return face;
-  };
+  const card = c => OddBinder.cardFace(c.subject,c.finish,{condition:c.grade,serial:c.serial,compact:true,interactive:false});
   const inspect = (c,all=[c]) => WikiInspectCard.open(all,c,'The Red Link');
   let room, content, status, page, balance, back, creditPack, changed=false;
   function notice(text){

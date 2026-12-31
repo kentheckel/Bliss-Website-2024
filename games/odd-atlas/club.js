@@ -1156,18 +1156,8 @@ window.AtlasClub = (() => {
       if (notice.getBoundingClientRect().top < 0) notice.scrollIntoView({block:'center'});
     }
     function face(copy) {
-      const art = OddBinder.cardFace(copy.id, copy.finish,
+      return OddBinder.cardFace(copy.id, copy.finish,
         {interactive:false, compact:true, condition:copy.grade, serial:copy.serial});
-      // Thumbnails live inside a single button or link. Keep their printed
-      // credits intact without nesting active links or inheriting form sizes.
-      for (const anchor of art.querySelectorAll('a')) {
-        const text = node('span',null,anchor.className);
-        text.append(...anchor.childNodes);
-        anchor.replaceWith(text);
-      }
-      art.inert = true;
-      art.setAttribute('aria-hidden', 'true');
-      return art;
     }
     // Indexes in old bookmarks are positional. Never apply an older screen's
     // edit to a different book after a sync, deletion or cross-tab write.
@@ -1226,10 +1216,9 @@ window.AtlasClub = (() => {
       if (books.length) {
         const list = node('div', null, 'ex-library');
         books.forEach((b,i) => {
-          const tile = link('', 'gallery/' + i);
-          tile.className = 'ex-cover ' + coverOf(b);
+          const tile = node('div', null, 'ex-cover ' + coverOf(b));
           const sample = b.items.map(resolvePrint).find(c => c && cards.has(c.id));
-          const title = node('div');
+          const title = link('', 'gallery/' + i);
           title.append(node('small',b.public ? 'Public' : 'Private'),node('strong',b.name),
             node('span',b.items.length + ' / 12 prints'));
           tile.append(title);

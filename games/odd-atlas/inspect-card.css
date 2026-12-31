@@ -202,7 +202,7 @@ button.wi-trigger,.wi-case .wi-pin {
 .wi-name {font:500 18px/1.14 var(--serif,Georgia,serif); letter-spacing:-.025em}
 .wi-finish {font:500 12px/1.35 system-ui; color:#cfbf9e; margin-top:4px}
 @media(hover:hover) and (prefers-reduced-motion:no-preference) {
-  .wi-pin:hover .wi-mount>.ob-card {transform:translateY(-6px) rotateY(-9deg) rotateZ(2deg)}
+  .wi-pin:hover .wi-mount>.ob-card {transform:rotateY(-9deg) rotateZ(2deg);transform-origin:bottom left}
 }
 
 /* Only the current card is three-dimensional. Side cards are finite neighbors. */

@@ -2,7 +2,7 @@
 // Exercise the real sync, finder, market and reward UI against a disposable account.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
 const path=require('node:path');
 const {existsSync}=require('node:fs');
 const game=path.resolve(__dirname,'../games/odd-atlas');
@@ -68,6 +68,60 @@ async function setup(page,{rejectFirst=true,stock={luna,aurora}}={}){
   });
   return {attempts,refresh,prize,remote};
 }
+
+test('Wikipedia works from marketplace tiles, checkout and sale drafts without changing the transaction',async t=>{
+  const browser=await (process.env.WEBKIT
+    ?webkit.launch({executablePath:process.env.WEBKIT_PATH})
+    :chromium.launch({executablePath:process.env.CHROMIUM_PATH}));
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,
+    reducedMotion:'reduce',serviceWorkers:'block'});
+  page.setDefaultTimeout(6000);
+  await page.context().route('https://en.wikipedia.org/**',r=>r.fulfill({contentType:'text/html',body:'Article'}));
+  const {attempts,refresh}=await setup(page,{stock:{q5604:'3'.repeat(20),aurora}});
+  t.after(()=>refresh.resolve());
+  await page.locator('.binder-cover').waitFor();
+  await page.evaluate(()=>{
+    // Two loose copies of the same edition leave one eligible for bulk listing.
+    const serials=['4'.repeat(20),'5'.repeat(20)];
+    OddEngine.state.collection.q5604={Standard:2,Holographic:0,
+      prints:{Standard:[100,100]},serials:{Standard:serials}};
+    OddEngine.state.story.binderFiles.loose=serials;
+    OddEngine.save();
+    location.hash='packs/marketplace';
+  });
+  const market=page.locator('.collector-market-room[open]');
+  const tile=market.locator('.mx-tile').filter({hasText:'Frank Lloyd Wright'});
+  const detail=market.locator('.mx-detail');
+  async function read(container,slug='Frank_Lloyd_Wright',activate=source=>source.tap()){
+    const source=container.locator('.ob-card-source');
+    const [article]=await Promise.all([page.waitForEvent('popup'),activate(source)]);
+    await article.waitForLoadState();
+    assert.equal(article.url(),'https://en.wikipedia.org/wiki/'+slug);
+    await article.close();
+    assert.equal(await source.isVisible(),true);
+    assert.equal(await page.locator('dialog[open]').count(),1);
+    assert.deepEqual(attempts,[]);
+  }
+  await read(market.locator('.mx-tile').filter({hasText:'Aurora'}),'Aurora');
+  await read(tile);
+  await read(tile,'Frank_Lloyd_Wright',source=>source.press('Enter'));
+  await tile.locator('.mx-cover').tap();
+  await read(detail);
+  await market.getByRole('button',{name:'Review purchase'}).tap();
+  await read(detail);
+  assert.equal(await detail.locator('.wi-model').getAttribute('data-side'),'front');
+  assert.ok(await market.getByRole('button',{name:/^Buy for /}).isVisible());
+  await market.locator('[data-mode=list]').tap();
+  await read(tile);
+  assert.equal(await market.locator('.mx-print-choice').count(),0);
+  await market.getByRole('button',{name:'Bulk list cards'}).tap();
+  const row=market.locator('.bl-print').filter({hasText:'Frank Lloyd Wright'});
+  await read(row,'Frank_Lloyd_Wright',source=>source.click());
+  assert.ok(await row.getByRole('checkbox').isChecked());
+  await row.locator('.wi-trigger').tap();
+  await page.locator('.wi-gallery[open]').waitFor();
+});
 
 test('A confirmed purchase returns directly to its binder',async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
