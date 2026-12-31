@@ -51,3 +51,17 @@ export function socialCommand(input,save,revision){
  if(['home','profile','status','mark','share','privacy'].includes(op))command.snapshot=project(save,revision);
  return {operation:op,command};
 }
+
+// A shared profile can include every print twice (collection and trade list)
+// plus the slots of every completed book. Compress only the view returned by
+// SQL after its visibility checks. Older clients receive the original JSON.
+export async function profileReply(profile,encoding){
+ if(encoding!=='gzip-v1'||profile?.error||typeof CompressionStream!=='function')return profile;
+ const raw=new Blob([JSON.stringify(profile)]);
+ if(raw.size<1_000_000)return profile;
+ const stream=raw.stream().pipeThrough(new CompressionStream('gzip'));
+ const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+ let binary='';
+ for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ return {profileGzip:btoa(binary)};
+}

@@ -97,10 +97,15 @@
   // A sync can swap two copies without changing any counts or grades. Check
   // the exact serials against the revision the account is about to submit.
   function verify(action,input,reviewed,raw){
+    function readLedger(){
+      const state=window.OddEngine.parseSave(raw);
+      if(!state)throw Error('Could not verify your collection. Check your save before trading.');
+      return state;
+    }
     if(action==='friendTrade'){
       if(!['send','accept'].includes(input.verb))return;
       const copies=input.verb==='send'?input.give:[input.wanted];
-      const state=JSON.parse(raw),guard=locks(state);
+      const state=readLedger(),guard=locks(state);
       if(!copies?.length||copies.some(c=>!c?.serial||guard.blocks(c.subject,c.serial)||
         (state.story.excludePrintStars!==false && state.story.printStars?.[c.serial])||
         !state.collection[c.subject]?.serials?.[c.finish]?.includes(c.serial)))
@@ -111,7 +116,7 @@
     const listed=action==='relist'||(action==='bounty'&&input.listed);
     const copies=action==='relist'?[reviewed?.lot]:input.copies;
     if(!copies?.length||copies.some(c=>!c?.serial))throw Error('Review your print again.');
-    const state=JSON.parse(raw),guard=locks(state),holdings=new Map();
+    const state=readLedger(),guard=locks(state),holdings=new Map();
     const extras=action==='batchList'&&reviewed?.scope==='extras';
     for(const {subject,serial,finish} of copies){
       if(guard.blocks(subject,serial,finish))throw Error('This print is protected. Check your binders in My Cards before selling.');

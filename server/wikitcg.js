@@ -1,3 +1,6 @@
+import {translateSnapshot} from '../supabase/functions/wikitcg-live-exchange/snapshots.js';
+export {translateSnapshot};
+
 const canonical = 'www.antisocialfriendsclub.com';
 const edgeRoot = 'https://aupolmxluoewdcpamqqm.supabase.co/functions/v1/wikitcg-';
 
@@ -19,17 +22,6 @@ function rememberDealers(url,market){
   const ids=new Set(dealerIndex.get(url)?.ids);
   for(const row of market.listings)if(row.dealer&&row.seller)ids.add(row.seller);
   dealerIndex.set(url,{ids,until:Date.now()+300000});
-}
-
-// The shared save service accepts storage format 7. Older game tabs must still see
-// a newer client version so they protect mounted timers and earned-wrapper inventory.
-export function translateSnapshot(record,toStorage){
-  if(typeof record?.snapshot!=='string')return record;
-  const state=JSON.parse(record.snapshot);
-  if(toStorage && [8,9].includes(state?.version)){state.collectorFormat=state.version;state.version=7;}
-  else if(!toStorage && state?.version===7 && [8,9].includes(state.collectorFormat)){state.version=state.collectorFormat;delete state.collectorFormat;}
-  else return record;
-  return {...record,snapshot:JSON.stringify(state)};
 }
 
 export function gameEnvironment(req) {

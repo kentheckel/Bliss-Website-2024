@@ -609,6 +609,12 @@
   }
   window.OddMerch = {
     editions, canonical:resolve,
+    addFolio(pack,topic){
+      if(allPacks.has(pack.id))throw Error('Duplicate wrapper '+pack.id);
+      physical.push(pack);
+      allPacks.set(pack.id,pack);
+      keep(pack,topic,pack.title);
+    },
     topic:pack => resolve(pack)?.merchTopic || '',
     members:pack => membersFor.get(resolve(pack)) || []
   };

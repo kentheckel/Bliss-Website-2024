@@ -1,0 +1,86 @@
+# WikiTCG Open Stacks
+
+Local implementation on `feature/atlas-expansion` from `e95b83e78913484ef05dfe01cde56edf444680ce`. All save, trading and gameplay experiments used synthetic collectors. No live database, account or release was changed.
+
+## What collectors see
+
+| Measure | Base | Natural History pilot | All 34 volumes |
+| --- | ---: | ---: | ---: |
+| Unique subjects in Pack room and Field guide | 11,379 | 11,529 | 22,758 |
+| Articles in the binder index | 11,333 | 11,483 | 22,712 |
+| Added boosters | 0 | 6 | 160 |
+| Added binders | 0 | 12 | 199 |
+
+Pack room uses `OACampaignCollection.subjectCount(ODD_CARDS)`. The legacy campaign accounts for the difference of 46 from the article index. The catalog has 22,772 rows including alternate prints. A second finish or a duplicate leaves the unique total unchanged.
+
+Select **Open Stacks** in Pack room to browse all 160 boosters. Filter by volume or search for a subject. For example, “Big Crunch” finds **Beyond the Milky Way** in **The Deep Sky**. **Binders → Discover → Open Stacks** contains the checklists. One physical print can fill one pocket. Completing a subject list can still leave gaps in overlapping binders.
+
+Each booster costs 149 game cents and has a ten-minute base refill on the free Printing Press. These are initial balance choices. The existing seven-distinct-subject draw and finish rules apply. New packs have their own pools, outside the reservation calendar and limited dealer rotations. They support sealed listings and purchases. Old pools, article numbers, IDs, checklists, pins, rewards and annual rarity ranks stay in place.
+
+## Save contract
+
+The device key stays unchanged. `games/odd-atlas/save-codec.js` is shared with the exchange. Gameplay works with the expanded v9 object. Storage, account transfers and new backups use v10. The game reads v1 through v9 and all corresponding backup prefixes. A successful save upgrades the record. An older client must recognize v10 as newer and leave it alone.
+
+- Each row stores the subject ID and finish groups in a fixed order. Each group retains the purchased count and the ordered pairs of exact integer grade and serial. Grades use four base-36 digits. The purchased tail stays intact.
+- First-owner history and binder slots use offsets into the same snapshot. A literal retains a sold serial or an unusual pocket. No index depends on catalog order. Unexpanded legacy counters stay literal. Repairs for partial legacy records prepend new serials alongside new grades, preserving existing pairs.
+- The engine validates the encoded result before committing. Bad input, insufficient quota, an oversized request or a conflicting tab must leave a readable prior save intact. Ordinary writes compare the previous bytes again at commit. A cloud restore also checks the local bytes it was reviewed against. An unresolved conflict pauses play and lets the collector compare or export both copies.
+- The read limit remains 3,000,000 characters. Writes reserve 100 characters for the storage envelope and check UTF-8 bytes for the 4,100,000-character backup and 4,400,000-byte JSON request. The limits still apply to unusually large inventories, receipts and stories. Browser storage can fill earlier.
+- The gateway keeps the existing shared-store v7 envelope with `collectorFormat` set to 10. The exchange decodes before handling exact copies, social projections and signed holds. It checks the hold size before starting a ledger operation. It rejects a downgrade of a v10 collection. Large Friends profile replies use gzip when the client opts in.
+
+## Rebuilding the catalog
+
+[Source records and attribution](../scripts/atlas-source/README.md) describe the English Wikipedia Level 5 lists, pinned revisions, Wikidata IDs and public image metadata. The importer checks normalized titles, page IDs, Wikidata identities and the legacy aliases. The stable new ID is `en` followed by the Wikipedia page ID. Keep issued IDs and order when extending a volume.
+
+The first 150 records reproduce six curated animal packs and eleven thematic notebooks plus the volume binder. The next 11,229 use the section rules in `scripts/atlas-volumes.mjs`. Within each section, candidates are ordered by readership with page ID breaking ties. Selection takes one article from each eligible pack in rounds. Each of these 33 volumes has a full collection and a fieldbook per chapter with reading lists from adjacent chapters. Each new article belongs to exactly one retail pack with positive draw probability.
+
+The importer uses 30 days of English Wikipedia readership for November 2026 and the existing Discovery thresholds. Older annual ranks remain separate. All 11,379 new records matched the cached article, source section, description and 341,370 daily values. All hints passed the Commons license and host filter at acquisition, including five pilot replacements. They refer to 11,078 distinct files because lead images can be shared. The browser checks current attribution and license terms before use. Missing attribution for BY images, unavailable files and offline play fall back to local category illustrations. Image files were not downloaded and decoded as part of this check.
+
+Run from the checkout root with Node 24 and Python 3. The pinned selection is sufficient for an offline rebuild.
+
+```sh
+node scripts/atlas-import.mjs --check
+node scripts/atlas-commerce.mjs --check
+python3 -B scripts/atlas-source/test_fetch.py
+```
+
+Omit `--check` to regenerate the catalog, wrappers, offline asset list, prices, sealed pack metadata and additive market SQL. With the acquisition cache next to the checkout, verify the selection against the original candidate pool.
+
+```sh
+python3 -B scripts/atlas-source/verify.py ../atlas-sources
+node scripts/atlas-import.mjs --source ../atlas-sources --check
+```
+
+The original pilot was built with `--source ../atlas-sources --pilot` before the rest of the catalog was added. The importer refuses to replace the installed full release with a subset. The Open Stacks tests reconstruct the pilot in memory and compare it to the final first volume.
+
+## Local verification
+
+The save capacity test uses one real catalog entry per subject, purchased and earned duplicates, multiple finishes, story text and pins across the catalog. Reload and backup import compare the expanded state including every print, pocket and reward.
+
+| Synthetic case | Result |
+| --- | ---: |
+| One copy per unique subject, compact | 1,260,185 characters |
+| 45,470 seeded copies and 40,656 filed pockets, expanded | 7,149,976 characters |
+| Same inventory, compact | 2,118,969 characters |
+| Exported backup | 2,826,783 characters |
+| Nested account write | 2,224,111 bytes |
+
+The first mobile pilot purchase restored all seven Night Tracks prints after reload and again after adding the other volumes. A second purchase in The Deep Sky increased both progress counts to 14. The 160-pack test mounts, buys and opens every booster and restores all 1,120 purchased prints with their original serial, grade and source. The offline worker installed 625 entries and reloaded the game after the local server stopped.
+
+The local test run passed 200 Node tests and four Python tests. The static build included all 160 valid wrapper SVGs. The generated catalog script is 1,573,485 bytes, about 640 KB gzipped. On a local Chromium run with 45,484 prints, exporting the backup took about 155 ms and a save about 175 ms. These measurements used desktop hardware and emulated viewport widths from 320 to 1,280 pixels. They do not predict physical phone performance.
+
+```sh
+node --test tests/odd-atlas-*.test.js \
+  tests/wikitcg-{compact-exchange,friend-trades,workshop-exchange,social,atlas-commerce,discovery-gateway}.test.js \
+  tests/odd-atlas-{cross-device,feedback,final-hunt,final-pull,issued-print,night-books,night-bounties,night-club,night-discovery,night-invite,night-packs,night-referrals,night-room,night-spacewalk,race-duel,save-recovery}.cjs
+npm run build
+git diff --check
+```
+
+Local evidence is in `.context/open-stacks/`. The test commands use shell brace expansion.
+
+## Before a release
+
+1. Exercise the real shared save service in an isolated staging account, including v9 migration, v10 round trips, a cross-device conflict, an interrupted trade and oversize rejection. That service is outside this checkout. The local gateway and exchange checks used mocks.
+2. Verify that the deployment packages the shared codec for the edge runtime and that staging accepts the largest internal Friends payload. The full synthetic projection to SQL measured about 5.95 MB. Compression covers the profile response to the browser.
+3. Review `supabase/migrations/20261231190700_wikitcg_folio_market.sql`. In a disposable PostgreSQL 16 database the first application grew 10,000 rows to 21,379. A second application left all prices unchanged. A subsequent manual price override survived another run. Historical SQL already lacked 498 entries found in the legacy edge price table. This addition leaves those unchanged.
+4. Validate remote image availability, credit quality and physical phone behavior. Ship compatible readers and exchange metadata before enabling the new writer and catalog. Once v10 has been written, retain a v10-capable restore path through any rollback.

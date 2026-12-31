@@ -1,7 +1,9 @@
 import catalog from './pack-catalog.json' with {type:'json'};
 
 const day = 86400000;
-const retailIds = Object.keys(catalog).filter(id => catalog[id].retail && id !== 'midnight')
+// Open Stacks sells directly in the booster shop. Keep the limited
+// exchange rotation stable while still accepting these packs in listings.
+const retailIds = Object.keys(catalog).filter(id => catalog[id].retail && id !== 'midnight' && !id.startsWith('folio-'))
   .sort((a,b) => catalog[b].unit - catalog[a].unit || a.localeCompare(b));
 const lanes = {monthly:retailIds.slice(0,12).sort(), weekly:retailIds.slice(12,44).sort(), daily:retailIds.slice(44).sort()};
 const packActions = new Set(['packBrowse','packRetail','packList','packBuy','packWithdraw']);

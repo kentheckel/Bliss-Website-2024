@@ -79,7 +79,7 @@
     const allowed = /^(?:Public domain(?: mark)?|PDM(?: 1\.0)?|CC0(?: 1\.0)?|CC[ -]BY(?:[ -]SA)?(?: \d+(?:\.\d+)?(?: [A-Z]{2,3})?)?)$/i;
     return allowed.test(license) && /^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\//.test(src);
   }
-  async function commonsImage(file) {
+  async function commonsImage(file,requireArtist) {
     const page = await query('commons.wikimedia.org',{titles:'File:'+file,redirects:'1',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'LicenseShortName|LicenseUrl|Artist|Credit'});
     const info = page?.imageinfo?.[0], meta = info?.extmetadata;
     const license = plain(meta?.LicenseShortName?.value);
@@ -87,7 +87,13 @@
     if (!acceptsArt({license,src})) return null;
     const title = page.title || 'File:' + file;
     const licenseUrl = meta.LicenseUrl?.value?.replace(/^http:/,'https:');
-    return {src,credit:plain(meta.Artist?.value)||plain(meta.Credit?.value)||'Wikimedia Commons',
+    const artist=plain(meta.Artist?.value);
+    // A generic source credit cannot identify the author of a BY image.
+    // Open Stacks uses a local illustration when these details are absent.
+    if(requireArtist && /^CC[ -]BY/i.test(license) &&
+      (!artist || /^(?:unknown|anonymous|uncredited|own work|wikimedia commons|see (?:page|file)|not specified)\b/i.test(artist) ||
+       !licenseUrl?.startsWith('https://creativecommons.org/licenses/')))return null;
+    return {src,credit:artist||plain(meta.Credit?.value)||'Wikimedia Commons',
       license,licenseUrl:licenseUrl?.startsWith('https://creativecommons.org/') ? licenseUrl : '',
       url:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(title.replaceAll(' ','_'))};
   }
@@ -119,9 +125,12 @@
     // to supplemental images as to the original catalog and Wikipedia results.
     const hints = new Set([window.OddArtSupplements[card.id],card.atlas.filename].filter(Boolean));
     for (const hint of hints) {
-      const known = await commonsImage(hint);
+      const known = await commonsImage(hint,card.folio);
       if (known) return known;
     }
+    // Keep the pinned image selection. Do not substitute an unreviewed
+    // lead image if a file has been removed or its license has changed.
+    if(card.folio)return null;
     const page = await query('en.wikipedia.org',{titles:card.article,redirects:'1',prop:'pageimages',piprop:'name',pilicense:'free'});
     const file = page?.pageimage;
     if (!file || hints.has(file)) return null;

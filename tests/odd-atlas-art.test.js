@@ -8,8 +8,8 @@ const ctx=loadGame(), atlas=ctx.OddWorldAtlas;
 const all=catalog(ctx);
 test('the full catalog has an offline picture, preserving founder prints and all tiers',async()=>{
   assert.equal(all.filter(c=>c.core).length,10000);
-  assert.equal(all.length,11333);
-  assert.equal(all.filter(c=>c.tier===10).length,108);
+  assert.equal(all.length,11333+ctx.WikiOpenStacks.cards.length);
+  assert.equal(all.filter(c=>!atlas.byId.get(c.id).folio && c.tier===10).length,108);
   assert.equal(atlas.byId.size,all.length);
   ctx.navigator={onLine:false};
   try{
@@ -85,4 +85,30 @@ test('failed lookups are retried, definite misses are cached, approved alternate
   assert.ok((await a.art(missing)).fallback);
   assert.equal(calls,2);
   assert.equal(a.artCache.get(missing.id),null);
+});
+
+test('Open Stacks requires an author and terms on BY photographs and keeps its verified file choice',async()=>{
+  const g=loadGame(),a=g.OddWorldAtlas;
+  Object.assign(g,{AbortController,URL,URLSearchParams,setTimeout,clearTimeout});
+  g.document={createElement(){return {set innerHTML(v){this.content={textContent:v}}}}};
+  const terms='https://creativecommons.org/licenses/by-sa/4.0/';
+  const cards=g.WikiOpenStacks.cards;
+  for(const [i,[artist,url,expected]] of [
+    ['',terms,false],['Unknown author',terms,false],['Test artist','',false],['Test artist',terms,true]
+  ].entries()){
+    let calls=0;
+    g.fetch=async urlObject=>{
+      calls++;
+      assert.equal(urlObject.hostname,'commons.wikimedia.org');
+      assert.equal(urlObject.searchParams.get('titles'),'File:'+cards[i].atlas.filename);
+      return {ok:true,json:async()=>({query:{pages:[{title:'File:Subject.jpg',imageinfo:[{
+        thumburl:'https://upload.wikimedia.org/wikipedia/commons/thumb/Subject.jpg',
+        extmetadata:{LicenseShortName:{value:'CC BY-SA 4.0'},Artist:{value:artist},Credit:{value:'Own work'},LicenseUrl:{value:url}}
+      }]}]}})};
+    };
+    const result=await a.art(cards[i]);
+    assert.equal(calls,1);
+    assert.equal(!result.fallback,expected);
+    if(expected)assert.equal(result.credit,artist);
+  }
 });

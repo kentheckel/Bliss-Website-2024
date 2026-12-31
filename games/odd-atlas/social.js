@@ -6,11 +6,18 @@
     if(!OddAccount.signedIn)throw Error('Sign in to use Friends.');
     if(['status','share','mark','privacy'].includes(op)&&OddAccount.phase!=='saved'&&!await OddAccount.syncNow())
       throw Error('Wait for your cards to finish syncing, then try again.');
+    const compressed=op==='profile'&&typeof DecompressionStream==='function';
+    if(compressed)input={...input,profileEncoding:'gzip-v1'};
     const response=await fetch('/api/odd-market',{method:'POST',credentials:'same-origin',cache:'no-store',
       headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(23000),
       body:JSON.stringify(op==='friendOffers'?{action:op}:{action:'social',input:{...input,op}})});
     const data=await response.json().catch(()=>null);
     if(!response.ok||!data||data.error)throw Error(data?.error||'Could not open Friends. Check your connection.');
+    if(compressed&&typeof data.profileGzip==='string'){
+      const bytes=Uint8Array.from(atob(data.profileGzip),c=>c.charCodeAt(0));
+      const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      return new Response(stream).json();
+    }
     return data;
   }
   // Keep invitations through a player sign-in without redirecting to a supplied URL.

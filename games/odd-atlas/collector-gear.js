@@ -218,7 +218,7 @@ window.createCollectorGear=function({state,pocket,packs,pools,editionChance,edit
     if(!w.fuel)b.mounts[i].since=Date.now();
     w.fuel++;b.since=b.mounts[0].since;return true;
   });
-  const counterPool=editions.filter(p=>p.atlas&&p.cost>0&&!p.weeklyIssue).sort((a,b)=>a.id.localeCompare(b.id));
+  const counterPool=editions.filter(p=>p.atlas&&p.cost>0&&!p.weeklyIssue&&!p.folio).sort((a,b)=>a.id.localeCompare(b.id));
   function pick(d=day()){
     const pack=counterPool[d%counterPool.length];
     return {pack,day:d,price:Math.max(1,Math.round(window.OddExchange.buyPrice(pack)*.8))};

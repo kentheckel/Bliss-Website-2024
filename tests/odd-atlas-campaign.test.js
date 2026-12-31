@@ -996,7 +996,7 @@ test('weekly release adds two valid pools without changing the old counter sched
     assert.ok(opened.cards.every(c=>pool.some(v=>v.id===c.id)));
     assert.ok(E.parseSave(JSON.stringify(E.state)));
   }
-  const old=merch.editions.filter(p=>p.atlas&&p.cost>0&&!p.weeklyIssue).sort((a,b)=>a.id.localeCompare(b.id));
+  const old=merch.editions.filter(p=>p.atlas&&p.cost>0&&!p.weeklyIssue&&!p.folio).sort((a,b)=>a.id.localeCompare(b.id));
   for(const d of [20000,20001,20002,20815])assert.equal(E.gear.pick(d).pack.id,old[d%old.length].id);
 });
 test('the Foundry silhouette is a once-only, serial-stamped challenge reward',async()=>{
@@ -1273,8 +1273,7 @@ test('Machine output, mastery, research targets and fuel respect tray limits',as
   const game=open(),e=game.OddEngine,g=e.gear;
   e.state.wallet.cents=1000000;e.state.packsOpened=5000;e.save();
   vm.runInContext(read('binder.js'),game);
-  const matches=g.research('set:after-dark');
-  assert.ok(matches.length);
+  assert.ok(g.research('set:after-dark').length);
   for(const k of ['press','time','foil','travel','observatory','research','foundry']){
     if(k!=='press')assert.ok(await g.build(k,0),k);
     assert.ok(await g.install(0,k,'midnight','set:after-dark'));
@@ -1295,6 +1294,8 @@ test('Machine output, mastery, research targets and fuel respect tray limits',as
       assert.equal(await g.recycle(safe),false);
     }
     e.state.pocket.mounts[0].since=Date.now()-g.interval(e.state.pocket,0)-1;
+    // Earlier random pulls may already have filled one of the target pockets.
+    const matches=k==='research'?g.research('set:after-dark'):[];
     e.save();assert.ok(await g.refill(),k);
     const w=e.state.pocket.workshop;
     assert.equal(w.xp[k],1);

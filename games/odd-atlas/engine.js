@@ -5,10 +5,14 @@
   const pocket = window.OddPocket;
   const exchange = window.OddExchange;
   // Keep this key stable: old open tabs protect versions they cannot read.
-  const version = 9;
+  const version = 10;
+  // Gameplay and expanded previews still use the v9 object schema.
+  // Version 10 is exclusively the compact representation on the wire.
+  const expandedVersion = 9;
+  const codec = window.OASaveCodec;
   const packSize = 7;
   const backupPrefix = 'ODDATLAS'+version+'.';
-  const supportedPrefixes = [backupPrefix, 'ODDATLAS8.', 'ODDATLAS7.', 'ODDATLAS6.', 'ODDATLAS5.', 'ODDATLAS4.', 'ODDATLAS3.', 'ODDATLAS2.', 'ODDATLAS1.'];
+  const supportedPrefixes = [backupPrefix, 'ODDATLAS9.', 'ODDATLAS8.', 'ODDATLAS7.', 'ODDATLAS6.', 'ODDATLAS5.', 'ODDATLAS4.', 'ODDATLAS3.', 'ODDATLAS2.', 'ODDATLAS1.'];
   const cards = window.ODD_CARDS;
   const isExclusive = card => card.source === 'story' || card.source === 'mastery';
   const baseCards = cards.filter(card => !card.source && !card.packOnly);
@@ -174,7 +178,7 @@
   const validRewardKey = key => typeof key === 'string' && safeKey(key) && /^[a-zA-Z][a-zA-Z0-9:_.-]{0,95}$/.test(key);
 
   const setIds = new Set([...window.ODD_SETS.map(set => set.id), ...collectingDecks.keys()]);
-  const state = { version, collection: {}, story: {}, pinnedSets: [], pulledEditions: {}, packsOpened: 0, pending: null, sound: false,
+  const state = { version:expandedVersion, collection: {}, story: {}, pinnedSets: [], pulledEditions: {}, packsOpened: 0, pending: null, sound: false,
     pocket: pocket.starter(), wallet: exchange.fresh(), rewards: {}, hunt: null };
   let storageAvailable = true;
   let opening = null;
@@ -227,8 +231,10 @@
     try{const saved=localStorage.getItem(key);if(saved)return saved;const fresh=mintSerial();localStorage.setItem(key,fresh);return fresh;}catch{return storageKey;}
   }
   const legacySeed=legacyNamespace();
-  function completePrints(record){
-    let budget=60000;
+  function completePrints(record, legacy){
+    // Resolve counter-only inventories once. A v10 literal retained after
+    // migration must never budget another 60,000 prints on each reload.
+    let budget=legacy ? 60000 : 0;
     for(const [id,c] of Object.entries(record.collection))for(const f of exchange.finishes){
       if(!c[f])continue;
       const grades=(c.prints||={})[f]||=[],serials=(c.serials||={})[f]||=[];
@@ -240,9 +246,14 @@
         c.prints[f]=added.concat(grades);budget-=missing;
       }
       const filled=c.prints[f];
-      for(let i=serials.length;i<filled.length;i++){
-        const key=salt+i+'/'+filled[i];
-        serials.push('l'+hash(key,2166136261).toString(16).padStart(8,'0')+hash(key,2246822519).toString(16).padStart(8,'0'));
+      if(serials.length<filled.length){
+        // Generated grades precede the real prints. Keep each issued serial
+        // paired with its grade and leave purchased copies at the tail.
+        const added=Array.from({length:filled.length-serials.length},(_,i)=>{
+          const key=salt+i+'/'+filled[i];
+          return 'l'+hash(key,2166136261).toString(16).padStart(8,'0')+hash(key,2246822519).toString(16).padStart(8,'0');
+        });
+        c.serials[f]=added.concat(serials);
       }
     }
     if(record.pending)for(const p of record.pending.cards){
@@ -252,11 +263,22 @@
     }
     return record;
   }
+  function serializeSave(record=state) {
+    if(record.version!==expandedVersion)throw new Error('Expected an expanded collection');
+    const wire=codec.encode({...record,version});
+    const raw=JSON.stringify(wire);
+    if(!codec.fits(raw))throw new RangeError('Collection exceeds the available save space.');
+    // The codec checks representation. Check game rules too, including
+    // finish eligibility, rewards and inventory, before replacing a save.
+    if(!parseSave(raw))throw new Error('Invalid collection');
+    return raw;
+  }
+
   function parseSave(raw) {
     if (typeof raw !== 'string' || raw.length > 3_000_000) return null;
     try {
-      const parsed = JSON.parse(raw);
-      if (!isObject(parsed) || ![1, 2, 3, 4, 5, 6, 7, 8, version].includes(parsed.version) || !isCount(parsed.packsOpened) || typeof parsed.sound !== 'boolean') return null;
+      const parsed = codec.decode(JSON.parse(raw));
+      if (!isObject(parsed) || ![1, 2, 3, 4, 5, 6, 7, 8, 9, version].includes(parsed.version) || !isCount(parsed.packsOpened) || typeof parsed.sound !== 'boolean') return null;
       if (!isObject(parsed.collection) || !isObject(parsed.story) || !safeStoryValue(parsed.story)) return null;
       const collection = {};
       for (const [id, counts] of Object.entries(parsed.collection)) {
@@ -358,7 +380,7 @@
           Object.values(wallet.deckHonors).some(mark=>!isObject(mark) || !isCount(mark.cents) || typeof mark.seen !== 'boolean'))) return null;
       const pinnedSets = Array.isArray(parsed.pinnedSets)
         ? [...new Set(parsed.pinnedSets.filter(id => setIds.has(id)))] : [];
-      return completePrints({ version, wallet, collection, story: parsed.story, pinnedSets, pending, pulledEditions:Object.fromEntries(Object.entries(parsed.pulledEditions||{}).filter(([name,n])=>name.length<=100&&isCount(n)).slice(0,256)), packsOpened: parsed.packsOpened, sound: parsed.sound, pocket: inventory, rewards, hunt });
+      return completePrints({ version:expandedVersion, wallet, collection, story: parsed.story, pinnedSets, pending, pulledEditions:Object.fromEntries(Object.entries(parsed.pulledEditions||{}).filter(([name,n])=>name.length<=100&&isCount(n))), packsOpened: parsed.packsOpened, sound: parsed.sound, pocket: inventory, rewards, hunt },parsed.version<version);
     } catch {
       return null;
     }
@@ -431,7 +453,7 @@
     if (soundChanged) state.sound = localSound;
   }
 
-  function persist(replace = false, requireUnchanged = false, purchase) {
+  function persist(replace = false, purchase, expectedRaw) {
     // A timer or an already-open sheet can fire after a tab loses its
     // connection. Refuse the change at the same boundary as a failed write.
     if(!replace && window.OddAccount?.paused){
@@ -439,45 +461,34 @@
       if(stored)adopt(stored);
       return false;
     }
-    const beforeFiles=state.story.binderFiles;
-    checkSets(purchase);
-    exchange.roll(state.wallet);
-    exchange.payStories(state.wallet,state.story);
     if (protectedSave && !replace) return false;
-    let raw = JSON.stringify(state);
-    // A nearly full legacy save may not fit the optional auto-file map.
-    // Preserve the old map and derive automatic slots until there is room.
-    if (raw.length > 3_000_000) {
-      // Never publish new private book slots with an older exchange lock map.
-      if((requireUnchanged || purchase?.nightPocket) && state.story.redLink) return false;
-      if(beforeFiles===undefined)delete state.story.binderFiles;
-      else state.story.binderFiles=beforeFiles;
-      raw=JSON.stringify(state);
-    }
-    if (raw.length > 3_000_000) {
-      storageAvailable = false;
-      return false;
-    }
     try {
+      checkSets(purchase);
+      exchange.roll(state.wallet);
+      exchange.payStories(state.wallet,state.story);
+      const raw=serializeSave();
       // Another tab can write after sync() but before this action commits.
       // Only an explicit, validated import may replace an unreadable save.
       const existing = window.localStorage.getItem(storageKey);
-      if (requireUnchanged && existing !== lastRaw) return false;
-      if (!replace && existing && existing !== lastRaw && !parseSave(existing)) {
-        preserveUnrecognized(existing);
+      if (expectedRaw!==undefined && existing!==expectedRaw)return false;
+      if (!replace && existing !== lastRaw) {
+        if(existing && !parseSave(existing))preserveUnrecognized(existing);
         return false;
       }
       window.localStorage.setItem(storageKey, raw);
-      if (raw !== lastRaw) window.OddAccount?.changed();
       protectedSave = false;
       storageAvailable = true;
       const ledgerChanged=lastRaw!==raw;lastRaw = raw;
-      if(ledgerChanged)window.dispatchEvent?.(new Event('atlas:ledger'));
+      if(ledgerChanged){
+        // Notifications cannot roll back an already committed device write.
+        try{window.OddAccount?.changed();window.dispatchEvent?.(new Event('atlas:ledger'));}catch{}
+      }
       savedStory = JSON.stringify(state.story);
       savedSound = state.sound;
       return true;
     } catch {
       storageAvailable = false;
+      window.dispatchEvent?.(new Event('atlas:save-failed'));
       return false;
     }
   }
@@ -488,7 +499,7 @@
     const before = clone(state);
     try {
       const result = update(state, credit, strict ? creditPack : undefined);
-      if (result !== false && persist(false, strict)) return result;
+      if (result !== false && persist()) return result;
     } catch (error) {
       console.error('Unable to file the story reward.', error);
     }
@@ -498,7 +509,12 @@
 
   function save() {
     sync();
-    return persist();
+    if(persist())return true;
+    if(lastRaw && !protectedSave){
+      const prior=parseSave(lastRaw);
+      if(prior)adopt(prior);
+    }
+    return false;
   }
 
   function filePrint(serial,deck,card,expected) {
@@ -506,7 +522,7 @@
     if(protectedSave)return false;
     const before=clone(state);
     if(!window.WikiFiling.change(state,serial,deck,card,expected))return false;
-    if(!persist(false,true)){
+    if(!persist()){
       adopt(before);
       sync();
       return false;
@@ -523,7 +539,7 @@
       if (state.pinnedSets.includes(id) === on) return true;
       const before=clone(state);
       state.pinnedSets = on ? [...state.pinnedSets, id] : state.pinnedSets.filter(key => key !== id);
-      if (persist(false, true)) return true;
+      if (persist()) return true;
       adopt(before);
     }
     return false;
@@ -673,7 +689,7 @@
     }
     // Keep an acknowledgement in memory if local storage is full. Restoring
     // the unseen flag here would reopen the same dialog on every close.
-    if (persist(false,true)) return true;
+    if (persist()) return true;
     sync();
     return false;
   }
@@ -907,7 +923,7 @@
       creditPack(pack);
       // A paper invitation rides in the stack but never enters the seven-card ledger.
       if(window.WikiNightClues?.deal(state))pack.invitation=true;
-      if (!persist(false, true)) {
+      if (!persist()) {
         adopt(before);
         sync();
         return null;
@@ -1004,9 +1020,9 @@
 
   function exportSave() {
     sync();
-    const bytes = new TextEncoder().encode(JSON.stringify(state));
+    const bytes = new TextEncoder().encode(serializeSave());
     let binary = '';
-    for (const byte of bytes) binary += String.fromCharCode(byte);
+    for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     return backupPrefix + btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
   }
 
@@ -1021,7 +1037,8 @@
     if (!/^[a-zA-Z0-9_-]+$/.test(payload)) return null;
     try {
       const binary = atob(payload.replaceAll('-', '+').replaceAll('_', '/'));
-      const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+      const bytes = new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
       return parseSave(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
     } catch { return null; }
   }
@@ -1038,7 +1055,7 @@
       adopt(record);
       // Keep session-only play available in browsers without local storage.
       // A failed replacement of an existing save must leave that run intact.
-      if (persist(true) || sessionOnly) {
+      if (persist(true,undefined,lastRaw) || (sessionOnly && serializeSave())) {
         dismissOpening();
         return true;
       }
@@ -1056,7 +1073,7 @@
     if(!byId.has(id))return;
     const wallet=clone(state.wallet);
     if(!exchange.onInspect(state.wallet,id))return;
-    if(!persist(false,true)){
+    if(!persist()){
       state.wallet=wallet;
       return;
     }
@@ -1141,14 +1158,13 @@
     const goal=exchange.goalsFor(cadence,period).find(item=>item.key===key);
     if(!goal || exchange.progress(period,goal)<goal.n)return false;
     const reward=challengePack(goal),bag=state.pocket;
-    const oldBag=reward?clone(bag):null;
+    const before=clone(state);
     if(reward && !pocket.addReward(bag,reward.id))return false;
-    const before=state.wallet.cents;
     period.claimed.push(key);
-    state.wallet.cents=Math.min(Number.MAX_SAFE_INTEGER,before+goal.cash);
-    if(persist(false,true))return true;
-    if(oldBag)state.pocket=oldBag;
-    state.wallet.cents=before;period.claimed.pop();return false;
+    state.wallet.cents=Math.min(Number.MAX_SAFE_INTEGER,state.wallet.cents+goal.cash);
+    if(persist())return true;
+    adopt(before);
+    return false;
   }
   async function claimChallenge(key,date,cadence) {
     return withPocketLock(()=>collectGoal(key,date,cadence));
@@ -1168,7 +1184,7 @@
     bag.stock[id] = (bag.stock[id] || 0) + quantity;
     (bag.purchased ??= {})[id] = expectedPurchased + quantity;
     state.wallet.cents -= price;
-    if (persist(false, true)) return true;
+    if (persist()) return true;
     adopt(before);
     return false;
   }
@@ -1250,44 +1266,49 @@
       }
     }
     state.wallet.cents+=credit;
-    if(persist(false,true))return credit;
+    if(persist())return credit;
     adopt(before);return 0;
   }
 
-  function applySnapshot(raw,purchase) {
+  function applySnapshot(raw,purchase,expectedRaw) {
     const record = parseSave(raw);
     if (!record) return false;
-    dismissOpening();
+    const before=clone(state);
     if(purchase?.nightPocket){
       const held=state.collection[purchase.id]?.serials;
       if(!exchange.finishes.some(f=>held?.[f]?.includes(purchase.serial)) &&
           window.WikiNightBooks?.filePurchase(record,purchase)){
         adopt(record);
         // If the extra slot and exchange lock won't fit, keep the purchase itself.
-        return persist(true,false,purchase)||applySnapshot(raw);
+        if(persist(true,purchase,expectedRaw)){dismissOpening();return true;}
+        adopt(before);
+        return applySnapshot(raw,undefined,expectedRaw);
       }
       purchase=undefined;
     }
     adopt(record);
-    return persist(true,false,purchase);
+    if(persist(true,purchase,expectedRaw)){dismissOpening();return true;}
+    adopt(before);
+    return false;
   }
 
   const gear=window.createCollectorGear({state,pocket,packs,pools:packPools,editionChance,editions:shopEditions,decks:collectingDecks,owned,
     change:action=>withPocketLock(()=>{
       sync();if(protectedSave)return false;
       const before=clone(state);
-      if(action(state.pocket)&&persist(false,true))return true;
+      if(action(state.pocket)&&persist())return true;
       adopt(before);return false;
     })});
   sync();
+  const startRaw=lastRaw;
   if(lastRaw===null&&storageAvailable&&!protectedSave)window.WikiDiscovery?.seed(state);
   // Test writes at startup so the UI can flag a memory-only run before play.
-  persist();
+  if(persist())window.OddAccount?.booted?.(startRaw,lastRaw);
   window.addEventListener('storage', event => {
     if (event.key === storageKey || event.key === null) sync();
   });
-  window.OddEngine = { state, save, campaignTransaction, filePrint, grant, owned, finish, deal, revealNight, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, readBackup, importSave,
-    earnReward, peekReward, dismissReward, deckPrize, deckDifficulty, deckRewardParts, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, editionChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
+  window.OddEngine = { saveVersion:version, state, save, campaignTransaction, filePrint, grant, owned, finish, deal, revealNight, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, readBackup, importSave,
+    earnReward, peekReward, dismissReward, deckPrize, deckDifficulty, deckRewardParts, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, editionChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave, serializeSave,
     honorValue:key=>collectingDecks.has(key)?deckPrize(collectingDecks.get(key)):undefined,
     claimPress,pressStatus,matchesFoundry,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };
 })();

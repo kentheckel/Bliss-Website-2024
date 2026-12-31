@@ -88,7 +88,7 @@
       try{
         if(fn(s,red,credit)!==true)return false;
         // Reject malformed sub-game saves before they can brick a collection.
-        return Number.isSafeInteger(red.trust) && red.trust>=0 && !!engine.parseSave(JSON.stringify(s));
+        return Number.isSafeInteger(red.trust) && red.trust>=0 && !!engine.parseSave((engine.serializeSave||JSON.stringify)(s));
       }finally{creditPack=null;}
     },true);
     if(ok){

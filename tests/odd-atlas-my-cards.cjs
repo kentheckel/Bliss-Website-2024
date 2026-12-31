@@ -5,6 +5,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const path=require('node:path');
 const {existsSync,readFileSync}=require('node:fs');
+require('../games/odd-atlas/save-codec.js');
 const game=path.resolve(__dirname,'../games/odd-atlas');
 const url='http://localhost/games/odd-atlas/';
 
@@ -26,13 +27,13 @@ async function openCollection(page,standalone,tenCopies=false){
       const {action,input}=req.postDataJSON();
       if(action==='interest')return route.fulfill({json:{count:1}});
       if(!['list','auction'].includes(action))return route.abort();
-      const copy=input.copies[0],state=JSON.parse(remote.snapshot);
+      const copy=input.copies[0],state=OASaveCodec.decode(JSON.parse(remote.snapshot));
       const holding=state.collection[copy.subject],index=holding.serials[copy.finish].indexOf(copy.serial);
       assert.ok(index>=0);
       holding.serials[copy.finish].splice(index,1);
       holding.prints[copy.finish].splice(index,1);
       holding[copy.finish]--;
-      remote.snapshot=JSON.stringify(state);
+      remote.snapshot=JSON.stringify(OASaveCodec.encode(state));
       remote.revision++;
       trades.push({action,...copy});
       return route.fulfill({json:{remote}});

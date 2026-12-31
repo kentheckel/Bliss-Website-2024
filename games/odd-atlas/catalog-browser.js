@@ -103,7 +103,7 @@
   let deckList;
   function collectingDecks() {
     if(deckList)return deckList;
-    const binderSets=new Map(window.ODD_SETS.map(s=>[s.id,{id:s.id,title:s.title,shelf:s.second?'Second printings':'Binder sets',cards:s.checklist?.slice()||[],binder:true,second:!!s.second}]));
+    const binderSets=new Map(window.ODD_SETS.map(s=>[s.id,{id:s.id,title:s.title,shelf:s.folio?'Open Stacks':s.second?'Second printings':'Binder sets',folio:!!s.folio,cards:s.checklist?.slice()||[],binder:true,second:!!s.second}]));
     for(const c of window.ODD_CARDS)binderSets.get(c.set)?.cards.push(c);
     deckList=[...binderSets.values()].filter(d=>d.cards.length).concat(world.decks);
     const byId=new Map(window.ODD_CARDS.map(card=>[card.id,card]));
@@ -568,7 +568,7 @@
     if(!shelf || !packSelect)return;
     const legacy='Original editions', names=[legacy,...[...world.shelves.keys()].sort()];
     for(const name of names)shelf.append(new Option(name,name));
-    shelf.value=current.atlas?current.family:legacy;
+    shelf.value=current.folio?window.WikiOpenStacks.topic:current.atlas?current.family:legacy;
     function fill(){
       const list=world.shelves.get(shelf.value)||window.ODD_PACKS.filter(p=>!p.atlas);
       packSelect.replaceChildren(...list.map(pack=>new Option(pack.title,pack.id)));
