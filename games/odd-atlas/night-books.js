@@ -35,13 +35,13 @@
   const redacted={
     id:'redacted',title:'The Redacted Files',owner:'Special archive  ·  File 20',art:'letterlocking',
     price:800,prize:10000,trust:5,cover:'Declassified',
-    blurb:'Three clues survived the censor. Each print filed uncovers another clue. You can reveal the whole list at any time.',
+    blurb:'Three clues survived the censor. Find each card in your collection and file a print to uncover the next clue.',
     slots:[
       ['paperclip','A bent wire that keeps this file together.'],
-      ['lighthouse','Rings of glass that shine out to sea.'],
-      ['ammonite','A spiral with a fossil record.'],
+      ['lighthouse','A lighthouse keeper cut the glass into concentric steps to send the beam farther.'],
+      ['ammonite','A fossil hunter found the coiled, chambered shell of an extinct cephalopod.'],
       ['fortunecookie','The message was hidden inside a folded dessert.'],
-      ['chladni','Sand betrayed the vibrations of a metal plate.'],
+      ['chladni','Sand on a vibrating plate drew patterns named for a German physicist.'],
       ['slinky','This coil fled down the stairs alone.'],
       ['labyrinth','The path to the center has no branches.'],
       ['bubblewrap','Air-filled packaging. A terrible choice for a quiet getaway.'],
@@ -90,14 +90,14 @@
     twins:{...twins,owner:'Materials  ·  Before & after',art:'q34095',
       blurb:'From polished copper to chipped porcelain. Pair twelve materials in pristine condition below 0.050000 and in ruins at 0.900000 or higher.',
       slots:'q753 q34095 q39782 q483269 q860451 q11427 q744 q758 q130693 q11469 q40861 q13085'.split(' ').flatMap(subject=>[{subject,wear:'Pristine'},{subject,wear:'Ruined'}])},
-    redacted:{...redacted,owner:'The darkroom  ·  File 20',art:'q601413',
-      blurb:'A spy left twenty leads in a darkroom. Three are legible. File prints to lift the censor’s ink, or reveal the checklist.',
+    redacted:{...redacted,owner:'Restricted archive  ·  File 20',art:'q127418',
+      blurb:'A spy left twenty leads. Only three are legible. Solve a clue and file the matching print from My Cards to uncover the next lead.',
       slots:[
         ['q46335','A crooked E gave away the machine that struck each letter through a ribbon.'],
-        ['q11472','The blank sheet still held the impression of the message above it.'],
+        ['q11472','A blank sheet of pressed pulp held the impression of the message above it.'],
         ['q43812','A booklet of border stamps. The photograph has been replaced.'],
         ['q102626','Two eyepieces watched the hotel from across the square.'],
-        ['q721587','Dots and dashes carried a message along a wire.'],
+        ['q721587','An operator tapped a key. A distant station copied the message. Name the method of transmission.'],
         ['q165950','The profession of stealing secrets for another country.'],
         ['q150758','A wartime German machine with rotors and a glowing alphabet.'],
         ['q124425','A metal stage drape was the nickname for a divided Europe.'],
@@ -105,13 +105,13 @@
         ['q128160','For thirteen days in 1962 the world watched an island south of Florida.'],
         ['q177397','A Nevada test site with a two-digit name and a lot of sky watchers.'],
         ['q47528','Reflected radio waves put a blip on the controller’s screen.'],
-        ['q26540','The camera circled Earth in orbit.'],
+        ['q26540','The camera rode aboard one of these. Sputnik 1 was the first artificial one.'],
         ['q34777','The radiograph showed a second key inside the case.'],
         ['q8475','Police in different countries used this organization to coordinate the search.'],
         ['q176763','What a court might admit to establish a disputed fact.'],
         ['q221836','One burst of light betrayed the photographer in the alley.'],
         ['q691823','A click let light into the camera for a fraction of a second.'],
-        ['q6293','A light-sensitive roll of negatives was hidden in the lining.'],
+        ['q6293','The courier hid a light-sensitive strip of 35 mm negatives in his coat lining.'],
         ['q601413','The last print developed under a dim red lamp in this room.']
       ].map(([subject,clue])=>({subject,clue}))},
     errors:{...errors,art:'q856'},
@@ -139,8 +139,11 @@
   const labels={misprint:'Misprint',double:'Double Exposure',night:'Any Red Link print'};
   const name=slot=>slot.key?labels[slot.key]||WikiSpecialPrints.byKey(slot.key)?.name:title(slot.subject);
   const rule=slot=>slot.wear==='Pristine'?'Pristine · < 0.050000':slot.wear==='Ruined'?'Ruined · ≥ 0.900000':name(slot);
-  const concealed=(slot,page,i)=>slot.clue&&!page[i]&&!view.reveal&&!view.solved.has(i);
-  const eligibleClue=(page,i)=>i<3+page.filter(Boolean).length;
+  const concealed=(slot,page,i)=>slot.clue&&!page[i];
+  // Count earlier gaps, not lifetime solves. An old save can have later
+  // pockets filled out of order, and taking a print out reopens its lead.
+  const sealedBy=(page,i)=>Math.max(0,page.slice(0,i).filter(p=>!p).length-2);
+  const eligibleClue=(page,i)=>sealedBy(page,i)===0;
   const number=n=>String(n).padStart(2,'0');
   const visibleGrade=p=>(p.grade/1e6).toFixed(6);
   function art(ctx,copy){
@@ -234,7 +237,8 @@
   function filePurchase(state,{nightPocket,key,id,serial}){
     const {bookId,index:i}=nightPocket,book=volume(bookId,state),slot=book?.slots[i];
     const record=state.story.redLink?.books?.[bookId];
-    if(!record?.slots||!slot||slot.subject!==id||key!=='night:'+book.title||book.bound?.includes(i))return false;
+    // A saved checkout from an earlier version must not solve a clue.
+    if(!record?.slots||!slot||slot.clue||slot.subject!==id||key!=='night:'+book.title||book.bound?.includes(i))return false;
     const {pages,locked}=inventory(state),page=pages.get(bookId);
     if(page[i]||locked.has(serial))return false;
     const c=state.collection[id];
@@ -254,6 +258,7 @@
       if(!record||volume(book.id,state)!==book||!slot||book.bound?.includes(i))return false;
       const {pages,locked}=inventory(state),page=pages.get(book.id);
       if(page[i]?.serial!==old?.serial||(!chosen&&!confirmed&&page.every(Boolean)))return false;
+      if(concealed(slot,page,i)&&!eligibleClue(page,i))return false;
       const plan=WikiFiling.index(state),files=state.story.binderFiles;
       if(chosen){
         const {serial,subject,finish,grade}=chosen;
@@ -278,7 +283,7 @@
     ctx.refresh();
   }
 
-  const start=(id='',slot=null)=>({id,leaf:Math.floor((slot||0)/4),slot,receipt:'',limit:10,solved:new Set(),filter:'all',flip:false});
+  const start=(id='',slot=null)=>({id,leaf:Math.floor((slot||0)/4),slot,receipt:'',limit:10,filter:'all',flip:false});
   let view=start();
   function open(id=''){
     view=start(id);
@@ -388,8 +393,8 @@
     if(!['misprint','double'].includes(slot.key))root.append(el('small','sub','The clerk rotates three individual prints every day.'),
       button('Check daily prints',()=>visit('singles')));
   }
-  function choices(ctx,book,i,root,old=null){
-    const slot=book.slots[i],filing=WikiFiling.index(ctx.state);
+  function choices(ctx,book,i,root,old=null,refresh=ctx.refresh){
+    const slot=book.slots[i];
     const matches=[];
     for(const subject of slot.subject?[slot.subject]:Object.keys(ctx.state.collection)){
       if(!cards.has(subject))continue;
@@ -402,6 +407,9 @@
         }
       }
     }
+    // An unfiled clue never sends a collector to a preselected shop listing.
+    if(slot.clue&&!old&&!matches.length)return false;
+    const filing=WikiFiling.index(ctx.state);
     // A special print can have no ordinary binder destination at all.
     // Keep its night assignment visible even if it isn't in the retail index.
     const locked=assignments(ctx.state);
@@ -424,36 +432,58 @@
         el('small','serial','№ '+copy.serial.toUpperCase()));
       if(home)words.append(el('small','where','Filed in '+home.title+
         (home.cards&&filing.count(home)===home.cards.length?' · Complete':'')));
-      const action=home?button('Manage',()=>home.night?openPrint(copy.serial):WikiFilingDialog.open({serial:copy.serial,onChange:()=>ctx.refresh()})):
+      const action=home?button('Manage',()=>home.night?openPrint(copy.serial):WikiFilingDialog.open({serial:copy.serial,onChange:refresh})):
         button(old?'Swap':'File',()=>change(ctx,book,i,old,copy),'primary');
       action.setAttribute('aria-label',(home?'Manage ':old?'Swap ':'File ')+card.title+' · '+edition+' · '+visibleGrade(copy));
       row.append(inspect,words,action);
       list.append(row);
     }
     root.append(list);
-    if(matches.length>view.limit)root.append(button('Show more',()=>{view.limit+=20;ctx.refresh();}));
-    sources(ctx,book,i,root);
+    if(matches.length>view.limit)root.append(button('Show more',()=>{view.limit+=20;refresh();}));
+    if(!slot.clue||old)sources(ctx,book,i,root);
+    return true;
   }
 
-  function solve(ctx,book,page,i,root){
-    const target=book.slots[i];
-    if(!eligibleClue(page,i)){
-      root.append(el('div','note','The ink hasn’t lifted yet. File '+(i-2-page.filter(Boolean).length)+' more prints or reveal the checklist.'));
+  const normalizeTitle=text=>OddBinder.printSearch.fold(text).replace(/[^\p{L}\p{N}]/gu,'');
+  function lead(ctx,book,page,i,root,owned){
+    const sealed=sealedBy(page,i);
+    if(sealed){
+      root.append(el('div','note','Sealed. File '+sealed+' more '+(sealed===1?'print':'prints')+' in earlier pockets to read this clue.'));
       return;
     }
-    const reveal=()=>{view.solved.add(i);ctx.refresh();};
-    root.append(el('div','note',target.clue));
-    const options=[target,book.slots[(i+7)%book.slots.length],book.slots[(i+11)%book.slots.length]];
-    options.sort((a,b)=>name(a).localeCompare(name(b)));
-    for(const answer of options){
-      const choice=button(name(answer),()=>{
-        if(target===answer){reveal();return;}
-        choice.disabled=true;
-        ctx.notice('No match. Try the next lead.');
-      });
-      root.append(choice);
+    const target=book.slots[i];
+    root.append(el('div','lead',target.clue));
+    if(!owned){
+      root.append(el('p','sub','This is a preview. Own the binder to file a print from My Cards.'));
+      return;
     }
-    root.append(button('Reveal answer',reveal,'back'));
+    const form=el('form','lookup'),label=el('label'),field=el('input'),check=el('button','primary','Check My Cards');
+    field.type='text';field.placeholder='Card title';field.autocomplete='off';
+    field.autocapitalize='off';field.spellcheck=false;field.enterKeyHint='search';field.required=true;
+    check.type='submit';
+    label.append(el('span','tag','Which card fits this clue?'),field);
+    form.append(label,check);
+    const results=el('div','matches'),status=el('p','sub');
+    status.setAttribute('role','status');
+    const hint='Enter the title of a card you own. Only a filed print opens the next clue.';
+    status.textContent=hint;
+    root.append(form,status,results);
+    // The lookup exists only in this open pocket. Never distinguish a
+    // correct but unowned subject from a wrong guess, even for torn halves.
+    function lookup(){
+      const live=inventory(ctx.state).pages.get(book.id);
+      if(!live||volume(book.id,ctx.state)!==book||live[i]||!eligibleClue(live,i)){ctx.refresh();return;}
+      results.replaceChildren();
+      const answer=normalizeTitle(field.value),full=title(target.subject);
+      const correct=answer&&(answer===normalizeTitle(full)||answer===normalizeTitle(full.replace(/\s*\([^()]*\)$/,'')));
+      status.textContent=correct&&choices(ctx,book,i,results,null,lookup)?
+        'Lead matched. Choose a loose print to file.':'No matching print in My Cards. Check the title or keep hunting.';
+    }
+    field.oninput=()=>{results.replaceChildren();status.textContent=hint;};
+    form.onsubmit=event=>{
+      event.preventDefault();
+      view.limit=10;lookup();
+    };
   }
 
   function pocket(ctx,book,page,root,owned){
@@ -462,7 +492,7 @@
       view.slot=null;view.anchor=i;view.swap=false;ctx.refresh();
     },'back'),
       el('div','tag','Pocket '+number(i+1)));
-    if(concealed(slot,page,i)){solve(ctx,book,page,i,root);return;}
+    if(concealed(slot,page,i)){lead(ctx,book,page,i,root,owned);return;}
     root.append(el('h3','title',copy?title(copy.subject):name(slot)));
     if(slot.wear||slot.key&&copy)root.append(el('small','pay',rule(slot)));
     if(!owned&&!copy){sources(ctx,book,i,root);return;}
@@ -515,7 +545,7 @@
     const filters=el('div');filters.className='ob-filters';
     filters.setAttribute('role','group');filters.setAttribute('aria-label','Show pockets');
     const list=el('div');list.className='ob-grid';
-    const status=availability(ctx.state);
+    const status=book.id==='redacted'?null:availability(ctx.state);
     const options=[['all','All'],['missing','Missing'],['owned','Collected'],['starred','★ Favorites']];
     if(owned)for(const [id,label] of options){
       const b=button(label,()=>{view.filter=id;ctx.refresh();});
@@ -554,14 +584,15 @@
         if(!bound&&window.WikiMarket)cell.append(WikiMarketHistory.prices(cards.get(copy.subject),copy.finish,copy.serial,{grade:copy.grade}));
         return;
       }
-      const hidden=concealed(slot,page,i),ready=eligibleClue(page,i),code=hidden?0:status(slot);
+      const hidden=concealed(slot,page,i),ready=hidden&&eligibleClue(page,i),code=hidden?0:status(slot);
       const caption=hidden?'File '+number(i+1):name(slot);
       const label=hidden?(ready?'Read clue':'Sealed'):['Missing','In full binder','Filed elsewhere','Loose copy'][code];
       const action=hidden?label:code&&owned?'Choose copy':slot.subject?'Copies & packs':'Where to find';
       const gap=button('',()=>{
         // A purchase may have arrived after the grid was drawn.
+        if(hidden){enter();return;}
         const hasCopies=slot.subject&&OddExchange.finishes.some(f=>ctx.state.collection[slot.subject]?.[f]);
-        if(!hidden&&slot.subject&&!slot.wear&&!hasCopies)finder(ctx,book,i,root);
+        if(slot.subject&&!slot.wear&&!hasCopies)finder(ctx,book,i,root);
         else enter();
       });gap.className='ob-card-back hunt-card';
       gap.dataset.slot=String(i);
@@ -677,7 +708,6 @@
         view.flip=!view.flip;ctx.refresh();
       }));
     }
-    if(book.id==='redacted')root.append(button(view.reveal?'Hide checklist':'Reveal checklist',()=>{view.reveal=!view.reveal;ctx.refresh();}));
     if(view.flip&&page)spread(ctx,book,page,root);
     else grid(ctx,book,contents,root,!!page);
   }

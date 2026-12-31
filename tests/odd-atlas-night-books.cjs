@@ -60,6 +60,16 @@ function guest(){
     return b;
   };
   const press=label=>button(label).onclick();
+  const lookup=value=>{
+    const input=find(e=>e.tag==='input'),form=find(e=>e.className==='nk-lookup');
+    assert.ok(input&&form);
+    input.value=value;input.oninput();
+    assert.ok(!find(e=>e.className==='nk-choice'),'typing alone does not show results');
+    let prevented=false;
+    form.onsubmit({preventDefault(){prevented=true;}});
+    assert.ok(prevented);
+    return find(e=>e.role==='status'&&e.className==='nk-sub')?.textContent;
+  };
   const select=i=>{
     const nav=find(el=>el.className==='nk-jump');
     const leaf=String(Math.floor(i/4));
@@ -75,7 +85,7 @@ function guest(){
     }),true);
     return serial;
   }
-  return {g,state,engine,reactions,open:g.WikiNightBooks.open,find,all:fn=>[...body.walk()].filter(fn),button,press,select,issue,routes,day:n=>{now=Date.UTC(2026,11,28+n);},notice:()=>find(e=>e.className==='nr-status').textContent,preview:()=>preview};
+  return {g,state,engine,reactions,open:g.WikiNightBooks.open,find,all:fn=>[...body.walk()].filter(fn),button,press,select,issue,lookup,routes,day:n=>{now=Date.UTC(2026,11,28+n);},notice:()=>find(e=>e.className==='nr-status').textContent,preview:()=>preview};
 }
 
 test('Estate is a one-time purchase with 11 bound prints that never enter trade stock',()=>{
@@ -182,18 +192,94 @@ test('Double Life checks both exact grade boundaries and a stale reputation quot
   assert.equal(g.WikiNightBooks.assignments(s).size,1);
 });
 
-test('Three clues start the redacted book, filing reveals another, and the puzzle is optional',()=>{
-  const {g,state,open,button,press,select,issue,find,routes}=guest();
+const restricted='q46335 q11472 q43812 q102626 q721587 q165950 q150758 q124425 q5086 q128160 q177397 q47528 q26540 q34777 q8475 q176763 q221836 q691823 q6293 q601413'.split(' ');
+const original='paperclip lighthouse ammonite fortunecookie chladni slinky labyrinth bubblewrap moai astrolabe curling sailingstones theremin discoball lavalamp jackalope pulsar wombat dodo camera'.split(' ');
+test('Redacted pockets require a typed lead and a real print. Only filing lifts the next seal',()=>{
+  const {g,state,open,press,select,issue,find,all,routes,lookup,preview}=guest();
   state.wallet.cents=800;state.story.redLink.trust=5;
   open('redacted');press(/Buy binder/);
   assert.equal(find(e=>e.dataset.slot==='3')['aria-label'],'Pocket 04 · File 04 · Sealed');
+  select(3);
+  assert.match(find(e=>e.className==='nk-note').textContent,/1 more print /);
+  assert.ok(!find(e=>e.tag==='input'||e.className==='nk-lead'));
+  press(/Back to checklist/);press(/Flip through pages/);
+  assert.ok(!find(e=>/Reveal|Typewriter|Binoculars/.test(e['aria-label']||e.textContent)));
+  select(0);
+  assert.ok(find(e=>e.className==='nk-lead'));
+  assert.deepEqual(all(e=>e.tag==='button'&&e.className?.startsWith('nk-')).map(e=>e.className),['nk-back','nk-back','nk-primary']);
+  const wrong=lookup('Pinball');
+  assert.match(wrong,/No matching print/);
+  assert.equal(lookup('Typewriter'),wrong,'unowned answers stay unconfirmed');
+  assert.equal(lookup('q46335'),wrong);
+  assert.ok(!find(e=>e.className==='nk-choice'||/copies & packs|Typewriter/i.test(e.textContent)));
+  issue('q11472');
   const serial=issue('q46335');
-  select(0);press(/^Typewriter$/);press(/^File$/);
+  assert.equal(lookup('Paper'),wrong,'a different owned print is not a solution');
+  assert.equal(lookup('Type'),wrong);
+  assert.match(lookup('  TYPE-writer '),/matched/);
+  find(e=>e.className==='nk-thumb').onclick();
+  assert.equal(preview().serial,serial);
+  assert.ok(!find(e=>/copies & packs/i.test(e.textContent)));
+  assert.equal(g.WikiNightBooks.assignments(state).size,0);
+  press(/Page 1/);
+  assert.match(find(e=>e.dataset.slot==='3')['aria-label'],/Sealed/);
+  select(0);assert.ok(!find(e=>e.className==='nk-choice'));
+  lookup('Typewriter');press(/^File$/);
   assert.ok(g.WikiNightBooks.assignments(state).has(serial));
   assert.match(find(e=>e.dataset.slot==='3')['aria-label'],/Read clue/);
-  press(/Reveal checklist/);
-  assert.match(find(e=>e.dataset.slot==='3')['aria-label'],/Binoculars/);
-  select(19);assert.equal(routes[0].card.id,'q601413');
+  assert.ok(!find(e=>/Reveal|Binoculars/.test(e['aria-label']||e.textContent)));
+  select(19);assert.equal(routes.length,0);
+});
+
+test('a checked lead revalidates its seal and binder ownership at filing time',()=>{
+  const {open,state,press,select,issue,button,lookup,find,g}=guest();
+  state.wallet.cents=800;state.story.redLink.trust=5;
+  open('redacted');press(/Buy binder/);
+  issue('q46335');issue('q102626');
+  select(0);lookup('Typewriter');press(/^File$/);
+  select(3);lookup('Binoculars');
+  const stale=button(/^File$/);
+  delete state.story.redLink.books.redacted.slots[0];
+  stale.onclick();
+  assert.deepEqual(Object.keys(state.story.redLink.books.redacted.slots),[]);
+  assert.ok(!find(e=>e.className==='nk-lead'));
+  // A first printing uses a subject that can also be filed in a regular book.
+  state.story.redLink.books.redacted={slots:{},starters:{},paid:0};
+  const assigned=issue('paperclip',10000,'',false);
+  assert.ok(g.WikiFiling.index(state).bySerial.has(assigned));
+  open('redacted');select(0);lookup('Paper Clip');
+  assert.ok(find(e=>e.textContent==='Manage'));
+  assert.match(find(e=>e.className==='nk-where').textContent,/Filed in/);
+  assert.ok(!find(e=>e.textContent==='File'));
+  assert.ok(g.WikiFiling.index(state).bySerial.has(assigned));
+});
+
+for(const [version,ids] of [[1,original],[2,restricted]])test('all 20 clues can be filed once in printing '+version+', including after a refill',()=>{
+  const {g,state,open,press,select,issue,find,all,lookup,engine}=guest();
+  state.wallet.cents=800;state.story.redLink.trust=5;
+  if(version===1)state.story.redLink.books={redacted:{slots:{},starters:{},paid:0}};
+  open('redacted');
+  if(version===2)press(/Buy binder/);
+  const balance=state.wallet.cents,trust=state.story.redLink.trust;
+  const answers=ids.map(id=>g.ODD_CARDS.find(card=>card.id===id).title.replace(/\s*\([^()]*\)$/,''));
+  for(const [i,subject] of ids.entries()){
+    assert.equal(all(e=>e.dataset.slot&&e['aria-label'].endsWith('Read clue')).length,Math.min(3,20-i));
+    const serial=issue(subject);
+    select(i);
+    assert.ok(find(e=>e.className==='nk-lead'));
+    assert.match(lookup(answers[i]),/matched/);
+    press(/^File$/);
+    assert.equal(state.story.redLink.books.redacted.slots[i].serial,serial);
+  }
+  assert.equal(state.wallet.cents,balance+10000);
+  assert.equal(state.story.redLink.trust,trust+2);
+  assert.ok(engine.parseSave(JSON.stringify(state)));
+  press(/Open completed book/);select(19);press(/Return to My Cards/);
+  select(19);assert.ok(!find(e=>e.textContent==='File'));
+  lookup(answers[19]);press(/^File$/);
+  assert.equal(state.wallet.cents,balance+10000);
+  assert.equal(state.story.redLink.trust,trust+2);
+  assert.ok(find(e=>e.textContent?.includes?.('already paid')));
 });
 
 test('The Counterfeit Collection and The Black Book require the right issued stamps and distinct copies',()=>{
@@ -314,8 +400,9 @@ test('Every preview has a full grid, including locked volumes. Unsolved files st
   }
   assert.ok(!find(e=>e.textContent==='Typewriter'));
   assert.ok(!find(e=>e.src?.includes('q46335')));
-  press(/Reveal checklist/);
-  assert.ok(find(e=>e.textContent==='Typewriter'));
+  assert.ok(!find(e=>/reveal|darkroom|typewriter/i.test(e.textContent)||restricted.includes(e.dataset.atlasArtId)));
+  select(0);assert.ok(find(e=>e.className==='nk-lead'));
+  assert.ok(!find(e=>e.tag==='input'||/Typewriter|Reveal|Find copies/.test(e.textContent)));
   open('estate');
   select(0);press(/Inspect in 3D/);
   assert.equal(preview().preview,true);
@@ -385,6 +472,18 @@ function checkout(engine,{card,deck},grade){
   return serial;
 }
 
+test('old checkout links cannot bypass an open or sealed Redacted clue',()=>{
+  const {state,engine,open,press}=guest();
+  state.wallet.cents=800;state.story.redLink.trust=5;
+  open('redacted');press(/Buy binder/);
+  for(const index of [0,3]){
+    const id=restricted[index];
+    const serial=checkout(engine,{card:{id},deck:{rewardKey:'night:The Redacted Files',nightPocket:{bookId:'redacted',index}}},550000);
+    assert.ok(state.collection[id].serials.Standard.includes(serial));
+    assert.deepEqual(Object.keys(state.story.redLink.books.redacted.slots),[]);
+  }
+});
+
 test('Night purchases recheck the delivered grade and never replace a filled pocket',()=>{
   const {state,engine,open,select,press,routes}=guest();
   state.story.redLink.trust=5;state.wallet.cents=1200;
@@ -439,7 +538,11 @@ test('New volumes use drawable catalogue prints and unique covers. All regular s
     const art=find(e=>e.className==='nk-photo').dataset.atlasArtId;
     assert.ok(engine.drawable(art));
     covers.add(art);
-    if(id==='redacted')press(/Reveal checklist/);
+    if(id==='redacted')for(const subject of restricted){
+      assert.ok(engine.drawable(subject));
+      assert.ok(g.OddWorldAtlas.sources.get(subject)?.length);
+      subjects.add(subject);
+    }
     for(const n of all(e=>e.className!=='nk-photo'&&e.dataset.atlasArtId||e.preview||e.id&&e.tag==='span')){
       const subject=n.dataset.atlasArtId||n.id;
       assert.match(subject,/^q\d+$/);
@@ -488,7 +591,7 @@ test('An unversioned save keeps its bound prints, assignments, notes and awards 
   open('estate');press(/Flip through pages/);
   assert.ok(find(e=>e.textContent?.includes?.('Keep the Aurora')));
   open('redacted');select(1);
-  assert.ok(find(e=>e.textContent==='Rings of glass that shine out to sea.'));
+  assert.ok(find(e=>e.className==='nk-lead'&&e.textContent.includes('concentric steps')));
   assert.equal(JSON.stringify(books),before);
   open('errors');press(/Buy binder/);
   assert.equal(state.story.redLink.books.errors.version,2);

@@ -11,3 +11,62 @@
 .nr-give .nr-copy,.nw-row .nr-copy{overflow-wrap:anywhere}
 .nw-search{width:100%;min-height:44px;padding:10px 12px;border-radius:6px;background:#151d19;color:#ffedce;border:1px solid #90774c;font-size:16px}
 .nw-search::placeholder{color:#d1c5ad}
+/* Give the requested prints a fixed place on the slip. The green receipt
+   below the slots is the clerk's side of the trade. */
+.nr-room[data-page=bounties] .nr-shelves{align-items:start;margin-top:20px}
+.nr-room[data-page=bounties] .nr-wanted{gap:10px}
+.nw-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;border-bottom:3px double #825a36;padding-bottom:9px}
+.nr-room .nw-heading h3{line-height:1.06;letter-spacing:-.03em}
+.nw-count{border-radius:4px;background:#73462a16;border:1px solid #7b543264;font:650 12px/1.3 system-ui;font-variant-numeric:tabular-nums;padding:4px 6px}
+.nw-kicker{font:750 11px/1.3 system-ui;letter-spacing:.12em;text-transform:uppercase;color:#732b19}
+.nw-part{display:grid;gap:6px}
+.nw-part+.nw-part{border-top:1px solid #81533166;padding-top:10px}
+.nw-rule,.nw-label{font:500 13px/1.36 system-ui}
+.nw-rule{font-weight:650}
+.nw-slots{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:6px}
+.nw-slot{display:flex;align-items:center;justify-content:flex-start;flex-direction:column;gap:7px;min-width:0;padding:10px 3px 7px;border:1px dashed #8d633c;border-radius:6px;background:#fffaec4f;color:#402a17;text-align:center}
+.nw-slot[data-state=matched]{border:1px solid #4a6a49;background:#e0e3bd;color:#1b3b2a}
+.nw-slot[data-state=held]{border:1px solid #96501d;background:#f3cd8f}
+.nw-face{flex:none;display:grid;place-items:center;position:relative;width:40px;aspect-ratio:5/7;pointer-events:none}
+.nw-face .ob-card{width:100%;pointer-events:none}
+.nw-slot:not([data-state=matched]) .nw-face{font:italic 20px/1 var(--serif);border:1px solid #946d43;border-radius:4px;color:#7a452a;background:#fff6e647;box-shadow:inset 0 0 0 3px #fffae960,inset 0 0 0 4px #90633255}
+.nr-wanted[data-job=ice] .nw-slots[data-size="3"] .nw-slot[data-state=empty] .nw-face{font:26px/1 system-ui;color:#375768;background:#d2e1dd;border-color:#617679}
+.nw-label{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.nw-label strong{font:700 17px/1.12 var(--serif)}
+.nw-print{font-size:12px}
+.nw-state,.nw-link{font:700 12px/1.35 system-ui}
+.nw-state{margin-top:2px;color:#742b16}
+.nw-slot[data-state=matched] .nw-state{color:#18512f}
+.nw-slots[data-size="1"] .nw-slot{flex-direction:row;text-align:left;padding:10px 12px;gap:14px}
+.nw-slots[data-size="1"] .nw-label strong{font-size:19px}
+.nr-wanted .nw-hint{line-height:1.45;color:#542a16}
+.nr-wanted .nw-why{font-size:13px;border:0;text-decoration:underline;text-underline-offset:3px;min-height:44px;margin:-5px 0}
+.nr-room[data-page=bounties] .nr-prize{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:11px;width:100%;border-radius:6px;padding:12px;background:linear-gradient(115deg,#1b403b,#102c27);border:1px solid #192a1e;color:#fff5de;box-shadow:inset 0 0 0 3px #203a32,inset 0 0 0 4px #daa96070}
+.nr-prize .nw-kicker,.nw-link{color:#f5cd88}
+.nr-prize .nw-kicker{font-size:10px;margin-bottom:2px}
+.nr-prize .nw-label strong{font-size:19px}
+.nw-link{text-decoration:underline;text-underline-offset:3px}
+.nw-review{width:100%;min-height:44px;border:0;border-radius:5px;font:700 15px/1.35 system-ui;background:#762516;color:#fff4d6;padding:9px}
+.nw-review:disabled{opacity:1;background:#6e472316;color:#5a351e;font-size:14px}
+.nr-room .nr-wanted button:not(.nr-prize):focus-visible{outline-color:#133d54}
+.nw-pile{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;background:transparent;border:0;padding:2px}
+.nw-pile .nw-slot{padding:0;aspect-ratio:5/7;width:100%;max-width:25px;border-radius:2px}
+.nw-pile .nw-slot[data-state=matched]{background:#285344;box-shadow:inset 0 0 0 2px #d9b774}
+.nr-room .nw-subtitle{margin:22px 0 12px;color:#efdbb0;font:23px/1.25 var(--serif)}
+.nw-advice{color:#fff0d0}
+.nw-sources>.nr-btn{margin:14px auto}
+.nw-options{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.nw-options .nr-copy{font:14px/1.3 system-ui;border-radius:6px}
+.nr-room[data-page=bounties]:has(.nr-body>.nr-back) {--nr-bound:740px}
+.nr-room[data-page=bounties] .nr-shelves+.nr-muted{text-align:center;margin:26px auto}
+@media(hover:hover){
+  .nw-slots button:hover,.nr-wanted .nr-prize:hover,.nw-review:enabled:hover{filter:brightness(1.08);box-shadow:0 3px 7px #37270e38}
+}
+@media(max-width:460px){
+  .nr-room[data-page=bounties] .nr-body{padding-top:16px}
+  .nr-room[data-page=bounties] .nr-title+.nr-muted{font-size:13px;line-height:1.4;margin-bottom:12px}
+  .nr-room[data-page=bounties] .nr-wanted{padding:17px 15px;gap:8px}
+  .nw-label{font-size:12px}
+  .nw-count{font-size:11px}
+  .nw-kicker{letter-spacing:.08em}
+}

@@ -16,6 +16,8 @@ class Element {
   *walk(){yield this;for(const child of this.children)yield* child.walk();}
 }
 const wood='q219803',puck='q508918';
+const content=element=>[...element.walk()].map(n=>n.textContent||'').join(' ');
+const slots=article=>[...article.walk()].filter(n=>n.className==='nw-slot');
 function guest(){
   const body=new Element('body'),disk=new Map();
   let clock=Date.UTC(2026,11,28),preview;
@@ -33,6 +35,7 @@ function guest(){
     if(name==='binder-sales.js')break;
   }
   g.WikiInspectCard.open=(list,copy)=>{preview=copy;};
+  g.OddBinder.cardFace=()=>new Element('div');
   load('night.js');
   const reactions=[],register=g.WikiNight.register;
   g.WikiNight.register=(id,page)=>register(id,{...page,render:ctx=>page.render({...ctx,react:deal=>reactions.push(deal)})});
@@ -62,7 +65,7 @@ function guest(){
     const button=offer(id);assert.ok(!button.disabled,button.textContent);button.onclick();
     return find(n=>n.tag==='button' && /^Trade /.test(n.textContent))[0];
   }
-  return {g,s,engine,issue,offer,review,find,reactions,rows:()=>find(n=>n.className==='nr-copy'),
+  return {g,s,engine,issue,offer,review,find,reactions,job:id=>find(n=>n.dataset.job===id)[0],rows:()=>find(n=>n.className==='nr-copy'),
     preview:()=>preview,next:()=>{clock+=604800000;}};
 }
 
@@ -84,8 +87,8 @@ test('last copy, assigned, favorite and below-threshold copies stay protected',(
   const [assigned,star]=issue(['luna',980001,{loose:false}],['luna',990001,{star:true}],['luna',799999]);
   assert.ok(g.WikiFiling.index(s).bySerial.has(assigned));
   assert.ok(s.story.printStars[star]);
-  assert.match(offer('creases').textContent,/^0 \/ 1/);
-  issue(['luna',800000]);assert.match(offer('creases').textContent,/^1 \/ 1/);
+  assert.match(offer('creases').textContent,/Still need 1 Standard/);
+  issue(['luna',800000]);assert.match(offer('creases').textContent,/Review trade · 1 card/);
 });
 
 test('exact reviewed serial, float, purchased tail and first-owner tracking survive a single redemption',()=>{
@@ -138,9 +141,11 @@ test('a changed selection, changed grade, rollover or failed save cancels the en
 });
 
 test('47 matching commons are traded only with a 48th held back, preserving the best copy',()=>{
-  const {g,s,issue,offer,review,rows,reactions}=guest();
+  const {g,s,issue,offer,review,rows,reactions,job}=guest();
   const [best]=issue(...Array.from({length:47},(_,i)=>['paperclip',i*10000]));
-  assert.match(offer('stack').textContent,/^46 \/ 47/);
+  assert.match(offer('stack').textContent,/Still need 1 more copy$/);
+  assert.equal(slots(job('stack')).length,47);
+  assert.equal(slots(job('stack')).filter(n=>n.dataset.state==='matched').length,46);
   issue(['paperclip',900000]);
   const submit=review('stack');assert.equal(rows().length,47);
   assert.match(rows()[0].textContent,/0\.900000/);
@@ -154,12 +159,68 @@ test('47 matching commons are traded only with a 48th held back, preserving the 
   assert.equal(s.story.redLink.trust,4);
 });
 
+test('Cold storage always reserves the fourth slot for the puck and separates the reward',()=>{
+  const {issue,offer,preview,job,s,find}=guest();
+  const [worn]=issue([puck,800000],[puck,799999]);
+  assert.equal(offer('ice').textContent,'Still need 3 Ice');
+  const board=job('ice'),row=slots(board);
+  assert.deepEqual(row.map(n=>n.dataset.slot),['0','1','2','3']);
+  assert.deepEqual(row.map(n=>n.dataset.state),['empty','empty','empty','matched']);
+  assert.match(content(board),/3 Ice editions · Different subjects/);
+  assert.match(content(row[3]),/Hockey puck.*Standard.*0.800000 or higher/);
+  row[3].onclick();assert.equal(preview().serial,worn);
+  const gift=[...board.walk()].find(n=>n.className==='nr-prize');
+  assert.match(content(gift),/You get.*5 trust.*Hockey puck.*Invisible Ink/);
+  gift.onclick();assert.ok(preview().serial.endsWith('zinvisible'));
+  assert.equal(s.collection[puck].Standard,2);
+  row[0].onclick();
+  assert.ok(find(n=>n.className==='nw-options')[0].children.length>=3);
+  assert.ok(!find(n=>n.className==='nw-reason').length);
+});
+
+test('a sole filed puck names its binder, leaves the Ice slots alone and gives a useful next step',()=>{
+  const {g,s,issue,offer,job,find}=guest();
+  const [only]=issue([puck,830000,{loose:false}]);
+  const {deck}=g.WikiFiling.index(s).bySerial.get(only);
+  assert.equal(offer('ice').textContent,'Still need 3 Ice + 1 puck');
+  const board=job('ice'),row=slots(board);
+  assert.deepEqual(row.map(n=>n.dataset.state),['empty','empty','empty','held']);
+  assert.ok(content(board).includes(deck.title));
+  assert.match(content(board),/Find another copy/);
+  row[3].onclick();
+  assert.equal(find(n=>n.textContent==='Manage in binder').length,0);
+  assert.ok(find(n=>n.textContent==='Find Hockey puck copies & packs').length);
+  assert.ok(g.WikiFiling.index(s).bySerial.has(only));
+});
+
+test('a near miss on wear explains the float, and repeated Ice titles only fill one slot',()=>{
+  const {issue,offer,job}=guest();
+  const ice={finish:'Full Art',stamp:'zice'};
+  issue([puck,799999],[puck,799998],['curling',800000,ice],['curling',850000,ice],['curling',50000]);
+  assert.equal(offer('ice').textContent,'Still need 2 Ice + 1 puck');
+  const board=job('ice');
+  assert.deepEqual(slots(board).map(n=>n.dataset.state),['matched','empty','empty','empty']);
+  assert.match(content(board),/0.799999.*more worn/);
+  assert.match(content(board),/same title fill just one slot/);
+});
+
+test('the rotating offers draw one, two or three slots and use the correct float limits',()=>{
+  const {issue,offer,job,next}=guest();
+  issue(['luna',800000],['luna',200000],['curling',199999],['curling',400000]);
+  assert.equal(offer('creases').disabled,false);
+  assert.equal(slots(job('creases')).length,1);next();
+  assert.equal(offer('photos').disabled,true);
+  assert.deepEqual(slots(job('photos')).map(n=>n.dataset.state),['matched','empty']);next();
+  assert.equal(offer('dots').disabled,true);
+  assert.deepEqual(slots(job('dots')).map(n=>n.dataset.state),['matched','matched','empty']);
+});
+
 test('ice bounty needs three distinct stamped subjects and a worn puck',()=>{
   const {s,issue,offer,review,rows,engine}=guest();
   const ice={finish:'Full Art',stamp:'zice'};
   issue(['curling',10000],['curling',950000,ice],['curling',905000,ice],['q23392',10],['q23392',910000,ice],
     [puck,799999],[puck,800000]);
-  assert.match(offer('ice').textContent,/^3 \/ 4/);
+  assert.match(offer('ice').textContent,/Still need 1 Ice/);
   issue(['cube',25000],['cube',890000,ice]);
   const submit=review('ice');assert.equal(rows().length,4);
   submit.onclick();

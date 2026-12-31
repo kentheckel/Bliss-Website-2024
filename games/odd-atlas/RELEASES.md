@@ -1,5 +1,11 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Wanted trade slots and The Redacted Files
+
+Wanted shows what you give and what you get. In Cold storage, three different Ice editions fill the first three slots. The fourth needs a spare Standard Hockey puck with a float of 0.800000 or higher. Tap a slot to inspect a match or find out what’s missing. The receipt shows the exact copies leaving My Cards and what stays in each binder.
+
+Both printings of The Redacted Files now give you three clues to start. Enter a card title from your collection and file the matching print to uncover the next clue. No answer reveals or multiple choice. Existing progress and rewards carry over.
+
 ## 2026-12-31 · Rubik’s Cube Full Art Ice
 
 The top layer now lines up with the rest of the cube. The print keeps its scrambled colors and frosted glow.
