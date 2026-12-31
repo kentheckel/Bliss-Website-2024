@@ -6,6 +6,10 @@ The collection has doubled to 22,758 subjects. Find **Open Stacks** in Packs to 
 
 Your cards keep their grades, serials, finishes and binder pockets. Saves and exported backups now use a more compact format. Update the game on your other devices before continuing a collection there. You can still restore older backups.
 
+## 2026-12-31 · Unfinished puzzles in the Archives
+
+Open **Archives → Unfinished puzzles** to pick up a puzzle you’ve started. Your most recent saves come first. Choose **Resume** beside a title to return to that puzzle. Finished puzzles and expired daily boards leave the list automatically.
+
 ## 2026-12-31 · 836 new article prints for 500 more cards
 
 Look for Central Park skating in 1862, Belvedere Castle and the treetops seen from above. The Stanley Cup has two prints, one for its first champions and one showing the inscription for the season nobody won. The [second collection](../../docs/article-photo-collection-2.csv) records the Wikipedia revision and source of each image.
@@ -42,7 +46,7 @@ Catalog cards show a Wikipedia image when one is available for reuse. When the i
 
 ## 2026-12-31 · Resume Archives puzzles across devices
 
-Start a puzzle on your phone and finish on your computer. Wait for **Saved to account**, then open **Archives → Resume** on the other device with the same account. For an older puzzle, open the game once on the device where you started it so it can sync. Guest drafts stay in that browser unless you transfer your guest collection to a new account. Each puzzle saves separately. If you play the same puzzle on two devices, the latest move or reset wins.
+Start a puzzle on your phone and finish on your computer. Wait for **Saved to account**, then open **Archives → Unfinished puzzles** on the other device with the same account. For an older puzzle, open the game once on the device where you started it so it can sync. Guest drafts stay in that browser unless you transfer your guest collection to a new account. Each puzzle saves separately. If you play the same puzzle on two devices, the latest move or reset wins.
 
 ## 2026-12-31 · Finding your way back
 
