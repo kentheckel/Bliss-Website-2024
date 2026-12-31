@@ -4,7 +4,8 @@
 // metadata and image checks. To retry failed thumbnails add --retry. --fallbacks
 // checks article text layouts in an offline gstack browser. The cache contains
 // public metadata and decode results, never a player save or image binaries.
-import {appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {setTimeout as pause} from 'node:timers/promises';
 import {parseArgs} from 'node:util';
@@ -32,7 +33,10 @@ const cards=game.ODD_CARDS.filter(c=>c.folio);
 if(!cards.length)throw Error('No Open Stacks cards in the compiled game.');
 // Guard against a stale build before making a request. Empty choices mean
 // the card deliberately shows the article instead of its original filename.
-const choices=JSON.parse(readFileSync(new URL('art-choices.json',import.meta.url)));
+const choices={
+  ...JSON.parse(readFileSync(new URL('pilot-art.json',import.meta.url))),
+  ...JSON.parse(readFileSync(new URL('art-choices.json',import.meta.url)))
+};
 for(const {atlas:{qid,filename}} of cards){
   if(Object.hasOwn(choices,qid)&&norm(choices[qid])!==norm(filename))
     throw Error('Rebuild the game before auditing. Art choice differs for '+qid);
@@ -142,7 +146,7 @@ async function decodeThumbnails(browse){
 
 // Render the actual Standard card face in an isolated, offline gstack tab.
 // The network-backed almanac starts empty, as it would on an offline device.
-async function checkFallbacks(browse){
+async function checkFallbacks(browse,script){
   const css=read('binder.css')+'\n'+read('article-prints.css');
   const worldSource=read('world-atlas.js'),binderSource=read('binder.js');
   game.navigator.onLine=false;
@@ -156,7 +160,8 @@ async function checkFallbacks(browse){
     const data=batch.map(({id,title,article,number,desc,source,atlas,rarity,url,folio,readershipRank})=>
       ({id,title,article,number,desc,source,atlas,rarity,url,folio:!!folio,readershipRank}));
     // Each batch is independent, even if the browser recycled its previous tab.
-    const check=JSON.parse(browse('js',`
+    // gstack eval takes a file, avoiding operating-system argument size limits.
+    writeFileSync(script,`
       Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
       const testCards=${JSON.stringify(data)};
       Object.assign(window,{
@@ -190,7 +195,8 @@ async function checkFallbacks(browse){
         if(error)errors.push([card.id,error]);
       }
       return {checked:faces.length,errors};
-    `));
+    `);
+    const check=JSON.parse(browse('eval',script));
     errors.push(...check.errors);
     checked+=check.checked;
     if(i===0&&errors.length===batch.length)throw Error('Every text fallback failed: '+JSON.stringify(errors[0]));
@@ -202,7 +208,15 @@ async function checkFallbacks(browse){
 
 if(values.fetch||values.metadata||values.fallbacks)await withBrowser(out,async browse=>{
   browse('useragent','WikiTCG-art-audit/1.0 (https://wikitcg.com/; catalog QA) Chromium');
-  if(values.fallbacks)await checkFallbacks(browse);
+  if(values.fallbacks){
+    const dir=mkdtempSync(resolve(process.platform==='win32'?tmpdir():'/tmp','wikitcg-art-'));
+    const script=resolve(dir,'fallback.js');
+    try{await checkFallbacks(browse,script)}
+    finally{
+      if(existsSync(script))unlinkSync(script);
+      rmdirSync(dir);
+    }
+  }
   if(values.fetch||values.metadata)await queryMetadata(browse);
   if(values.fetch)await decodeThumbnails(browse);
 });
