@@ -73,10 +73,10 @@
         }
       }
     }
-    let hasQuote=false,loadingQuote=false,quoteError='',bulkQuery='',salePending=false;
+    let hasQuote=false,loadingQuote=false,quoteError='',bulkQuery='',salePending=false,keepOpen=false;
     function sale(){
       dialog.classList.add('bulk-counter');
-      dialog.setAttribute('aria-label','Bulk sell');heading('Bulk sell');
+      dialog.setAttribute('aria-label','Bulk sell');heading('Sell cards');
       const desk=el('div',undefined,'trading-mat'),stack=el('button',undefined,'desk-stack'),quote=el('div',undefined,'desk-quote');
       stack.type='button';
       stack.setAttribute('aria-haspopup','dialog');
@@ -88,10 +88,24 @@
       };
       quote.append(el('small','BUYBACK OFFER'),el('strong',ex.cash(0)),el('span','Choose extra prints below'));
       desk.append(stack,quote);
+      const routes=el('div',undefined,'counter-routes');
+      const list=action('Bulk list cards',()=>{
+        const collection=e.state.collection,protection=window.WikiBinderSales.policy(),exclude=e.state.story.excludePrintStars;
+        window.WikiMarket.open(()=>{
+          if(!dialog.open)return;
+          if(collection!==e.state.collection||protection!==window.WikiBinderSales.policy()||exclude!==e.state.story.excludePrintStars){
+            selection.clear();hasQuote=false;sale();
+          }
+        },null,false,undefined,null,'bulkList');
+      });
+      routes.append(el('strong','Instant buyback'),list);body.append(routes);
       const rules=el('details',undefined,'desk-rules');rules.append(el('summary','How offers work'));body.append(rules);
-      body.append(action('Bulk list at market prices',()=>window.WikiMarket.open(null,null,false,undefined,null,'bulkList')));
-      body.append(window.WikiFavorites.control(()=>{selection.clear();sale();}));
-      body.append(window.WikiBinderSales.control(()=>{selection.clear();notice='';sale();}));
+      const keep=el('details',undefined,'counter-keep');
+      keep.open=keepOpen;keep.ontoggle=()=>{if(keep.isConnected)keepOpen=keep.open;};
+      keep.append(el('summary','What stays in my collection'));
+      keep.append(window.WikiFavorites.control(()=>{selection.clear();sale();}));
+      keep.append(window.WikiBinderSales.control(()=>{selection.clear();notice='';sale();}));
+      body.append(keep);
       if(!document.querySelector('.collector-market-room[open]'))rules.append(action('Card marketplace',()=>window.WikiMarket.open()));
       if(!hasQuote){
         if(!loadingQuote&&!quoteError){loadingQuote=true;window.WikiMarket.book().then(()=>{hasQuote=true;},()=>{
@@ -107,11 +121,11 @@
       const choice=el('select');for(const [id,name] of [['each','One of every finish'],['best','Only the best print of each article']]){
         const opt=el('option',name);opt.value=id;opt.selected=id===policy;choice.append(opt);
       }
-      choice.onchange=()=>{policy=choice.value;selection.clear();notice='';sale();};label.append(choice);body.append(label);
+      choice.onchange=()=>{policy=choice.value;selection.clear();notice='';sale();};label.append(choice);keep.append(label);
       rules.append(el('p',policy==='each'?'Your best copy of each finish stays in your collection. Standard Commons can be worth as little as a penny.':'Your best print of each article and all Archive rewards stay. Lower finishes can be sold down to zero if loose.'));
       rules.append(el('p','Choose quantities below, then review the sale to collect game cash. Cards from free refills and earned packs can be sold. Cards from purchased packs can be listed in the player marketplace.'));
       const rows=ex.offers(window.ODD_CARDS,e.state.collection,policy);
-      body.append(el('p','Prints filed in binders are protected. Swap or remove them in My Cards.'));
+      rules.append(el('p','Prints filed in binders are protected. Swap or remove them in My Cards.'));
       if(!rows.length){body.append(el('p','No eligible extras yet. File a free refill pack to find duplicates, or change which prints you keep.','empty-sale'));return;}
       const eligible=el('span',undefined,'bulk-count');
       const matches=()=>rows.filter(r=>(r.card.title+' '+r.finish).toLowerCase().includes(bulkQuery.trim().toLowerCase()));

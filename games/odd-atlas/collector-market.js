@@ -484,78 +484,44 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(l.seller)notes.append(btn((l.dealer?'Game dealer · ':'Seller · ')+sellerName(l.seller),()=>{profile(l.seller);focusPanel();}));
    notes.append(node('small','Float rank '+(1+peers.filter(p=>p.grade<l.grade).length)+' of '+peers.length+' listed in this edition. Lower is better.'));
  }
- function bulkList(scope='extras'){
-   section.replaceChildren(node('h2','Bulk list cards'));
-   const picker=selectField('Copies to list',[['extras','Extras · keep best of each edition'],['all','All eligible copies']],scope,bulkList);
-   const review=node('details'), list=node('ol'), rows=[], candidates=[], redeemable=new Set();
-   const guard=protection.locks();
-   let buyback=0,total=0;
-   for(const [subject,holding] of Object.entries(e().state.collection)){
-     const card=cards.get(subject);
-     if(!card)continue;
-     for(const finish of ex().finishes){
-       if(!ex().price(card,finish))continue;
-       const keep=new Map(), copies=[];
-       for(const [i,serial] of (holding.serials?.[finish]||[]).entries()){
-         const grade=holding.prints?.[finish]?.[i];
-         if(!serial||!Number.isInteger(grade))continue;
-         const copy={subject,finish,serial,grade},name=edition(copy);
-         const best=keep.get(name);
-         if(!best||grade<best.grade||(grade===best.grade&&guard.filed.has(serial)))keep.set(name,copy);
-         copies.push(copy);
-       }
-       const retained=new Set(keep.values());
-       for(const c of ex().eligibleCopies(holding,finish,true,guard.locked))redeemable.add(c.serial);
-       for(const copy of copies){
-         if(window.WikiFavorites.protected(copy.serial)||(scope==='extras'&&retained.has(copy)))continue;
-         candidates.push(copy);
-       }
-     }
+ let draft;
+ function sellHeader(){
+   const header=node('div',null,'mx-sell-heading'),switcher=node('div',null,'mx-sell-switch');
+   for(const [id,label] of [['list','One card'],['bulkList','Bulk list cards']]){
+     const b=btn(label,()=>{if(mode!==id)navigate(id);});
+     b.setAttribute('aria-pressed',String(mode===id));switcher.append(b);
    }
-   const plan=protection.plan(candidates,{limit:5000,guard});
-   for(const copy of plan.allowed){
-     const ask=suggestedPrice(copy).center;
-     rows.push({copy,ask});total+=ask;
-     if(redeemable.has(copy.serial))buyback+=unit(cards.get(copy.subject),copy.finish);
-   }
-   review.append(node('summary','Review individual prices'),list);
-   let shown=0;
-   const more=btn('Show more prices',page);
-   function page(){
-     for(const {copy,ask} of rows.slice(shown,shown+50)){
-       list.append(node('li',titleOf(copy)+' · '+edition(copy)+' · '+fmt(copy.grade)+' · '+ex().cash(ask)));shown++;
-     }
-     more.hidden=shown>=rows.length;
-   }
-   page();review.append(more);
-   const submit=btn('List '+rows.length+' at market prices',async()=>{
-     if(submit.disabled)return;
-     if(rows.some(({copy})=>window.WikiFavorites.protected(copy.serial))){navigate('bulkList');return;}
-     submit.disabled=true;
-     const copies=rows.map(({copy,ask})=>({subject:copy.subject,finish:copy.finish,serial:copy.serial,ask}));
-     section.replaceChildren(node('h2','Submitting listings'),node('p','You can close the shop. Check My listings when the exchange finishes.'));
-     rail.inert=true;
-     try{
-       const receipt=await window.OddAccount.trade('batchList',{copies});
-       const message=Number.isInteger(receipt.listed)?receipt.listed+' listed · '+(copies.length-receipt.listed)+' skipped.':'Batch processed. Check your listings.';
-       if(d.open){mode='mine';mineSection='active';search='';await refresh(message);}
-     }catch(err){if(d.open)await refresh(err.message);}
-     finally{rail.inert=false;}
-   });
-   submit.disabled=!rows.length;
-   if(rows.length===5000)section.append(node('p','This batch includes the first 5,000 eligible prints.'));
-   const redraw=()=>bulkList(scope);
-   section.append(picker,protection.control(redraw),window.WikiFavorites.control(redraw),
-     node('p','Only loose prints can be listed. Each gets a Buy Now price, and you get paid when it sells.'),
-     facts([['Prints',rows.length],['Total if all sell',ex().cash(total)],['Instant buyback for qualifying extras',ex().cash(buyback)]]),review);
-   if(plan.affected.size)section.append(protection.notice(plan,{batch:true}));
-   section.append(submit);
+   header.append(node('h2','Sell cards'),switcher);
+   section.replaceChildren(header);
  }
-
+ function bulkList(){
+   sellHeader();
+   draft??=window.WikiBulkList.createDraft();
+   window.WikiBulkList.draw({section,draft,cards,node,btn,face,unit,suggestedPrice,submit:submitBatch});
+ }
+ async function submitBatch(copies){
+   if(working||!copies.length)return;
+   working=true;rail.inert=true;status.textContent='';
+   section.replaceChildren(node('h2','Submitting listings'),node('p','You can close the shop. Check My listings when the exchange finishes.'));
+   focusPanel();
+   try{
+     const receipt=await window.OddAccount.trade('batchList',{copies},{scope:draft.scope});
+     const message=Number.isInteger(receipt.listed)?receipt.listed+' listed · '+(copies.length-receipt.listed)+' skipped.':'Batch processed. Check your listings.';
+     draft=null;
+     if(d.open){mode='mine';mineSection='active';search='';await refresh(message);}
+   }catch(err){
+     // Trade may have refreshed the collection. Recompute eligibility but
+     // preserve the collector’s changes for serials they still own.
+     if(d.open)await refresh(err.message);
+   }finally{working=false;rail.inert=false;}
+ }
  function sellBinder(){
-   section.append(btn('Bulk list cards',()=>navigate('bulkList')),node('p','Only loose prints appear here. Swap or remove a binder print in My Cards to list it.'));
+   sellHeader();
+   const keep=node('details',null,'mx-sell-keep');
+   keep.append(node('summary','Selling protections'),window.WikiFavorites.control(draw),protection.control(draw));
    const filter=node('input'),results=node('div');filter.type='search';filter.placeholder='Search loose prints';filter.setAttribute('aria-label',filter.placeholder);filter.value=binderQuery;
-   const bar=node('div',null,'mx-toolbar');bar.append(filter,protection.control(draw),window.WikiFavorites.control(draw));section.append(bar,results);
+   const bar=node('div',null,'mx-toolbar mx-sell-search');bar.append(filter,keep);
+   section.append(bar,node('p','Choose a loose print to set a Buy Now price or start an auction. Filed prints stay in your binders.','mx-sell-hint'),results);
    function draw(){
      const groups=[],guard=protection.locks();
      for(const [subject,owned] of Object.entries(e().state.collection)){
@@ -1424,7 +1390,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    balance.textContent=ex().cash(e().state.wallet.cents);
    extra.open=false;
    summary.classList.toggle('current',['profile','settings','bounties','alerts','offers','trades'].includes(mode));
-   for(const tab of tools.children)tab.setAttribute('aria-pressed',String(tab.dataset.mode===(mode==='sales'?'mine':mode)));
+   for(const tab of tools.children)tab.setAttribute('aria-pressed',String(tab.dataset.mode===(mode==='sales'?'mine':mode==='bulkList'?'list':mode)));
    if(mode==='profile'||mode==='settings'){openProfile(mode==='settings');return;}
    if(inbox)section.replaceChildren();
    else section.replaceChildren(node('h2',mode==='offers'?'Standing offers':mode==='bounties'?'Collector bounties':mode==='auctions'?'24-hour auctions':mode==='alerts'?'Notifications':mode==='list'?'List a card':mode==='mine'?'My listings':'Cards for sale',mode==='buy'?'sr-only':''));

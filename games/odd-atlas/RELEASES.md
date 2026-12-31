@@ -1,5 +1,13 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Price cards in bulk
+
+Open **Sell cards → Bulk list cards** to see each print and edit its asking price. **Extras only** keeps your best copy of each edition. Filed prints always stay in their binders. Turn on **Keep spares for completed binders** to protect loose copies that fit them, too.
+
+Start from market estimates and adjust all prints together. The special editions slider adds a percentage of the same estimate. For example, +10% overall and +20% for special editions prices a $10 special at $13. A typed price stays fixed until you reset that print. Prices round to cents.
+
+Search and filters change what you see. Use **Select only matches** to narrow the batch. Review the selected count and possible payout before listing up to 5,000 prints. Buy Now listings pay game cash as they sell. Instant buyback is a separate offer for qualifying extras.
+
 ## 2026-12-31 · The Night Clerk’s weekly stamps
 
 The master key now takes 84 trust and seven weekly stamps. Earn trust to get your first stamp and start your own seven-day cycle. Earn trust in another week for another stamp. Extra trust always counts. Skipping a week costs nothing and awards no stamp.

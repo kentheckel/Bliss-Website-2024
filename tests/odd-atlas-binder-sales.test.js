@@ -20,6 +20,7 @@ function open(){
   return g;
 }
 const g=open(), e=g.OddEngine, sales=g.WikiBinderSales;
+const cards=new Map(g.ODD_CARDS.map(card=>[card.id,card]));
 const decks=g.OddCatalogBrowser.collectingDecks(), fresh=JSON.stringify(e.state);
 const named=name=>decks.find(d=>d.title===name);
 const luna={subject:'luna',finish:'Standard',grade:100,serial:'00000000000000000001'};
@@ -133,15 +134,67 @@ test('Buyback retains the exact filed copy even after a swap between equal-grade
   assert.equal(g.WikiFiling.index(e.state).slot(book,card).serial,twin.serial);
 });
 
+test('Bulk listings keep the lowest float per finish and treatment, including purchased prints',()=>{
+  const foil={...holo,serial:'00000000000000000004zcollectorfoil',grade:80};
+  const best={...foil,serial:'00000000000000000005zcollectorfoil',grade:30};
+  const purchased={...foil,serial:'00000000000000000006zcollectorfoil',grade:90};
+  const state=fixture(named('After Dark'),[twin,holo,foil,best,purchased]);
+  state.collection.luna.purchased={Holographic:1};
+  const extras=sales.listingPlan(cards,'extras',state);
+  assert.deepEqual(structuredClone(extras.allowed),[foil,purchased,twin]);
+  assert.ok(extras.redeemable.has(foil.serial));
+  assert.ok(!extras.redeemable.has(purchased.serial));
+  assert.equal(extras.truncated,false);
+  const all=sales.listingPlan(cards,'all',state);
+  assert.equal(all.assigned,1);
+  assert.deepEqual(structuredClone(all.allowed),[holo,foil,best,purchased,twin]);
+  const input={copies:extras.allowed.map(({subject,finish,serial})=>({subject,finish,serial,ask:150}))};
+  sales.verify('batchList',input,{scope:'extras'},JSON.stringify(state));
+
+  // Sync removed the retained foil. A plain holographic print still exists
+  // but cannot replace the best foil in an extras-only listing.
+  const synced=fixture(named('After Dark'),[twin,holo,foil,purchased]);
+  synced.collection.luna.purchased={Holographic:1};
+  const raw=JSON.stringify(synced);
+  assert.throws(()=>sales.verify('batchList',input,{scope:'extras'},raw),/collection changed/);
+  sales.verify('batchList',input,{scope:'all'},raw);
+  sales.verify('batchList',{copies:[purchased,twin]},{scope:'extras'},raw);
+});
+
+test('Tied grades keep the filed or starred copy, then completed-binder protection applies to loose spares',()=>{
+  const other={...holo,serial:'00000000000000000004'};
+  const state=fixture(named('After Dark'),[twin,holo,other]);
+  state.story.printStars={[holo.serial]:true};
+  const extras=sales.listingPlan(cards,'extras',state);
+  assert.deepEqual(structuredClone(extras.allowed),[other,twin]);
+  assert.ok(extras.redeemable.has(other.serial));
+  assert.ok(!extras.redeemable.has(holo.serial));
+  assert.deepEqual(structuredClone(sales.listingPlan(cards,'all',state).allowed),[other,twin]);
+  state.story.excludePrintStars=false;
+  assert.deepEqual(structuredClone(sales.listingPlan(cards,'all',state).allowed),[holo,other,twin]);
+  state.story.binderSalePolicy='all';
+  const protectedPlan=sales.listingPlan(cards,'all',state);
+  assert.equal(protectedPlan.allowed.length,0);
+  assert.equal(protectedPlan.redeemable.size,0);
+  assert.equal(protectedPlan.skipped,4);
+  assert.deepEqual([...new Set(names(protectedPlan))],['After Dark']);
+});
+
 test('Bulk listing skips filed serials before applying the 5,000-print limit',()=>{
   const extras=Array.from({length:5001},(_,i)=>({...luna,grade:i,serial:String(i+2).padStart(20,'0')}));
   const state=fixture(named('After Dark'),extras);
-  const plan=sales.plan([luna,...extras],{state,limit:5000});
+  const plan=sales.listingPlan(cards,'all',state);
   assert.equal(plan.allowed.length,5000);
+  assert.equal(plan.truncated,true);
   assert.equal(plan.skipped,1);
   assert.ok(plan.allowed.every(c=>c.serial!==luna.serial));
   sales.verify('batchList',{copies:plan.allowed},null,JSON.stringify(state));
   assert.throws(()=>sales.verify('batchList',{copies:[...plan.allowed.slice(1),luna]},null,JSON.stringify(state)),/protected/);
+  state.story.printStars={[extras[0].serial]:true};
+  const exact=sales.listingPlan(cards,'all',state);
+  assert.equal(exact.allowed.length,5000);
+  assert.equal(exact.truncated,false);
+  assert.equal(exact.allowed.at(-1).serial,extras.at(-1).serial);
 });
 
 test('Mastery uses individual prints, excludes traded origins and keeps claimed covers',async()=>{

@@ -30,12 +30,12 @@
     }
     return earned-(bestEarned<bestShop?1:0);
   }
-  function eligibleCopies(counts,finish,protectBest,filed=window.WikiFiling.index(window.OddEngine.state).bySerial) {
+  function eligibleCopies(counts,finish,protectBest,filed=window.WikiFiling.index(window.OddEngine.state).bySerial,isFavorite=window.WikiFavorites.protected) {
     const grades=counts.prints?.[finish]||[], ids=counts.serials?.[finish]||[];
     const earned=grades.length-(counts.purchased?.[finish]||0);
     const count=saleQuantity(counts,finish,protectBest);
     // If two best grades tie, keep a filed or starred one when possible.
-    const locked=copy=>filed.has(copy.serial)||window.WikiFavorites.protected(copy.serial);
+    const locked=copy=>filed.has(copy.serial)||isFavorite(copy.serial);
     return grades.slice(0,earned).map((grade,i)=>({grade,serial:ids[i]}))
       .sort((a,b)=>b.grade-a.grade||Number(locked(a))-Number(locked(b))).slice(0,count)
       .filter(copy=>copy.serial&&!locked(copy));
