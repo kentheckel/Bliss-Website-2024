@@ -217,7 +217,7 @@ test('Sorting Room teaches on misses, saves each drawer, resumes and pays only o
   const solve=async scope=>{
     const position=await p.evaluate(scope=>{
       const start=OddEngine.state.wallet[scope].day;
-      const i=OddEngine.state.wallet[scope].sorting?.length||0;
+      const i=scope==='daily'?0:OddEngine.state.wallet[scope].sorting?.length||0;
       const {answer,choices}=WikiSortingRoom.ticket(scope,start,i);
       return choices.indexOf(answer);
     },scope);
@@ -229,7 +229,8 @@ test('Sorting Room teaches on misses, saves each drawer, resumes and pays only o
     await buttons.nth(position).click();
     await p.waitForSelector('.sort-solved');
     assert.equal(await p.locator('dialog[open]').evaluate(d=>d.scrollWidth<=d.clientWidth),true);
-    assert.match(await p.locator('.sort-solved a').getAttribute('href'),/^https:\/\/en.wikipedia.org\//);
+    assert.ok((await p.locator('.sort-solved p').innerText()).length>20);
+    if(await p.locator('.sort-solved a').count())assert.match(await p.locator('.sort-solved a').getAttribute('href'),/^https:\/\/en.wikipedia.org\//);
   };
   const next=()=>p.locator('.sorting-room > .btn-light').click();
   await open(false);
@@ -237,6 +238,13 @@ test('Sorting Room teaches on misses, saves each drawer, resumes and pays only o
   await next();
   await p.locator('[data-goal=sorting][data-state=ready] button').click();
   await p.waitForSelector('[data-goal=sorting][data-state=claimed]');
+  const paid=await p.evaluate(()=>OddEngine.state.wallet.cents);
+  await p.getByRole('button',{name:'Play again',exact:true}).click();
+  await solve('daily');
+  assert.match(await p.locator('.sort-feedback').innerText(),/Practice complete/);
+  await next();
+  assert.equal(await p.evaluate(()=>OddEngine.state.wallet.cents),paid);
+  assert.equal(await p.evaluate(()=>OddEngine.state.wallet.daily.sorting.length),1);
   await p.locator('.counter-tabs button').last().click();
   await p.locator('[data-goal=sorting] button').click();
   for(let i=0;i<24;i++){
@@ -251,4 +259,70 @@ test('Sorting Room teaches on misses, saves each drawer, resumes and pays only o
   await p.locator('[data-goal=sorting][data-state=ready] button').click();
   await p.waitForSelector('[data-goal=sorting][data-state=claimed]');
   assert.equal(await p.evaluate(()=>OddEngine.state.wallet.cents),1220);
+});
+
+test('monthly preview, earned card, new month and past proofs fit the phone',async t=>{
+  const p=await start(t);
+  const open=async()=>{
+    await p.locator('.ar-jobs').click();
+    await p.locator('.counter-tabs button').last().click();
+    await p.waitForSelector('.am-prize');
+    assert.equal(await p.locator('.challenge-board').evaluate(d=>d.scrollWidth<=d.clientWidth),true);
+  };
+  await open();
+  await p.waitForSelector('.am-prize [data-almanac="202701"]');
+  assert.match(await p.locator('.am-info').innerText(),/Starts January 1/);
+  await p.locator('.challenge-board .dialog-top button').click();
+  await p.evaluate(()=>{
+    for(let i=0;i<9;i++)advance();
+    const period=OddEngine.fieldwork('monthly');
+    for (const goal of WikiChallenges.goals('monthly',period.day)){
+      period[goal.key]=Array.from({length:goal.n-Number(goal.key==='sorting')},(_,i)=>String(i));
+    }
+    OddEngine.save();
+  });
+  await p.reload();
+  await open();
+  assert.equal(await p.locator('.am-progress i.lit').count(),4);
+  await p.locator('[data-goal=sorting] button').click();
+  const answer=await p.evaluate(()=>WikiSortingRoom.ticket('monthly',OddEngine.fieldwork('monthly').day,23).answer.article);
+  await p.locator('.sort-options').getByRole('button',{name:answer,exact:true}).click();
+  await p.waitForSelector('dialog.am-reveal[open]');
+  await p.locator('.am-reveal .wi-trigger').click();
+  await p.waitForSelector('.wi-model [data-almanac="202701"]');
+  await p.keyboard.press('Escape');
+  await p.locator('.am-reveal > .btn-light').click();
+  await p.locator('.sorting-room > .btn-light').click();
+  await p.waitForSelector('.am-info:has-text("Earned")');
+  await p.evaluate(()=>{for(let i=0;i<31;i++)advance();});
+  await p.reload();
+  await open();
+  await p.waitForSelector('.am-prize [data-almanac="202702"]');
+  await p.locator('.am-past summary').click();
+  await p.waitForSelector('.am-past [data-almanac="202701"]');
+  assert.equal(await p.evaluate(()=>OddEngine.state.collection.aurora['Full Art']),1);
+});
+
+test('the board lists game cash, the booster and which wrappers already counted', async t=>{
+  const p=await start(t);
+  await p.locator('.ar-jobs').click();
+  assert.equal(await p.locator('.am-total').innerText(),'$3.95 game cash + Messages Across Time booster');
+  const pack=p.locator('.challenge-row').first();
+  assert.equal(await pack.getAttribute('data-goal'),'openPacks');
+  assert.match(await pack.innerText(),/30 packs/);
+  await pack.locator('button').click();
+  await p.waitForURL('**/#packs');
+  const title=await p.evaluate(async ()=>{
+    advance();
+    const pack=await OddEngine.deal('midnight');
+    OddEngine.dismissOpening();
+    OddCounter.open('daily');
+    return OddPackRoom.get(pack.packType).title;
+  });
+  const progress=p.locator('[data-goal=packStyles]');
+  assert.equal(await progress.locator('.job-next').innerText(),'Counted · '+title);
+  assert.match(await progress.innerText(),/1 \/ 3/);
+  await p.locator('.counter-tabs button').last().click();
+  assert.equal(await p.locator('.am-total').innerText(),'$76.00 game cash + Flight Hardware booster');
+  assert.equal(await p.locator('.am-prize .am-progress i').count(),5);
 });

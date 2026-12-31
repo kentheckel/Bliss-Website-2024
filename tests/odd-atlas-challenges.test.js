@@ -26,7 +26,7 @@ function game() {
   const count = (scope,key) => x.progress(e.fieldwork(scope),goal(scope,key));
   const visit = (path,details) => x.onArchive(e.state.wallet,{path,...details});
   const advance = days => { now += days*day; e.fieldwork(); };
-  return {e,x,goal,count,visit,advance,sorting:context.WikiSortingRoom,storage:context.localStorage,catalog:context.OddCatalogBrowser};
+  return {e,x,goal,count,visit,advance,sorting:context.WikiSortingRoom,monthly:context.WikiMonthly,prints:context.WikiSpecialPrints,cards:context.ODD_CARDS,storage:context.localStorage,catalog:context.OddCatalogBrowser};
 }
 
 test('boards rotate by period and every card hunt has distinct, accessible articles', () => {
@@ -205,26 +205,21 @@ test('upgrade keeps earned unpaid goals until reset without unlocking more retir
 });
 
 const first = Date.UTC(2027,0,1)/day;
-test('a year of short daily puzzles with distinct answers, four choices and attainable quick wins', () => {
+test('a year of rotating evidence puzzles with unique draws between rotations, four choices and attainable quick wins', () => {
   const {e,x,goal,advance,visit,count,sorting}=game();
   advance(first-e.fieldwork().day);
   const answers=new Set(), quick=new Set(), modes=new Set();
   for (let i=0;i<365;i++,advance(1)) {
     const ticket=sorting.ticket('daily',first+i);
     const {answer,choices}=ticket;
-    answers.add(answer.id);modes.add(ticket.title);
+    answers.add(ticket.clue);modes.add(ticket.title);
     assert.equal(choices.length,4);
     assert.equal(new Set(choices.map(c=>c.article)).size,4);
     assert.equal(ticket.title,goal('daily','sorting').title);
     assert.ok(choices.includes(answer));
-    assert.ok(choices.every(c=>ticket.explain(c).includes(c.article)));
-    if(ticket.ranking){
-      assert.ok(choices.every(c=>c.readershipPeriod===answer.readershipPeriod));
-      const values=choices.map(c=>c.readership);
-      assert.equal(answer.readership,ticket.prompt.includes('most')?Math.max(...values):Math.min(...values));
-      assert.equal(values.filter(v=>v===answer.readership).length,1);
-    }
-    assert.ok(x.goalsFor('daily',e.fieldwork()).length===6);
+    assert.ok(ticket.reason.length>20 && ticket.prompt && ticket.clue);
+    assert.ok(!/vowels? stolen/i.test(ticket.prompt));
+    assert.equal(x.goalsFor('daily',e.fieldwork()).length,7);
     const q=goal('daily','quick');
     if(!q){assert.ok(goal('daily','doubleBill'));continue;}
     quick.add(q.title);
@@ -235,7 +230,7 @@ test('a year of short daily puzzles with distinct answers, four choices and atta
     assert.equal(count('daily','quick'),1);
   }
   assert.equal(quick.size,4);
-  assert.equal(modes.size,4);
+  assert.ok(modes.size>=40);
   assert.equal(answers.size,365);
 });
 test('sorting progress handles wrong choices, stale tickets, failed writes and duplicate claims', async () => {
@@ -255,7 +250,7 @@ test('sorting progress handles wrong choices, stale tickets, failed writes and d
   const answers=new Set();
   for(let i=0;i<24;i++){
     const {answer}=sorting.ticket('monthly',first,i);
-    answers.add(answer.id);
+    answers.add(sorting.ticket('monthly',first,i).clue);
     assert.ok(solve(i,answer.id));
     assert.equal(solve(i,answer.id),false);
     assert.ok(e.applySnapshot(JSON.stringify(e.state)));
@@ -297,4 +292,98 @@ test('January expands both monthly circuits without extending or reordering Dece
     assert.ok(e.applySnapshot(JSON.stringify(e.state)));
   }
   assert.equal(count('monthly','remixRun'),12);
+});
+
+test('each of the five final actions stamps one January card before any cash claims', () => {
+  for(const key of ['sorting','tour','remixRun','readingList','nightShift']){
+    const {advance,e,x,goal,visit,sorting}=game();
+    advance(first+8-e.fieldwork().day);
+    const record=e.fieldwork('monthly');
+    for(const g of x.goalsFor('monthly',record)){
+      record[g.key]=Array.from({length:g.n-Number(key===g.key)},(_,i)=>String(i));
+    }
+    const last=goal('monthly',key).steps?.at(-1);
+    assert.equal(e.state.wallet.monthlyPrints,undefined);
+    if(key==='sorting')assert.ok(sorting.solve(e,'monthly',first,23,sorting.ticket('monthly',first,23).answer.id));
+    if(key==='readingList')e.inspected(last.id);
+    if(key==='tour')assert.ok(e.campaignTransaction(()=>visit(last.path,{trail:[last.pair[0],
+      'Rome','Paris','Oxford','Otter','Alaska','House of the Sun','Lima','Mathematics',last.pair[1]]}),true));
+    if(key==='remixRun'){
+      const attempt={picks:'cube,lavalamp,slinky'};
+      assert.ok(last.met(attempt),last.title);
+      e.campaignTransaction(()=>visit(last.path,attempt),true);
+    }
+    if(key==='nightShift'){
+      e.campaignTransaction(()=>visit('mystery'),true);
+      assert.equal(e.state.wallet.monthlyPrints,undefined);
+      e.campaignTransaction(()=>visit('lost-found'),true);
+    }
+    const serial=e.state.wallet.monthlyPrints?.['202701'];
+    assert.match(serial,/^[0-9a-f]{20}zmonth202701$/,key);
+    assert.equal(e.state.wallet.monthly.claimed.length,0);
+    assert.equal(e.state.collection.aurora['Full Art'],1);
+    assert.ok(e.collectGoal(key,first,'monthly'));
+    assert.ok(e.applySnapshot(JSON.stringify(e.state)));
+    assert.equal(e.state.wallet.monthlyPrints['202701'],serial);
+    assert.ok(e.campaignTransaction(()=>true,true));
+    advance(23);
+    assert.equal(e.fieldwork('monthly').day,first+31);
+    assert.equal(e.state.collection.aurora['Full Art'],1);
+    assert.equal(e.state.collection.aurora.serials['Full Art'][0],serial);
+  }
+});
+
+test('a failed save restores the hunt, trophy and receipt, and late progress never issues a prior month', () => {
+  const {advance,e,x,goal,storage}=game();
+  advance(first+30-e.fieldwork().day);
+  const record=e.fieldwork('monthly');
+  for(const g of x.goalsFor('monthly',record))record[g.key]=Array.from({length:g.n},(_,i)=>String(i));
+  const article=x.goalsFor('monthly',record).find(g=>g.key==='readingList').steps.at(-1).id;
+  record.readingList.pop();
+  const before=JSON.stringify(e.state), write=storage.setItem;
+  storage.setItem=()=>{throw new Error('quota');};
+  e.inspected(article);
+  assert.equal(JSON.stringify(e.state),before);
+  storage.setItem=write;
+  advance(1);
+  e.inspected(article);
+  assert.equal(e.state.wallet.monthlyPrints,undefined);
+  assert.equal(e.state.collection.aurora?.['Full Art']||0,0);
+  // A previous client can save a complete current month without a receipt.
+  const feb=e.fieldwork('monthly');
+  for(const g of x.goalsFor('monthly',feb))feb[g.key]=Array.from({length:g.n},(_,i)=>String(i));
+  e.fieldwork('monthly');
+  assert.match(e.state.wallet.monthlyPrints['202702'],/zmonth202702$/);
+  const corrupt=structuredClone(e.state);
+  corrupt.wallet.monthlyPrints['202702']='0123456789abcdef0123zmonth202701';
+  assert.equal(e.parseSave(JSON.stringify(corrupt)),null);
+});
+
+test('the twelve 2027 monthly awards survive together and none enter a retail stamp pool', () => {
+  const {advance,e,x,monthly,prints,cards}=game();
+  const titles=new Set();
+  for(let month=0;month<12;month++){
+    const date=new Date(Date.UTC(2027,month,12));
+    advance(date.getTime()/day-e.fieldwork().day);
+    const period=e.fieldwork('monthly');
+    const code=date.toISOString().slice(0,7).replace('-','');
+    const issue=monthly.edition(code);
+    titles.add(issue.title);
+    assert.ok(!e.state.wallet.monthlyPrints?.[code]);
+    for (const g of x.goalsFor('monthly',period))period[g.key]=Array.from({length:g.n},(_,i)=>String(i));
+    e.fieldwork('monthly');
+    const copy=monthly.copyOf(e.state,issue);
+    assert.equal(copy.subject,issue.subject);
+    assert.equal(prints.edition(copy.serial).code,code);
+    assert.equal(prints.byKey(issue.key).title,issue.title);
+    for(const id of [issue.subject,'cube']){
+      assert.ok(!prints.pool(cards.find(c=>c.id===id),date).some(edition=>edition.monthly));
+    }
+    assert.ok(e.applySnapshot(JSON.stringify(e.state)),code);
+    assert.equal(Object.keys(e.state.wallet.monthlyPrints).length,month+1);
+  }
+  assert.equal(titles.size,12);
+  for(const [code,serial] of Object.entries(e.state.wallet.monthlyPrints)){
+    assert.equal(monthly.copyOf(e.state,monthly.edition(code)).serial,serial);
+  }
 });

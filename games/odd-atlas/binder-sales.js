@@ -3,6 +3,8 @@
   // Filing always locks the physical print. Keep the optional stricter
   // exclusion for collectors who also want to keep completed-set extras.
   const policy=(state=window.OddEngine.state)=>state.story.binderSalePolicy==='all'?'all':'last';
+  const monthly=serial=>!!window.WikiMonthly?.isSerial(serial);
+  const monthlyNotice='Monthly trophies stay in your collection. They cannot be sold or traded.';
 
   function locks(state=window.OddEngine.state,index=window.WikiFiling.index(state)){
     const filed=index.bySerial, excluded=new Map();
@@ -24,10 +26,13 @@
         !deck.edition || window.WikiFiling.accepts(deck,card,copy));
     }
     // Buyback ranks tied grades before choosing which copies to keep.
-    const locked=excluded.size ? new Set(filed.keys()) : filed;
+    const reserved=excluded.size ? new Set(filed.keys()) : filed;
     if(excluded.size)for(const print of index.prints.values()){
-      if(extras(print)?.length)locked.add(print.serial);
+      if(extras(print)?.length)reserved.add(print.serial);
     }
+    // Check the serial directly. Escrowed prints and subjects without binder
+    // pockets can be absent from the filing index.
+    const locked={has:serial=>reserved.has(serial)||monthly(serial)};
     const blocks=(subject,serial,finish)=>locked.has(serial)||!!extras({subject,serial,finish})?.length;
     return {filed,excluded,extras,blocks,locked};
   }
@@ -35,8 +40,9 @@
   // Build one assignment index per batch and apply the cap after exclusions.
   function plan(copies,{state=window.OddEngine.state,limit=Infinity,guard=locks(state)}={}){
     const allowed=[],affected=new Set();
-    let skipped=0,assigned=0;
+    let skipped=0,assigned=0,rewards=0;
     for(const copy of copies){
+      if(monthly(copy.serial)){skipped++;rewards++;continue;}
       const slot=guard.filed.get(copy.serial);
       if(slot){
         affected.add(slot);
@@ -51,7 +57,7 @@
       }
       skipped++;
     }
-    return {allowed,skipped,assigned,affected};
+    return {allowed,skipped,assigned,affected,rewards};
   }
 
   // Rank the entire holding before exclusions. A filed copy can already be
@@ -102,8 +108,12 @@
       if(!state)throw Error('Could not verify your collection. Check your save before trading.');
       return state;
     }
+    if(action==='swap'&&['send','counter'].includes(input.verb)&&
+      (monthly(input.wanted)||input.give?.some(monthly)))throw Error(monthlyNotice);
+    if(['buy','bounty'].includes(action)&&monthly(input.serial))throw Error(monthlyNotice);
     if(action==='friendTrade'){
       if(!['send','accept'].includes(input.verb))return;
+      if(monthly(input.wanted?.serial))throw Error(monthlyNotice);
       const copies=input.verb==='send'?input.give:[input.wanted];
       const state=readLedger(),guard=locks(state);
       if(!copies?.length||copies.some(c=>!c?.serial||guard.blocks(c.subject,c.serial)||
@@ -119,6 +129,7 @@
     const state=readLedger(),guard=locks(state),holdings=new Map();
     const extras=action==='batchList'&&reviewed?.scope==='extras';
     for(const {subject,serial,finish} of copies){
+      if(monthly(serial))throw Error(monthlyNotice);
       if(guard.blocks(subject,serial,finish))throw Error('This print is protected. Check your binders in My Cards before selling.');
       if(!listed&&state.story.excludePrintStars!==false&&state.story.printStars?.[serial])
         throw Error('A favorite is protected. Review your sale again.');
@@ -150,16 +161,17 @@
       refresh();
     };
     const copy=document.createElement('span'),hint=document.createElement('small'),message=document.createElement('small');
-    hint.textContent='Filed prints always stay. This also keeps loose copies that fit completed binders.';
+    hint.textContent='Filed prints and monthly trophies always stay. This also keeps loose copies that fit completed binders.';
     message.setAttribute('role','status');
     copy.append('Keep spares for completed binders',document.createElement('br'),hint,message);
     label.append(box,copy);
     return label;
   }
 
-  function notice({affected,skipped,assigned},{batch=false}={}){
+  function notice({affected,skipped,assigned,rewards},{batch=false}={}){
     const box=document.createElement('div');
     box.className='binder-impact';
+    if(rewards&&!batch){box.textContent=monthlyNotice;return box;}
     const byBook=new Map();
     for(const {deck,card} of affected){
       if(!byBook.has(deck))byBook.set(deck,new Set());

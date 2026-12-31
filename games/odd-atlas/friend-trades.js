@@ -309,11 +309,12 @@
     function browse(){
       selecting=false;chosen.clear();page('Choose a print',fromChooser?pickFriend:()=>inbox());
       body.append(heading(name+' · For trade'));
-      if(!profile.forTrade?.length){
+      const available=(profile.forTrade||[]).filter(c=>!window.WikiMonthly?.isSerial(c.serial));
+      if(!available.length){
         body.append(note('Your friend has no prints marked for trade yet.'),button('Choose another friend',pickFriend,'wf-key'));
         return;
       }
-      choose(profile.forTrade,p=>compose(p));
+      choose(available,p=>compose(p));
     }
     function compose(target){
       selecting=true;
@@ -371,7 +372,7 @@
       }
       details((incoming?'From ':'To ')+o.otherName,incoming?give:[wanted],incoming?[wanted]:give,!incoming);
       if(incoming){
-        const valid=owned().some(c=>same(c,wanted));
+        const valid=!give.some(c=>window.WikiMonthly?.isSerial(c.serial))&&owned().some(c=>same(c,wanted));
         const accept=button('Accept trade',()=>send({verb:'accept',id,wanted},'Trade accepted. Collect your new prints.'),'wf-key');
         accept.disabled=!valid;
         body.append(note(valid?'Accepting permanently exchanges these exact prints. Collect yours here after both sides are verified.':'Your requested print is protected or no longer in your collection.'));
@@ -386,7 +387,7 @@
     else if(resume)markCards();
     else if(!profile)inbox();
     else if(profile.relation!=='friend'){page('Private trades');body.append(note('Add this collector as a friend to trade.'));}
-    else if(copy&&profile.forTrade?.some(c=>same(c,copy)))compose(copy);
+    else if(copy&&!window.WikiMonthly?.isSerial(copy.serial)&&profile.forTrade?.some(c=>same(c,copy)))compose(copy);
     else browse();
     return d;
   }

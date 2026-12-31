@@ -659,7 +659,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const review=btn('Review listing',null);review.type='submit';form.append(refs,review);
    const holdings=e().state.collection[c.subject];
    const plan=protection.plan([c]);
-   if(plan.skipped&&!plan.assigned)form.insertBefore(protection.control(()=>pricePrint(c,copies,price.value,method)),guide);
+   if(plan.skipped&&!plan.assigned&&!plan.rewards)form.insertBefore(protection.control(()=>pricePrint(c,copies,price.value,method)),guide);
    if(plan.affected.size){
      form.prepend(protection.notice(plan));
      if(plan.skipped){review.disabled=true;review.textContent='Protected from listing';}
@@ -774,7 +774,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      }
    });
    if(plan && plan.skipped){
-     if(!plan.assigned)review.append(protection.control(()=>confirmTrade(label,description,op,input,copy,back)));
+     if(!plan.assigned&&!plan.rewards)review.append(protection.control(()=>confirmTrade(label,description,op,input,copy,back)));
      review.append(protection.notice(plan));
      submit.disabled=true;submit.textContent='Protected from '+(listing?'listing':'sale');
    }
@@ -1489,7 +1489,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      if(initialPrint){
        const c=initialPrint;initialPrint=null;
        const holdings=e().state.collection[c.subject];
-       if(holdings?.serials?.[c.finish]?.includes(c.serial)&&!window.WikiFavorites.protected(c.serial)){pricePrint(c,null);return;}
+       if(holdings?.serials?.[c.finish]?.includes(c.serial)&&!window.WikiMonthly?.isSerial(c.serial)&&!window.WikiFavorites.protected(c.serial)){pricePrint(c,null);return;}
        status.textContent='This print is missing or protected. Choose another copy.';
      }
      sellBinder();

@@ -4,6 +4,8 @@
   const match=hash=>/^#(?:friends(?:\/(?:[a-f0-9]{32}|activity|me|add|envelope))?|shared\/[a-f0-9-]{36})$/.test(hash);
   async function call(op,input={}){
     if(!OddAccount.signedIn)throw Error('Sign in to use Friends.');
+    if(op==='mark'&&input.enabled&&window.WikiMonthly?.isSerial(input.serial))
+      throw Error('Monthly trophies cannot be marked for trade.');
     if(['status','share','mark','privacy'].includes(op)&&OddAccount.phase!=='saved'&&!await OddAccount.syncNow())
       throw Error('Wait for your cards to finish syncing, then try again.');
     const compressed=op==='profile'&&typeof DecompressionStream==='function';

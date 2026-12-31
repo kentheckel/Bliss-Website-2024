@@ -172,5 +172,40 @@ test('Saved Archives survive an update on device and from a cloud snapshot', asy
   const secondDevice=await open(true);
   await secondDevice.locator('.ar-continue').click();
   await secondDevice.locator('.evidence [data-id=cube][aria-pressed=true]').waitFor();
+
+  // An unfinished run retains its original briefs. The in-room reset
+  // buttons must start a new run after daily, weekly and monthly rollover.
+  await device.route('https://en.wikipedia.org/w/api.php**',route=>{
+    const params=new URL(route.request().url()).searchParams;
+    if(params.get('action')==='query')
+      return route.fulfill({json:{query:{pages:[{ns:0,pageid:999,title:'Jet ski'}]}}});
+    const title=params.get('page'),next=title==='Banana'?'Mathematics':'Jet ski';
+    const text='<a href="/wiki/'+next.replace(' ','_')+'">'+next+'</a>';
+    return route.fulfill({json:{parse:{title,text,links:[{title:next,ns:0,exists:true}]}}});
+  });
+  await device.goto(url+'/6');
+  await device.locator('.vault button').nth(3).click();
+  await device.goto(url+'/3');
+  await device.locator('[data-wiki-article="Mathematics"]').click();
+  await device.locator('[data-wiki-article="Jet ski"]').waitFor();
+  await device.clock.setFixedTime(new Date('2027-01-06T12:00:00Z'));
+  await device.reload();
+  await device.locator('[data-wiki-article="Jet ski"]').waitFor();
+  assert.equal(await device.locator('.race-twist').count(),0);
+  await device.getByRole('button',{name:'Restart race'}).click();
+  await device.locator('[data-wiki-article="Mathematics"]').click();
+  await device.locator('.race-twist[data-met=true]').waitFor();
+  await device.locator('[data-wiki-article="Jet ski"]').click();
+  assert.equal(await device.evaluate(()=>OddEngine.state.wallet.weekly.stunt?.length),1);
+  await device.goto(url+'/6');
+  await device.locator('.vault button[aria-pressed=true]').filter({hasText:'3'}).waitFor();
+  assert.equal(await device.locator('.job-strip').filter({hasText:'False start'}).count(),0);
+  await device.getByRole('button',{name:'Reset',exact:true}).click();
+  await device.locator('.job-strip').filter({hasText:'False start'}).waitFor();
+  await device.locator('.vault button').nth(3).click();
+  assert.equal(await device.evaluate(()=>{
+    const {starts}=WikiArchives.checkpoint('6','false').data;
+    return OddExchange.cadences.every(scope=>starts[scope]===OddEngine.state.wallet[scope].day);
+  }),true);
   assert.deepEqual(errors,[]);
 });

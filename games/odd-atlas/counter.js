@@ -4,7 +4,7 @@
   const action=(label,fn,cls='btn btn-line')=>{const b=el('button',label,cls);b.type='button';b.onclick=fn;return b;};
   function open(mode,onClose) {
     const e=window.OddEngine, ex=window.OddExchange;
-    const art={sorting:'curiositycabinet',quick:'paperclip',stunt:'labyrinth',lostFound:'cardcatalog',doubleBill:'camera',readingList:'letterlocking',
+    const art={openPacks:'discoball',packStyles:'origami',foilSubjects:'opal',sorting:'curiositycabinet',quick:'paperclip',stunt:'labyrinth',lostFound:'cardcatalog',doubleBill:'camera',readingList:'letterlocking',
       tour:'hotair',caseChain:'pneumatictube',returns:'deadletter',remixRun:'pennyblack',nightShift:'luna'};
     const caseArt={1:'greatwave',2:'theremin',4:'camera',5:'bubblewrap',6:'cube',7:'ammonite'};
     const dialog=el('dialog',undefined,'guide-dlg counter-dlg');dialog.setAttribute('aria-label','Collector’s counter');document.body.append(dialog);
@@ -35,12 +35,13 @@
     }
     let displayedPeriod=null,displayedDay=null;
     function sortingRoom(scope,start) {
-      const period=e.fieldwork(scope), index=period.sorting?.length||0;
+      const period=e.fieldwork(scope), saved=period.sorting?.length||0;
+      const practice=scope==='daily' && saved===1, index=practice?0:saved;
       const goal=WikiSortingRoom.goal(scope,start);
       if(period.day!==start || index>=goal.n)return paint();
       const ticket=WikiSortingRoom.ticket(scope,start,index);
       const daily=scope==='daily', number=index+1;
-      const overline=daily?'Daily · One question':'Monthly · Drawer '+(1+Math.floor(index/6))+' of 4 · '+number+'/24';
+      const overline=practice?'Practice · Already completed':daily?'Daily · One question':'Monthly · Drawer '+(1+Math.floor(index/6))+' of 4 · '+number+'/24';
       const room=el('section',null,'sorting-room');
       const back=action('‹ Challenges',()=>{paint();dialog.scrollTop=0;});
       const label=el('div',overline,'sort-meta');
@@ -49,7 +50,7 @@
       const clue=el('div',null,'sort-clue');
       clue.append(el('strong',ticket.prompt),el('p',ticket.clue));
       const options=el('div',null,'sort-options');
-      const response=el('p','Try any answer. A miss costs nothing.','sort-feedback');
+      const response=el('p','Choose one answer. You can revise it before moving on.','sort-feedback');
       response.setAttribute('role','status');
       room.append(back,label,title);
       if(!daily){
@@ -64,35 +65,34 @@
       room.append(clue,options,response);
       for(const card of ticket.choices){
         const pick=action(card.article,()=>{
-          if(period.day!==e.fieldwork(scope).day || (e.state.wallet[scope].sorting?.length||0)!==index)return paint();
+          if(period.day!==e.fieldwork(scope).day || (e.state.wallet[scope].sorting?.length||0)!==saved)return paint();
           if(card!==ticket.answer){
             pick.disabled=true;
-            response.textContent='Try again. '+ticket.explain(card);
+            response.textContent='That doesn’t fit the evidence. Try again.';
             return;
           }
-          if(!WikiSortingRoom.solve(e,scope,start,index,card.id)){
-            response.textContent='Could not save. Pick the card again to retry.';
+          if(!practice && !WikiSortingRoom.solve(e,scope,start,index,card.id)){
+            response.textContent='Could not save. Choose your answer again to retry.';
             return;
           }
           const solved=el('div',null,'sort-solved');
           const heading=el('strong',card.article);
           heading.tabIndex=-1;
-          const article=el('a','Read on Wikipedia ↗');
-          article.href=card.url;article.target='_blank';article.rel='noopener noreferrer';
-          solved.append(el('small','✓ Filed · '+card.atlas.shelf),heading,el('p',card.desc),article);
-          if(ticket.ranking){
-            const ranking=el('ol');
-            for(const c of [...ticket.choices].sort((a,b)=>b.readership-a.readership))ranking.append(el('li',ticket.explain(c)));
-            solved.append(ranking);
+          solved.append(el('small','✓ Solved'),heading,el('p',ticket.reason));
+          const subject=ticket.subject && ODD_CARDS.find(c=>c.id===ticket.subject);
+          if(subject?.url){
+            const article=el('a','Read about '+subject.article+' ↗');
+            article.href=subject.url;article.target='_blank';article.rel='noopener noreferrer';
+            solved.append(article);
           }
           if(!daily)room.querySelectorAll('progress')[Math.floor(index/6)].value=1+index%6;
           const done=number===goal.n;
-          const next=action(done?'View reward':number%6?'Next puzzle ›':'Open next drawer ›',()=>{
+          const next=action(practice?'Back to board':done?'View reward':number%6?'Next puzzle ›':'Open next drawer ›',()=>{
             if(done){paint();dialog.scrollTop=0;}
             else sortingRoom(scope,start);
           },'btn btn-light');
           options.replaceWith(solved);
-          response.textContent=done?'Complete · '+ex.cash(goal.cash)+' ready to claim.':number+' of '+goal.n+' saved. You can come back anytime.';
+          response.textContent=practice?'Practice complete. Your original credit still counts.':done?'Complete · '+ex.cash(goal.cash)+' ready to claim.':number+' of '+goal.n+' saved. You can come back anytime.';
           room.append(next);
           heading.focus({preventScroll:true});
           next.scrollIntoView({block:'nearest'});
@@ -108,6 +108,11 @@
       if(WikiChallenges.tooLate(e.state.wallet,goal,period)){
         copy.append(el('span','Too few days left for this reward. You can still play for today’s prizes.','job-next'));
         return;
+      }
+      if(value && (goal.key==='packStyles' || goal.key==='foilSubjects')){
+        const titles=period[goal.key].map(id=>goal.key==='packStyles'
+          ? e.packTitle(id) : ODD_CARDS.find(card=>card.id===id)?.title);
+        if(titles.some(Boolean))copy.append(el('span','Counted · '+titles.filter(Boolean).join(' · '),'job-next'));
       }
       if(goal.key==='nightShift' && !WikiChallenges.waiting(e.state.wallet,goal,period)){
         const daily=e.state.wallet.daily;
@@ -160,6 +165,11 @@
       const meta=el('div',null,'job-meta');
       meta.append(el('span',paid+' of '+goals.length+' claimed'),el('span','Resets '+local));
       body.append(meta);
+      const active=WikiChallenges.goals(mode,period.day);
+      const cash=ex.cash(active.reduce((sum,g)=>sum+g.cash,0));
+      const pack=e.challengePack(active.find(g=>g.key==='readingList'));
+      body.append(el('p',cash+' game cash'+(pack?' + '+pack.title+' booster':''),'am-total'));
+      if(mode==='monthly')WikiMonthly.panel(body,e.state);
       if(paid===goals.length)body.append(el('p','Every reward collected. The clerk has gone for tea.','job-done'));
       const statusOf=goal=>period.claimed.includes(goal.key)?2:ex.progress(period,goal)>=goal.n?0:1;
       for(const goal of goals.slice().sort((a,b)=>statusOf(a)-statusOf(b))){
@@ -196,7 +206,11 @@
         },'btn btn-light');
         claim.disabled=claimed||value<goal.n;
         row.dataset.state=claimed?'claimed':value>=goal.n?'ready':'active';row.append(copy);
-        if(claimed)row.append(el('small','✓ Claimed','claim-state'));
+        if(claimed && scope==='daily' && goal.key==='sorting'){
+          copy.append(el('small','✓ Claimed','claim-state'));
+          row.append(action('Play again',()=>sortingRoom(scope,period.day),'btn btn-line job-play'));
+        }
+        else if(claimed)row.append(el('small','✓ Claimed','claim-state'));
         else if(value>=goal.n)row.append(claim);
         else if(WikiChallenges.waiting(e.state.wallet,goal,period))row.append(el('small','✓ Done today','claim-state'));
         else {

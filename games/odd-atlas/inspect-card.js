@@ -40,7 +40,7 @@
     const {press, treatment} = face.dataset;
     const ice = press === 'ice' || /^(ice|frozen)$/i.test(treatment);
     element.dataset.stock = ice ? 'ice' : press || 'paper';
-    element.dataset.lustre = treatment === 'Gilded' || finish === 'Archive' ? 'gold'
+    element.dataset.lustre = treatment === 'Gilded' || finish === 'Archive' || face.dataset.almanac ? 'gold'
       : finish === 'Holographic' || ['glass','nacre','lens','diamond','prismfoil','geode','opalglass','kintsugi'].includes(press) ? 'foil'
       : finish === 'Standard' || ['denim','velvet','papyrus','leather'].includes(press) ? 'matte' : 'silk';
     element.append(body);

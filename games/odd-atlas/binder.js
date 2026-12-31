@@ -638,6 +638,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     print.append(band, art, body, bottom);
     if(entry)print.append(entry.page);
     face.append(print);
+    if(special?.monthly)WikiMonthly.engrave(face,print,special);
     applyWear(face,id,opts.condition);
     if(night){
       const key=special.key;
@@ -1647,6 +1648,10 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const membership=binderMark(copy,filing);
       assignment.replaceChildren();
       if(membership)assignment.append(membership);
+      if(window.WikiMonthly?.isSerial(serial)){
+        assignment.append(el('p','mc-protected','Monthly exclusive · Cannot be sold or traded'));
+        return;
+      }
       if(serial&&!filing.bySerial.has(serial)&&window.OddExchange.price(card,finish)){
         const favorite=window.WikiFavorites.protected(serial);
         const extra=window.WikiBinderSales?.policy(api.state)==='all'&&

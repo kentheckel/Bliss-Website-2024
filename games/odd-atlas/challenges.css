@@ -80,6 +80,7 @@ dialog.challenge-board {width:min(680px,calc(100% - 20px));overflow-wrap:anywher
   color:#22352e;background:#f0e7cd;border-radius:4px 12px 4px 4px;padding:20px;
   box-shadow:inset 5px 0 #c78d43,0 4px 8px #0002;margin:15px 0 18px
 }
+.sorting-room .sort-clue p {white-space:pre-line}
 .sorting-room .sort-solved {background:#d7e7d8;box-shadow:inset 5px 0 #66917a}
 .sorting-room :is(.sort-clue,.sort-solved) strong {display:block;color:#182d26;font:700 23px/1.2 var(--serif)}
 .sorting-room :is(.sort-clue,.sort-solved) p,.sorting-room .sort-solved :is(small,ol,a) {

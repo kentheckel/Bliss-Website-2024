@@ -15,7 +15,7 @@ const views={
   // Finder, galleries, profiles, trades, sale drafts and purchases
   'bulk-list.js':1, 'catalog-browser.js':4, 'club.js':6, 'collector-market.js':6,
   'compare.js':1, 'counter.js':2, 'decks.js':2, 'friend-trades.js':2, 'friends.js':3,
-  'hunts.js':1, 'museum.js':2, 'press.js':2, 'share-print.js':4,
+  'hunts.js':1, 'monthly.js':2, 'museum.js':2, 'press.js':2, 'share-print.js':4,
   // The Night Clerk passes the card renderer to each room as ctx.card.
   'night.js':3, 'night-books.js':4, 'night-bounties.js':1, 'night-club.js':1,
   'night-fourth.js':1, 'night-packs.js':2, 'night-twelve.js':1
