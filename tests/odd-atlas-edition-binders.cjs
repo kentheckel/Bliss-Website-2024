@@ -103,10 +103,44 @@ test('the edition shelf, exact finish finder and interactive samples work on tou
   assert.deepEqual(await keys(),['wrightgale']);
   await search.fill('wright 1889');
   assert.deepEqual(await keys(),['wrighthome']);
+  // A comparison changes only that copy, even among three prints of one card.
+  const trio=await page.evaluate(()=>{
+    const groups=new Map();
+    for(const photo of WikiArticlePhotos.filter(p=>p.key)){
+      if(!groups.has(photo.id))groups.set(photo.id,[]);
+      groups.get(photo.id).push(photo);
+    }
+    // Prefer a specific title so broad keywords in other captions don't
+    // push one of the three samples onto another page.
+    return [...groups].filter(([,items])=>items.length===3)
+      .map(([id,items])=>({id,title:OddWorldAtlas.byId.get(id).title,views:items.map(p=>p.key)}))
+      .sort((a,b)=>b.title.length-a.title.length)[0];
+  });
+  await search.fill(trio.title);
+  const siblings=gallery.locator('.full-art-grid figure').filter({has:page.locator('[data-subject="'+trio.id+'"]')});
+  const siblingKeys=()=>siblings.locator('.ob-card').evaluateAll(faces=>faces.map(face=>face.dataset.press||null));
+  assert.deepEqual(await siblingKeys(),trio.views);
+  const compare=siblings.nth(1).locator('.view-compare');
+  await compare.tap();
+  assert.deepEqual(await siblingKeys(),[trio.views[0],null,trio.views[2]]);
+  await compare.tap();
+  assert.deepEqual(await siblingKeys(),trio.views);
   await search.fill('no_such_photo_edition');
   assert.deepEqual(await keys(),[]);
   await tools.locator('.photo-clear').tap();
   assert.deepEqual(await keys(),all.slice(0,12));
+  const choosePhotos=async id=>tools.locator('[data-views="'+id+'"]').tap();
+  await choosePhotos('new');
+  assert.deepEqual(await keys(),all.slice(412,424));
+  await choosePhotos('pairs');
+  await search.fill('gale walter');
+  assert.deepEqual(await keys(),['wrighthome','wrightgale']);
+  await search.fill('');
+  await choosePhotos('trios');
+  const ids=await gallery.locator('.full-art-grid [data-press]').evaluateAll(faces=>faces.map(face=>face.dataset.subject));
+  assert.equal(ids.length,12);
+  assert.equal(new Set(ids).size,4);
+  await choosePhotos('all');
   await check('gallery-photos');
   await page.setViewportSize({width:820,height:1180});
   for(const [group,count] of [['Materials',17],['Animated',20],['Paper Trail',25],['Handcrafted',25],['Into the Wild',25],['After Hours',25]]){

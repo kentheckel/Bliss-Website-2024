@@ -26,7 +26,11 @@
 
 Frank Lloyd Wright stays the subject on all three cards. His portrait is the standard print. Two other images on the same page show what he built. A collector can keep both houses, even if a house later gets an article card of its own. The Moon gets Earthrise, Mars gets a passing dust devil and the Grand Canyon gets a winter landscape.
 
-These 412 prints cover 411 subjects. The first 12 appear below. The [index of 400 more cards](article-photo-index.csv) records each article revision, lead image, alternate image, caption, author, license and file digest. Each selection comes from the corresponding article and differs from its lead image. The gallery loads 12 prints per page. The first 12 are included in the offline download and the service worker saves the others on first view when storage allows.
+The gallery has 1,248 article prints across 911 subjects. The [second collection](article-photo-collection-2.csv) adds 836 prints on 500 additional subjects. Of these, 211 have one alternate, 242 have two and 47 have three. Each file comes from the corresponding article, differs from its lead image and has a credit and license. The two indexes record article revisions, lead images, chosen files, captions, authors, licenses and SHA-256 digests.
+
+Choose **New prints** to browse the second collection. Use **Pairs** or **Trios** to see related prints together. A caption search in either filter returns the complete set. Each alternate has a permanent serial key and shares the subject’s Full Art number. The first 412 prints retain their original order and issued numbers. Append subsequent subjects in print order and keep their views adjacent.
+
+The first 12 prints appear below and are included in the offline download. The [next 400](article-photo-index.csv) and the second collection are cached on first view when storage allows.
 
 Open **My Binders → Tools → Full Art gallery → From the article**. Search by subject, print name or caption. Use **Show standard card** to compare each photo with its base print. Open **Estimated pack odds** on the edition to find eligible boosters. Gallery samples never add cards to a collection.
 
@@ -49,7 +53,7 @@ Open **My Binders → Tools → Full Art gallery → From the article**. Search 
 
 Each word became one design in a series of 25. The first card below is the gallery example. The subject count covers the deliberately matched articles for each design. The Cube can wear all 100 designs as a wildcard. It cannot take a photo from another article.
 
-There are 1,380 matches for word designs plus 412 for photo editions, across 1,428 different subjects before the Cube. They reach 85 Tier 10 subjects and 156 of the 183 packs in this build. Of the 1,428 subjects, 1,136 gain Full Art eligibility. Existing Full Art numbers and edition binder lists stay intact. The existing 78% stamp roll on eligible Full Arts stays in place. A longer list of possible stamps lowers the chance of any one of them.
+There are 1,380 matches for word designs plus 1,248 for photo editions, across 1,856 different subjects before the Cube. They reach 89 Tier 10 subjects and 163 of the 183 packs in this build. Of these, 1,520 gained Full Art eligibility across the two releases. Existing Full Art numbers and edition binder lists stay intact. The existing 78% stamp roll on eligible Full Arts stays in place. A longer list of possible stamps lowers the chance of any one of them.
 
 ### Paper Trail
 

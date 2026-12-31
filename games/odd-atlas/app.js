@@ -858,7 +858,12 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-31-almanac',title:'The Archivist’s Almanac',date:'December 31, 2026',
+  const releases=[{id:'2026-12-31-more-views',title:'836 new article prints',date:'December 31, 2026',
+    action:'Browse the new prints',visit:()=>window.WikiDeckGallery.fullArtGallery(api,'new'),notes:[
+    ['500 more cards','Every new image comes from the subject’s Wikipedia page. Look for George Orwell’s passport photo, his birthplace in India and the Scottish farmhouse where he finished Nineteen Eighty-Four.'],
+    ['Pairs and trios','In My Binders → Tools → Full Art gallery, choose Pairs or Trios to see the views together. Searching for one caption brings up the whole set.'],
+    ['Collect them separately','Each view has its own name and stamp. Select Show standard card to compare it with the original, or Find this edition to see where you can pull it.']
+  ]},{id:'2026-12-31-almanac',title:'The Archivist’s Almanac',date:'December 31, 2026',
     action:'See the monthly card',visit:()=>window.OddCounter.open('monthly',()=>{if(active==='packs')home();}),notes:[
     ['Aurora · Polar Crown','Finish all five January challenges to earn the first dated Full Art print. Your last challenge puts it in My Cards automatically. You can only earn this edition during January UTC.'],
     ['A reason to open packs','Each day brings a goal for opening packs, trying different wrappers or pulling distinct Holographic cards. Free packs count.'],

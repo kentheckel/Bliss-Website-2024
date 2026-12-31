@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "wikitcg-almanac-1";
+const edition = "wikitcg-article-collection-2";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition + ':art-mats';
@@ -257,7 +257,7 @@ self.addEventListener("fetch", event => {
   url.hash = "";
   const key = url.href === indexUrl ? scope.href : url.href;
   // Store the large collection of second views only when a collector opens one.
-  const photo = key.startsWith(photoRoot) && /^q\d{1,11}\.jpg$/.test(key.slice(photoRoot.length));
+  const photo = key.startsWith(photoRoot) && /^q\d{1,11}[abc]?\.jpg$/.test(key.slice(photoRoot.length));
   if (!photo && !allowed.has(key)) return;
   if (request.mode === "navigate" && key !== scope.href) return;
 

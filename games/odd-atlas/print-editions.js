@@ -177,13 +177,18 @@ window.WikiSpecialPrints = (() => {
   // Photographs are prints of their article subject, never Cube wildcards.
   const views=(window.WikiArticlePhotos||[]).filter(photo=>photo.key);
   if (views.length) {
+    // The first 412 prints were numbered in catalog order. Keep that run
+    // intact, then number new subjects in the order prints are appended.
+    // Sibling views share a Full Art number and have individual serial keys.
+    const firstRun=new Set(views.slice(0,412).map(photo=>photo.id));
+    for(const card of window.ODD_CARDS)if(firstRun.has(card.id))full.add(card.id);
     const group='From the article';
     series.set(group,views.map(photo=>{
+      full.add(photo.id);
       const edition=register(photo.key,photo.name,[photo.id]);
-      Object.assign(edition,{group,photo});
+      Object.assign(edition,{group,photo,collection:firstRun.has(photo.id)?1:2});
       return {edition,subject:photo.id,detail:photo.caption};
     }));
-    includeMatchedCards();
   }
   window.WikiEditions.full = [...full];
   window.WikiEditions.illustrators.push('cube');
