@@ -94,7 +94,8 @@ test('Open Stacks requires an author and terms on BY photographs and keeps its v
   const terms='https://creativecommons.org/licenses/by-sa/4.0/';
   const cards=g.WikiOpenStacks.cards;
   for(const [i,[artist,url,expected]] of [
-    ['',terms,false],['Unknown author',terms,false],['Test artist','',false],['Test artist',terms,true]
+    ['',terms,false],['Unknown author',terms,false],['Test artist','',false],['Test artist',terms,true],
+    ['No machine-readable author provided. User assumed (based on copyright claims).',terms,false]
   ].entries()){
     let calls=0;
     g.fetch=async urlObject=>{
@@ -111,4 +112,19 @@ test('Open Stacks requires an author and terms on BY photographs and keeps its v
     assert.equal(!result.fallback,expected);
     if(expected)assert.equal(result.credit,artist);
   }
+});
+
+test('illustration-only Open Stacks subjects never attempt a remote lookup',async()=>{
+  const g=loadGame(),a=g.OddWorldAtlas;
+  let calls=0;
+  g.fetch=async()=>{calls++;throw Error('Unexpected image request')};
+  const local=g.WikiOpenStacks.cards.filter(c=>!c.atlas.filename);
+  assert.ok(local.some(c=>c.id==='en18841931'));
+  assert.ok(local.some(c=>c.id==='en19629283'));
+  for(const c of local){
+    const result=await a.art(c);
+    assert.ok(result.fallback);
+    assert.match(result.src,/^data:image\/svg\+xml,/);
+  }
+  assert.equal(calls,0);
 });

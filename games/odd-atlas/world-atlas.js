@@ -91,7 +91,8 @@
     // A generic source credit cannot identify the author of a BY image.
     // Open Stacks uses a local illustration when these details are absent.
     if(requireArtist && /^CC[ -]BY/i.test(license) &&
-      (!artist || /^(?:unknown|anonymous|uncredited|own work|wikimedia commons|see (?:page|file)|not specified)\b/i.test(artist) ||
+      (!artist || /no machine-readable author|assumed \(based|unknown author|author unknown|anonymous|attributed to|author not given/i.test(artist) ||
+       /^(?:unknown|anonymous|uncredited|own work|wikimedia commons|see (?:page|file)|not specified)\b/i.test(artist) ||
        !licenseUrl?.startsWith('https://creativecommons.org/licenses/')))return null;
     return {src,credit:artist||plain(meta.Credit?.value)||'Wikimedia Commons',
       license,licenseUrl:licenseUrl?.startsWith('https://creativecommons.org/') ? licenseUrl : '',
@@ -123,7 +124,8 @@
   async function findArt(card) {
     // Filenames are hints only. The same current license and host checks apply
     // to supplemental images as to the original catalog and Wikipedia results.
-    const hints = new Set([window.OddArtSupplements[card.id],card.atlas.filename].filter(Boolean));
+    if(card.folio && !card.atlas.filename)return null;
+    const hints = card.folio ? [card.atlas.filename] : new Set([window.OddArtSupplements[card.id],card.atlas.filename].filter(Boolean));
     for (const hint of hints) {
       const known = await commonsImage(hint,card.folio);
       if (known) return known;

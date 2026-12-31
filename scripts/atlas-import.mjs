@@ -47,7 +47,9 @@ export function deduplicate(g,records){
   return result;
 }
 
-const art=input('pilot-art.json');
+// Keep the source selection independent of display-time review. An empty
+// choice is an explicit instruction to render only the local illustration.
+const art={...input('pilot-art.json'),...input('art-choices.json')};
 const specimens=[
   ['mammals','Night Tracks','Follow the thylacine, the red fox and the giant otter.'],
   ['birds','Wingspan','From the Andean condor to the flightless kākāpō.'],
@@ -108,7 +110,7 @@ function compile({slug,title,packs,decks}){
   return {slug,title,packs:packs.map(({slug,title,description,category,rows})=>({
     slug,title,description,category,rows:rows.map(r=>{
       const tier=grade(r.views);
-      return [r.pageId,r.qid,r.title,r.summary,art[r.qid]||r.filename,r.views,tier,cents[tier-1],Number(chase.has(r))];
+      return [r.pageId,r.qid,r.title,r.summary,art[r.qid]??r.filename,r.views,tier,cents[tier-1],Number(chase.has(r))];
     })
   })),books};
 }

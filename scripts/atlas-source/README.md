@@ -40,3 +40,9 @@ Run `node scripts/atlas-source/licenses.mjs ../atlas-sources --fetch` to look up
 `legacy.json` records 164 portrait identities that lack Wikidata IDs in the legacy game and three additional known redirects whose current targets changed Wikidata IDs. Run `python3 -B scripts/atlas-source/legacy.py` to refresh from public titles when reviewing a future selection. Review renamed or newly ambiguous pages before accepting changes. This lookup excludes duplicates and never remaps an owned card.
 
 `node scripts/atlas-import.mjs --source ../atlas-sources` selects candidates and rebuilds the release locally. Inspect the diff and run the offline checks after an intentional change.
+
+## Display review
+
+`art-choices.json` maps a reviewed Wikidata ID to a replacement filename or an empty string for local illustration only. This override affects presentation after the release has been selected. Keep the pinned selection and the initial pilot hints unchanged.
+
+Use `node scripts/atlas-source/verify-art.mjs ../atlas-sources --fetch --fallbacks` to check current file metadata and image decodes in gstack. Use `--fetch --retry` to retry temporary failures. Without either flag the verifier reads cached metadata and results. Check `art-qa/summary.json` for missing or pending files and credit links. Inspect any ambiguous credits before publishing.

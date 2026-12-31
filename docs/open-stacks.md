@@ -1,6 +1,6 @@
 # WikiTCG Open Stacks
 
-Local implementation on `feature/atlas-expansion` from `e95b83e78913484ef05dfe01cde56edf444680ce`. All save, trading and gameplay experiments used synthetic collectors. No live database, account or release was changed.
+The expansion started at `e95b83e` and was integrated with subsequent main changes on `feature/open-stacks-release`. Verification uses synthetic collectors.
 
 ## What collectors see
 
@@ -33,7 +33,11 @@ The device key stays unchanged. `games/odd-atlas/save-codec.js` is shared with t
 
 The first 150 records reproduce six curated animal packs and eleven thematic notebooks plus the volume binder. The next 11,229 use the section rules in `scripts/atlas-volumes.mjs`. Within each section, candidates are ordered by readership with page ID breaking ties. Selection takes one article from each eligible pack in rounds. Each of these 33 volumes has a full collection and a fieldbook per chapter with reading lists from adjacent chapters. Each new article belongs to exactly one retail pack with positive draw probability.
 
-The importer uses 30 days of English Wikipedia readership for November 2026 and the existing Discovery thresholds. Older annual ranks remain separate. All 11,379 new records matched the cached article, source section, description and 341,370 daily values. All hints passed the Commons license and host filter at acquisition, including five pilot replacements. They refer to 11,078 distinct files because lead images can be shared. The browser checks current attribution and license terms before use. Missing attribution for BY images, unavailable files and offline play fall back to local category illustrations. Image files were not downloaded and decoded as part of this check.
+The importer uses 30 days of English Wikipedia readership for November 2026 and the existing Discovery thresholds. Older annual ranks remain separate. All 11,379 new records matched the cached article, source section, description and 341,370 daily values. The 11,078 original Commons candidates were screened for license, host and attribution. The final display choice is pinned separately from selection. It includes 115 verified alternative files, plus local illustrations for subjects with unresolved credits or sensitive imagery. A file must still pass the current license, host and author checks in the game. A missing file or offline connection gets the local illustration. The review checks metadata, links and decoding. It does not represent a visual inspection of every photograph.
+
+### Master spreadsheet
+
+`node scripts/atlas-master.mjs --out .context/master.json` exports the card rows and checklists from the integrated game. It does not write to Google Sheets. The master was reconciled by card ID and by shelf plus checklist name. The append filled 164 older portrait gaps, 11,379 new subjects and 232 missing checklists. The original rows retain historical values and editorial notes. Each new Open Stacks subject has a Wikipedia link and the source list, section, article and revision IDs, and November 2026 readership in a note. Recheck the export before each future append.
 
 Run from the checkout root with Node 24 and Python 3. The pinned selection is sufficient for an offline rebuild.
 
@@ -66,21 +70,22 @@ The save capacity test uses one real catalog entry per subject, purchased and ea
 
 The first mobile pilot purchase restored all seven Night Tracks prints after reload and again after adding the other volumes. A second purchase in The Deep Sky increased both progress counts to 14. The 160-pack test mounts, buys and opens every booster and restores all 1,120 purchased prints with their original serial, grade and source. The offline worker installed 625 entries and reloaded the game after the local server stopped.
 
-The local test run passed 200 Node tests and four Python tests. The static build included all 160 valid wrapper SVGs. The generated catalog script is 1,573,485 bytes, about 640 KB gzipped. On a local Chromium run with 45,484 prints, exporting the backup took about 155 ms and a save about 175 ms. These measurements used desktop hardware and emulated viewport widths from 320 to 1,280 pixels. They do not predict physical phone performance.
+The initial local run passed 200 Node tests and four Python tests. The integrated checks also include compact Friends, progression, Owl and numbered prints. The static build included all 160 valid wrapper SVGs. The generated catalog script is 1,573,485 bytes, about 640 KB gzipped. On a local Chromium run with 45,484 prints, exporting the backup took about 155 ms and a save about 175 ms. These measurements used desktop hardware and emulated viewport widths from 320 to 1,280 pixels. They do not predict physical phone performance.
 
 ```sh
 node --test tests/odd-atlas-*.test.js \
-  tests/wikitcg-{compact-exchange,friend-trades,workshop-exchange,social,atlas-commerce,discovery-gateway}.test.js \
-  tests/odd-atlas-{cross-device,feedback,final-hunt,final-pull,issued-print,night-books,night-bounties,night-club,night-discovery,night-invite,night-packs,night-referrals,night-room,night-spacewalk,race-duel,save-recovery}.cjs
+  tests/wikitcg-{compact-exchange,friend-trades,workshop-exchange,social,atlas-commerce,discovery-gateway,social-wire,owl,twelve,progression}.test.js \
+  tests/odd-atlas-{cross-device,feedback,final-hunt,final-pull,issued-print,night-books,night-bounties,night-club,night-discovery,night-invite,night-packs,night-referrals,night-reply,night-room,night-spacewalk,race-duel,save-recovery}.cjs
 npm run build
 git diff --check
 ```
 
 Local evidence is in `.context/open-stacks/`. The test commands use shell brace expansion.
 
-## Before a release
+## Staging and release checks
 
-1. Exercise the real shared save service in an isolated staging account, including v9 migration, v10 round trips, a cross-device conflict, an interrupted trade and oversize rejection. That service is outside this checkout. The local gateway and exchange checks used mocks.
-2. Verify that the deployment packages the shared codec for the edge runtime and that staging accepts the largest internal Friends payload. The full synthetic projection to SQL measured about 5.95 MB. Compression covers the profile response to the browser.
-3. Review `supabase/migrations/20261231190700_wikitcg_folio_market.sql`. In a disposable PostgreSQL 16 database the first application grew 10,000 rows to 21,379. A second application left all prices unchanged. A subsequent manual price override survived another run. Historical SQL already lacked 498 entries found in the legacy edge price table. This addition leaves those unchanged.
-4. Validate remote image availability, credit quality and physical phone behavior. Ship compatible readers and exchange metadata before enabling the new writer and catalog. Once v10 has been written, retain a v10-capable restore path through any rollback.
+- A disposable account on the hosted preview save service upgraded a v9 fixture and carried 45,470 copies, 40,655 filed placements and 5,678 purchased copies in 2,118,926 characters. A second session restored the exact state. The first opened a pack, the second unfiled a copy and both saw the edits. A stale PUT preserved both copies and an exportable recovery record. The synthetic collection was cleared and both sessions were signed out.
+- That test used the current local gateway and exchange packet handler. The older shared preview exchange lacks the new Friends implementation. Separate disposable PostgreSQL 16 tests compared 14 privacy and trade results with the original RPC. Packing the projection reduced the largest request from 5.95 MB to 3.42 MB. A full 45,477-print profile used about 1.73 MB over the app transport. The profile is compressed only after privacy filtering.
+- The staging database grew from 10,000 to 21,379 market entries. A second application left prices unchanged, including an intentional override. The historical difference of 498 missing legacy price entries is outside this expansion.
+- Run `node scripts/atlas-edge.mjs`, then `deno check --no-lock .context/exchange/index.ts`. Upload exactly the files in `.context/exchange-manifest.json`. The packaged reader must be the same codec as the client. The disconnected Deno fixture covers the old reader, upgrade, large save, stale and oversized writes and interrupted listing replay.
+- Apply the additive market and service-only Friends migrations, then publish and verify the compatible exchange before publishing the client. Retain the existing gateway authentication and signing key. After any v10 write, keep the v10 reader and downgrade guard during rollback. Disable the new catalog separately if necessary. Never restore a version that cannot read an existing collection.

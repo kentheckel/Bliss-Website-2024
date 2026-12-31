@@ -1,5 +1,11 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Open Stacks
+
+The collection has doubled to 22,758 subjects. Find **Open Stacks** in Packs to browse 160 new boosters in 34 volumes, from Natural History to The Deep Sky. Search for an article to find its wrapper. Open **Binders → Discover → Open Stacks** for 199 new checklists.
+
+Your cards keep their grades, serials, finishes and binder pockets. Saves and exported backups now use a more compact format. Update the game on your other devices before continuing a collection there. You can still restore older backups.
+
 ## 2026-12-31 · Find your next binder
 
 Discover and My Binders show only unfinished binders in every sort order, including **Most complete** and **Fewest left**. Find finished binders in **Completed**, even if you later move a card.
