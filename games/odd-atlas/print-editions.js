@@ -254,11 +254,9 @@ window.WikiCubeDrawing = function cubeDrawing(style) {
       if (style === 'inside' && index !== 0 && [1,2,4,5].includes(i)) {
         return '<circle cx="'+(x+11)+'" cy="'+(y+11)+'" r="8" fill="#282530" stroke="#d8ba84"/><path d="M'+x+' '+(y+11)+'h22" stroke="#aeb9b9" stroke-width="5"/>';
       }
-      const frozenSlice = style === 'ice' && (index === 0 || i < 3);
       const fracture=style==='glass'?'<path d="M'+x+' '+(y+11)+'l11 -10 3 22 8 -6" fill="none" stroke="#28232b" stroke-width="1.4"/>':'';
       const stitches=style==='thread'?'<path d="M'+(x+2)+' '+(y+18)+'l16 -16m-10 19 13 -13" stroke="#fff8" stroke-width=".9"/>':'';
-      const tile = '<rect x="'+x+'" y="'+y+'" width="21.6" height="21.6" rx="2.1" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.4"/>'+fracture+stitches;
-      return frozenSlice ? '<g transform="translate(7 -3)">'+tile+'</g>' : tile;
+      return '<rect x="'+x+'" y="'+y+'" width="21.6" height="21.6" rx="2.1" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.4"/>'+fracture+stitches;
     }).join('');
     return '<g transform="'+transform+'">'+tiles+'</g>';
   });

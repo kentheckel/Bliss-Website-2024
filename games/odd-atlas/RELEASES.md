@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Rubik’s Cube Full Art Ice
+
+The top layer now lines up with the rest of the cube. The print keeps its scrambled colors and frosted glow.
+
 ## 2026-12-31 · Night binder checkout
 
 Buy a matching print from an empty Night binder pocket and it appears there when you return from the marketplace. The receipt shows the binder and updated count. Double Life still checks the print’s condition, and a purchase never replaces a filed copy. Previously purchased prints keep their existing locations.
