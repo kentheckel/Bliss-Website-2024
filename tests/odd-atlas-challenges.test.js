@@ -26,7 +26,7 @@ function game() {
   const count = (scope,key) => x.progress(e.fieldwork(scope),goal(scope,key));
   const visit = (path,details) => x.onArchive(e.state.wallet,{path,...details});
   const advance = days => { now += days*day; e.fieldwork(); };
-  return {e,x,goal,count,visit,advance,sorting:context.WikiSortingRoom,monthly:context.WikiMonthly,prints:context.WikiSpecialPrints,cards:context.ODD_CARDS,storage:context.localStorage,catalog:context.OddCatalogBrowser};
+  return {e,x,goal,count,visit,advance,jobs:context.WikiChallenges,sorting:context.WikiSortingRoom,monthly:context.WikiMonthly,prints:context.WikiSpecialPrints,cards:context.ODD_CARDS,storage:context.localStorage,catalog:context.OddCatalogBrowser};
 }
 
 test('boards rotate by period and every card hunt has distinct, accessible articles', () => {
@@ -294,18 +294,26 @@ test('January expands both monthly circuits without extending or reordering Dece
   assert.equal(count('monthly','remixRun'),12);
 });
 
+function fillMonth(x,record,except) {
+  for(const g of x.goalsFor('monthly',record)){
+    const length=(g.fastRequired?g.steps.length:g.n)-Number(except===g.key);
+    record[g.key]=Array.from({length},(_,i)=>g.key==='nightShift'?String(record.day+i):
+      g.steps?.[i].id || g.steps?.[i].path || String(i));
+    if(g.fastRequired)record.tourFast=record.tour.slice(0,g.fastRequired);
+    if(g.firstTarget)record.sortingFirst=g.firstTarget;
+  }
+}
+
 test('each of the five final actions stamps one January card before any cash claims', () => {
   for(const key of ['sorting','tour','remixRun','readingList','nightShift']){
-    const {advance,e,x,goal,visit,sorting}=game();
-    advance(first+8-e.fieldwork().day);
+    const {advance,e,x,goal,visit,sorting,jobs}=game();
+    advance(first+15-e.fieldwork().day);
     const record=e.fieldwork('monthly');
-    for(const g of x.goalsFor('monthly',record)){
-      record[g.key]=Array.from({length:g.n-Number(key===g.key)},(_,i)=>String(i));
-    }
+    fillMonth(x,record,key);
     const last=goal('monthly',key).steps?.at(-1);
     assert.equal(e.state.wallet.monthlyPrints,undefined);
     if(key==='sorting')assert.ok(sorting.solve(e,'monthly',first,23,sorting.ticket('monthly',first,23).answer.id));
-    if(key==='readingList')e.inspected(last.id);
+    if(key==='readingList')assert.ok(jobs.answerHunt(e,first,11,last.id));
     if(key==='tour')assert.ok(e.campaignTransaction(()=>visit(last.path,{trail:[last.pair[0],
       'Rome','Paris','Oxford','Otter','Alaska','House of the Sun','Lima','Mathematics',last.pair[1]]}),true));
     if(key==='remixRun'){
@@ -326,7 +334,7 @@ test('each of the five final actions stamps one January card before any cash cla
     assert.ok(e.applySnapshot(JSON.stringify(e.state)));
     assert.equal(e.state.wallet.monthlyPrints['202701'],serial);
     assert.ok(e.campaignTransaction(()=>true,true));
-    advance(23);
+    advance(16);
     assert.equal(e.fieldwork('monthly').day,first+31);
     assert.equal(e.state.collection.aurora['Full Art'],1);
     assert.equal(e.state.collection.aurora.serials['Full Art'][0],serial);
@@ -334,24 +342,24 @@ test('each of the five final actions stamps one January card before any cash cla
 });
 
 test('a failed save restores the hunt, trophy and receipt, and late progress never issues a prior month', () => {
-  const {advance,e,x,goal,storage}=game();
+  const {advance,e,x,goal,storage,jobs}=game();
   advance(first+30-e.fieldwork().day);
   const record=e.fieldwork('monthly');
-  for(const g of x.goalsFor('monthly',record))record[g.key]=Array.from({length:g.n},(_,i)=>String(i));
+  fillMonth(x,record);
   const article=x.goalsFor('monthly',record).find(g=>g.key==='readingList').steps.at(-1).id;
   record.readingList.pop();
   const before=JSON.stringify(e.state), write=storage.setItem;
   storage.setItem=()=>{throw new Error('quota');};
-  e.inspected(article);
+  assert.equal(jobs.answerHunt(e,first,11,article),false);
   assert.equal(JSON.stringify(e.state),before);
   storage.setItem=write;
-  advance(1);
-  e.inspected(article);
+  advance(15);
+  assert.equal(jobs.answerHunt(e,first,11,article),false);
   assert.equal(e.state.wallet.monthlyPrints,undefined);
   assert.equal(e.state.collection.aurora?.['Full Art']||0,0);
   // A previous client can save a complete current month without a receipt.
   const feb=e.fieldwork('monthly');
-  for(const g of x.goalsFor('monthly',feb))feb[g.key]=Array.from({length:g.n},(_,i)=>String(i));
+  fillMonth(x,feb);
   e.fieldwork('monthly');
   assert.match(e.state.wallet.monthlyPrints['202702'],/zmonth202702$/);
   const corrupt=structuredClone(e.state);
@@ -359,18 +367,18 @@ test('a failed save restores the hunt, trophy and receipt, and late progress nev
   assert.equal(e.parseSave(JSON.stringify(corrupt)),null);
 });
 
-test('the twelve 2027 monthly awards survive together and none enter a retail stamp pool', () => {
+test('three years of monthly awards survive together and none enter a retail stamp pool', () => {
   const {advance,e,x,monthly,prints,cards}=game();
   const titles=new Set();
-  for(let month=0;month<12;month++){
-    const date=new Date(Date.UTC(2027,month,12));
+  for(let month=0;month<36;month++){
+    const date=new Date(Date.UTC(2027,month,18));
     advance(date.getTime()/day-e.fieldwork().day);
     const period=e.fieldwork('monthly');
     const code=date.toISOString().slice(0,7).replace('-','');
     const issue=monthly.edition(code);
     titles.add(issue.title);
     assert.ok(!e.state.wallet.monthlyPrints?.[code]);
-    for (const g of x.goalsFor('monthly',period))period[g.key]=Array.from({length:g.n},(_,i)=>String(i));
+    fillMonth(x,period);
     e.fieldwork('monthly');
     const copy=monthly.copyOf(e.state,issue);
     assert.equal(copy.subject,issue.subject);
@@ -382,8 +390,83 @@ test('the twelve 2027 monthly awards survive together and none enter a retail st
     assert.ok(e.applySnapshot(JSON.stringify(e.state)),code);
     assert.equal(Object.keys(e.state.wallet.monthlyPrints).length,month+1);
   }
-  assert.equal(titles.size,12);
+  assert.equal(titles.size,36);
   for(const [code,serial] of Object.entries(e.state.wallet.monthlyPrints)){
     assert.equal(monthly.copyOf(e.state,monthly.edition(code)).serial,serial);
+  }
+});
+
+test('January requires 15 distinct paired days before the last gem and the shift payment',()=>{
+  const {advance,e,x,count,visit}=game();
+  advance(first-e.fieldwork().day);
+  fillMonth(x,e.fieldwork('monthly'),'nightShift');
+  e.state.wallet.monthly.nightShift=[];
+  visit('lost-found');
+  advance(1);
+  visit('mystery');
+  assert.equal(count('monthly','nightShift'),0);
+  for(let i=1;i<=15;i++){
+    if(i>1)advance(2);
+    for(const path of i%2 ? ['lost-found','mystery'] : ['mystery','lost-found']){
+      assert.ok(e.campaignTransaction(()=>visit(path),true));
+    }
+    visit('lost-found'); visit('mystery');
+    assert.equal(count('monthly','nightShift'),i);
+    if(i<15){
+      assert.equal(e.collectGoal('nightShift',first,'monthly'),false);
+      assert.equal(e.state.wallet.monthlyPrints,undefined);
+    }
+    assert.ok(e.applySnapshot(JSON.stringify(e.state)));
+  }
+  assert.ok(e.state.wallet.monthlyPrints['202701']);
+  assert.ok(e.collectGoal('nightShift',first,'monthly'));
+  assert.equal(e.state.wallet.cents,950);
+  advance(2);
+  assert.equal(count('monthly','nightShift'),0);
+});
+
+test('monthly riddles ignore routine browsing and reject wrong, repeated, stale and out-of-order guesses',()=>{
+  const {advance,e,goal,count,jobs}=game();
+  advance(first-e.fieldwork().day);
+  const hunt=goal('monthly','readingList');
+  for(const step of hunt.steps)e.inspected(step.id);
+  assert.equal(count('monthly','readingList'),0);
+  for(const [i,step] of hunt.steps.entries()){
+    const submit=(index,card)=>jobs.answerHunt(e,first,index,card.id);
+    assert.equal(submit(i,hunt.steps[(i+1)%12]),false);
+    assert.equal(submit(i+1,step),false);
+    assert.ok(submit(i,step));
+    assert.equal(submit(i,step),false);
+    assert.equal(count('monthly','readingList'),i+1);
+    assert.ok(e.applySnapshot(JSON.stringify(e.state)));
+  }
+  assert.equal(e.challengePack(hunt).title,'Flight Hardware');
+  advance(31);
+  assert.equal(jobs.answerHunt(e,first,0,hunt.steps[0].id),false);
+  assert.equal(count('monthly','readingList'),0);
+});
+
+test('long-term boards keep the same five thresholds and payouts with distinct assignments',()=>{
+  const {jobs,monthly}=game();
+  const sets=Array.from({length:4},()=>new Set());
+  for(let i=0;i<120;i++){
+    const date=new Date(Date.UTC(2027,i,1));
+    const tasks=jobs.goals('monthly',date.getTime()/day);
+    const [drawers,race,cases,shift,hunt]=tasks;
+    assert.equal(tasks.length,5);
+    assert.equal(tasks.reduce((total,t)=>total+t.cash,0),7600);
+    assert.equal(drawers.n,24);assert.equal(drawers.firstTarget,18);
+    assert.equal(race.steps.length,12);assert.equal(race.fastRequired,4);assert.equal(race.clickLimit,6);
+    assert.equal(shift.n,15);assert.equal(hunt.n,12);
+    assert.equal(new Set(hunt.steps.map(s=>s.deck)).size,12);
+    assert.equal(new Set(cases.steps.map(s=>s.title)).size,12);
+    for(const part of [cases.steps.slice(0,6),cases.steps.slice(6)])assert.equal(new Set(part.map(s=>s.path)).size,6);
+    const edition=monthly.edition(date.toISOString().slice(0,7).replace('-',''));
+    const signatures=[race.steps.map(s=>[s.label,s.rule.title]),cases.steps.map(s=>s.title),hunt.steps.map(s=>s.id),[edition.subject,edition.title,edition.tint]];
+    signatures.forEach((values,j)=>{
+      const id=JSON.stringify(values);
+      assert.ok(!sets[j].has(id),'repeated set '+j+' in '+edition.label);
+      sets[j].add(id);
+    });
   }
 });

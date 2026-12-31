@@ -80,3 +80,22 @@
   .guide-dlg .am-info p {font-size:13px}
   .am-info small {font-size:10px}
 }
+
+/* The next riddle stays with the player while browsing the Atlas. */
+.atlas-browser .mh-case {
+  padding:16px 18px;margin:0 0 18px;border:1px solid #827653;border-left:4px solid #dcbb75;
+  background:linear-gradient(115deg,#243f36,#1a2927);border-radius:8px;color:#f8f0d9;
+  overflow-wrap:anywhere;display:grid;gap:9px;grid-template-columns:minmax(0,1fr)
+}
+.atlas-browser .mh-case small,.atlas-browser .mh-case .mh-receipt {
+  color:#f9d999;text-transform:uppercase;letter-spacing:.06em;font:600 12px/1.4 var(--mono,monospace)
+}
+.atlas-browser .mh-case .mh-receipt {color:#b9e0c7;text-transform:none;letter-spacing:0}
+.atlas-browser .mh-case strong {font:500 clamp(19px,3vw,23px)/1.25 var(--serif,Georgia);color:#fff8e1}
+.atlas-browser .mh-case p {margin:0;color:#dbe4dd;font:400 14px/1.45 system-ui}
+.atlas-browser .mh-case details {border-block:1px solid #ffffff30;margin:0;padding:0}
+.atlas-browser .mh-case summary {font:600 14px/1.4 system-ui;cursor:pointer;color:#fed796;padding:10px 0}
+.atlas-browser .mh-case .btn {white-space:normal;max-width:100%;margin:5px 0;padding:10px 14px;justify-self:start}
+.atlas-browser .mh-case .mh-submit {background:#f2d597;color:#202b27;border-color:#f2d597}
+.atlas-browser .mh-case .mh-feedback {color:#ffce98}
+.atlas-browser .mh-case .mh-feedback:empty {display:none}

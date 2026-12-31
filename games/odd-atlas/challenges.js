@@ -87,6 +87,12 @@ window.WikiChallenges = (() => {
       path:'tour/'+cadence+'/'+start+'/'+i, label:pair.join(' → '), pair, rule
     }));
     const weekly = cadence === 'weekly';
+    if (!weekly && start>=expansion) {
+      const fastRequired = 4, clickLimit = 6;
+      return {key:'tour',kind:'Wiki Race',n:steps.length+fastRequired,steps,cash,fastRequired,clickLimit,
+        title:'The grand detour',
+        detail:'Race all 12 routes in order. Each detour is required. Finish 4 different routes in 6 clicks or fewer. After route 12, retry any slower route.'};
+    }
     return {key:'tour',kind:'Wiki Race',n:steps.length,steps,cash,
       title:weekly?'Three improbable journeys':'The grand detour',
       detail:weekly?'Finish all three routes in order. No click limit.':'Race all '+steps.length+' routes in order. Each has its own detour.'};
@@ -98,6 +104,27 @@ window.WikiChallenges = (() => {
       steps:[{path,rule,label:path === 'race'?'Daily race':'Banana → Jet ski'}]};
   }
   const packLaunch = Date.UTC(2026,11,31)/86400000;
+  function hunt(start,month) {
+    const {title,steps}=WikiMonthlyHunt.build(start);
+    // The booster still follows the original monthly theme. Individual
+    // riddles send the player across the catalogue, one answer at a time.
+    return {key:'readingList',kind:'Archive riddles',cryptic:true,deck:monthlyDecks[month%monthlyDecks.length][0],
+      title,steps,n:steps.length,cash:650,
+      detail:'Solve 12 clues across 12 binders. Search the Atlas and submit each answer in order. Empty slots count.'};
+  }
+  function answerHunt(engine,start,index,id) {
+    const ok=engine.campaignTransaction(state=>{
+      OddExchange.roll(state.wallet);
+      const record=state.wallet.monthly;
+      if(record.day!==start || start<expansion || (record.readingList?.length||0)!==index)return false;
+      const task=goals('monthly',start).find(g=>g.cryptic);
+      if(!task?.steps[index] || task.steps[index].id!==id)return false;
+      (record.readingList ||= []).push(id);
+      return true;
+    },true);
+    if(ok)window.dispatchEvent?.(new Event('atlas:fieldwork'));
+    return ok;
+  }
   function packGoal(start) {
     const day = (start-packLaunch)%8;
     const room = {kind:'Pack room',path:'packs'};
@@ -168,16 +195,22 @@ window.WikiChallenges = (() => {
     const date = new Date(start*86400000);
     const month = date.getUTCFullYear()*12+date.getUTCMonth();
     const extended = start>=expansion;
-    const jobs = files.map((_,i) => {
-      const variant = Math.floor(month/6)+i;
-      return remix(files[(month+i)%files.length], extended ? variant : variant%2);
-    });
+    // Deal a different ordering of the six cases each month. Cycle the
+    // variants independently, and never put the same case back to back.
+    const issue=month-2027*12;
+    const remaining=files.slice();
+    let order=issue*137;
+    const sequence=extended ? files.map(()=>{
+      const at=order%remaining.length;
+      order=Math.floor(order/remaining.length);
+      return remaining.splice(at,1)[0];
+    }) : files.map((_,i)=>files[(month+i)%files.length]);
+    const variant=i=>Math.floor(month/6)+i+issue*(i+1);
+    const jobs=sequence.map((path,i)=>remix(path,extended?variant(i):(Math.floor(month/6)+i)%2));
     if (extended) {
-      // A second circuit with new twists. Start three files further along so
-      // consecutive solves are always in different rooms.
       const encore = jobs.map((_,i) => {
         const j=(i+3)%jobs.length;
-        const job=remix(jobs[j].path,Math.floor(month/6)+j+2);
+        const job=remix(jobs[j].path,variant(j)+2);
         return {...job,id:'encore-'+job.path,label:job.label+' · Encore'};
       });
       jobs.push(...encore);
@@ -187,9 +220,9 @@ window.WikiChallenges = (() => {
       tour(cadence,start,month,extended?3000:1500),
       {key:'remixRun',kind:'Case remixes',title:'The director’s cut',n:jobs.length,steps:jobs,cash:extended?1800:900,
         detail:extended?'Play six files twice in order. The second time, each case has a new twist.':'Replay all six files in order, each with a twist.'},
-      {key:'nightShift',kind:'Archives',title:'Seven nights at the desk',n:7,cash:950,
-        detail:'Solve Lost & Found and the Mystery card on the same day, seven times this month. Days needn’t be consecutive.'},
-      lineup(monthlyDecks,month,8,650)
+      {key:'nightShift',kind:'Archives',title:extended?'Fifteen nights at the desk':'Seven nights at the desk',n:extended?15:7,cash:950,
+        detail:'Solve Lost & Found and the Mystery card on the same UTC day. Do this on '+(extended?'15':'7')+' different days this month. No streak required.'},
+      extended?hunt(start,month):lineup(monthlyDecks,month,8,650)
     ];
   }
 
@@ -200,7 +233,8 @@ window.WikiChallenges = (() => {
     if (last?.start !== start) boards.set(cadence,{start,items:build(cadence,start)});
     return boards.get(cadence).items;
   }
-  function next(period,goal) {
+  function next(period,goal,requested) {
+    if (goal.fastRequired) return WikiRacePass.next(period,goal,requested);
     return goal.steps?.[period[goal.key]?.length || 0];
   }
   function path(wallet,goal,period) {
@@ -232,13 +266,17 @@ window.WikiChallenges = (() => {
       // A case may span a reset. Only apply the briefs shown at the start.
       if (event.starts && event.starts[cadence] !== period.day) continue;
       for (const goal of goals(cadence,period.day)) {
+        if (goal.fastRequired) {
+          if (WikiRacePass.record(period,goal,event)) changes.push(goal.key);
+          continue;
+        }
         if (period[goal.key]?.length >= goal.n) continue;
         const step = next(period,goal);
         if (goal.key === 'sorting' || goal.path === 'packs') continue;
         if (goal.key === 'quick') {
           if (goal.anyCase ? /^[1-8]$/.test(event.path) : goal.path===event.path) add(period,goal.key,today);
         } else if (goal.deck) {
-          if (step.id === event.article) add(period,goal.key,step.id);
+          if (!goal.cryptic && step.id === event.article) add(period,goal.key,step.id);
         } else if (goal.key === 'returns') {
           if (event.path === goal.path) add(period,goal.key,today);
         } else if (goal.key === 'nightShift') {
@@ -252,5 +290,5 @@ window.WikiChallenges = (() => {
     }
     return changes;
   }
-  return {goals,next,path,waiting,tooLate,record};
+  return {goals,answerHunt,next,path,waiting,tooLate,record};
 })();

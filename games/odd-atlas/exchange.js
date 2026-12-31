@@ -156,16 +156,24 @@
     return active.concat(legacyBoard(cadence,record).filter(g=>record.legacyRewards.includes(g.key)));
   }
   const today=d=>goalsFor('daily',d);
-  const progress=(d,goal)=>goal.key==='packs'||goal.key==='openPacks'?d.packs:(d[goal.key]?.length||0);
+  function progress(d,goal) {
+    if(goal.key==='tour')return WikiRacePass.progress(d,goal);
+    if(goal.key==='sorting')return WikiSortingRoom.progress(d,goal);
+    if(goal.key==='packs'||goal.key==='openPacks')return d.packs;
+    return d[goal.key]?.length||0;
+  }
   const counter=n=>Number.isSafeInteger(n)&&n>=0;
   const list=(v,max)=>Array.isArray(v)&&v.length<=max&&v.every(s=>typeof s==='string'&&s.length<=64);
   const metricLimits={filedSubjects:48,inspectSets:16,dailyDeck:8,rarities:12,activeDays:7};
-  const challengeLimits={legacyRewards:6,readingList:8,stunt:1,lostFound:1,remix:1,doubleBill:2,
-    mysterySolved:1,tour:12,caseChain:3,returns:3,remixRun:12,nightShift:7,sorting:24,quick:1,
+  const challengeLimits={legacyRewards:6,readingList:12,stunt:1,lostFound:1,remix:1,doubleBill:2,
+    mysterySolved:1,tour:12,tourFast:4,caseChain:3,returns:3,remixRun:12,nightShift:15,sorting:24,quick:1,
     packStyles:4,foilSubjects:5};
   function validPeriod(d,extended) {
     return d && counter(d.day) && Number.isFinite(dayDate(d.day).getTime()) && counter(d.packs) &&
       ['seen','sets','wraps','claimed'].every(k=>list(d[k],10000)) && (!extended||list(d.deckArticles,80)) &&
+      (d.sortingExtra===undefined || (counter(d.sortingExtra) && d.sortingExtra<=Number.MAX_SAFE_INTEGER-24)) &&
+      (d.sortingFirst===undefined || (counter(d.sortingFirst) && d.sortingFirst<=Math.min(24,(d.sorting?.length||0)+(d.sortingExtra||0)))) &&
+      (d.sortingMissed===undefined || typeof d.sortingMissed==='boolean') &&
       Object.entries(challengeLimits).every(([key,limit])=>d[key]===undefined||
         (list(d[key],limit) && new Set(d[key]).size===d[key].length)) &&
       Object.entries(metricLimits).every(([key,limit])=>d[key]===undefined||list(d[key],limit));

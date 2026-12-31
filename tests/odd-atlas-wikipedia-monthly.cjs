@@ -15,7 +15,10 @@ test('Wikipedia on a monthly preview, the earned print and the past edition',asy
   await page.evaluate(()=>{
     const period=OddEngine.fieldwork('monthly');
     for(const g of WikiChallenges.goals('monthly',period.day)){
-      period[g.key]=Array.from({length:g.n},(_,i)=>String(i));
+      if(g.fastRequired){
+        period.tour=g.steps.map(step=>step.path);
+        period.tourFast=period.tour.slice(0,4);
+      }else period[g.key]=Array.from({length:g.n},(_,i)=>g.steps?.[i].id||String(i));
     }
     OddEngine.fieldwork('monthly');
   });

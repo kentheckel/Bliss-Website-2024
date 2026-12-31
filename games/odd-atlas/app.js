@@ -866,7 +866,14 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-31-more-views',title:'836 new article prints',date:'December 31, 2026',
+  const releases=[{id:'2026-12-31-monthly-circuits',title:'A harder monthly board',date:'December 31, 2026',
+    action:'View the monthly board',visit:()=>window.OddCounter.open('monthly',()=>{if(active==='packs')home();}),notes:[
+    ['Starting January 1 UTC','Earn January’s Polar Crown by completing all five challenges. The board changes on the first of each month. December’s goals and progress stay the same.'],
+    ['Four fast routes','Complete all 12 detours in order. Finish four different routes in six clicks or fewer. After the tour, choose which slower routes to retry.'],
+    ['First impressions','Solve 24 Sorting Room puzzles with 18 correct first answers. If you fall short, fresh puzzles give you more chances.'],
+    ['The Twelve Witnesses of Midnight','Follow 12 clues across 12 binders. Search the Atlas and submit each answer. Even an empty slot can solve a clue.'],
+    ['Time at the desk','Finish Lost & Found and the Mystery card together on 15 different days. The director’s cut keeps both six-case circuits.']
+  ]},{id:'2026-12-31-more-views',title:'836 new article prints',date:'December 31, 2026',
     action:'Browse the new prints',visit:()=>window.WikiDeckGallery.fullArtGallery(api,'new'),notes:[
     ['500 more cards','Every new image comes from the subject’s Wikipedia page. Look for George Orwell’s passport photo, his birthplace in India and the Scottish farmhouse where he finished Nineteen Eighty-Four.'],
     ['Pairs and trios','In My Binders → Tools → Full Art gallery, choose Pairs or Trios to see the views together. Searching for one caption brings up the whole set.'],
@@ -1074,6 +1081,8 @@
     <details><summary>Daily, weekly and monthly challenges</summary>
       <p>Open Challenges from the Pack room or Archives. Follow the steps in order and return to the board to claim game cash and boosters. Replaying a case can earn a challenge reward, even if you already have its foil.</p>
       <p>In Wiki Race, follow blue links until the detour gets a checkmark, then reach the finish. Redirects count under the title you land on. Finishing today’s route from a friend’s link counts for the daily race, win or lose.</p>
+      <p>Monthly goals change on the first of each month. Finish all 12 Wiki Race detours, with at least four different routes in six clicks or fewer. You can improve slower routes afterward. Solve all 24 Sorting Room puzzles, including 18 correct first tries. Extra puzzles are available if you need them.</p>
+      <p>Complete both rounds of six case remixes. Pair Lost &amp; Found with the Mystery card on 15 different UTC days. To solve the 12 monthly riddles, open an article in Search Atlas and submit it. You can reveal a hint to narrow down the binder.</p>
       <p>From January 2027, finishing all five monthly goals automatically adds a dated Full Art card to My Cards. Each edition is available only that month. You can keep and display it. It never appears in packs or trades. Check the Monthly tab for your progress and past editions.</p>
       <p>New challenges arrive at midnight UTC, on Mondays and on the first day of each month. The board shows your local reset time. Claim your rewards before then.</p></details>
     <details ${tab==='odds'?'open':''}><summary>How pulls work</summary>

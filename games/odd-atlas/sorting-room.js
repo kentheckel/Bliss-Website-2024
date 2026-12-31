@@ -188,24 +188,27 @@ window.WikiSortingRoom = (() => {
   const bank=WikiQuestions.knowledge.flatMap((q,i)=>[q,WikiQuestions.logic[i]].filter(Boolean));
   const epoch=Date.UTC(2026,11,31)/86400000;
   const makers=[links,chronology,exhibition,reserve,testimony,dispatch,reversal,catalogue];
+  const extras=makers.filter(make=>make!==chronology);
   const mod=(n,size)=>((n%size)+size)%size;
   function ticket(scope,start,index=0) {
     const daily=scope==='daily', date=new Date(start*86400000);
     const month=(date.getUTCFullYear()-2027)*12+date.getUTCMonth();
-    const serial=daily?start:month*24+index;
+    // Replacement puzzles use a separate sequence, never next month's drawers.
+    const extra=!daily && index>=24;
+    const serial=daily?start:extra?Math.imul(month+1,0x9e3779b1)^(index-24):month*24+index;
     const seed=(Math.imul(serial+217,2654435761)+(daily?7:113))>>>0;
     const day=start-epoch, round=Math.floor(day/9), slot=mod(day,9);
-    // Close each six-puzzle drawer with a question from its own archive.
-    // A year of monthly drawers never borrows a daily question.
+    // After the last hand-written drawer, keep generating new evidence.
     const drawer=Math.floor(index/6);
+    const printed=month*4+drawer<WikiQuestions.monthly.length;
     let item;
     if(daily && slot===1)item=bank[mod(round,bank.length)];
-    else if(!daily && index%6===5){
+    else if(!daily && !extra && printed && index%6===5){
       const monthly=WikiQuestions.monthly;
       item=monthly[mod(month*4+drawer,monthly.length)];
     } else {
-      const position=daily ? Math.max(0,slot-1) : index-drawer;
-      const make=makers[mod(position+(daily?round*3:month),makers.length)];
+      const position=daily ? Math.max(0,slot-1) : printed ? index-drawer : index;
+      const make=extra?extras[mod(index+month,extras.length)]:makers[mod(position+(daily?round*3:month),makers.length)];
       const draw=daily?round:month*3+Math.floor(position/8)+Math.floor(timelines.length/2);
       item=make(shuffled(subjects,seed).slice(0,4),(seed^0x0ab34cd)>>>0,draw);
     }
@@ -214,22 +217,48 @@ window.WikiSortingRoom = (() => {
   }
   function goal(scope,start) {
     const daily=scope==='daily';
-    return {key:'sorting',kind:'Sorting Room',n:daily?1:24,cash:daily?20:1200,
+    const firstTarget=!daily && start>epoch?18:0;
+    return {key:'sorting',kind:'Sorting Room',n:daily?1:24,cash:daily?20:1200,firstTarget,
       title:daily?ticket('daily',start).title:'The great reshuffle',
       detail:daily?'Study the evidence and choose the only answer that fits.':
+        firstTarget?'Solve 24 puzzles and get 18 right on the first try. Extra puzzles let you make up misses.':
         'Sort four drawers of six puzzles. Each answer saves your place. Play at your own pace.'};
   }
-  function solve(engine,scope,start,index,id) {
+  function status(record,goal) {
+    const solved=record.sorting?.length||0;
+    // Saves from before first tries were tracked keep their earned credit.
+    const first=record.sortingFirst??solved;
+    const index=solved+(record.sortingExtra||0);
+    return {solved,first,index,done:solved>=goal.n && (!goal.firstTarget || first>=goal.firstTarget)};
+  }
+  function progress(record,goal) {
+    const {solved,first}=status(record,goal);
+    return goal.firstTarget?Math.min(solved,goal.n-goal.firstTarget+first):solved;
+  }
+  function choose(engine,scope,start,index,id) {
+    if(!['daily','monthly'].includes(scope) || !Number.isSafeInteger(index) || index<0)return false;
     return engine.campaignTransaction(state=>{
       const wallet=state.wallet;
       OddExchange.roll(wallet);
       const record=wallet[scope];
-      if (!['daily','monthly'].includes(scope) || record.day!==start ||
-          index!==(record.sorting?.length || 0) || index>=goal(scope,start).n ||
-          ticket(scope,start,index).answer.id!==id) return false;
-      (record.sorting ||= []).push(String(index));
-      return true;
+      if(record.day!==start)return false;
+      const task=goal(scope,start), current=status(record,task);
+      if(current.done || index!==current.index)return false;
+      const question=ticket(scope,start,index);
+      if(!question.choices.some(choice=>choice.id===id))return false;
+      if(question.answer.id!==id){
+        if(task.firstTarget)record.sortingMissed=true;
+        return 'miss';
+      }
+      if(task.firstTarget){
+        record.sortingFirst=current.first+(record.sortingMissed?0:1);
+        delete record.sortingMissed;
+      }
+      if(current.solved<task.n)(record.sorting ||= []).push(String(index));
+      else record.sortingExtra=(record.sortingExtra||0)+1;
+      return 'correct';
     },true);
   }
-  return {ticket,goal,solve};
+  function solve(...args) {return choose(...args)==='correct';}
+  return {ticket,goal,status,progress,choose,solve};
 })();

@@ -37,6 +37,11 @@ dialog.challenge-board {width:min(680px,calc(100% - 20px));overflow-wrap:anywher
 .challenge-board .job-list summary {min-height:36px;padding-block:6px}
 .job-list ol {margin:0;padding:0 0 5px 1.5rem;color:#becbc3}
 .job-list li[aria-current] {color:#f4ce7b}
+.challenge-board [data-goal=tour] .job-kicker {flex-wrap:wrap}
+.challenge-board .tour-replay {
+  display:block;width:100%;min-height:44px;margin-top:5px;padding-inline:8px;font:inherit;
+  background:#324b40;color:#fff4d9;border:1px solid #61816d;border-radius:6px
+}
 .guide-dlg .job-done,.atlas-browser .reading-note {
   background:#314c3f;color:#fff4d6;padding:12px;border-left:3px solid #f3d08f;margin:12px 0;
   font:600 15px/1.5 system-ui
