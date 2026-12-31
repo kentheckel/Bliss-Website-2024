@@ -11,7 +11,7 @@ function device(server){
   ctx.window=ctx;vm.createContext(ctx);vm.runInContext(read('account.js'),ctx);
   return ctx;
 }
-async function wait(test){for(let i=0;i<500;i++){if(test())return;await new Promise(r=>setImmediate(r));}throw Error('Sync did not settle');}
+async function wait(test){const end=Date.now()+5000;while(Date.now()<end){if(test())return;await new Promise(r=>setTimeout(r,5));}throw Error('Sync did not settle');}
 (async()=>{
   const owner='fixture';let revision=0,snapshot=null,writes=0;
   const server=async(url,opts)=>{
@@ -22,21 +22,22 @@ async function wait(test){for(let i=0;i<500;i++){if(test())return;await new Prom
     return {ok:true,status:200,headers:{get:()=> 'application/json'},json:async()=>data};
   };
   const first=device(server);await wait(()=>first.OddAccount.phase==='saved');
-  const fixture=JSON.parse(snapshot);
+  const fixture=first.OddEngine.parseSave(snapshot);
   const card=first.ODD_CARDS.find(c=>c.source==='catalog'&&!first.WikiEditions.full.includes(c.id)&&!first.WikiEditions.authoredFull.includes(c.id));
   assert(card);
   fixture.collection[card.id]={Standard:0,Holographic:0,Illustrator:0,Archive:0,'Full Art':1,prints:{'Full Art':[123456]},serials:{'Full Art':['a'.repeat(32)]},purchased:{'Full Art':1}};
-  snapshot=JSON.stringify(fixture);revision++;
+  snapshot=first.OddEngine.serializeSave(fixture);revision++;
   const second=device(server);await wait(()=>second.OddAccount.phase==='saved');
   const e=second.OddEngine;
   assert.equal(e.state.collection[card.id]['Full Art'],1);
-  const bad=JSON.parse(snapshot);bad.collection[card.id].serials['Full Art']=[];
-  assert.equal(e.parseSave(JSON.stringify(bad)),null);
+  const bad=e.parseSave(snapshot);bad.collection[card.id].serials['Full Art']=[];
+  assert.throws(()=>e.serializeSave(bad));
+  assert.equal(e.parseSave(JSON.stringify(second.OASaveCodec.encode({...bad,version:10}))),null);
   const start=writes;
   e.state.story.testAutosave=1;e.save();
   await wait(()=>writes>start && second.OddAccount.phase==='saved');
   assert.equal(JSON.parse(snapshot).story.testAutosave,1);
-  assert.equal(JSON.parse(snapshot).collection[card.id].serials['Full Art'][0],'a'.repeat(32));
+  assert.equal(e.parseSave(snapshot).collection[card.id].serials['Full Art'][0],'a'.repeat(32));
   const serial='01234567890123456789zdeleted';
   const previous=writes;
   assert.ok(e.campaignTransaction((s,credit)=>{

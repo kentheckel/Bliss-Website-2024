@@ -9,8 +9,8 @@ const ctx=loadGame(), atlas=ctx.OddWorldAtlas;
 const all=catalog(ctx);
 test('every article has a real offline image or readable text, preserving founder prints and tiers',async()=>{
   assert.equal(all.filter(c=>c.core).length,10000);
-  assert.equal(all.length,11333);
-  assert.equal(all.filter(c=>c.tier===10).length,108);
+  assert.equal(all.length,11333+ctx.WikiOpenStacks.cards.length);
+  assert.equal(all.filter(c=>!atlas.byId.get(c.id).folio && c.tier===10).length,108);
   assert.equal(atlas.byId.size,all.length);
   ctx.navigator={onLine:false};
   try{
@@ -178,4 +178,46 @@ test('article images take priority, off-page suggestions never appear, failed re
   assert.equal(await a.art(missing),null);
   assert.equal(calls,2);
   assert.equal(a.artCache.get(missing.id),null);
+});
+
+test('Open Stacks requires an author and terms on BY photographs and keeps its verified file choice',async()=>{
+  const g=loadGame(),a=g.OddWorldAtlas;
+  Object.assign(g,{AbortController,URL,URLSearchParams,setTimeout,clearTimeout});
+  g.document={createElement(){return {set innerHTML(v){this.content={textContent:v}}}}};
+  const terms='https://creativecommons.org/licenses/by-sa/4.0/';
+  const cards=g.WikiOpenStacks.cards.filter(c=>c.atlas.filename);
+  for(const [i,[artist,url,expected]] of [
+    ['',terms,false],['Unknown author',terms,false],['Test artist','',false],['Test artist',terms,true],
+    ['No machine-readable author provided. User assumed (based on copyright claims).',terms,false]
+  ].entries()){
+    let calls=0;
+    g.fetch=async urlObject=>{
+      calls++;
+      assert.equal(urlObject.hostname,'commons.wikimedia.org');
+      assert.equal(urlObject.searchParams.get('titles'),'File:'+cards[i].atlas.filename);
+      return {ok:true,json:async()=>({query:{pages:[{title:'File:Subject.jpg',imageinfo:[{
+        thumburl:'https://upload.wikimedia.org/wikipedia/commons/thumb/Subject.jpg',
+        extmetadata:{LicenseShortName:{value:'CC BY-SA 4.0'},Artist:{value:artist},Credit:{value:'Own work'},LicenseUrl:{value:url}}
+      }]}]}})};
+    };
+    const result=await a.art(cards[i]);
+    assert.equal(calls,1);
+    assert.equal(Boolean(result),expected);
+    if(expected)assert.equal(result.credit,artist);
+  }
+});
+
+test('text-only Open Stacks subjects never attempt a remote lookup',async()=>{
+  const g=loadGame(),a=g.OddWorldAtlas;
+  let calls=0;
+  g.fetch=async()=>{calls++;throw Error('Unexpected image request')};
+  const local=g.WikiOpenStacks.cards.filter(c=>!c.atlas.filename);
+  assert.ok(local.some(c=>c.id==='en18841931'));
+  assert.ok(local.some(c=>c.id==='en19629283'));
+  for(const c of local){
+    const result=await a.art(c);
+    assert.equal(result,null);
+    assert.ok(c.desc.trim());
+  }
+  assert.equal(calls,0);
 });

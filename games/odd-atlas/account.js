@@ -50,15 +50,20 @@
   }
   const request=async(method,payload,known=false)=>{
     const current=known && accepted.snapshot ? accepted : null;
+    const body=payload && JSON.stringify(payload);
+    // The gateway counts the UTF-8 envelope, including JSON escapes around
+    // the nested snapshot. Don't repeatedly send an impossible request.
+    if(body && body.length*3>4_400_000 && new TextEncoder().encode(body).length>4_400_000)return {tooLarge:true};
     const controller=new AbortController();
     // Mobile uploads can wait behind the exchange's 23-second upstream deadline.
     const timeout=setTimeout(()=>controller.abort(),28000);
     try {
       const response=await fetch('/api/odd-market?op=save',{method,cache:'no-store',credentials:'same-origin',signal:controller.signal,
         ...(current?{headers:{'X-Wiki-Revision':String(current.revision)}}:{}),
-        ...(payload?{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})});
+        ...(payload?{headers:{'Content-Type':'application/json'},body}:{})});
       if (response.status===401) return {guest:true};
       if (response.status===409 && method==='PUT') return {stale:true};
+      if (response.status===413 && method==='PUT') return {tooLarge:true};
       if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw Error('Cloud unavailable');
       const result=await response.json();
       if(result.unchanged){
@@ -108,7 +113,8 @@
   function noteCloud(revision,snapshot){
     cloudRevision=revision;checkedAt=Date.now();
     const p=parse(snapshot)?.pocket;
-    cloudMounts=p?(p.mounts||[{id:p.equipped}]).map(m=>m?.id||null):null;
+    // This runs before the engine can validate the incoming record.
+    cloudMounts=p?(Array.isArray(p.mounts)?p.mounts:[{id:p.equipped}]).map(m=>m?.id||null):null;
   }
   function remember(revision,snapshot) {
     if(revision===accepted.revision && accepted.snapshot===snapshot && revision>0)return;
@@ -120,7 +126,9 @@
       if(accepted===update) write(metaKey,JSON.stringify({revision,digest:hash}));
     }).catch(()=>{if(accepted===update) write(metaKey,JSON.stringify(update));});
   }
-  function snapshot() {return read(key) || JSON.stringify(window.OddEngine.state);}
+  // Only the persisted bytes belong in a receipt or a PUT. A missing device
+  // slot must never be reconstructed from an uncommitted in-memory edit.
+  function snapshot() {return read(key);}
   // Writes to individual boards are synchronous on disk. Batch them into
   // the next revision, including when a tab goes into the background.
   let draftsPending = false, draftTimer, transferredGuest;
@@ -138,14 +146,17 @@
     draftsPending=window.WikiArchives?.flushDrafts(key,transferredGuest)===false;
     if (!draftsPending) transferredGuest=undefined;
   }
-  function install(raw,eventName='atlas:restored',action,purchase) {
+  function install(raw,expectedRaw,eventName='atlas:restored',action,purchase) {
     if (initialized && eventName==='atlas:restored' && window.OddEngine.storeDrafts) {
-      const incoming=parse(raw), local=parse(snapshot());
+      const incoming=parse(raw), local=parse(expectedRaw);
       const drafts=incoming?.story?.archiveDrafts;
       if (drafts && local?.story) {
         const previous=local.story.archiveDrafts || {};
         local.story.archiveDrafts=drafts;
-        if (JSON.stringify(local)===raw && window.OddEngine.storeDrafts(drafts)) {
+        // Compare wire records here. Only the drafts may change during an
+        // active reveal. The engine checks the same device bytes at commit.
+        if (JSON.stringify(local)===raw) {
+          if (!window.OddEngine.storeDrafts(drafts,expectedRaw)) throw Error('Could not store puzzle progress.');
           const changed=Object.keys(drafts).filter(slot=>JSON.stringify(previous[slot])!==JSON.stringify(drafts[slot]));
           window.dispatchEvent(new CustomEvent('atlas:drafts',{detail:changed}));
           return;
@@ -154,9 +165,21 @@
     }
     applying=true;
     try{
-      if (!window.OddEngine.applySnapshot(raw,purchase)) throw Error('This save needs a newer game edition.');
+      if (!window.OddEngine.applySnapshot(raw,purchase,expectedRaw)) throw Error('Could not store the account copy. Check device storage and other open tabs.');
     }finally{applying=false;}
     if (initialized) window.dispatchEvent(new CustomEvent(eventName,{detail:{action}}));
+  }
+  function installAccountCopy(raw,expectedRaw){
+    try{install(raw,expectedRaw);return true;}
+    catch{
+      // Leave both originals exportable even if the validated remote save
+      // is larger than this device's remaining storage.
+      enabled=false;
+      display(snapshot()!==expectedRaw?
+        'Another tab changed your collection. Both copies are safe. Reload to review them.':
+        'Could not store the account copy. Download both backups, free up space and reload.','error');
+      return false;
+    }
   }
   // A payout can finish during a pack reveal, after a local edit, or on another
   // device. Only merge a confirmed cash/stamp change against the last synced save.
@@ -230,12 +253,18 @@
   // positive cash deltas can represent the very same deposit or bounty.
   function reconcile(local,remote){
     if(!accepted.snapshot || !remote.snapshot || remote.revision<=accepted.revision)return false;
-    const base=parse(accepted.snapshot),device=parse(local),cloud=parse(remote.snapshot);
+    // Reconcile logical records. A preference saved while offline can have
+    // upgraded the device format while the common ancestor is still legacy.
+    const {parseSave,serializeSave=JSON.stringify}=window.OddEngine;
+    const base=parseSave(accepted.snapshot),device=parseSave(local),cloud=parseSave(remote.snapshot);
     if(!base || !device || !cloud || base.wallet?.marketHold || device.wallet?.marketHold ||
        cloud.wallet?.marketHold || device.wallet?.marketStamp!==base.wallet?.marketStamp)return false;
     const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
     function replay(light,game){
-      const original=parse(accepted.snapshot),out=JSON.parse(JSON.stringify(game));
+      // Copy only the parts of the ancestor that replay can change.
+      // Avoid duplicating the entire print ledger for each replay attempt.
+      const original={...base,story:{...base.story},wallet:parse(JSON.stringify(base.wallet)),pocket:parse(JSON.stringify(base.pocket))};
+      const out={...game,story:{...game.story}};
       // Drafts are independent of receipts, purchases and pack clocks.
       // Ignore only this field when proving that the light branch is safe.
       if (window.WikiArchives && (device.story.archiveDrafts || cloud.story.archiveDrafts)) {
@@ -278,11 +307,13 @@
         }
       }
       if(!same(original,light))return null;
-      return JSON.stringify(out);
+      try{return serializeSave(out);}catch{return null;}
     }
     const result=replay(device,cloud) || replay(cloud,device);
     if(!result || !window.OddEngine.parseSave(result))return false;
-    if(result!==local)install(result);
+    if(result!==local){
+      try{install(result,local);}catch{return false;}
+    }else if(snapshot()!==local)return false;
     remember(remote.revision,remote.snapshot);
     return true;
   }
@@ -295,6 +326,10 @@
       onlineIdentity=false;retryLater();return false;
     }
     const local=snapshot();
+    if(!local){
+      enabled=false;
+      display('Device save unavailable. Reload to check your account copy.','error');return false;
+    }
     // An evicted device slot may still have valid sync metadata. A generated
     // starter save must never replace the account, even after an offline boot.
     const fresh=bootCopy!==null && local===bootCopy;
@@ -306,11 +341,12 @@
     if (remote.snapshot && !window.OddEngine.parseSave(remote.snapshot)) {
       enabled=false;
       const v=parse(remote.snapshot)?.version;
-      display(v>9?'Update WikiTCG to read this save.':'Account save could not be verified. Both copies have been kept.','error');return false;
+      const supported=window.OddEngine.saveVersion??window.OddEngine.state.version;
+      display(v>supported?'Update WikiTCG to read this save.':'Account save could not be verified. Both copies have been kept.','error');return false;
     }
     if (remote.snapshot===local) {bootCopy=null;remember(remote.revision,local);return true;}
     if(fresh && remote.snapshot){
-      install(remote.snapshot);
+      if(!installAccountCopy(remote.snapshot,local))return false;
       bootCopy=null;
       remember(remote.revision,remote.snapshot);
       return true;
@@ -329,7 +365,7 @@
     }
     if (mergeDeposit(remote)) return true;
     if (local===accepted.snapshot) {
-      if (remote.snapshot) install(remote.snapshot);
+      if (remote.snapshot && !installAccountCopy(remote.snapshot,local))return false;
       remember(remote.revision,remote.snapshot); return true;
     }
     if(reconcile(local,remote))return true;
@@ -383,6 +419,10 @@
         catch{remove(key+'.inflight');}
         if(!enabled || conflict)return;
         const result=await request('PUT',{owner,revision,snapshot:raw});
+        if(result.tooLarge){
+          enabled=false;
+          display('This save is too large to sync. Your device and account copies are safe. Download both backups.','error');return;
+        }
         if(result.guest) {display('Sign in to sync · device copy retained','guest');onlineIdentity=false;clearRetry();return;}
         if(result.stale) {
           const revision=accepted.revision;
@@ -451,7 +491,7 @@
           // successful buy may choose a pocket before rewards are calculated.
           const purchase=action==='buy' && response.ok && !result.error && reviewed?.pocket
             ? {...reviewed.pocket,serial:input.serial} : undefined;
-          install(result.remote.snapshot,'atlas:trade',action,purchase);
+          install(result.remote.snapshot,before,'atlas:trade',action,purchase);
           remember(result.remote.revision,result.remote.snapshot);
         }
         else if(!compare(result.remote)){
@@ -511,7 +551,7 @@
     }
     const kept=write(key+'.recovery',useCloud?local:other.snapshot);
     if (!kept) {display('Device storage is full. Both copies are unchanged. Free space and try again.','conflict');return;}
-    if(useCloud){try{install(other.snapshot);}catch{display('Could not store the account copy. Your backup is retained.','conflict');return;}}
+    if(useCloud){try{install(other.snapshot,local);}catch{display('Could not store the account copy. Your backup is retained.','conflict');return;}}
     remember(other.revision,other.snapshot);conflict=null;
     display('Saving…','saving');cycle(true);
   }
@@ -574,7 +614,17 @@
     metaKey=key+'.sync';
     if(!migrationBlocked)await loadAccepted(remote);
     if(remote?.owner && Number.isInteger(remote.revision))noteCloud(remote.revision,remote.snapshot);
-    await loadScripts([...document.querySelectorAll('script[data-game]')].map(s=>s.dataset.game));
+    // Another tab may write before the engine starts, or between its first
+    // save and the remaining scripts. Only the exact startup normalization
+    // of a known copy (or an empty slot) can be safely superseded.
+    window.OddAccount.booted=(source,written)=>{
+      if(owner && (source===null || source===accepted.snapshot || source===remote?.snapshot))bootCopy=written;
+    };
+    try{
+      await loadScripts([...document.querySelectorAll('script[data-game]')].map(s=>s.dataset.game));
+      // Older cached engines do not report the bytes they consumed.
+      if(!window.OddEngine.saveVersion)window.OddAccount.booted(before,snapshot());
+    }finally{delete window.OddAccount.booted;}
     if(migrationBlocked){
       display('Your original collection is safe. Free up device storage, then reload to finish copying it.','error');
     }else if (window.OddEngine.storageAvailable) {
@@ -582,7 +632,6 @@
       // Import only the authenticated player's previous device-only puzzles,
       // after comparing the binder with the account's latest revision.
       draftsPending=enabled;
-      if(enabled && (!before || before===accepted.snapshot))bootCopy=snapshot();
       if(enabled && accepted.snapshot && !remote?.guest)void checkpoint(accepted);
       // Engine initialization may normalize an already-synced local snapshot.
       // That is not a new player edit and must not manufacture a conflict.

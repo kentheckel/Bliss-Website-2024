@@ -5,6 +5,7 @@ import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {project} from '../supabase/functions/wikitcg-live-exchange/social.js';
+import '../games/odd-atlas/save-codec.js';
 
 const {chromium}=createRequire(import.meta.url)('playwright');
 const game=fileURLToPath(new URL('../games/odd-atlas/',import.meta.url));
@@ -163,7 +164,7 @@ test('Names, private nicknames and collector previews respect the viewer’s acc
   await person.getByText(nickname,{exact:true}).waitFor();
   await fits();
   await page.waitForFunction(()=>OddAccount.phase==='saved');
-  const saved=JSON.parse(account.snapshot);
+  const saved=OASaveCodec.decode(JSON.parse(account.snapshot));
   assert.equal(saved.story.club.friendLabels[friend.id],nickname);
   assert.ok(!JSON.stringify(project(saved,account.revision)).includes(nickname),'Public social snapshot omits private labels');
   await page.reload();

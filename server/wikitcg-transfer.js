@@ -1,3 +1,5 @@
+import {readSnapshot,writeSnapshot,saveBody} from '../supabase/functions/wikitcg-live-exchange/snapshots.js';
+
 // A single approved preview binder can be claimed with its existing password.
 // Only a server-reserved destination can receive a snapshot, and only at revision zero.
 const service = 'https://odd-atlas-midnight-collection.kentheckel.chatgpt.site';
@@ -35,7 +37,7 @@ export async function claimPreviewBinder(config, password) {
   try {
     const source = await arcade('preview-save', undefined, sourceSession, 'GET');
     if (source.status !== 200 || source.data.owner !== config.owner || !source.data.snapshot) return unavailable();
-    const binder = JSON.parse(source.data.snapshot);
+    const binder = readSnapshot(source.data.snapshot);
     if (!binder.collection || !Number.isSafeInteger(binder.wallet?.cents)) return unavailable();
     if (binder.wallet.marketHold) return fail(409, 'Open the preview exchange to finish your pending trade, then sign in here again.');
     delete binder.wallet.marketStamp;
@@ -49,8 +51,9 @@ export async function claimPreviewBinder(config, password) {
     const saved = await arcade('save', undefined, stagingSession, 'GET');
     if (saved.status !== 200 || !saved.data.owner || saved.data.owner.startsWith('~preview~')) return unavailable();
     if (saved.data.revision === 0 && !saved.data.snapshot) {
-      const snapshot = JSON.stringify(binder);
-      const write = await arcade('save', {owner:saved.data.owner, revision:0, snapshot}, stagingSession, 'PUT');
+      const incoming = {owner:saved.data.owner, revision:0, snapshot:writeSnapshot(binder)};
+      saveBody(incoming);
+      const write = await arcade('save', incoming, stagingSession, 'PUT');
       if (write.status !== 200 || write.data.revision !== 1) return unavailable();
     } else if (saved.data.revision !== 1 || !saved.data.snapshot) {
       return unavailable();

@@ -51,3 +51,59 @@ export function socialCommand(input,save,revision){
  if(['home','profile','status','mark','share','privacy'].includes(op))command.snapshot=project(save,revision);
  return {operation:op,command};
 }
+
+// The viewer can own just one card and still open a very large profile.
+// All profile reads use the adapter, but small snapshots and replies retain
+// the normal JSON shape. Other small RPCs still go directly to the ledger.
+export function socialWireRequest(actor,operation,command){
+ const snapshot=command.snapshot;
+ const large=snapshot?.inventory?.length>=12000;
+ if(large){
+  const {inventory,held,eligible,...rest}=snapshot;
+  const available=new Set(eligible);
+  // project() emits these arrays in inventory order. Preserve that invariant
+  // instead of sending a second (and sometimes third) copy of each serial.
+  let next=0;
+  const rows=inventory.map(({subject,finish,serial,grade},i)=>{
+   const trade=available.has(serial);
+   if(held[i]!==serial || (trade && eligible[next++]!==serial))throw Error('Invalid Friends projection');
+   return [subject,finish,serial,grade,trade];
+  });
+  if(held.length!==rows.length||eligible.length!==next)throw Error('Invalid Friends projection');
+  command={...command,snapshot:{...rest,rowsV1:rows}};
+ }
+ const rpc=large||operation==='profile'?'wikitcg_social_wire':'wikitcg_social';
+ return {rpc,body:JSON.stringify({actor,operation,command})};
+}
+
+export function socialWireResult(result){
+ if(!result?.printsV1)return result;
+ const {printsV1,...profile}=result;
+ function print(row){
+  if(!Array.isArray(row)||row.length!==4)throw Error('Invalid Friends print');
+  const [subject,finish,serial,grade]=row;
+  return {subject,finish,serial,grade};
+ }
+ const collection=printsV1.collection===null?null:printsV1.collection.map(print);
+ const forTrade=printsV1.forTrade.map(item=>{
+  if(!Number.isInteger(item))return print(item);
+  const copy=collection?.[item-1];
+  if(!copy)throw Error('Invalid Friends trade reference');
+  return copy;
+ });
+ return {...profile,collection,forTrade};
+}
+
+// A shared profile can include every print twice (collection and trade list)
+// plus the slots of every completed book. Compress only the view returned by
+// SQL after its visibility checks. Older clients receive the original JSON.
+export async function profileReply(profile,encoding){
+ if(encoding!=='gzip-v1'||profile?.error||typeof CompressionStream!=='function')return profile;
+ const raw=new Blob([JSON.stringify(profile)]);
+ if(raw.size<1_000_000)return profile;
+ const stream=raw.stream().pipeThrough(new CompressionStream('gzip'));
+ const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+ let binary='';
+ for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ return {profileGzip:btoa(binary)};
+}

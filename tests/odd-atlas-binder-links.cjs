@@ -12,11 +12,11 @@ test('Wikipedia in binders, notebooks and My Cards leaves the selected print alo
     // The standard copy links to a specific section. The alternate illustration
     // points to the article itself, so a stale link after a swipe will fail.
     const s=OddEngine.state,deck=OddCatalogBrowser.collectingDecks().find(d=>d.id==='after-dark');
-    s.collection.luna={Standard:1,Illustrator:1,prints:{Standard:[0],Illustrator:[200]},
+    s.collection.luna={Standard:1,Holographic:0,Illustrator:1,Archive:0,'Full Art':0,prints:{Standard:[0],Illustrator:[200]},
       serials:{Standard:[first],Illustrator:[second]}};
     s.story.binderFiles={books:{[deck.rewardKey]:{luna:first}},loose:[second]};
     s.wallet.deckHonors={[deck.rewardKey]:{cents:OddEngine.deckPrize(deck),seen:true}};
-    OddEngine.save();
+    if(!OddEngine.save())throw Error('Could not seed the two Luna Moth prints');
     location.hash='binder/after-dark';
   },{first,second});
 

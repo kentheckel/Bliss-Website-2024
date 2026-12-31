@@ -356,6 +356,7 @@ body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
 @media(max-width:479px) {
   .mast .mast-actions {gap:4px}
   .mast .mast-in {min-height:54px}
+  .mast:has([data-page="friends"][aria-current="page"]) #account span {white-space:normal;text-align:left}
 }
 @media(max-width:750px) {
   .mast .mast-in {grid-template-columns:1fr auto;padding-inline:14px 8px}
@@ -402,7 +403,7 @@ body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
   .market .market-aisle,.collector-market-room .mx-rail {gap:12px}
   .collector-market-room .exchange-stations {justify-content:space-between;flex:1}
   .collector-market-room .mx-rail {gap:18px}
-  .market-search {margin-top:14px;grid-template-columns:minmax(0,1fr) minmax(0,36%);gap:8px}
+  .market-search {margin-top:14px;grid-template-columns:minmax(0,1fr) max(126px,36%);gap:8px}
   .collector-market-room .guide-inner {padding-top:14px}
   .mx-query {gap:8px}
   .market-grid .market-plate {height:154px}

@@ -14,6 +14,7 @@
   }
   window.WikiAnnualCount=ranked.length;
   for(const card of window.ODD_CARDS){
+    if(card.folio)continue; // Independent 30-day snapshot, outside the annual ranks.
     const id=String(card.atlas?.qid||card.id).toUpperCase();
     const metric=positions.get(id);
     if(!metric)continue;

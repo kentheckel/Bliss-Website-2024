@@ -10,6 +10,10 @@ img[data-atlas-art-id]:not([data-ready]) {visibility:hidden}
   & .ob-print {display:block; background:var(--stock,#fcfcfa); color:#202122}
   & :is(.ob-card-body,.ob-band,.news-mast,.feature-imprint,.ob-art) {visibility:hidden}
   & .ob-art {position:absolute;inset:0;display:block}
+  /* The Full Art band is absolutely positioned over the article masthead.
+     Remove its hit area as soon as the card switches to article text. */
+  &.ob-fullart .ob-band {display:none;pointer-events:none}
+  &.ob-fullart .ob-entry {z-index:2}
   & .ob-entry {
     display:flex; flex-direction:column; gap:2.3cqw; position:absolute; inset:0 0 7%;
     padding:5cqw 5.7cqw 3cqw; text-align:left; background:#fdfdfb; overflow:hidden;

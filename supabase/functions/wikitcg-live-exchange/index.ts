@@ -1,24 +1,35 @@
 import {impressions,pressRequest,ledgerQuery,registeredCopies,nightSerials} from './owl.js';
 import {prepareFriendTrade} from './friend-trades.ts';
-import {project,socialCommand} from './social.js';
+import {project,socialCommand,profileReply,socialWireRequest,socialWireResult} from './social.js';
 import {publicMuseum} from './museum.js';
 import {publishIssue} from './press.js';
 import {prepareSwap} from './swap.js';
 import {isPackAction,rotation,preparePack,applyPack} from './sealed.js';
 import {collectorActions,collectorCommand} from './collector.ts';
+import {readSnapshot,writeSnapshot,saveBody,SaveCapacityError} from './snapshots.js';
 import baseGroups from './prices.json' with {type:'json'};
+// Supabase provides this runtime in addition to Deno. The upstream save
+// and market commands are dynamic JSON, validated for each operation.
+declare const EdgeRuntime: { waitUntil(task: Promise<unknown>):void };
+export type Fields = Record<string,any>;
+export type Validate = (save:Fields, action:string, input:Fields)=>Fields;
 const base=new Map<string,number>();
 for(const [price,ids] of Object.entries(baseGroups))for(const id of ids.split(' '))base.set(id,Number(price));
-const factors={Standard:1,Holographic:5,Illustrator:20,'Full Art':30};
+const factors:Record<string,number>={Standard:1,Holographic:5,Illustrator:20,'Full Art':30};
 const game='https://odd-atlas-midnight-collection.kentheckel.chatgpt.site', upstream=game+'/api/arcade?op=save';
-const json=(x,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'private, no-store'}});
-const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'), db=Deno.env.get('SUPABASE_URL');
-const encoder=new TextEncoder(),toHex=(b)=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+const json=(x:unknown,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'private, no-store'}});
+function required(name:string){
+ const value=Deno.env.get(name);
+ if(!value)throw Error('Missing exchange configuration');
+ return value;
+}
+const key=required('SUPABASE_SERVICE_ROLE_KEY'), db=required('SUPABASE_URL');
+const encoder=new TextEncoder(),toHex=(b:ArrayBuffer)=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
 const signing=crypto.subtle.importKey('raw',encoder.encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);
-async function sign(s){return toHex(await crypto.subtle.sign('HMAC',await signing,encoder.encode(s)));}
+async function sign(s:string){return toHex(await crypto.subtle.sign('HMAC',await signing,encoder.encode(s)));}
 // Keep standing offers staged until the collector RPC is activated.
 const collectorEnabled=(action:string)=>Deno.env.get('WIKITCG_STANDING_OFFERS')==='true'&&collectorActions.has(action);
-async function sql(actor,operation,token,command){
+async function sql(actor:string|null,operation:string,token:string|null,command:Fields){
  const packs=isPackAction(operation);
  const rpc=['twelveStatus','twelveEnter','twelveBuy'].includes(operation)?'wikitcg_twelve':
    operation==='owlLedger'?'wikitcg_owl_ledger':['friendTrade','friendOffers'].includes(operation)?'wikitcg_friend_trades':packs?'wikitcg_pack_exchange':['register','population'].includes(operation)?'wikitcg_live_registry':collectorEnabled(operation)&&(operation!=='showcase'||command.caseSize!=null)?'wikitcg_live_collector':'wikitcg_live_exchange';
@@ -26,20 +37,20 @@ async function sql(actor,operation,token,command){
  const r=await fetch(db+'/rest/v1/rpc/'+rpc,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(payload)});
  if(!r.ok)throw Error('Exchange ledger unavailable');return r.json();
 }
-async function social(actor,operation,command){
- const r=await fetch(db+'/rest/v1/rpc/wikitcg_social',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},
-   body:JSON.stringify({actor,operation,command})});
+async function social(actor:string,operation:string,command:Fields){
+ const {rpc,body}=socialWireRequest(actor,operation,command);
+ const r=await fetch(db+'/rest/v1/rpc/'+rpc,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body});
  if(!r.ok)throw new RangeError('Friends is temporarily unavailable. Try again.');
- return r.json();
+ return socialWireResult(await r.json());
 }
 // Social updates are secondary to saving. Out-of-order jobs are ignored in SQL.
-function refreshSocial(actor,save,revision,previous=null){
+function refreshSocial(actor:string,save:Fields,revision:number,previous:Fields|null=null){
  if(!Number.isSafeInteger(revision))return;
  EdgeRuntime.waitUntil(Promise.resolve().then(()=>social(actor,'refresh',{snapshot:project(save,revision,previous)}))
   .catch(()=>console.warn('Could not refresh collector profile.')));
 }
-function reject(msg){throw new RangeError(msg);}
-function validate(save,action,input){
+function reject(msg:string):never{throw new RangeError(msg);}
+function validate(save:Fields,action:string,input:Fields):Fields{
  const cash=save.wallet?.cents;
  if(!Number.isSafeInteger(cash)||cash<0)reject('Check your binder and game balance.');
  if(action==='twelveBuy')return pressRequest(action,input,cash);
@@ -80,7 +91,7 @@ function validate(save,action,input){
    const name=String(input.name||'').trim().slice(0,40);
    if(!name)reject('Enter a seller name.');
    const honors=save.wallet?.deckHonors||{};
-   const deckPins=[...new Set((Array.isArray(input.deckPins)?input.deckPins:[]).filter(k=>typeof k==='string'&&Object.hasOwn(honors,k)))];
+   const deckPins=[...new Set((Array.isArray(input.deckPins)?input.deckPins:[]).filter((k:unknown)=>typeof k==='string'&&Object.hasOwn(honors,k)))];
    return {avatar,name,deckPins};
  }
  if(action==='showcase'){
@@ -101,7 +112,7 @@ function validate(save,action,input){
    }
  }
  for(const r of refs){
-   const c=save.collection?.[r.subject],f=r.finish,rate=base.get(r.subject)*(factors[f]||0);
+   const c=save.collection?.[r.subject],f=r.finish,rate=(base.get(r.subject)??0)*(factors[f]||0);
    if(!rate||!c||!Object.hasOwn(factors,f)||typeof r.serial!=='string'||seen.has(r.serial)){
      if(action==='batchList')continue;
      reject('One of these copies is unavailable.');
@@ -127,12 +138,12 @@ function validate(save,action,input){
  }
  if(action==='bulk')for(const [c,f] of groups.values()){
    const keep=input.policy==='best'?['Archive','Full Art','Illustrator','Holographic','Standard'].find(k=>c[k]>0)===f:true;
-   if(keep){const best=c.prints[f].reduce((n,g)=>Math.min(n,g),Infinity);if(!c.serials[f].some((id,i)=>!seen.has(id)&&c.prints[f][i]<=best))reject('Keep the best copy in your binder.');}
+   if(keep){const best=c.prints[f].reduce((n:number,g:number)=>Math.min(n,g),Infinity);if(!c.serials[f].some((id:string,i:number)=>!seen.has(id)&&c.prints[f][i]<=best))reject('Keep the best copy in your binder.');}
  }
  if(action==='batchList'&&!copies.length)reject('No eligible copies remain. Refresh your binder and review the selection.');
  return {copies,ask:input.ask,balance:cash};
 }
-function apply(save,effect){
+function apply(save:Fields,effect:Fields){
  if(!effect.error){
   if(effect.pack)applyPack(save,effect.pack);
   for(const p of effect.remove||[]){
@@ -153,7 +164,15 @@ Deno.serve(async req=>{
  try{
   const gatewayKey=req.headers.get('x-wiki-gateway')||'';
   if(toHex(await crypto.subtle.digest('SHA-256',encoder.encode(gatewayKey)))!=='998d6d6d89bd0ff2a062ccd7f63bc4fe7146888e344babfcdcdca2bb6e1c9599')return json({error:'Open WikiTCG to use this exchange.'},403);
-  const packet=await req.json(),action=packet.action,session=req.headers.get('x-wiki-session')||'';
+  return exchangePacket(await req.json(),req.headers.get('x-wiki-session')||'');
+ }catch{return json({error:'Invalid exchange request.'},400);}
+});
+
+// The gateway above authenticates the caller. Keeping packet handling separate
+// also lets offline tests exercise the hold/replay path against synthetic saves.
+export async function exchangePacket(packet:Fields,session:string){
+ try{
+  const action=packet.action;
   if(action==='twelveStatus'&&!session){
     const status=await sql(null,action,null,pressRequest(action,packet.input));
     return json(status,status.error?400:200);
@@ -169,18 +188,23 @@ Deno.serve(async req=>{
   if(!/^[A-Za-z0-9_-]{43}$/.test(session))return json({error:'Sign in to trade.'},401);
   const headers={Authorization:'Bearer '+session,'Content-Type':'application/json',Origin:game};
   const get=()=>fetch(upstream,{headers});
-  const put=async(owner,revision,snapshot)=>{const r=await fetch(upstream,{method:'PUT',headers,body:JSON.stringify({owner,revision,snapshot:JSON.stringify(snapshot)})});if(!r.ok)throw new RangeError(r.status===409?'Another device changed this binder. Refresh and try again.':'Could not sync this binder.');return (await r.json()).revision;};
+  const put=async(owner:string,revision:number,snapshot:string)=>{
+    const r=await fetch(upstream,{method:'PUT',headers,body:saveBody({owner,revision,snapshot})});
+    if(!r.ok)throw new RangeError(r.status===409?'Another device changed this binder. Refresh and try again.':'Could not sync this binder.');
+    return (await r.json()).revision;
+  };
   let response=await get();if(!response.ok)return json({error:'Sign in to your collector account.'},response.status);
   let remote=await response.json();if(typeof remote.owner!=='string'||!remote.owner||remote.owner.startsWith('~preview~'))return json({error:'A production collector account is required.'},403);
   const actor=await sign('live/account/'+remote.owner);
-  let save=remote.snapshot?JSON.parse(remote.snapshot):null;
+  const save=remote.snapshot?readSnapshot(remote.snapshot):null;
   async function resolveHold(){
    const hold=save.wallet.marketHold;
    if(!hold||typeof hold.body!=='string'||hold.mac!==await sign(actor+hold.body))throw Error('Invalid trade receipt');
    const plan=JSON.parse(hold.body),effect=await sql(actor,plan.action,plan.id,plan.command);
    apply(save,effect);delete save.wallet.marketHold;
    save.wallet.marketStamp=plan.id;
-   remote.revision=await put(remote.owner,remote.revision,save);remote.snapshot=JSON.stringify(save);
+   remote.snapshot=writeSnapshot(save);
+   remote.revision=await put(remote.owner,remote.revision,remote.snapshot);
    if(effect.remove?.length||effect.add)refreshSocial(actor,save,remote.revision);
    return effect;
   }
@@ -194,6 +218,7 @@ Deno.serve(async req=>{
   if(action==='social'){
    const {operation,command}=socialCommand(packet.input,save,remote.revision||0);
    const result=await social(actor,operation,command);
+   if(operation==='profile'&&!result.error)return json(await profileReply(result,packet.input.profileEncoding));
    return json(result,result.error?400:200);
   }
   if(action==='population'){
@@ -211,10 +236,17 @@ Deno.serve(async req=>{
   if(action==='write'){
    const proposed=packet.data;
    if(proposed?.owner!==remote.owner||proposed.revision!==remote.revision||typeof proposed.snapshot!=='string')return json({error:'This binder has changed.'},409);
-   const next=JSON.parse(proposed.snapshot);
+   const body=saveBody(proposed);
+   let next;
+   try{next=readSnapshot(proposed.snapshot,{writing:true});}
+   catch(e){
+     if(e instanceof SaveCapacityError)throw e;
+     return json({error:'Unreadable collection. The previous save was kept.'},400);
+   }
+   if(save?.version===10 && next.version<10)return json({error:'Update WikiTCG before replacing this collection.'},409);
    if(impressions(next)!==impressions(save))return json({error:'A numbered print changed. Restore the current account copy.'},409);
    if(next.wallet?.marketHold||(next.wallet?.marketStamp||null)!==(save?.wallet?.marketStamp||null))return json({error:'Restore the current traded binder.'},409);
-   const r=await fetch(upstream,{method:'PUT',headers,body:JSON.stringify(proposed)});
+   const r=await fetch(upstream,{method:'PUT',headers,body});
    const saved=await r.json();
    if(r.ok){
      refreshSocial(actor,next,saved.revision,save);
@@ -229,7 +261,7 @@ Deno.serve(async req=>{
    const books=save?.story?.club?.books;
    const exhibits=(Array.isArray(books)?books:[]).filter(b=>b?.public===true&&Array.isArray(b.items)).slice(0,20).map(b=>({
      name:String(b.name).slice(0,42),cover:String(b.cover).slice(0,8),
-     items:b.items.slice(0,12).flatMap(i=>{
+     items:b.items.slice(0,12).flatMap((i:Fields)=>{
        const c=save.collection?.[i?.id],ids=c?.serials?.[i?.finish];
        const n=Array.isArray(ids)?ids.indexOf(i.serial):-1;
        return n<0?[]:[{id:i.id,finish:i.finish,serial:i.serial,grade:c.prints[i.finish][n]}];
@@ -244,14 +276,16 @@ Deno.serve(async req=>{
  }
   if(!save||packet.revision!==remote.revision)return json({error:'Sync your binder and review the trade again.'},409);
   const command=collectorEnabled(action)?collectorCommand(save,action,packet.input||{},base,validate):validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
-  if((action==='twelveBuy'||action==='collectOffer'||action==='buy'||action==='cancel'||action==='deliver'||['swap','friendTrade'].includes(action)&&command.verb==='collect')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
+  if(action==='twelveBuy'||action==='collectOffer'||action==='buy'||action==='cancel'||action==='deliver'||['swap','friendTrade'].includes(action)&&command.verb==='collect'){
+    saveBody(remote,50_000);
+  }
   save.wallet.marketHold={body,mac:await sign(actor+body)};
   const settle=async()=>{
-    remote.revision=await put(remote.owner,remote.revision,save);
+    remote.revision=await put(remote.owner,remote.revision,writeSnapshot(save));
     return await resolveHold();
   };
   const work=settle();
   if(action==='batchList')EdgeRuntime.waitUntil(work.then(()=>{},()=>{}));
   const effect=await work;return json({remote,error:effect.error||null,cash:effect.cash||0,...(action==='batchList'?{listed:effect.remove?.length||0}:{})});
- }catch(e){return json({error:e instanceof RangeError?e.message:'The exchange could not finish. Reopen it to recover your transaction.'},e instanceof RangeError?409:503);}
-});
+ }catch(e){return json({error:e instanceof RangeError?e.message:'The exchange could not finish. Reopen it to recover your transaction.'},e instanceof SaveCapacityError?413:e instanceof RangeError?409:503);}
+}

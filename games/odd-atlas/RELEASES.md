@@ -6,6 +6,12 @@ The [third collection](../../docs/article-photo-collection-3.csv) adds 236 singl
 
 Catalog cards reserve their picture area during lookup and decoding, including on binder shelves. The full article appears when an image is missing, offline and unavailable, or fails to load. A late download cannot switch a timed-out card back to a photo while you read.
 
+## 2026-12-31 · Open Stacks
+
+The collection has doubled to 22,758 subjects. Find **Open Stacks** in Packs to browse 160 new boosters in 34 volumes, from Natural History to The Deep Sky. Search for an article to find its wrapper. Open **Binders → Discover → Open Stacks** for 199 new checklists.
+
+Your cards keep their grades, serials, finishes and binder pockets. Saves and exported backups now use a more compact format. Update the game on your other devices before continuing a collection there. You can still restore older backups.
+
 ## 2026-12-31 · A harder monthly board
 
 Starting January 1 UTC, finish all five monthly challenges to earn that month’s dated Full Art card automatically. The monthly board still pays $76 in game cash and a themed booster through the individual claim buttons. December keeps its existing goals.

@@ -24,7 +24,7 @@ const cards = new Map(game.ODD_CARDS.map(c=>[c.id,c]));
 function fixture() {
   const state = structuredClone(OddEngine.state);
   state.collection[subject] = {
-    [finish]:prints.length,
+    Standard:0,Holographic:0,Illustrator:0,Archive:0,[finish]:prints.length,
     serials:{[finish]:prints.map(p=>p.serial)},
     prints:{[finish]:prints.map(p=>p.grade)}
   };
@@ -52,7 +52,7 @@ test('a loose monthly trophy stays protected when ordinary copies of the same ca
 });
 
 test('the last check before submission blocks all trophy transfers and still permits display and returns', () => {
-  const raw = JSON.stringify(fixture());
+  const raw = OddEngine.serializeSave(fixture());
   const verify = (op,input,reviewed) => sales.verify(op,input,reviewed,raw);
   for (const op of ['list','auction','batchList','bulk','fillOffer','bounty']) {
     assert.throws(()=>verify(op,{copies:[trophy]}),/Monthly/);

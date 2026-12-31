@@ -1,5 +1,6 @@
+import type {Fields, Validate} from './index.ts';
 export const collectorActions=new Set(['browse','showcase','postOffer','withdrawOffer','fillOffer','collectOffer']);
-export function collectorCommand(save,action,input,base,validate){
+export function collectorCommand(save:Fields,action:string,input:Fields,base:Map<string,number>,validate:Validate):Fields{
   const balance=save.wallet.cents;
   if(!Number.isSafeInteger(balance)||balance<0)throw new RangeError('Sync your game balance.');
   if(action==='showcase'){

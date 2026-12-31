@@ -5,6 +5,7 @@ const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
 const path=require('node:path');
 const {existsSync}=require('node:fs');
+require('../games/odd-atlas/save-codec.js');
 const game=path.resolve(__dirname,'../games/odd-atlas');
 const luna='1'.repeat(20),aurora='2'.repeat(20);
 
@@ -39,13 +40,13 @@ async function setup(page,{rejectFirst=true,stock={luna,aurora}}={}){
       if(rejectFirst && attempts.length===1)return route.fulfill({status:409,json:{error:'Review the listing again.',remote}});
       const copy=listings.find(l=>l.serial===input.serial&&l.ask===input.ask);
       if(!copy||revision!==remote.revision)return route.fulfill({status:409,json:{error:'Stale purchase'}});
-      const state=JSON.parse(remote.snapshot);
+      const state=OASaveCodec.decode(JSON.parse(remote.snapshot));
       state.wallet.cents-=copy.ask;
       state.wallet.marketStamp='sale-'+revision;
       state.collection[copy.subject]={Standard:1,Holographic:0,purchased:{Standard:1},
         prints:{Standard:[copy.grade]},serials:{Standard:[copy.serial]}};
       listings.splice(listings.indexOf(copy),1);
-      remote.snapshot=JSON.stringify(state);
+      remote.snapshot=JSON.stringify(OASaveCodec.encode(state));
       remote.revision++;
       return route.fulfill({json:{remote}});
     }
@@ -244,7 +245,7 @@ test('Buying from an empty Night binder pocket shows the exact print on return a
   assert.equal(await page.locator('.nr-cash').innerText(),'$14.25');
   refresh.resolve();
   await page.waitForFunction(()=>OddAccount.phase==='saved');
-  const saved=JSON.parse(remote.snapshot).story;
+  const saved=OASaveCodec.decode(JSON.parse(remote.snapshot)).story;
   assert.equal(saved.redLink.books.estate.slots[1].serial,serial);
   assert.equal(saved.binderFiles.books['night:reserved']['p'+serial],serial);
   await page.reload();

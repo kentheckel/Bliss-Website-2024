@@ -91,7 +91,7 @@
     const allowed = /^(?:Public domain(?: mark)?|PDM(?: 1\.0)?|CC0(?: 1\.0)?|CC[ -]BY(?:[ -]SA)?(?: \d+(?:\.\d+)?(?: [A-Z]{2,3})?)?)$/i;
     return allowed.test(license) && /^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\//.test(src);
   }
-  async function commonsImage(file) {
+  async function commonsImage(file,requireArtist) {
     const page = await query('commons.wikimedia.org',{titles:'File:'+file,redirects:'1',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'LicenseShortName|LicenseUrl|Artist|Credit'});
     const info = page?.imageinfo?.[0], meta = info?.extmetadata;
     const license = plain(meta?.LicenseShortName?.value);
@@ -99,7 +99,14 @@
     if (!acceptsArt({license,src})) return null;
     const title = page.title || 'File:' + file;
     const licenseUrl = meta.LicenseUrl?.value?.replace(/^http:/,'https:');
-    return {src,credit:plain(meta.Artist?.value)||plain(meta.Credit?.value)||'Wikimedia Commons',
+    const artist=plain(meta.Artist?.value);
+    // A generic source credit cannot identify the author of a BY image.
+    // Open Stacks keeps the article text when these details are absent.
+    if(requireArtist && /^CC[ -]BY/i.test(license) &&
+      (!artist || /no machine-readable author|assumed \(based|unknown author|author unknown|anonymous|attributed to|author not given/i.test(artist) ||
+       /^(?:unknown|anonymous|uncredited|own work|wikimedia commons|see (?:page|file)|not specified)\b/i.test(artist) ||
+       !licenseUrl?.startsWith('https://creativecommons.org/licenses/')))return null;
+    return {src,credit:artist||plain(meta.Credit?.value)||'Wikimedia Commons',
       license,licenseUrl:licenseUrl?.startsWith('https://creativecommons.org/') ? licenseUrl : '',
       url:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(title.replaceAll(' ','_'))};
   }
@@ -115,6 +122,9 @@
   }
 
   async function findArt(card) {
+    // Open Stacks pins the article image reviewed at import. Only that file
+    // can be shown. If unavailable, keep the text layout from the article.
+    if(card.folio)return card.atlas.filename ? commonsImage(card.atlas.filename,true) : null;
     // Ask Wikipedia for the article's lead file. A historical hint or a
     // Wikidata match is only a candidate if this article actually embeds it.
     const normalize=name=>name.replace(/^File:/i,'').replaceAll('_',' ').trim();

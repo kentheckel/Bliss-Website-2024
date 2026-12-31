@@ -55,7 +55,8 @@
     return item;
   }
   function fields(pack, historical, topic) {
-    return [pack.title, ...historical.map(p => p.title), topic].map(text);
+    const extra=pack.folio?[pack.family,pack.articles[0].atlas.category]:[];
+    return [pack.title, ...historical.map(p => p.title), topic, ...extra].map(text);
   }
   function matchesWords(words, terms) {
     return terms.every(term => words.some(word => word.startsWith(term)));
