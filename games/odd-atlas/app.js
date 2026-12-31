@@ -212,7 +212,13 @@
     const lastCard=activeBook&&left(activeBook)===1&&activeBook.group.find(c=>!filing.slot(activeBook.deck,c));
     const path=row=>row.deck.campaign?'#binder/campaign':'#binder/'+encodeURIComponent(row.set.id);
     const focus=activeBook;
-    const canDraw=focus&&!lastCard&&activeBook.group.some(card=>!filing.slot(activeBook.deck,card)&&engine.drawable(card.id));
+    const gaps=focus&&!lastCard?activeBook.group.filter(card=>!filing.slot(activeBook.deck,card)&&engine.drawable(card.id)):[];
+    const canDraw=gaps.length>0;
+    // Only describe known presses. A rotating or random machine can also help.
+    const bag=state.pocket;
+    const presses=bag.mounts.filter((m,i)=>m&&bag.workshop.limits[i]>0);
+    const stalled=canDraw&&presses.length&&bag.workshop.machines.every(k=>k==='press'||k==='foil')&&
+      !presses.some(m=>gaps.some(c=>engine.editionChance(m.id,c)>0));
     const coverFor=({set,group,deck})=>{
       if(deck.edition)return window.WikiDeckGallery.editionCover(deck);
       const subject=group.find(card=>filing.slot(deck,card)) || group[0];
@@ -266,7 +272,7 @@
       ${engine.storageAvailable?'':'<p class="save-warning">This browser can only save for this session. Copy your save code in the field guide before closing.</p>'}
       ${focus?`<div class="desk-focus">
         <a href="${escapeHTML(path(activeBook))}"><span class="desk-spine" aria-hidden="true">${icon('binder',22)}</span><span>
-        <small>${pins.length?'Closest pin':'Closest binder'} · ${activeBook.amount} / ${activeBook.group.length}</small><strong>${escapeHTML(activeBook.set.title)}</strong></span></a>
+        <small>${pins.length?'Closest pin':'Closest binder'} · ${activeBook.amount} / ${activeBook.group.length}</small><strong>${escapeHTML(activeBook.set.title)}</strong>${stalled?'<span class="refill-nudge">No matches in your current refills</span>':''}</span></a>
         ${lastCard?'<button type="button" data-desk-last>Find last card ›</button>':canDraw?'<button type="button" data-desk-packs>Find packs ›</button>':`<a class="desk-go" href="${escapeHTML(path(activeBook))}">${left(activeBook)} left ›</a>`}
       </div>`:''}
       <div class="desk-layout pack-desk">
@@ -570,7 +576,7 @@
     hint.append(progress, hunt);
     packBody.querySelector('.reveal-actions').before(hint);
   }
-  function revealSummary(pack) {
+  function revealSummary(pack,firstPack=false) {
     releaseOpening();
     if (active==='packs') home();
     const pulls=filedRun.flatMap(p=>p.cards);
@@ -599,7 +605,7 @@
       <div class="summary-list"></div>
       <div class="reveal-actions"><button class="btn btn-line" data-viewbinder>View binder</button><button class="btn btn-light" data-another>${nextLabel}</button></div></div>`;
     const {rows:advanced}=window.WikiPackProgress.changes(pulls,api);
-    const gains=window.WikiPackProgress.receipt(filedRun,api,hidePack,advanced);
+    const gains=window.WikiPackProgress.receipt(filedRun,api,hidePack,advanced,firstPack);
     const list=packBody.querySelector('.summary-list');
     const tools=packBody.querySelector('.desk-receipt-tools'),values=tools.querySelector('button');
     if(gains)tools.before(gains);
@@ -613,7 +619,7 @@
         row.onclick=()=>binder.inspect(card.id,api,pull.finish,{serial:pull.serial});
         if(window.WikiSpecialPrints.edition(pull.serial)){
           const thumb=binder.cardFace(pull.id,pull.finish,{interactive:false,compact:true,condition:pull.condition,serial:pull.serial});
-          thumb.classList.add('press-receipt-thumb');thumb.inert=true;thumb.setAttribute('aria-hidden','true');
+          thumb.classList.add('press-receipt-thumb');
           row.querySelector('img').replaceWith(thumb);
         }else if(pull.finish!=='Illustrator' && !(pull.finish==='Full Art' && window.WikiEditions.illustrators.includes(card.id))){
           const image=row.querySelector(':scope > img');
@@ -649,7 +655,13 @@
     view.textContent=lead?'View binder':'View My Cards';
     if(lead){
       recentBinder=lead.rewardKey;
-      view.setAttribute('aria-label','View binder · '+lead.title);
+      if(firstPack&&!lead.campaign){
+        view.textContent='View '+lead.title;
+        view.className='btn btn-light';
+        packBody.querySelector('[data-another]').className='btn btn-line';
+        packBody.querySelector('.reveal-actions').classList.add('desk-first-actions');
+      }
+      view.setAttribute('aria-label',firstPack&&!lead.campaign?view.textContent+' binder':'View binder · '+lead.title);
     }
     view.onclick=()=>{
       hidePack();
@@ -726,7 +738,11 @@
       if(!current) drawPack();
       return current;
     };
+    // The engine credits all seven on the tear. Show that first filing
+    // before offering another seal. Later packs keep the rapid opening flow.
+    const firstPack=!pack.night && state.packsOpened===1;
     cleanupOpening=window.OddStack.mount(surface,{
+      firstPack,
       onProgress:pack.replay ? null : window.WikiPackProgress.opening(pack,api),
       pack, animateEntry, sound:chime, cardFace:binder.cardFace, art:pack.art||room.get(pack.packType).art,
       onExtract:()=>advance(engine.extract),
@@ -750,7 +766,7 @@
         chime('file');
         const nextId=nextPackId(pack.packType);
         try {
-          if (!nextId) {revealSummary(summary);return;}
+          if (firstPack || !nextId) {revealSummary(summary,firstPack);return;}
           summary=null;
           waitingWrapper={packType:nextId,ticket:crypto.randomUUID()};
           drawPack();
@@ -771,7 +787,13 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-31-archive-challenges',title:'Odd jobs in the Archives',date:'December 31, 2026',
+  const releases=[{id:'2026-12-31-first-steps',title:'A path to your next card',date:'December 31, 2026',notes:[
+    ['First pack','See which binders your first seven prints advanced before starting the next pack. Later packs still open in a row.'],
+    ['A first project','New to binders? Try Pocket Puzzles on an empty shelf. In a binder, open Where to open to compare packs and free refills.'],
+    ['Free refills','In Packs, choose Find packs. Compare the cards your press can supply and review a free switch. Changing a pack restarts that timer.'],
+    ['Buying a missing card','The selected binder stays attached to the purchase. Read your completion reward before returning to the binder.'],
+    ['Auction cards','Open the bell to collect wins and return or relist unsold prints, even after reading the notice.']
+  ]},{id:'2026-12-31-archive-challenges',title:'Odd jobs in the Archives',date:'December 31, 2026',
     action:'View challenges',visit:()=>window.OddCounter.open('daily',()=>{if(active==='packs')home();}),notes:[
     ['Wiki Race','Take a detour for an extra prize. Try three unlikely routes each week and six with special rules each month.'],
     ['Lost & Found','Nine cards, three riddles and one very confused clerk. A fresh ticket arrives every day.'],
@@ -1177,6 +1199,7 @@
       }
     } finally {refilling=false;}
   }
+  window.addEventListener('wiki:press',()=>{if(active==='packs')home();});
   setInterval(refreshMounts,1000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMounts();});
   refreshMounts();

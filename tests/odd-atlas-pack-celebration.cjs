@@ -43,7 +43,11 @@ async function open(browser,t,mode) {
     s.story.binderFiles={books:{'set:natural-history':{luna:first}},loose:[]};
     s.pinnedSets=[night.id,inventions.id];
     for(const c of night.cards)if(c.id!=='luna')add(c.id);
-    if(mode==='both')for(const c of inventions.cards)if(c.id!=='cyanotype')add(c.id);
+    if(mode==='both'){
+      // This collector is in the continuous opening flow, past the first-pack receipt.
+      s.packsOpened=1;
+      for(const c of inventions.cards)if(c.id!=='cyanotype')add(c.id);
+    }
     if(!s.pocket.unlocked.includes('nightsignals'))s.pocket.unlocked.push('nightsignals');
     s.pocket.stock.nightsignals=1;
     e.save();
@@ -198,7 +202,8 @@ test('Pack celebrations follow the specific print, even before the wrapper is fi
     assert.equal(await page.evaluate(()=>OddEngine.opening.index),2,'review must not rewind the pack');
     for(let i=2;i<7;i++)await advance(page);
     await page.locator('.os-action').tap();
-    await page.locator('.wp-run').tap();
+    await page.locator('.wp-gains').waitFor();
+    assert.equal(await page.locator('.wp-run').count(),0);
     const receipt=page.locator('.wp-gain.wp-finished');
     assert.match(await receipt.innerText(),/Desk Drawer · II/);
     assert.match(await receipt.innerText(),/Bubble Wrap/);

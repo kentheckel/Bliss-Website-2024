@@ -211,8 +211,7 @@
         stack.setAttribute('aria-label',items.length?'Inspect selected prints in 3D':'Inspect extra prints in 3D');
         stack.replaceChildren(...(items.length?items:rows).slice(0,3).map(r=>{
           const first=r.copies[0];
-          const face=window.OddBinder.cardFace(r.id,r.finish,{interactive:false,compact:true,condition:first?.grade,serial:first?.serial});
-          face.inert=true;return face;
+          return window.OddBinder.cardFace(r.id,r.finish,{interactive:false,compact:true,condition:first?.grade,serial:first?.serial});
         }));
         const total=items.reduce((sum,r)=>sum+r.quantity*r.unit,0);
         const tooMany=window.OddAccount?.signedIn&&number>5000;

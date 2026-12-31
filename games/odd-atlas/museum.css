@@ -30,5 +30,5 @@
 .mu-option {display:grid;align-content:start;text-align:left;gap:5px;overflow-wrap:anywhere;cursor:pointer;color:#1d3025;background:#fffbef;border:1px solid #b29c7d;padding:10px;font:15px Georgia,serif}
 .mu-option:disabled {border:2px solid #28564c;background:#dae0cf;cursor:default}
 .mu-large {width:min(100%,330px);margin:auto}
-.nb-swap {position:absolute;z-index:4;bottom:3px;right:3px;border:1px solid #f5dab0;background:#11291ef5;color:#fff0cf;font:bold 11px/1.15 system-ui;padding:6px;border-radius:4px;cursor:pointer}
+.nb-swap {position:absolute;z-index:4;bottom:12%;right:3px;border:1px solid #f5dab0;background:#11291ef5;color:#fff0cf;font:bold 11px/1.15 system-ui;padding:6px;border-radius:4px;cursor:pointer}
 @media(max-width:600px){.mu-wall,.mu-compare{grid-template-columns:repeat(2,minmax(0,1fr))}.mu-room{border-width:3px}.mu-dialog{padding:10px}.mu-tools .btn{padding:8px;font-size:13px}.club .mu-frame{font-size:14px}}

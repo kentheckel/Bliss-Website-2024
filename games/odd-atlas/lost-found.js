@@ -78,10 +78,14 @@ window.WikiLostFound = (() => {
     b.onclick = click;
     return b;
   }
-  function draw(board, api, day, finish) {
+  function draw(board, api, day, finish, checkpoint) {
     const {title, clues, choices} = round(day);
     const cards = new Map(choices.map(id => [id, window.ODD_CARDS.find(c => c.id === id)]));
-    let index = 0, misses = 0;
+    const saved = checkpoint.data;
+    let index = [1,2].includes(saved.index) ? saved.index : 0;
+    let misses = saved.misses ? 1 : 0;
+    const wrong = new Set(Array.isArray(saved.wrong) ? saved.wrong.filter(id=>cards.has(id)) : []);
+    const remember = () => checkpoint.write({index,misses,wrong:[...wrong]});
     const ticket = el('section', 'lf-ticket');
     const header = el('div', 'lf-head');
     const number = el('small', '', 'Ticket № ' + day);
@@ -109,6 +113,7 @@ window.WikiLostFound = (() => {
         : 'Match each clue to a picture below. You can try again.';
     }
     function closeTicket() {
+      checkpoint.clear();
       progress.textContent = '3 of 3 returned';
       clue.textContent = 'Everything accounted for.';
       note.textContent = misses ? 'The clerk has quietly shredded the incorrect paperwork.' : 'A perfect ticket. The clerk almost smiled.';
@@ -143,6 +148,8 @@ window.WikiLostFound = (() => {
       }
       if (id !== clues[index].id) {
         misses++;
+        wrong.add(id);
+        remember();
         piece.classList.add('lf-miss');
         note.textContent = cards.get(id).title + ' goes in a different file. Try again.';
         return;
@@ -156,6 +163,8 @@ window.WikiLostFound = (() => {
       piece.setAttribute('aria-label', cards.get(id).title + ' returned');
       tray.querySelectorAll('.lf-miss').forEach(n => n.classList.remove('lf-miss'));
       index++;
+      wrong.clear();
+      remember();
       prompt();
       clue.focus();
     }
@@ -163,6 +172,11 @@ window.WikiLostFound = (() => {
       const piece = button('', () => choose(id, piece));
       piece.className = 'lf-print';
       piece.dataset.id = id;
+      if (clues.slice(0,index).some(c=>c.id===id)) {
+        piece.disabled = true;
+        piece.setAttribute('aria-label', cards.get(id).title + ' returned');
+      }
+      if (wrong.has(id)) piece.classList.add('lf-miss');
       piece.append(photo(id), el('span', '', cards.get(id).title));
       tray.append(piece);
     }

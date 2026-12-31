@@ -325,3 +325,19 @@ dialog.collector-market-room[open]:has(.shop-mast) {--shop-accent:#733b47;--shop
 @keyframes shop-roll {to{transform:rotate(360deg)}}
 
 .market .market-purchase-result .nr-receipt {margin-top:10px;color:#81402c}
+
+/* Compare what a free press can supply before showing paid options. */
+.refill-guide {margin:12px 0;padding:12px 14px;background:#233931;color:#f7f3df;border:1px solid #557866;border-radius:10px;min-width:0;overflow-wrap:anywhere}
+.refill-guide>strong {font:600 11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.09em;color:#f5d89e}
+.refill-guide p,.guide-dlg .refill-guide p,.refill-guide [role=status] {font:400 14px/1.4 system-ui;color:#e1ebdf;margin:6px 0}
+.refill-guide [role=status]:empty {display:none}
+.refill-guide summary {display:flex;gap:12px;align-items:center;cursor:pointer;list-style:none;min-height:44px;padding:7px 0}
+.refill-guide summary::-webkit-details-marker {display:none}
+.refill-guide summary img {width:43px;height:61px;object-fit:contain}
+.refill-guide summary span {display:grid;gap:4px;min-width:0;text-align:left;font:500 15px/1.3 system-ui}
+.refill-guide summary small {color:#dae6dc;font:500 12px/1.4 system-ui}
+.refill-guide summary em {color:#ffda97;font:600 13px/1.4 system-ui}
+.refill-guide details[open] em {display:none}
+.refill-guide button,.atlas-results.hunt-options .refill-guide button {display:block;width:100%;margin:8px 0 0;min-height:44px;padding:8px;border:0;border-radius:8px;text-align:center;font:650 14px/1.3 system-ui;background:#edc77f;color:#152c20}
+.refill-guide button:disabled {opacity:.65}
+.desk-focus .refill-nudge {display:block;font:500 12px/1.35 system-ui;color:#f0cf95;margin-top:4px}

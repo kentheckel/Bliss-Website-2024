@@ -21,13 +21,12 @@
     const frame=node('span','wf-art');
     if(catalog.has(c.subject)) {
       const face=OddBinder.cardFace(c.subject,c.finish,{compact:true,interactive:false,condition:c.grade,serial:c.serial});
-      face.inert=true;frame.append(face);
+      frame.append(face);
     }
     return frame;
   }
   function fan(copies){
     const stack=node('span','ft-fan');
-    stack.setAttribute('aria-hidden','true');
     for(const c of copies.slice(0,3))stack.append(artwork(c));
     return stack;
   }

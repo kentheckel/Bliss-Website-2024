@@ -472,7 +472,7 @@ body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
 .mx-caption .mh-prices strong {font-size:12px}
 .mx-cover {position:static}
 .mx-cover:after {cursor:pointer}
-.mx-cover .mx-stage {pointer-events:none}
+.mx-cover .mx-stage {position:relative;z-index:2;pointer-events:none}
 .mx-caption .mh-prices {pointer-events:none}
 .mx-caption .mh-prices button {pointer-events:auto}
 .mx-notes>button {overflow-wrap:anywhere}

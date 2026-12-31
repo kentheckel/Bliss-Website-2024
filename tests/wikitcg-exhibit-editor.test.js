@@ -58,6 +58,17 @@ test('Exhibits keep exact prints, require a name and verify both publishing and 
   },{wood,ice});
   const button=name=>page.getByRole('button',{name,exact:true});
   const read=()=>page.evaluate(()=>OddEngine.state.story.club.books);
+  await page.context().route('https://en.wikipedia.org/**',r=>r.fulfill({contentType:'text/html',body:'Article'}));
+  async function readArticle(card){
+    const before=await read(),route=page.url();
+    const [tab]=await Promise.all([page.waitForEvent('popup'),card.locator('.ob-card-source').tap()]);
+    await tab.waitForLoadState();
+    assert.equal(tab.url(),"https://en.wikipedia.org/wiki/Rubik's_Cube");
+    await tab.close();
+    assert.equal(page.url(),route);
+    assert.deepEqual(await read(),before);
+    assert.equal(await page.locator('.wi-gallery[open]').count(),0);
+  }
   const name=page.getByLabel('Exhibit name',{exact:true});
   await name.fill('My showcase');
   await button('Create exhibit').tap();
@@ -71,7 +82,9 @@ test('Exhibits keep exact prints, require a name and verify both publishing and 
     await button('Add a card').tap();
     await button('Full Art').tap();
     if(serial===ice)assert.equal(await page.locator('.wf-card').count(),1);
-    await page.locator('.wf-card[data-serial="'+serial+'"]').tap();
+    const card=page.locator('.wf-card[data-serial="'+serial+'"]');
+    if(serial===wood)await readArticle(card);
+    await card.tap();
   }
   await button('Move Rubik’s Cube earlier').last().tap();
   const [draft]=await read();
@@ -79,6 +92,7 @@ test('Exhibits keep exact prints, require a name and verify both publishing and 
   assert.equal(draft.cover,'Claret');
   assert.equal(draft.name,'Cabinet of wonders');
   assert.ok(!draft.public);
+  await readArticle(page.locator('.ex-view').first());
   await page.locator('.ex-view').first().tap();
   assert.equal(await page.locator('.wi-serial').innerText(),'#'+ice);
   assert.match(await page.locator('.wi-grade').innerText(),/0\.046000/);
@@ -102,6 +116,7 @@ test('Exhibits keep exact prints, require a name and verify both publishing and 
   assert.equal(await page.evaluate(()=>seller.stats.exhibits.length),1);
   await page.getByRole('link',{name:'← All exhibits'}).tap();
   await page.getByRole('link',{name:/Cabinet of wonders/}).waitFor();
+  await readArticle(page.locator('.ex-library .ex-cover'));
   await page.evaluate(()=>{window.stale=false;});
   await button('Retry sync').tap();
   await button('Retry sync').waitFor({state:'hidden'});

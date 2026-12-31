@@ -458,6 +458,14 @@
   font: 650 clamp(8px,3.8cqw,16px)/1 var(--ob-sans); letter-spacing: -.02em; cursor: pointer; touch-action: manipulation;
 }
 .ob-card-source::before { content:''; position:absolute; left:-1.4cqw; right:-1.6cqw; bottom:-1.7cqw; height:max(44px,8cqw); }
+/* Thumbnail art often lets hits pass through to an inspect control. Keep the
+   printed links live, with a hit area that doesn't cover a tiny card's art. */
+.ob-compact a[href], .wi-trigger .ob-card a[href] { pointer-events:auto; }
+.ob-card a[href] { -webkit-touch-callout:default; }
+.ob-compact .ob-card-source::before { height:min(44px,12cqw); }
+.ob-compact .ob-card-source { font-size:clamp(min(8px,6cqw),3.8cqw,16px); }
+/* A visible card must shield links on the cards tucked behind it. */
+:is(.gallery-leaf,.wf-album-art,.ft-fan,.desk-stack) .ob-card { pointer-events:auto; }
 .ob-source-mark { font-size:.88em; text-decoration:none; }
 .ob-card-source:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 .ob-card:not(.ob-fullart):not(.ob-illustrator) .ob-art { border-bottom:1.72cqw solid var(--ob-rarity); }
@@ -807,6 +815,10 @@
 }
 .binder-quick-pin[aria-pressed=true] {color:#c0e7c6;background:transparent}
 .binder-welcome,.binder-no-results {grid-column:1/-1;padding:40px 12px;text-align:center}
+.binder-starter {display:flex;align-items:center;gap:14px;max-width:410px;margin:0 auto 18px;padding:14px;border:1px solid #49645d;border-radius:12px;background:#20362f;text-decoration:none}
+.binder-starter img {width:51px;height:73px;object-fit:contain}
+.binder-starter strong {display:block;font:600 16px/1.3 system-ui;color:#f8d89a}
+.binder-starter small {display:block;margin-top:4px;font:400 14px/1.4 system-ui;color:#e2ece6}
 .binder-welcome h2 {font:500 32px/1.1 var(--ob-serif);margin:20px 0 0}
 .binder-welcome p {font:15px/1.5 system-ui;color:#c6cfc8;max-width:42ch;margin:12px auto 20px}
 .binder-samples {display:flex;justify-content:center;padding-block:10px}
@@ -834,7 +846,7 @@
 .binder-detail .binder-cover .edition-die {justify-content:end;padding-right:10%}
 .binder-detail .cube-tip {color:#ffe0a4;font-size:13px;max-width:52ch}
 .binder-detail .cabinet-routes {margin:2px 0 5px}
-.binder-detail .cabinet-routes summary {cursor:pointer;padding:14px 0;min-height:46px;color:#e9d3a6;font:600 14px system-ui}
+.binder-detail .cabinet-routes>summary {cursor:pointer;padding:14px 0;min-height:46px;color:#e9d3a6;font:600 14px system-ui}
 .binder-detail .cabinet-route-list {margin-bottom:18px}
 .binder-detail .ob-sheet-head {align-items:center;gap:10px;flex-wrap:wrap;flex-direction:row}
 .binder-detail .ob-filters {display:grid;grid-template-columns:repeat(4,auto)}

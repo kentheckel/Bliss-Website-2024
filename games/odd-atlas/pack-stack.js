@@ -270,6 +270,11 @@
       setRoll(roll);
     }
 
+    function finishLabel() {
+      if(options.firstPack)return 'See progress';
+      return !pack.night && window.OddEngine.stock().total ? 'Next pack' : 'View pack summary';
+    }
+
     function updateControls() {
       if(hint.contains(document.activeElement))primary.focus({preventScroll:true});
       const remaining = pack.cards.length - viewedIndex;
@@ -305,7 +310,7 @@
         if(progress.children.length===expectedCount)progress.append(el('i',''));
         hint.classList.remove('wp-hit');
         hint.textContent=turned?(window.WikiNight?.entered()?'A note from the Night Clerk.':'A note from the Night Clerk. Find it again in the Pack room.'):'Someone slipped you an extra card.';
-        primary.textContent=turned?(window.OddEngine.stock().total?'Next pack':'View pack summary'):'Flip invitation';
+        primary.textContent=turned?finishLabel():'Flip invitation';
       } else {
         const item = pack.cards[viewedIndex];
         const discovery = item.isNew ? 'New article.' : item.isNewFinish ? 'New finish.' : 'Another copy.';
@@ -315,7 +320,7 @@
           const name=print.querySelector('.ob-card-name')?.textContent;
           hint.textContent=[name,print.dataset.wear,(item.condition/1e6).toFixed(6)].filter(Boolean).join(' · ');
         }
-        primary.textContent = last ? (!pack.night && window.OddEngine.stock().total ? 'Next pack' : 'View pack summary') : 'Next card';
+        primary.textContent = last ? finishLabel() : 'Next card';
       }
       stage.setAttribute('aria-label', drawing ? 'Opened wrapper with ' + expectedCount + ' face-down cards' : pack.faceUp ? 'Card ' + step + ' of ' + expectedCount + ', face up' : 'Face-down deck of ' + expectedCount + ' cards');
       for (let i = 0; i < progress.children.length; i++) {

@@ -38,6 +38,11 @@
   padding:5px 9px;
   transform:rotate(3deg);
 }
+.ar-index .ar-continue {
+  margin-top:14px;padding:12px 16px;gap:4px 12px;flex-wrap:wrap;justify-content:space-between;
+  border-radius:6px;background:var(--ar-ink);color:#fff9e8;font:500 15px/1.35 system-ui;
+}
+.ar-continue span {font-size:13px;color:#f6d58a}
 .ar-index .ar-directory {
   display:grid;
   grid-template-columns:repeat(4,minmax(0,1fr));

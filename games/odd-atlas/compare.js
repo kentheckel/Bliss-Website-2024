@@ -184,7 +184,7 @@
         const art=button('',()=>inspect(item),'wc-art');
         art.setAttribute('aria-label','Inspect '+card.title+' · '+label+' · '+float(copy.grade));
         const face=OddBinder.cardFace(copy.subject,copy.finish,{condition:copy.grade,serial:copy.serial,compact:true,interactive:false});
-        face.inert=true;art.append(face);
+        art.append(face);
         const text=el('div',null,'wc-caption');
         if(group.wished)text.append(el('span','On their wishlist','wc-tag'));
         if(!group.deck&&item.binders?.length)text.append(el('span','Finishes '+item.binders[0],'wc-tag'));

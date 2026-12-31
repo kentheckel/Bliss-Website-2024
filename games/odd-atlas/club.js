@@ -89,7 +89,23 @@ window.AtlasClub = (() => {
     for (const value of values) list.append(node('li', label(value, mode)));
     return list;
   }
-  function searchOwned(parent, api) {
+  const indexIn = (n,length) => Number.isInteger(n) && n >= 0 && n < length;
+  const textDraft = value => typeof value === 'string' ? value.slice(0,512) : '';
+  function puzzleDraft(key, period, warn) {
+    if (!window.WikiArchives?.checkpoint) return;
+    let scope;
+    if (key.startsWith('tour/')) return WikiArchives.checkpoint('tour-'+key.split('/')[1],key,warn);
+    if (key === 'lost-found') scope = period;
+    else if (key === 'foundry') scope = !!E.state.story.foundryGuitar;
+    else if (key === 'race' || key === 'mystery') scope = period + '/' + done(key+period);
+    else if (/^[1-8]$/.test(key)) {
+      scope = String(done('case'+key));
+      if (key === '8') scope += '/' + period + '/' + anomaly();
+    } else return;
+    return WikiArchives.checkpoint(key,scope,warn);
+  }
+
+  function searchOwned(parent, api, saved, update) {
     const search = input('Search my cards', 'search'), matches = node('div', null, 'pick-list');
     const ids = owned();
     function show() {
@@ -109,7 +125,9 @@ window.AtlasClub = (() => {
       showNext();
       if (!hits.length) matches.textContent = 'No held cards match. Try a shorter name.';
     }
-    search.oninput = show;
+    search.value = textDraft(saved);
+    search.oninput = () => { show(); update(search.value); };
+    show();
     parent.append(search, matches);
   }
   function render(main, api, draft) {
@@ -151,6 +169,8 @@ window.AtlasClub = (() => {
     const period = weeklyChallenge ? week() : day();
     const token = entry ? 'case' + key : (weeklyChallenge ? 'weekly' : key) + period;
     const path = key === 'tour' ? location.hash.slice('#story/'.length) : key;
+    const checkpoint = puzzleDraft(path,period,note);
+    const saved = checkpoint?.data || {};
     const evidence = {path};
     const jobs = [];
     function startJobs(route) {
@@ -161,7 +181,9 @@ window.AtlasClub = (() => {
       evidence.starts = {};
       for (const scope of OddExchange.cadences) {
         const record = E.state.wallet[scope];
-        evidence.starts[scope] = record.day;
+        // Restoring a board must not transfer yesterday's actions to a new brief.
+        evidence.starts[scope] = Number.isInteger(saved.starts?.[scope]) ? saved.starts[scope] : record.day;
+        if (evidence.starts[scope] !== record.day) continue;
         for (const goal of WikiChallenges.goals(scope,record.day)) {
           const step = WikiChallenges.next(record,goal);
           if (step?.path === route) jobs.push({scope,goal,step,start:record.day});
@@ -169,6 +191,10 @@ window.AtlasClub = (() => {
       }
     }
     if (entry || ['race','tour','mystery'].includes(key)) startJobs(path);
+    if (checkpoint && evidence.starts) {
+      const write = checkpoint.write;
+      checkpoint.write = data => write(data && {...data,starts:evidence.starts});
+    }
     const course = jobs.find(job => job.step.pair);
     const splitRun = new Set(jobs.map(job=>job.step.detail).filter(Boolean)).size > 1;
     function results(changes, parent = board) {
@@ -251,6 +277,7 @@ window.AtlasClub = (() => {
         return;
       }
       if (failed) { note(reason || 'Could not save. Try again.'); return false; }
+      checkpoint?.clear();
       if (key === 'gallery') {
         render(main, api);
         api.toast(ok ? '$12 earned for your weekly exhibit.' : 'Already collected');
@@ -319,17 +346,19 @@ window.AtlasClub = (() => {
     }
     if (key) window.WikiArchives?.decorate(page, key, {cases, done});
     if (!key) return window.WikiArchives.render(main, api, {cases, day: day(), week: week(), done, save, exhibitValues,
+      drafts:Object.fromEntries(['race','mystery','foundry','lost-found',...cases.map((_,i)=>String(i+1))]
+        .map(k=>[k,puzzleDraft(k,period)?.time])),
       mysteryPrize, raceRange: money(raceMinimum) + '–' + money(racePrize(1))});
-    if (key === 'duel') return WikiDuel.open(board, (stage, pair, rival, finish) => {
+    if (key === 'duel') return WikiDuel.open(board, (stage, pair, rival, finish, run) => {
       // The ticket can select today's course. Only the local reader can finish it.
       const today = day();
-      const daily = rival && WikiDuel.daily(today).every((title, i) => title === wikiTitle(pair[i]));
+      const daily = rival && (!run?.data.started || Math.floor(run.data.started/86400000) === today) && WikiDuel.daily(today).every((title, i) => title === wikiTitle(pair[i]));
       if (daily) startJobs('race');
       race(stage, note, null, daily ? today : 0, {
         pair, rival,
         finish: summary => finish(summary, daily && dailyReceipt(today, summary))
-      }, daily ? jobs[0]?.step : null);
-    });
+      }, run, daily ? jobs[0]?.step : null);
+    },note);
     if (key === 'lost-found') return WikiLostFound.draw(board,api,period,() => {
       let changes;
       const ok = save((_,s) => {
@@ -337,7 +366,7 @@ window.AtlasClub = (() => {
         return changes.length > 0;
       });
       return ok || changes?.length === 0;
-    });
+    },checkpoint);
     if (key === 'tour' && !course) {
       board.append(node('h2','This leg is closed.'),node('p','Start the next route on your challenge board.'),
         button('View challenges',()=>OddCounter.open(path.split('/')[1])));
@@ -357,12 +386,14 @@ window.AtlasClub = (() => {
       }
       const source=node('a','Read the original Guitar article ↗');source.href=card.url;source.target='_blank';source.rel='noopener noreferrer';
       const answer=input('Six notes, from lowest to highest');answer.placeholder='Six notes · low to high';
+      answer.value = textDraft(saved.answer);
+      answer.oninput = () => checkpoint.write(answer.value ? {answer:answer.value} : null);
       const claim=button('Unlock the cabinet',async()=>{
         claim.disabled=true;
         try {
           if(!E.matchesFoundry(answer.value))return note('Check standard tuning. Start with the thickest string and enter six note letters.');
           const serial=await E.claimFoundry(answer.value);
-          if(serial){api.toast('Guitar Silhouette filed in My cards');render(main,api);}
+          if(serial){checkpoint.clear();api.toast('Guitar Silhouette filed in My cards');render(main,api);}
           else if(E.state.story.foundryGuitar)render(main,api);
           else note('The notes match, but the print could not be saved. Try again.');
         } catch {note('Could not save this print. Try again.');}
@@ -391,6 +422,13 @@ window.AtlasClub = (() => {
         button('Challenges',()=>OddCounter.open(scope)));
       board.append(strip);
     }
+    if (entry && checkpoint?.time && key !== '3' && key !== '6') {
+      board.append(button('Start this case over', () => {
+        if (!confirm('Clear the unfinished moves for this case? Earned rewards are safe.')) return;
+        checkpoint.clear();
+        render(main,api);
+      },'ar-restart'));
+    }
     const stage = node('div', null, 'stage case-' + key);
     board.append(stage);
     const p = (t) => stage.append(node('p', t));
@@ -399,6 +437,9 @@ window.AtlasClub = (() => {
       const card = pool[(period * 17) % pool.length],
         guess = input('Article title');
       mystery = card;
+      if (saved.id === card.id) guess.value = textDraft(saved.answer);
+      const remember = () => checkpoint.write(guess.value || level ? {id:card.id,answer:guess.value} : null);
+      guess.oninput = remember;
       const clue = node('p'), art = image(card.id);
       const prize = progressLine();
       art.alt = 'Blurred mystery card';
@@ -412,6 +453,7 @@ window.AtlasClub = (() => {
           a.clue = { day: period, level:next };
         })) return note('Could not save a new clue. Try again.');
         level = state().clue.level;
+        remember();
         note('');
         show();
       });
@@ -459,21 +501,56 @@ window.AtlasClub = (() => {
       return;
     }
     if (key === 'race' || key === '3' || course) {
-      return race(stage,note,win,key === 'race' ? period : 0,null,jobs[0]?.step);
+      return race(stage,note,win,key === 'race' ? period : 0,null,checkpoint,jobs[0]?.step);
     }
     if (key === '1') {
       p(
         'Tap any two tiles to swap them. Put all nine in place, then lift the frame to find the hidden seal.',
       );
-      const grid = node('div', null, 'mosaic'),
-        tiles = [4, 2, 8, 6, 0, 1, 7, 3, 5];
+      const grid = node('div', null, 'mosaic');
+      const tiles = Array.isArray(saved.tiles) && saved.tiles.length === 9 &&
+        new Set(saved.tiles).size === 9 && saved.tiles.every(n=>indexIn(n,9))
+        ? saved.tiles : [4, 2, 8, 6, 0, 1, 7, 3, 5];
       const progress = progressLine();
-      let held = null;
-      evidence.swaps = 0;
-      const tally = node('small','0 swaps');
+      let held = indexIn(saved.held,9) ? saved.held : null;
+      function lift(angle) {
+        const plate = node('div', '✧   波   ✧', 'plate');
+        const light = input('Angle of light', 'range');
+        light.value = angle;
+        const degrees = node('output');
+        const seal = button('Remove hidden seal', () => win());
+        const signal = progressLine();
+        function adjust() {
+          evidence.light = Number(light.value);
+          degrees.textContent = evidence.light+'°';
+          const distance = Math.abs(71 - evidence.light);
+          plate.style.opacity = String(Math.max(0.04, 1 - distance / 28));
+          seal.disabled = distance > 3;
+          signal.textContent = !seal.disabled ? 'Seal visible · Ready to remove' : distance < 28 ? 'Faint seal · Adjust the light' : 'No seal visible';
+        }
+        light.oninput = () => {
+          adjust();
+          checkpoint.write({tiles,swaps:evidence.swaps,angle:Number(light.value)});
+        };
+        adjust();
+        stage.replaceChildren(
+          node('p', 'Slide the light across the paper. Stop when the seal is visible, then remove it.'),
+          plate, light, degrees, signal, seal,
+        );
+      }
+      evidence.swaps = Number.isSafeInteger(saved.swaps) && saved.swaps >= 0 ? saved.swaps : 0;
+      const tally = node('small',evidence.swaps+' swaps');
       function paint() {
-        progress.textContent = tiles.filter((x,i)=>x===i).length + '/9 in place' +
-          (held === null ? '' : ' · Tile ' + (held+1) + ' selected');
+        const placed = tiles.filter((x,i)=>x===i).length;
+        if (placed === 9) {
+          if (indexIn(saved.angle,101)) return lift(saved.angle);
+          stage.replaceChildren(image('greatwave'), button('Lift the frame', () => {
+            lift(0);
+            checkpoint.write({tiles,swaps:evidence.swaps,angle:0});
+          }));
+          return;
+        }
+        progress.textContent = placed + '/9 in place' + (held === null ? '' : ' · Tile ' + (held+1) + ' selected');
         grid.replaceChildren();
         tiles.forEach((n, i) => {
           const tile = button('', () => {
@@ -483,36 +560,8 @@ window.AtlasClub = (() => {
               [tiles[held], tiles[i]] = [tiles[i], tiles[held]];
               held = null;
             }
-            if (tiles.every((x, j) => x === j)) {
-              stage.replaceChildren(
-                image('greatwave'),
-                button('Lift the frame', () => {
-                  const plate = node('div', null, 'plate');
-                  const light = input('Angle of light', 'range');
-                  light.value = 0;
-                  const angle = node('output','0°');
-                  const seal = button('Remove hidden seal', () => win());
-                  const signal = progressLine('Move the slider to find the mark.');
-                  seal.disabled = true;
-                  light.oninput = () => {
-                    evidence.light = Number(light.value);
-                    angle.textContent = evidence.light+'°';
-                    const distance = Math.abs(71 - evidence.light);
-                    plate.style.opacity = String(Math.max(0.04, 1 - distance / 28));
-                    seal.disabled = distance > 3;
-                    signal.textContent = !seal.disabled ? 'Seal visible · Ready to remove' : distance < 28 ? 'Faint seal · Adjust the light' : 'No seal visible';
-                  };
-                  plate.textContent = '✧   波   ✧';
-                  stage.replaceChildren(
-                    node('p', 'Slide the light across the paper. Stop when the seal is visible, then remove it.'),
-                    plate,
-                    light, angle,
-                    signal,
-                    seal,
-                  );
-                }),
-              );
-            } else paint();
+            checkpoint.write({tiles,swaps:evidence.swaps,held});
+            paint();
           });
           tile.style.backgroundPosition = (n % 3) * 50 + '% ' + Math.floor(n / 3) * 50 + '%';
           tile.setAttribute('aria-label', 'Tile ' + (i + 1));
@@ -532,14 +581,18 @@ window.AtlasClub = (() => {
         screen = node('output'),
         answer = input('Three digits');
       dial.max = 100;
-      dial.value = 0;
+      dial.value = indexIn(saved.dial,101) ? saved.dial : 0;
+      answer.value = textDraft(saved.answer).slice(0,3);
       answer.inputMode = 'numeric';
       answer.maxLength = 3;
-      const signals = [17, 49, 83], pulses = [4, 1, 6], found = new Set();
+      const signals = [17, 49, 83], pulses = [4, 1, 6];
+      const found = new Set(Array.isArray(saved.found) ? saved.found.filter(i=>indexIn(i,3)) : []);
+      const remember = () => checkpoint.write({radio:evidence.radio,dial:Number(dial.value),found:[...found],answer:answer.value});
+      answer.oninput = remember;
       const log = progressLine();
       const replay = button('Replay', () => tune(true,true));
       const replays = node('small');
-      evidence.radio = '';
+      evidence.radio = textDraft(saved.radio).slice(-3);
       let audio;
       function tune(sound, logReplay = false) {
         const n = Number(dial.value),
@@ -553,9 +606,12 @@ window.AtlasClub = (() => {
         if (count) found.add(i);
         if (logReplay && count) {
           evidence.radio = (evidence.radio+i).slice(-3);
+        }
+        if (evidence.radio) {
           replays.textContent = 'Replay · '+[...evidence.radio].map(j=>['low','middle','high'][j]).join(' → ');
         }
         note('');
+        if (sound) remember();
         replay.disabled = !count;
         log.textContent = found.size + '/3 tuned · ' + signals.map((f,j) =>
           found.has(j) ? (88+f/5).toFixed(1)+' MHz' : '—').join(' / ');
@@ -598,14 +654,16 @@ window.AtlasClub = (() => {
     if (key === '4') {
       p('The year is 1905. Select exactly three objects invented later, then develop the print. Tap again to deselect.');
       const scene = node('div', null, 'evidence');
-      const counter = progressLine('0/3 selected');
-      const selected = new Set();
+      const objects = ['camera', 'cube', 'astrolabe', 'slinky', 'paperclip', 'lavalamp', 'origami', 'orrery'];
+      const selected = new Set(Array.isArray(saved.selected) ? saved.selected.filter(x=>objects.includes(x)).slice(0,3) : []);
+      evidence.picks = [...selected].join();
+      const counter = progressLine(selected.size + '/3 selected');
       const develop = button('Develop corrected print', () =>
         selected.size === 3 && ['cube','slinky','lavalamp'].every(id => selected.has(id))
           ? win() : note('Look for twentieth-century toys and lighting. Tap a selection to change it.'));
-      develop.disabled = true;
+      develop.disabled = selected.size !== 3;
       stage.append(scene,counter);
-      for (const x of ['camera', 'cube', 'astrolabe', 'slinky', 'paperclip', 'lavalamp', 'origami', 'orrery']) {
+      for (const x of objects) {
         const b = button('', () => {
           if (selected.has(x)) selected.delete(x);
           else if (selected.size === 3) { counter.textContent = '3/3 selected · Deselect one to swap it.'; return; }
@@ -615,8 +673,9 @@ window.AtlasClub = (() => {
           counter.textContent = selected.size + '/3 selected';
           develop.disabled = selected.size !== 3;
           note('');
+          checkpoint.write(selected.size ? {selected:[...selected]} : null);
         });
-        b.setAttribute('aria-pressed','false');
+        b.setAttribute('aria-pressed',String(selected.has(x)));
         b.dataset.id = x;
         b.append(image(x), cards.get(x).title);
         scene.append(b);
@@ -629,65 +688,60 @@ window.AtlasClub = (() => {
         path = input('Local address');
       p('Restore the guestbook from Trash, then unzip it in My Files. Need the key? Read Inbox and use Navigator to find the cached site.');
       stage.addEventListener('click',()=>note(''),true);
+      evidence.desktop = textDraft(saved.desktop);
       const visit = action => {
         evidence.desktop = [...(evidence.desktop?.split(',') || []),action].slice(-3).join();
       };
-      const open = () => {
-        if (path.value.trim().toLowerCase() !== 'file:///cache/77.htm') return note('File missing. Check the folder in Inbox and keep the original filename.');
-        note('');
-        visit('cache');
-        pane.replaceChildren(
-          node('p', 'Guest 77 · I hid my backup in the deleted files. The key is the name of this site.'),
-          node('h2', 'Bubble Club'),
-        );
-      };
-      let restored = false;
-      stage.append(
-        button('Inbox', () => {
-          visit('inbox');
-          pane.replaceChildren(
-            node(
-              'p',
-              'From M. · Dial-up is down. Replace the web address with file:///cache/ and the guest number. Keep the .htm extension.',
-            ),
-          );
-        }),
-        button('Navigator', () => {
-          path.value = 'http://members.invalid/77.htm';
-          pane.replaceChildren(node('p','Edit this address here, then tap Go.'),path, button('Go', open));
-        }),
-        button('Trash', () =>
-          pane.replaceChildren(
-            button(restored ? 'Recovered' : 'Restore guestbook.zip', () => {
-              if (!restored) visit('restore');
-              restored = true;
-              pane.textContent = 'Restored. Open My Files to unzip the guestbook.';
-            }),
-          ),
-        ),
-        button('My Files', () => {
-          if (!restored) {
-            pane.textContent = 'Folder empty. Restore the guestbook from Trash first.';
-            return;
-          }
-          const pass = input('Archive key');
-          pane.replaceChildren(
-            node('p','Enter the site name as it appears on the cached page. Include spaces.'),
-            pass,
-            button('Unzip', () =>
-              pass.value.trim().toLowerCase() === 'bubble club' ? win() : note('Read the cached page title.'),
-            ),
-          );
-        }),
-        pane,
-      );
-      pane.textContent = 'Welcome back. Modem disconnected.';
+      const pass = input('Archive key');
+      let restored = saved.restored === true;
+      let view = saved.view;
+      path.value = typeof saved.path === 'string' ? textDraft(saved.path) : 'http://members.invalid/77.htm';
+      pass.value = textDraft(saved.pass);
+      function remember() {
+        checkpoint.write({desktop:evidence.desktop,view,restored,path:path.value,pass:pass.value});
+      }
+      path.oninput = pass.oninput = remember;
+      function show(next) {
+        view = next;
+        if (view === 'Inbox') {
+          pane.replaceChildren(node('p','From M. · Dial-up is down. Replace the web address with file:///cache/ and the guest number. Keep the .htm extension.'));
+        } else if (view === 'Navigator') {
+          pane.replaceChildren(node('p','Edit this address here, then tap Go.'),path,button('Go',()=>{
+            if (path.value.trim().toLowerCase() !== 'file:///cache/77.htm') return note('File missing. Check the folder in Inbox and keep the original filename.');
+            open('cached');
+          }));
+        } else if (view === 'cached') {
+          pane.replaceChildren(node('p','Guest 77 · I hid my backup in the deleted files. The key is the name of this site.'),node('h2','Bubble Club'));
+        } else if (view === 'Trash' && !restored) {
+          pane.replaceChildren(button('Restore guestbook.zip', () => {
+            visit('restore');
+            restored = true;
+            open('Trash');
+          }));
+        } else if (view === 'Trash') {
+          pane.textContent = 'Restored. Open My Files to unzip the guestbook.';
+        } else if (view === 'My Files' && restored) {
+          pane.replaceChildren(node('p','Enter the site name as it appears on the cached page. Include spaces.'), pass,
+            button('Unzip', () => pass.value.trim().toLowerCase() === 'bubble club' ? win() : note('Read the cached page title.')));
+        } else if (view === 'My Files') {
+          pane.textContent = 'Folder empty. Restore the guestbook from Trash first.';
+        } else pane.textContent = 'Welcome back. Modem disconnected.';
+      }
+      function open(next) {
+        if (next === 'Inbox') visit('inbox');
+        if (next === 'cached') visit('cache');
+        show(next);
+        remember();
+      }
+      for (const name of ['Inbox','Navigator','Trash','My Files']) stage.append(button(name,()=>open(name)));
+      stage.append(pane);
+      show(view);
       return;
     }
     if (key === '6') return vault(stage, moves => {
       evidence.moves = moves;
       return win();
-    });
+    },checkpoint);
     if (key === '7') {
       p(
         'Tap an object, then its owner’s drawer. The dates are birth years. Use the clues if needed, then seal all three drawers.',
@@ -706,21 +760,25 @@ window.AtlasClub = (() => {
           'The astronomer is standing between an older sister and a younger sibling. The youngest is wearing a fossil pendant.',
         ],
       ];
-      const clue = node('blockquote');
-      evidence.letters = '';
-      letters.forEach(([label,text],i) => stage.append(button(label, () => {
+      evidence.letters = textDraft(saved.letters).slice(-3);
+      let letter = indexIn(saved.letter,letters.length) ? saved.letter : null;
+      const clue = node('blockquote',letters[letter]?.[1]);
+      letters.forEach(([label,text],i)=>stage.append(button(label, () => {
         evidence.letters = (evidence.letters+i).slice(-3);
+        letter = i;
         clue.textContent = text;
+        remember();
       })));
       stage.append(clue);
       const items = ['ammonite', 'astrolabe', 'theremin'],
         slots = ['Ada · 1841', 'Bo · 1869', 'Cy · 1908'];
-      const held = [null, null, null];
+      const held = slots.map((_,i)=>items.includes(saved.held?.[i]) ? saved.held[i] : null);
       const progress = progressLine();
       const seal = button('Seal the estate', () =>
         held.join() === 'theremin,astrolabe,ammonite'
           ? win() : note('Check who was born first. Select an object again to move it.'));
-      let pick;
+      let pick = items.includes(saved.pick) ? saved.pick : null;
+      function remember() { checkpoint.write({letters:evidence.letters,letter,held,pick}); }
       function draw() {
         note('');
         const filled = held.filter(Boolean).length;
@@ -732,6 +790,7 @@ window.AtlasClub = (() => {
           const b = button(cards.get(x).title, () => {
             pick = x;
             draw();
+            remember();
           });
           b.prepend(image(x));
           b.setAttribute('aria-pressed', String(pick === x));
@@ -747,6 +806,7 @@ window.AtlasClub = (() => {
               held[i] = pick;
               pick = null;
               draw();
+              remember();
             }),
           ),
         );
@@ -766,18 +826,22 @@ window.AtlasClub = (() => {
       stage.append(progressLine(cards.get(target).title.replace(/[aeiou]/gi, '_')));
       p('Enter the red Anomaly code backwards. The target can change each day or when your collection changes.');
       const value = input('Corrected mint mark');
-      searchOwned(stage, api);
+      let query = textDraft(saved.query);
+      value.value = textDraft(saved.code);
+      function remember() { checkpoint.write(query || value.value ? {query,code:value.value} : null); }
+      value.oninput = remember;
+      searchOwned(stage, api, query, text => { query = text; remember(); });
       stage.append(
         value,
         button('Reconcile', () =>
-          anomaly() !== target ? render(main, api) : value.value.trim().toUpperCase() === mark(target) ? win() : note('Reverse just the characters after “Anomaly”. Leave out the word itself.'),
+          period !== day() || anomaly() !== target ? render(main, api) : value.value.trim().toUpperCase() === mark(target) ? win() : note('Reverse just the characters after “Anomaly”. Leave out the word itself.'),
         ),
       );
       return;
     }
   }
 
-  function vault(stage, win) {
+  function vault(stage, win, checkpoint) {
     stage.append(
       node(
         'p',
@@ -785,20 +849,44 @@ window.AtlasClub = (() => {
       ),
     );
     const grid = node('div', null, 'vault');
-    let bars, active, steps;
+    const initial = [
+      [0, 2, 2, 1],
+      [2, 1, 1, 2],
+      [3, 2, 1, 2],
+      [4, 1, 1, 2],
+      [1, 0, 2, 1],
+      [2, 3, 1, 2],
+      [3, 4, 2, 1],
+      [3, 0, 2, 1],
+    ];
+    const {data:saved} = checkpoint;
+    const bars = initial.map(bar=>bar.slice());
+    let active = 0, steps = 0;
+    // Only restore offsets along each bar’s legal axis. Never trust saved
+    // dimensions, overlapping bars or an already exited card.
+    function restore() {
+      if (!Array.isArray(saved.offsets) || saved.offsets.length !== bars.length ||
+          !indexIn(saved.active,bars.length) || !Number.isSafeInteger(saved.steps) || saved.steps < 0) return false;
+      const occupied = new Set();
+      for (const [i,bar] of bars.entries()) {
+        if (!indexIn(saved.offsets[i],i ? 4 : 3)) return false;
+        bar[bar[2] > 1 ? 0 : 1] = saved.offsets[i];
+        const pos = bar[0] + 5*bar[1];
+        occupied.add(pos);
+        occupied.add(pos + (bar[2] > 1 ? 1 : 5));
+      }
+      if (occupied.size !== 2*bars.length) return false;
+      active = saved.active;
+      steps = saved.steps;
+      return true;
+    }
+    function remember() {
+      checkpoint.write({active,steps,offsets:bars.map(([x,y,w])=>w>1 ? x : y)});
+    }
     function reset() {
-      bars = [
-        [0, 2, 2, 1],
-        [2, 1, 1, 2],
-        [3, 2, 1, 2],
-        [4, 1, 1, 2],
-        [1, 0, 2, 1],
-        [2, 3, 1, 2],
-        [3, 4, 2, 1],
-        [3, 0, 2, 1],
-      ];
-      active = 0;
-      steps = 0;
+      initial.forEach((bar,i)=>bars[i]=bar.slice());
+      active = steps = 0;
+      checkpoint.clear();
       draw();
     }
     function destination(dir) {
@@ -822,7 +910,7 @@ window.AtlasClub = (() => {
       [bars[active][0],bars[active][1]] = next;
       steps++;
       if (bars[0][0] === 3) win(steps);
-      else draw();
+      else { draw(); remember(); }
     }
     function draw() {
       grid.replaceChildren();
@@ -830,6 +918,7 @@ window.AtlasClub = (() => {
         const b = button(i ? String(i) : 'OUT →', () => {
           active = i;
           draw();
+          remember();
         });
         b.style.gridArea = `${y + 1} / ${x + 1} / span ${h} / span ${w}`;
         b.setAttribute('aria-pressed', String(i === active));
@@ -847,7 +936,9 @@ window.AtlasClub = (() => {
       right = button('', () => move(1)),
       count = node('small');
     stage.append(grid, left, right, button('Reset', reset), count);
-    reset();
+    if (restore()) draw();
+    else if (checkpoint.time) reset();
+    else draw();
   }
   // MediaWiki's parse API gives us the current article HTML and its real outgoing
   // links. Render a restricted copy, never execute markup from a remote page.
@@ -926,7 +1017,7 @@ window.AtlasClub = (() => {
     for (const child of source.content.childNodes) copy(child, content);
     return { content, anchors };
   }
-  function race(stage, note, win, seed, duel = null, step) {
+  function race(stage, note, win, seed, duel, checkpoint, step) {
     const [start, goal] = seed ? WikiDuel.daily(seed) : step?.pair || duel?.pair || ['Banana', 'Jet ski'];
     let target = goal, targetId = null, trail = [], anchors = new Map(), started = 0, finished = 0;
     let turn = 0, busy = false, controller, timer;
@@ -1000,11 +1091,19 @@ window.AtlasClub = (() => {
       if (result.error) throw new Error('Wikipedia article unavailable');
       return result;
     }
+    function remember() {
+      if (stage.isConnected && !finished && trail.length) {
+        checkpoint?.write({start,goal,trail,started,scroll:panel.scrollTop});
+      }
+    }
     function complete() {
       finished ||= Date.now(); updateClock(); clearInterval(timer);
       const hops = trail.length - 1;
       const summary = { trail: [...trail], clicks: hops, time: timeText() };
-      if (duel) return duel.finish(summary);
+      if (duel) {
+        checkpoint?.clear();
+        return duel.finish(summary);
+      }
       // Preserve the old one-off Archive foil and the daily reward, with the
       // old six-hop reward floor rather than an artificial six-hop game over.
       const cents = seed ? racePrize(hops) : 500;
@@ -1041,9 +1140,12 @@ window.AtlasClub = (() => {
           return;
         }
         const rendered = articleContent(parse);
-        if (!trail.length || canonical !== trail.at(-1)) trail.push(canonical);
-        if (!started) {
-          started = Date.now();
+        // Reopening a page (including a renamed article) costs no click.
+        const resuming = initializing && trail.length > 0;
+        if (resuming) trail[trail.length-1] = canonical;
+        else if (canonical !== trail.at(-1)) trail.push(canonical);
+        if (initializing) {
+          started ||= Date.now();
           clearInterval(timer);
           timer = setInterval(() => { if (!stage.isConnected) clearInterval(timer); else updateClock(); }, 1000);
         }
@@ -1052,11 +1154,12 @@ window.AtlasClub = (() => {
         panel.replaceChildren(articleTitle, rendered.content);
         address.textContent = wikiUrl(canonical);
         sourceLink.href = wikiUrl(canonical);
-        panel.scrollTop = 0;
+        panel.scrollTop = resuming && Number.isFinite(checkpoint.data.scroll) ? checkpoint.data.scroll : 0;
         feedback.replaceChildren();
         paint(reached);
         note('');
         if (reached) complete();
+        else if (!initializing || duel) remember();
       } catch (error) {
         if (id === turn && stage.isConnected) {
           const why = error.message === 'rate-limit' ? 'Wikipedia is busy. Wait a moment and retry.' : 'Could not open ' + title + '.';
@@ -1069,6 +1172,7 @@ window.AtlasClub = (() => {
       }
     }
     function reset() {
+      checkpoint?.clear();
       ++turn; controller?.abort(); clearInterval(timer);
       busy = false; finished = 0; started = 0; trail = []; target = goal; targetId = null;
       anchors = new Map(); panel.replaceChildren(); panel.scrollTop = 0; address.textContent = wikiUrl(start); sourceLink.href = wikiUrl(start);
@@ -1092,7 +1196,16 @@ window.AtlasClub = (() => {
       } else if (link.dataset.wikiArticle) visit(link.dataset.wikiArticle);
     });
     panel.addEventListener('auxclick', event => { if (event.target.closest('a')) event.preventDefault(); });
-    reset();
+    panel.addEventListener('scroll', () => { if (!busy) remember(); });
+    const saved = checkpoint?.data;
+    if (saved?.start === start && saved.goal === goal && Array.isArray(saved.trail) &&
+        saved.trail.length && saved.trail.every(t=>typeof t === 'string' && t.length && t.length <= 255) &&
+        Number.isSafeInteger(saved.started) && saved.started > 0 && saved.started <= Date.now()) {
+      trail = saved.trail.slice();
+      started = saved.started;
+    }
+    paint();
+    visit(trail.at(-1) || start, true);
   }
   const owned = () =>
     Object.keys(E.state.collection).filter(
@@ -1156,18 +1269,8 @@ window.AtlasClub = (() => {
       if (notice.getBoundingClientRect().top < 0) notice.scrollIntoView({block:'center'});
     }
     function face(copy) {
-      const art = OddBinder.cardFace(copy.id, copy.finish,
+      return OddBinder.cardFace(copy.id, copy.finish,
         {interactive:false, compact:true, condition:copy.grade, serial:copy.serial});
-      // Thumbnails live inside a single button or link. Keep their printed
-      // credits intact without nesting active links or inheriting form sizes.
-      for (const anchor of art.querySelectorAll('a')) {
-        const text = node('span',null,anchor.className);
-        text.append(...anchor.childNodes);
-        anchor.replaceWith(text);
-      }
-      art.inert = true;
-      art.setAttribute('aria-hidden', 'true');
-      return art;
     }
     // Indexes in old bookmarks are positional. Never apply an older screen's
     // edit to a different book after a sync, deletion or cross-tab write.
@@ -1226,10 +1329,9 @@ window.AtlasClub = (() => {
       if (books.length) {
         const list = node('div', null, 'ex-library');
         books.forEach((b,i) => {
-          const tile = link('', 'gallery/' + i);
-          tile.className = 'ex-cover ' + coverOf(b);
+          const tile = node('div', null, 'ex-cover ' + coverOf(b));
           const sample = b.items.map(resolvePrint).find(c => c && cards.has(c.id));
-          const title = node('div');
+          const title = link('', 'gallery/' + i);
           title.append(node('small',b.public ? 'Public' : 'Private'),node('strong',b.name),
             node('span',b.items.length + ' / 12 prints'));
           tile.append(title);
@@ -1623,6 +1725,6 @@ window.AtlasClub = (() => {
     alerts,
     render,
     progress: () => ({ completed: cases.filter((_, i) => done('case' + (i + 1))).length }),
-    handles: (h) => /^#story(?:\/(?:[1-8]|press|museum(?:\/[a-f0-9]{32})?|trails|lost-found|race|tour\/(?:weekly|monthly)\/\d+\/\d+|duel(?:\/.*)?|mystery|weekly|foundry|watch|gallery(?:\/(?:new|\d+))?))?$/.test(h),
+    handles: (h) => /^#story(?:\/(?:[1-8]|press|museum(?:\/[a-f0-9]{32})?|trails(?:\/[a-z]+)?|lost-found|race|tour\/(?:weekly|monthly)\/\d+\/\d+|duel(?:\/.*)?|mystery|weekly|foundry|watch|gallery(?:\/(?:new|\d+))?))?$/.test(h),
   };
 })();

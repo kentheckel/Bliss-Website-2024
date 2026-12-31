@@ -75,6 +75,7 @@
 .ob-card[data-press=article] :is(.ob-art,.ob-card-body,.ob-band) {display:none}
 .press-article {position:absolute;inset:4% 5% 9%;overflow:hidden;font:4cqw/1.38 Georgia,serif;color:#202122}
 .press-article .press-running-head {font:small-caps 5cqw Georgia,serif;letter-spacing:.04em;border-bottom:1px solid #a2a9b1;padding-bottom:2%}
+.press-article .press-running-head a {font:inherit;color:inherit}
 .press-article h3 {font:normal 8.8cqw/1.05 Georgia,serif;border-bottom:1px solid #a2a9b1;margin:4% 0 3%;padding-bottom:2%}
 .press-article figure {float:right;width:35%;margin:0 0 2% 3%;padding:2%;background:#f8f9fa;border:1px solid #a2a9b1;font:3.1cqw/1.15 system-ui;text-align:center}
 .press-article figure img {width:100%;display:block;margin-bottom:5%}

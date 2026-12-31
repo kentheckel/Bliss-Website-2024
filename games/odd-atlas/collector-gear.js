@@ -87,7 +87,11 @@ window.createCollectorGear=function({state,pocket,packs,pools,editionChance,edit
     return true;
   }
   const install=(i,k,id,key)=>change(b=>assign(b,i,k,id,key));
-  const mount=(id,i)=>change(b=>manual(b.workshop.machines[i])&&assign(b,i,b.workshop.machines[i],id));
+  const mount=(id,i,review)=>change(b=>{
+    const kind=b.workshop.machines[i];
+    if(review&&(review.previous!==b.mounts[i]?.id||review.kind!==kind||!b.workshop.limits[i]))return false;
+    return manual(kind)&&assign(b,i,kind,id);
+  });
   const ms=p=>(p.seconds||60)*1000;
   function interval(b,i){
     const k=b.workshop.machines[i],level=b.workshop.levels[k];

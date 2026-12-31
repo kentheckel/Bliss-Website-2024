@@ -61,6 +61,10 @@ test('a shared daily route counts only the local finish and shares one prize wit
   await page.goto(link(friend));
   await button('Race my friend');
   await visit('Oceania');
+  await page.getByText('1 click',{exact:true}).waitFor();
+  await page.reload();
+  await page.locator('.race-article a').first().waitFor();
+  assert.equal(await page.locator('.race-clicks').textContent(),'1 click');
   assert.equal(await receipt(), null, 'starting the route is insufficient');
   await visit('Australia');
   await page.getByRole('heading',{name:'You win!'}).waitFor();

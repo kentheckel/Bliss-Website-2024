@@ -73,7 +73,8 @@ test('game sound and motion stay independent through a whole pack',async t=>{
     assert.equal(await page.locator('.os-halo').count(),0,'review never repeats a reveal');
     await advance();
     await advance();
-    await page.waitForSelector('.wp-run');
+    await page.waitForSelector('.wp-gains');
+    assert.equal(await page.locator('.summary-row').count(),7);
     assert.equal(await page.locator('.mast-ledger a').innerText(),'7 cards');
     assert.deepEqual(errors,[]);
   });

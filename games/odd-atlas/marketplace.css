@@ -402,3 +402,10 @@ dialog.card-finder {
   65%{opacity:1;transform:rotate(11deg) scale(.9)}
   to{transform:rotate(9deg) scale(1)}
 }
+
+/* Keep pending cards discoverable when their sale or bid notice is already read. */
+#auction-bell[data-pickup] span:empty {position:absolute;right:4px;top:4px;width:8px;height:8px;border-radius:50%;background:#f3d18e;box-shadow:0 0 0 2px #203329}
+.collector-market-room .mx-pickup {display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:56px;text-align:left;border-radius:10px;border:1px solid #789383;padding:12px;background:#1d372d;color:#faf1d9;margin:0 0 12px}
+.mx-pickup span {display:grid;gap:4px;font:500 15px/1.2 system-ui}
+.mx-pickup small {font:500 13px/1.4 system-ui;color:#d4e5d7}
+.mx-pickup b {white-space:nowrap;color:#ffda91;font:650 13px/1.4 system-ui}

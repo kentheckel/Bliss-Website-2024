@@ -287,6 +287,22 @@
       const find=node('a','Discover binders','btn btn-light');find.href='#binder/discover';
       empty.append(sample,node('h2','Pin your first binder'),node('p','Pin a binder to track it here and in the Pack Room. Each print fits one pocket at a time.'),find);
       root.append(empty);
+      // Offer a small project without steering a collector away from the
+      // binder that actually advanced on their first receipt.
+      if(!Object.keys(api.state.wallet.deckHonors||{}).length){
+        const deck=catalog.find(d=>d.rewardKey==='atlas:Collector favorites/Pocket Puzzles');
+        const pack=window.OddMerch.editions.find(p=>p.id==='cabinet-finger-tricks');
+        if(deck&&pack){
+          const count=deck.cards.filter(card=>window.OddEngine.editionChance(pack.id,card)>0).length;
+          const start=node('a',null,'binder-starter'),art=node('img'),text=node('span');
+          start.href='#binder/'+encodeURIComponent(keyOf(deck));
+          art.src=pack.art;art.alt='';
+          text.append(node('strong','Try '+deck.title+' ›'),node('small',
+            pack.title+' can supply '+count+' of '+deck.cards.length+' cards. See “Where to open” for free refills.'));
+          start.append(art,text);
+          root.append(start);
+        }
+      }
       return;
     }
     const shelf=node('select'),filter=node('input'),fresh=node('input');

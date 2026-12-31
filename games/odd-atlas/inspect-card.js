@@ -247,8 +247,6 @@
     });
     // Samples can use a seed to select an edition, but have no physical float.
     if(copy.preview)face.querySelector('.ob-float')?.remove();
-    // Only thumbnails are decorative. The current print has live article links.
-    if(compact)face.inert=true;
     return face;
   }
 
@@ -258,7 +256,6 @@
     const b=button('trigger','',()=>open(copies,copy,heading));
     b.setAttribute('aria-label','Inspect '+title(copy)+' in 3D · '+edition(copy));
     b.setAttribute('aria-haspopup','dialog');
-    face.inert=true;
     b.append(face);
     return b;
   }

@@ -254,7 +254,7 @@
     }else if(step.answers){
       const form=el('form','cw-form'),input=el('input','');
       input.setAttribute('aria-label',step.prompt);input.autocomplete='off';input.maxLength=180;
-      input.value=api.state.draft||'';input.onchange=()=>api.save({draft:input.value});
+      input.value=api.state.draft||'';input.oninput=()=>api.save({draft:input.value});
       panel.append(el('p','','Enter just the answer. Capitalization and accents don’t matter.'));
       const submit=el('button','cw-primary','Check');submit.type='submit';
       form.onsubmit=e=>{e.preventDefault();step.answers.some(a=>normalized(a)===normalized(input.value))?api.done():wrong();};form.append(input,submit);panel.append(form);

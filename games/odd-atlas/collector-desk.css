@@ -120,3 +120,6 @@ details.desk-release {border-top:1px solid #45534b}
   #main .desk-head p {display:none}
   .desk-totals {margin:0}
 }
+.wp-first-pin {margin:0 0 8px;color:#e2e9db;font:400 14px/1.4 system-ui}
+.wp-first-pin + .wp-rest {border-top:1px solid #ffffff20}
+.desk-first-actions .btn {padding-inline:10px;overflow-wrap:anywhere}

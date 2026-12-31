@@ -46,6 +46,7 @@ test('The display case turns exact prints and only browses the visible shelf',as
     t.after(()=>page.close());
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     page.setDefaultTimeout(6000);
+    await page.context().route('https://en.wikipedia.org/**',r=>r.fulfill({contentType:'text/html',body:'Article'}));
     await fixture(page);
     const viewer=page.locator('.wf-inspector');
     const surface=page.locator('.wi-surface');
@@ -59,7 +60,13 @@ test('The display case turns exact prints and only browses the visible shelf',as
       if(hold)await page.waitForTimeout(300);
       for(const k of [.25,.5,1])await send('touchMove',[{x:x+xDistance*k,y:y+yDistance*k}]);
     }
-    await page.locator('.wi-pin').first().tap();
+    const pin=page.locator('.wi-pin').first();
+    const [article]=await Promise.all([page.waitForEvent('popup'),pin.locator('.ob-card-source').tap()]);
+    await article.waitForLoadState();
+    assert.equal(article.url(),'https://en.wikipedia.org/wiki/Luna_moth');
+    await article.close();
+    assert.equal(await viewer.isVisible(),false);
+    await pin.tap();
     assert.equal(await serial(),'#'+pins[0].serial);
     assert.ok(await viewer.locator('.wi-prev').isDisabled());
     assert.equal(await viewer.locator('.wi-left .ob-card').count(),0);

@@ -185,7 +185,6 @@
     side.append(controls,note);
     if(pinOnly){
       const face=OddBinder.cardFace(copy.subject,copy.finish,{interactive:false,compact:true,serial:copy.serial,condition:copy.grade});
-      face.inert=true;
       preview.classList.add('ws-pin-preview');preview.append(face);
     }else prepareImage(dialog,preview,card,copy,options);
     if(!window.OddAccount?.signedIn){signIn(controls);return;}

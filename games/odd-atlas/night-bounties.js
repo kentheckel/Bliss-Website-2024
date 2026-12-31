@@ -225,8 +225,8 @@
   }
   function thumbnail(ctx,copy,symbol){
     const frame=el('span',copy?'':symbol,'nw-face');
-    frame.setAttribute('aria-hidden','true');
     if(copy)frame.append(ctx.card(copy));
+    else frame.setAttribute('aria-hidden','true');
     return frame;
   }
   function reward(ctx,job,gift){
