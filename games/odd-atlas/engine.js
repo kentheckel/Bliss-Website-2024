@@ -993,7 +993,7 @@
     }
     for(const card of pack.cards)kept.add(card.serial);
     state.story.myPackPrints=[...kept];
-    exchange.onFile(state.wallet,pack.packType,pack.cards.map(pull=>byId.get(pull.id)));
+    exchange.onFile(state.wallet);
     for (const card of pack.cards) {
       credit(card.id, card.finish, card.condition, pack.purchased,card.serial);
       const edition=window.WikiPrintTreatment?.(card.id,card.finish,card.condition,card.serial)||card.finish;
@@ -1053,9 +1053,14 @@
   }
   function inspected(id) {
     sync();
-    if(byId.has(id) && exchange.onInspect(state.wallet,id)){
-      persist();window.dispatchEvent?.(new Event('atlas:fieldwork'));
+    if(!byId.has(id))return;
+    const wallet=clone(state.wallet);
+    if(!exchange.onInspect(state.wallet,id))return;
+    if(!persist(false,true)){
+      state.wallet=wallet;
+      return;
     }
+    window.dispatchEvent?.(new Event('atlas:fieldwork'));
   }
   // Use the same marginal inclusion probabilities that dealSubjects samples.
   function pullChance(packId,id) {

@@ -1,0 +1,72 @@
+/* Collector's counter and the matching in-room instructions. */
+dialog.challenge-board {width:min(680px,calc(100% - 20px));overflow-wrap:anywhere}
+.challenge-board .dialog-top {position:sticky;top:0;z-index:1}
+.challenge-board .counter-head h2 {font-size:clamp(31px,5vw,42px);letter-spacing:-.045em}
+.challenge-board .counter-tabs .job-ready {
+  border-radius:20px;background:#efcf88;color:#19221e;padding:2px 6px;font:700 12px var(--mono)
+}
+.job-meta {display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;font:500 12px/1.4 system-ui;color:#b8c5bb}
+.job-meta span:first-child {color:#f1e2bc}
+.challenge-board .challenge-row[data-state] {
+  display:grid;grid-template-columns:66px minmax(0,1fr) auto;gap:14px;align-items:center;
+  background:linear-gradient(120deg,#22342e,#1e2a26);
+  border:1px solid #42544b;padding:15px;margin:12px 0;border-radius:10px
+}
+.challenge-board .challenge-row[data-state=ready] {background:#313428;border-color:#c8a560}
+.challenge-board .challenge-row[data-state=claimed] {background:none;border-style:dashed;opacity:.78}
+.challenge-row>img {
+  width:100%;aspect-ratio:4/5;object-fit:cover;align-self:start;transform:rotate(-3deg);
+  border-radius:5px;border:3px solid #eee3c9;box-shadow:0 3px 6px #0004
+}
+.challenge-row:nth-child(even)>img {transform:rotate(2deg)}
+.challenge-board .challenge-row strong {font:600 clamp(20px,3vw,23px)/1.1 var(--serif);letter-spacing:-.02em;color:#f7f2df}
+.challenge-board .challenge-row .job-kicker {
+  display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 6px;
+  color:#a5ccb6;font:600 11px/1.3 var(--mono);letter-spacing:.045em;text-transform:uppercase
+}
+.job-kicker span {flex:none;color:#d8dfd5;font-variant-numeric:tabular-nums}
+.job-detail,.job-next,.field-detail {display:block;font:400 14px/1.4 system-ui;margin:5px 0;color:#d4ded7}
+.job-next {color:#fff4d9}
+.challenge-board .challenge-row .job-prize {font:600 13px/1.4 system-ui;color:#edcf8c;margin:7px 0 0}
+.challenge-board .challenge-row .claim-state {font-weight:600;color:#bad9b4}
+.challenge-board .challenge-row progress {display:block;margin-top:8px}
+.challenge-board .challenge-row .btn {min-height:44px;min-width:95px;font-size:14px;padding:9px 12px}
+.challenge-board .challenge-row .job-play {background:#324b40;border:1px solid #61816d;color:#f5f5df}
+.challenge-board .challenge-row .job-play:hover {background:#416350}
+.challenge-board details.job-list {border:none;color:#f7f1df;font:500 14px/1.4 system-ui}
+.challenge-board .job-list summary {min-height:36px;padding-block:6px}
+.job-list ol {margin:0;padding:0 0 5px 1.5rem;color:#becbc3}
+.job-list li[aria-current] {color:#f4ce7b}
+.guide-dlg .job-done,.atlas-browser .reading-note {
+  background:#314c3f;color:#fff4d6;padding:12px;border-left:3px solid #f3d08f;margin:12px 0;
+  font:600 15px/1.5 system-ui
+}
+.field-postings .field-detail {grid-column:1;font-size:13px;margin:0}
+.ar-index .ar-jobs {
+  display:flex;gap:6px 16px;align-items:center;justify-content:flex-start;
+  margin-top:14px;padding:14px 18px;width:100%;text-align:left;background:#eae4ce;
+  border:1px dashed #a9a17e;border-radius:7px
+}
+.ar-jobs strong {font:700 21px/1.1 var(--serif)}
+.ar-jobs span {font:500 14px/1.35 system-ui;color:#4b5c50}
+.ar-jobs b {margin-left:auto;white-space:nowrap}
+.club .job-strip {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;
+  padding:10px 14px;background:#eee6cd;border-left:3px solid #a76c31;margin:8px 0;
+  text-align:left;font:500 15px/1.4 system-ui
+}
+.club .job-strip small {color:#874523;text-transform:uppercase;letter-spacing:.05em}
+.club .job-strip :is(button,a) {grid-area:1/2/3/3;align-content:center;font-size:13px;margin:0}
+.club-race .race-twist {font:500 14px/1.4 system-ui;color:#ffe3a3;margin:10px 0 0;padding-top:8px;border-top:1px dashed #bdb79670}
+.club-race .race-twist[data-met=true] {color:#b1efbd}
+@media(max-width:560px){
+  .challenge-board .guide-inner {padding-inline:12px}
+  .challenge-board .challenge-row[data-state] {grid-template-columns:42px minmax(0,1fr);gap:10px;padding:12px}
+  .challenge-board .challenge-row :is(.btn,.claim-state) {grid-column:2;width:100%}
+  .challenge-board .counter-cash {font-size:14px}
+  .challenge-board .challenge-row .job-kicker {font-size:10px}
+  .ar-index .ar-jobs {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px}
+  .ar-jobs b {grid-area:1/2/3/3}
+  .club .job-strip {grid-template-columns:minmax(0,1fr)}
+  .club .job-strip :is(button,a) {grid-area:auto;justify-self:start}
+}

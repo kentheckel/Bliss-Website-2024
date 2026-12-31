@@ -63,6 +63,16 @@ test('Saved Archives survive an update on device and from a cloud snapshot', asy
       credit('camera','Holographic',111111,false,serial);
       s.wallet.cents+=1700;
       s.wallet.daily.packs=3;
+      if(window.WikiChallenges){
+        s.wallet.daily.lostFound=[String(day)];
+        s.wallet.daily.claimed.push('lostFound');
+        for(const scope of ['weekly','monthly']){
+          const period=s.wallet[scope];
+          const tour=WikiChallenges.goals(scope,period.day).find(g=>g.key==='tour');
+          period.tour=[tour.steps[0].path];
+        }
+        s.wallet.monthly.nightShift=[String(day-1)];
+      }
       Object.assign(s.story,{
         club:{wins:{case4:true,['race'+day]:true,['weekly'+week]:true},issued:{[serial]:day},
           clue:{day,level:1},lastDailyRace:{day,clicks:4},wishes:['cube','luna'],

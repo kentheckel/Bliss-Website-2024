@@ -4,6 +4,22 @@
 
 Reopen a case file to pick up where you left off. The Archives shows a Resume shortcut for your latest unfinished puzzle. Moves, radio stations, partial answers and race routes save automatically in this browser. You can leave several puzzles unfinished at once. Daily challenges still reset on schedule, and replaying a solved case keeps the original reward.
 
+## 2026-12-31 · The fourth card
+
+Reach Regular and look for a face-down card above the three shared prints. The owl remembers Wanted trades, your collection and cards you’re hunting. A free reveal holds that exact copy for 24 hours. He brings a new offer every four to six days while he has something new for you.
+
+## 2026-12-31 · Odd jobs in the Archives
+
+Open **Challenges** in the Pack room or the Archives. Each task takes you to the right game, case or binder. Open the listed articles in order to earn a booster. Empty slots count. You can still claim rewards earned on the previous board until their normal reset.
+
+- **Daily** brings three Lost & Found riddles, a Wiki Race detour, a case with a twist, a two-part mystery and a three-card hunt.
+- **Weekly** adds a three-leg race, a special rule for Banana → Jet ski, three case files in order, three days at Lost & Found and a five-card hunt.
+- **Monthly** brings six races with detours, six case remixes and an eight-card hunt. Solve Lost & Found and the Mystery card on seven different days to finish Seven nights at the desk.
+
+In a Wiki Race the detour checks the titles you land on between the start and finish. Watch for a checkmark before you go to the destination. Replays count for challenges. The original race and case prizes still pay once. Friend races stay unranked.
+
+Daily challenges reset at midnight UTC. Weekly challenges reset on Monday and monthly challenges reset on the first. Check the board for local times.
+
 ## 2026-12-31 · Archives challenge instructions
 
 Case files preview the task and show progress during the puzzles. Mystery Card previews the next clue’s cost, Wiki Race explains how clicks affect the prize, and the Gazette separates packs opened from booster eligibility. Rabbit Holes shows which clues you’ve matched and which cards you still need to own. Story pages explain first-time rewards, free hints and finishing steps. Existing saves and reward amounts carry over.

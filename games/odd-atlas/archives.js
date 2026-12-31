@@ -110,7 +110,7 @@ window.WikiArchives = (() => {
     const count = solved.filter(Boolean).length;
     const folder = el('div','cases');
     const meta = el('div','ar-case-meta');
-    const label = count === cases.length ? 'All cases solved. Replay for fun.' : 'First solve per case earns $5 and an exclusive foil. Replays are for practice.';
+    const label = count === cases.length ? 'All cases solved. Replay for challenges.' : 'First solve per case earns $5 and an exclusive foil. Replays count for challenges.';
     meta.append(el('span','',label));
     if (count && count < cases.length) {
       const filter = button('ar-toggle','Hide solved',()=>{
@@ -169,6 +169,7 @@ window.WikiArchives = (() => {
   });
   function render(main, api, {cases, day, week, done, save, exhibitValues, mysteryPrize, raceRange, drafts}) {
     const {story, wallet} = api.state;
+    OddEngine.fieldwork();
     const club = story.club || {};
     const page = el('section','club ar-index');
     const header = el('header','ar-title');
@@ -194,10 +195,16 @@ window.WikiArchives = (() => {
     }
 
     page.append(header, nav);
-    const titles = {race:'Daily Wiki Race',mystery:'Mystery card',foundry:'The Lost Guitar'};
+    const titles = {'lost-found':'Lost & Found',race:'Daily Wiki Race',mystery:'Mystery card',foundry:'The Lost Guitar'};
     const active = Object.entries(drafts).map(([path,time])=>({
       path,time,title:cases[Number(path)-1]?.[0] || titles[path],
     }));
+    for (const scope of ['weekly','monthly']) {
+      const record = OddEngine.fieldwork(scope);
+      const goal = WikiChallenges.goals(scope,record.day).find(g=>g.key==='tour');
+      const path = WikiChallenges.next(record,goal)?.path;
+      if (path) active.push({path,title:goal.title,time:checkpoint('tour-'+scope,path).time});
+    }
     const friend = WikiDuel.resume();
     if (friend) active.push(friend);
     for (const t of WikiTrails.trails) {
@@ -218,12 +225,32 @@ window.WikiArchives = (() => {
     const prompt = ['rarities','finishes','topics'][week%3];
     const best = Math.max(0, ...(club.books || []).map(book => exhibitValues(book,week%3).size));
     const weekly = best >= 3 ? 'Claim $12 · 3/3 '+prompt : best ? best+'/3 '+prompt+' · $12' : '3 different '+prompt+' in one exhibit · $12';
-    opportunities.append(row('mystery','Mystery card',done('mystery'+day) ? 'Solved today ✓' : 'Guess the title · '+OddExchange.cash(mysteryPrize(clueLevel))),
+    opportunities.append(row('lost-found','Lost & Found',wallet.daily.lostFound?.length ? 'Three items returned ✓' : 'Match three riddles to nine cards','cardcatalog'),
+      row('mystery','Mystery card',done('mystery'+day) ? 'Solved today ✓' : 'Guess the title · '+OddExchange.cash(mysteryPrize(clueLevel))),
       row('press','The Atlas Gazette',story.pressDay === day ? 'Booster claimed ✓' : opened >= 3 ? '3/3 opened · Check this issue’s booster' : opened+'/3 packs opened · Check this issue’s booster'),
       row('weekly','Weekly exhibit',done('weekly'+week) ? '$12 claimed this week ✓' : weekly));
     const games = el('div','ar-games');
     games.append(race(story,day,done('race'+day),raceRange,drafts.race),opportunities);
-    daily.append(games);
+    const jobs = button('ar-jobs','',()=>OddCounter.open(jobs.dataset.scope,()=>{
+      if (page.isConnected) refreshJobs();
+    }));
+    function refreshJobs() {
+      const ready = [];
+      for (const scope of OddExchange.cadences) {
+        const record = OddEngine.fieldwork(scope);
+        for (const g of OddExchange.goalsFor(scope,record)) {
+          if (!record.claimed.includes(g.key) && OddExchange.progress(record,g)>=g.n) ready.push(scope);
+        }
+      }
+      const goal = WikiChallenges.goals('daily',wallet.daily.day).find(g=>g.key==='stunt');
+      jobs.dataset.scope = ready[0] || 'daily';
+      jobs.replaceChildren(el('strong','','Challenges'),
+        el('span','',ready.length ? ready.length+' ready to claim' :
+          wallet.daily.stunt?.length ? 'Daily · Weekly · Monthly' : 'Wiki Race bonus · '+goal.title),
+        el('b','','View all ›'));
+    }
+    refreshJobs();
+    daily.append(games,jobs);
     if (story.goldTickets > 0) {
       const redeem = button('ar-gold','Redeem 1 of '+story.goldTickets+' golden ticket'+(story.goldTickets===1?'':'s')+' · Random $5–$20',()=>{
         const amount = 500 + Math.floor(Math.random()*1501);

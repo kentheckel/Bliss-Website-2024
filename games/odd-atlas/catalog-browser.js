@@ -415,7 +415,7 @@
     input.oninput=()=>filter();decks.onchange=select;cards.onchange=show;
     dialog.addEventListener('close',()=>dialog.remove(),{once:true});refreshFinder(dialog,select);filter(initialDeck);dialog.showModal();if(!initialDeck)input.focus();
   }
-  function open(api,selectPack,mode='decks',deckTitle='Beyond the Map') {
+  function open(api,selectPack,mode='decks',deckTitle='Beyond the Map',reading) {
     const dialog=make('dialog',undefined,'guide-dlg atlas-browser');dialog.setAttribute('aria-label','World atlas');
     const head=make('div',undefined,'dialog-top');head.append(make('span','World atlas'),action('Close',()=>dialog.close()));
     const body=make('section',undefined,'guide-inner');dialog.append(head,body);document.body.append(dialog);
@@ -436,6 +436,17 @@
     let shelf=selected.shelf,articleShelf='',query='',missing=false,limit=40;
     const sorted=[...world.cards].sort((a,b)=>a.article.localeCompare(b.article));
     let detailCard=null;
+    function readingNote(){
+      if(!reading)return;
+      const {scope,day,goal}=reading, period=window.OddEngine.fieldwork(scope);
+      const step=WikiChallenges.next(period,goal);
+      const count=OddExchange.progress(period,goal);
+      const text=period.day!==day?'New challenge available. Reopen the board.':
+        step?count+'/'+goal.n+' · Find '+step.label:'✓ All articles found. Close to claim your reward.';
+      const note=make('div',text,'reading-note');
+      note.setAttribute('role','status');
+      body.prepend(note);
+    }
     function detail(card,focus=true){
       const deck=mode==='decks' ? selected : undefined;
       if(!card.atlas){showCardRoutes(card,api,id=>{dialog.close();selectPack(id);},deck);return;}
@@ -467,6 +478,7 @@
         const serial=api.state.collection[story.id]?.serials?.Archive?.[0];
         body.append(action('View your story edition',()=>window.OddBinder.inspect(story.id,api,'Archive',{serial})));
       }
+      readingNote();
       if(focus){dialog.scrollTop=0;back.focus({preventScroll:true});}
     }
     function render(){
@@ -542,7 +554,7 @@
         body.append(spread);
       }
       if(decks)body.append(prize,action('Find packs for this binder',()=>{dialog.close();findDeckPacks(api,selectPack,selected.rewardKey);}));
-      body.append(rows,more);update();
+      body.append(rows,more);update();readingNote();
     }
     refreshFinder(dialog,()=>{
       if(!detailCard)return render();

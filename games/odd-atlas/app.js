@@ -187,6 +187,7 @@
     if(location.hash===`#${name}`) render();
     else location.hash=name;
   }
+  window.addEventListener('atlas:challenge',event=>navigate('story/'+event.detail));
   function nextPackId(preferred) {
     const stock=engine.stock().stock;
     return stock[preferred]>0 ? preferred : Object.keys(stock).find(id=>stock[id]>0);
@@ -292,15 +293,17 @@
     const remaining=board.filter(row=>!row.claimed);
     const ratio=row=>window.OddExchange.progress(row.period,row.goal)/row.goal.n;
     const selected=claimable ? remaining.filter(row=>row.ready).slice(0,2)
-      : remaining.sort((a,b)=>ratio(b)-ratio(a)).slice(0,1);
+      : remaining.filter(row=>!WikiChallenges.waiting(state.wallet,row.goal,row.period))
+          .sort((a,b)=>ratio(b)-ratio(a)).slice(0,1);
     postings.hidden=!selected.length;
-    for(const {goal,period,cadence,claimed,ready} of selected){
+    for(const {goal,period,cadence,ready} of selected){
       const reward=engine.challengePack(goal),value=Math.min(goal.n,window.OddExchange.progress(period,goal));
       const row=document.createElement('article'),label=document.createElement('small'),title=document.createElement('strong'),progress=document.createElement('progress'),button=document.createElement('button');
-      label.textContent=cadence+' · '+window.OddExchange.cash(goal.cash)+(reward?' + '+reward.title+' booster':'');
+      label.textContent=cadence+' · '+(goal.kind || 'Previous board')+' · '+window.OddExchange.cash(goal.cash)+(reward?' + '+reward.title+' booster':'');
       title.textContent=goal.title;progress.max=goal.n;progress.value=value;progress.setAttribute('aria-label',goal.title);
-      button.type='button';button.textContent=claimed?'Claimed':ready?'Claim reward':value+' / '+goal.n;button.disabled=claimed||!ready;
+      button.type='button';button.textContent=ready?'Claim reward':'View ›';
       button.onclick=async()=>{
+        if(!ready)return window.OddCounter.open(cadence,()=>{if(active==='packs')home();});
         button.disabled=true;
         let ok;
         try {
@@ -311,9 +314,14 @@
         updateLedger();
         if(ok)window.AtlasFeedback.reward(balance);
       };
-      row.append(label,title,progress);
-      if(!button.disabled)row.append(button);
-      else {const tally=document.createElement('span');tally.className='field-tally';tally.textContent=button.textContent;row.append(tally);}
+      row.append(label,title);
+      if(!ready){
+        const detail=document.createElement('span');detail.className='field-detail';
+        detail.textContent=goal.detail;
+        row.append(detail);
+      }
+      if(goal.n>1)row.append(progress);
+      row.append(button);
       postings.append(row);
     }
     const shelf=main.querySelector('[data-owned-shelf]');
@@ -760,7 +768,12 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-31-market-search-and-reconnect',title:'Faster marketplace, safer reconnects',date:'December 31, 2026',notes:[
+  const releases=[{id:'2026-12-31-archive-challenges',title:'Odd jobs in the Archives',date:'December 31, 2026',
+    action:'View challenges',visit:()=>window.OddCounter.open('daily',()=>{if(active==='packs')home();}),notes:[
+    ['Wiki Race','Take a detour for an extra prize. Try three unlikely routes each week and six with special rules each month.'],
+    ['Lost & Found','Nine cards, three riddles and one very confused clerk. A fresh ticket arrives every day.'],
+    ['Case remixes','Try a 13-move heist or a backwards broadcast. Replays count for challenges. You keep the original case prize.']
+  ]},{id:'2026-12-31-market-search-and-reconnect',title:'Faster marketplace, safer reconnects',date:'December 31, 2026',notes:[
     ['Card Marketplace','Search large listings by card, edition, pack or seller without repeatedly scanning the whole market.'],
     ['Account reconnect','Close What’s new while your account is checking. Purchases, pack openings and other progress changes still wait until your account is ready.']
   ]},{id:'2026-12-31-collector-profiles',title:'Put a name to your cards',date:'December 31, 2026',
@@ -934,6 +947,10 @@
       <p><strong>Find a favorite.</strong> Tap a card to inspect the print or read its Wikipedia article. A star protects that copy from bulk sales. A display case pin shows it on your profile.</p>
       <div class="guide-steps"><a href="#binder/discover">Discover binders</a><a href="#story">Play in Archives</a><a href="#friends/me">My profile</a></div>
     </details>
+    <details><summary>Daily, weekly and monthly challenges</summary>
+      <p>Open Challenges from the Pack room or Archives. Follow the steps in order and return to the board to claim game cash and boosters. Replaying a case can earn a challenge reward, even if you already have its foil.</p>
+      <p>In Wiki Race, follow blue links until the detour gets a checkmark, then reach the finish. Redirects count under the title you land on. Friend races are just for bragging rights.</p>
+      <p>New challenges arrive at midnight UTC, on Mondays and on the first day of each month. The board shows your local reset time. Claim your rewards before then.</p></details>
     <details ${tab==='odds'?'open':''}><summary>How pulls work</summary>
       <p>Articles with more English Wikipedia views receive higher rarity tiers. Tier 10 is the rarest. Tap a card in the binder to compare its chances across packs.</p>
 
