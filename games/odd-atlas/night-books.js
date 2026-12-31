@@ -211,6 +211,42 @@
     });
   }
 
+  const lastPocket=(page,i)=>!page[i]&&page.every((p,j)=>p||i===j);
+  // Manual filing and confirmed checkout share the same one-time completion reward.
+  function fill(state,book,page,i,{subject,finish,serial}){
+    const red=state.story.redLink,record=red.books[book.id];
+    if(!record.paid&&lastPocket(page,i)){
+      if(!Number.isSafeInteger(state.wallet.cents+book.prize))return false;
+      state.wallet.cents+=book.prize;
+      record.paid=book.prize;
+      red.trust=(red.trust||0)+2;
+    }
+    record.slots[i]={subject,finish,serial};
+    return true;
+  }
+  function completion(ctx,book,paid){
+    return paid?'Refilled · '+ctx.cash(paid)+' already paid on first completion':
+      '+'+ctx.cash(book.prize)+' deposited · +2 trust · '+book.cover+' cover unlocked';
+  }
+
+  // Reserve the delivered serial before ordinary binders can auto-file it.
+  // Recheck the actual grade against the exact pocket, including Double Life pairs.
+  function filePurchase(state,{nightPocket,key,id,serial}){
+    const {bookId,index:i}=nightPocket,book=volume(bookId,state),slot=book?.slots[i];
+    const record=state.story.redLink?.books?.[bookId];
+    if(!record?.slots||!slot||slot.subject!==id||key!=='night:'+book.title||book.bound?.includes(i))return false;
+    const {pages,locked}=inventory(state),page=pages.get(bookId);
+    if(page[i]||locked.has(serial))return false;
+    const c=state.collection[id];
+    for(const finish of OddExchange.finishes){
+      const n=c?.serials?.[finish]?.indexOf(serial)??-1;
+      if(n<0||n>=c[finish])continue;
+      const copy={subject:id,finish,serial,grade:c.prints[finish][n]};
+      return fits(slot,copy)&&fill(state,book,page,i,copy);
+    }
+    return false;
+  }
+
   function change(ctx,book,i,old,chosen,confirmed=false){
     let receipt='';
     const ok=ctx.transact((state,red)=>{
@@ -224,22 +260,15 @@
         const counts=state.collection[subject],n=counts?.serials?.[finish]?.indexOf(serial)??-1;
         if(locked.has(serial)||plan.bySerial.has(serial)||n<0||n>=counts[finish]||
             counts.prints[finish][n]!==grade||!fits(slot,chosen))return false;
-        record.slots[i]={subject,finish,serial};
+        const paid=record.paid;
+        if(!fill(state,book,page,i,chosen))return false;
+        if(lastPocket(page,i))receipt=completion(ctx,book,paid);
         if(files)files.loose=files.loose.filter(id=>id!==serial);
       }else{
         if(!old)return false;
         delete record.slots[i];
       }
       if(old&&files&&!files.loose.includes(old.serial))files.loose.push(old.serial);
-      if(chosen&&!old&&page.every((p,j)=>p||i===j)){
-        if(!record.paid){
-          if(!Number.isSafeInteger(state.wallet.cents+book.prize))return false;
-          state.wallet.cents+=book.prize;
-          record.paid=book.prize;
-          red.trust=(red.trust||0)+2;
-          receipt='+'+ctx.cash(book.prize)+' deposited · +2 trust · '+book.cover+' cover unlocked';
-        }else receipt='Refilled · '+ctx.cash(record.paid)+' already paid on first completion';
-      }
       return true;
     });
     if(!ok){ctx.refresh();ctx.notice('Couldn’t save this move. Check the latest copies and try again.');return;}
@@ -318,12 +347,20 @@
   function finder(ctx,book,i,root){
     const page=inventory(ctx.state).pages.get(book.id);
     const slot=book.slots[i];
+    const paid=ctx.red.books?.[book.id]?.paid;
     const deck=page?{night:true,title:book.title,filled:page.filter(Boolean).length,cards:book.slots,
-      rewardKey:'night:'+book.title,previewLine:listing=>fits(slot,listing)?
-        'Review and file this copy in '+book.title+' after checkout.':
-        'Doesn’t fit '+book.title+' · '+rule(slot)}:undefined;
+      nightPocket:{bookId:book.id,index:i},rewardKey:'night:'+book.title,
+      previewLine:listing=>{
+        if(!fits(slot,listing))return 'Doesn’t fit '+book.title+' · '+rule(slot);
+        if(inventory(ctx.state).pages.get(book.id)?.[i])return 'This pocket is filled. Your current copy will stay in place.';
+        return 'File this copy in '+book.title+' at checkout.';
+      }}:undefined;
     const back=()=>{
       if(!root.isConnected)return;
+      if(page&&lastPocket(page,i)&&inventory(ctx.state).pages.get(book.id)?.every(Boolean)){
+        view.receipt=completion(ctx,book,paid);
+        view.slot=null;
+      }
       if(view.slot===null)view.anchor=i;
       ctx.refresh();
     };
@@ -331,7 +368,11 @@
       document.querySelector('#guide-dialog[open]')?.close();
       window.WikiOpenShop(id);
     },deck,deck?back:undefined);
-    document.querySelector('.card-finder[open]')?.addEventListener('close',back,{once:true});
+    document.querySelector('.card-finder[open]')?.addEventListener('close',()=>{
+      // Checkout closes the finder early. Wait for Back to binder if the
+      // buyer keeps browsing so the grid reflects all purchases.
+      if(!document.querySelector('.collector-market-room[open]'))back();
+    },{once:true});
   }
   function sources(ctx,book,i,root){
     const slot=book.slots[i];
@@ -640,6 +681,6 @@
     if(view.flip&&page)spread(ctx,book,page,root);
     else grid(ctx,book,contents,root,!!page);
   }
-  window.WikiNightBooks={assignments,progress,open,openPrint};
+  window.WikiNightBooks={assignments,progress,open,openPrint,filePurchase};
   window.WikiNight.register('books',{title:'Night binders',description:'The estate shelf and the clerk’s private editions.',render});
 })();

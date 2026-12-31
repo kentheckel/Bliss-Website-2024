@@ -85,7 +85,10 @@ test('Marketplace search keeps subject, edition, pack and seller matches with 5,
   // A refreshed snapshot must use current names, rather than a stale index.
   market.listings=market.listings.map(l=>l.seller==='s00999'?{...l,dealer:'New Dealer Label'}:l);
   market.profiles.s00998.name='Updated Collector';
+  // The original search box stays visible until the refreshed listings render.
+  const previousInput=await input.elementHandle();
   await page.getByRole('button',{name:'Refresh listings'}).click();
+  await previousInput.waitForElementState('hidden');
   await input.waitFor();
   await check('Obscure Book Dealer','0 subjects · 0 copies');
   await check('New Dealer Label','1 subjects · 5 copies');

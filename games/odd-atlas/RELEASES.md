@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Night binder checkout
+
+Buy a matching print from an empty Night binder pocket and it appears there when you return from the marketplace. The receipt shows the binder and updated count. Double Life still checks the print’s condition, and a purchase never replaces a filed copy. Previously purchased prints keep their existing locations.
+
 ## 2026-12-31 · Artwork for missing pictures
 
 Facebook and six other Tier 10 cards now have artwork stored with the game. If an article has no usable picture, a topic illustration takes its place. The same design follows the card into the binder and shared PNG. When a slow photo arrives it replaces the temporary illustration and updates the credit.

@@ -709,6 +709,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
          submit.textContent='Buying…';
          submit.disabled=true;
          const pocket=fitsFinder(origin?.card,copy) ? {key:origin.deck.rewardKey,id:origin.card.id} : null;
+         if(pocket && origin.deck.nightPocket)pocket.nightPocket=origin.deck.nightPocket;
          await window.OddAccount.trade(op,input,{pocket});
          if(d.open){
            receipt=true;

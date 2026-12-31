@@ -8,9 +8,9 @@ const {existsSync}=require('node:fs');
 const game=path.resolve(__dirname,'../games/odd-atlas');
 const luna='1'.repeat(20),aurora='2'.repeat(20);
 
-async function setup(page,{rejectFirst=true}={}){
+async function setup(page,{rejectFirst=true,stock={luna,aurora}}={}){
   const remote={owner:'test',revision:0,snapshot:null};
-  const listings=Object.entries({luna,aurora}).map(([subject,serial])=>({subject,serial,
+  const listings=Object.entries(stock).map(([subject,serial])=>({subject,serial,
     grade:123456,ask:125,finish:'Standard',dealer:'Local Dealer',seller:'local'}));
   const market={profile:'test',profiles:{},listings,sales:[],notices:[],auctions:[]};
   const attempts=[],refresh=Promise.withResolvers();
@@ -158,6 +158,45 @@ test('A confirmed purchase returns directly to its binder',async t=>{
     assert.deepEqual(attempts,[luna,luna,aurora]);
     assert.deepEqual(errors,[]);
   });
+});
+
+test('Buying from an empty Night binder pocket shows the exact print on return and reload',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({serviceWorkers:'block',viewport:{width:390,height:844}});
+  page.setDefaultTimeout(8000);
+  const serial='3'.repeat(20);
+  const {refresh,remote}=await setup(page,{rejectFirst:false,stock:{q33609:serial,aurora}});
+  t.after(()=>refresh.resolve());
+  await page.locator('.binder-cover-copy h2').waitFor();
+  await page.evaluate(()=>{
+    OddEngine.state.story.redLink={found:true,trust:0};
+    OddEngine.save();
+    WikiNightBooks.open('estate');
+  });
+  const book=page.locator('.nk-books'),pocket=book.locator('[data-pocket="1"]');
+  await book.getByRole('button',{name:/^Buy binder/}).click();
+  await pocket.locator('.hunt-card').click();
+  await page.locator('.card-finder .finder-market-link').click();
+  const market=page.locator('.collector-market-room[open]');
+  await market.locator('.mx-cover').click();
+  await market.getByRole('button',{name:'Review purchase'}).click();
+  await market.getByRole('button',{name:/^Buy for /}).click();
+  assert.match(await market.locator('.mx-destination').textContent(),/^Filed in The Estate Sale\s*12\s*\/\s*24$/);
+  await market.getByRole('button',{name:'Back to binder'}).click();
+  await pocket.locator('.ob-pocket-stack').waitFor();
+  assert.equal(await pocket.getAttribute('data-serial'),serial);
+  assert.equal(await book.locator('progress').getAttribute('value'),'12');
+  assert.equal(await page.locator('.nr-cash').innerText(),'$14.25');
+  refresh.resolve();
+  await page.waitForFunction(()=>OddAccount.phase==='saved');
+  const saved=JSON.parse(remote.snapshot).story;
+  assert.equal(saved.redLink.books.estate.slots[1].serial,serial);
+  assert.equal(saved.binderFiles.books['night:reserved']['p'+serial],serial);
+  await page.reload();
+  await page.waitForFunction(()=>window.OddAccount?.phase==='saved' && window.WikiNightBooks);
+  await page.evaluate(()=>WikiNightBooks.open('estate'));
+  assert.equal(await pocket.getAttribute('data-serial'),serial);
 });
 
 async function lunaModel(panel){
