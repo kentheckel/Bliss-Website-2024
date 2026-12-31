@@ -945,7 +945,7 @@
     </details>
     <details><summary>Daily, weekly and monthly challenges</summary>
       <p>Open Challenges from the Pack room or Archives. Follow the steps in order and return to the board to claim game cash and boosters. Replaying a case can earn a challenge reward, even if you already have its foil.</p>
-      <p>In Wiki Race, follow blue links until the detour gets a checkmark, then reach the finish. Redirects count under the title you land on. Friend races are just for bragging rights.</p>
+      <p>In Wiki Race, follow blue links until the detour gets a checkmark, then reach the finish. Redirects count under the title you land on. Finishing today’s route from a friend’s link counts for the daily race, win or lose.</p>
       <p>New challenges arrive at midnight UTC, on Mondays and on the first day of each month. The board shows your local reset time. Claim your rewards before then.</p></details>
     <details ${tab==='odds'?'open':''}><summary>How pulls work</summary>
       <p>Articles with more English Wikipedia views receive higher rarity tiers. Tier 10 is the rarest. Tap a card in the binder to compare its chances across packs.</p>

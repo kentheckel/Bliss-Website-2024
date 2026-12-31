@@ -117,7 +117,7 @@ window.WikiDuel = (() => {
     parent.append(box);
   }
 
-  function compare(board, runs, replay, received) {
+  function compare(board, runs, replay, received, receipt) {
     const [first, second] = runs;
     const diff = second.trail.length - first.trail.length;
     const title = !diff ? 'A tie!' : (received
@@ -127,6 +127,7 @@ window.WikiDuel = (() => {
     const head = node('h2', title);
     head.tabIndex = -1;
     wrap.append(node('small', 'PHOTO FINISH  /  ' + edge(first).join(' → ')), head);
+    if (receipt) wrap.append(receipt);
     const spread = node('div', '', 'wd-spread');
     runs.forEach((run, i) => {
       const winner = diff && (i === 0 ? diff > 0 : diff < 0);
@@ -274,14 +275,14 @@ window.WikiDuel = (() => {
     function run(pair, rival) {
       const stage = node('div', '', 'stage case-duel');
       board.replaceChildren(stage);
-      play(stage, pair, rival, summary => {
+      play(stage, pair, rival, (summary, receipt) => {
         if (rival) {
           // Wikipedia can rename an endpoint after the first player finishes.
           // Use the same canonical endpoints for the two copies of the scorecard.
           const trail = [...rival.trail];
           trail[0] = summary.trail[0];
           trail[trail.length - 1] = summary.trail.at(-1);
-          compare(board, [{...rival, trail}, summary], replay, false);
+          compare(board, [{...rival, trail}, summary], replay, false, receipt);
         } else {
           board.replaceChildren(node('small','ROUTE COMPLETE'), node('h2', clicks(summary) + ' · ' + summary.time),
             node('p', summary.trail.join(' → '), 'race-result-path'));

@@ -153,7 +153,10 @@ window.AtlasClub = (() => {
     const path = key === 'tour' ? location.hash.slice('#story/'.length) : key;
     const evidence = {path};
     const jobs = [];
-    if (window.WikiChallenges && (entry || ['race','tour','mystery'].includes(key))) {
+    function startJobs(route) {
+      jobs.length = 0;
+      evidence.path = route;
+      if (!window.WikiChallenges) return;
       E.fieldwork();
       evidence.starts = {};
       for (const scope of OddExchange.cadences) {
@@ -161,17 +164,18 @@ window.AtlasClub = (() => {
         evidence.starts[scope] = record.day;
         for (const goal of WikiChallenges.goals(scope,record.day)) {
           const step = WikiChallenges.next(record,goal);
-          if (step?.path === path) jobs.push({scope,goal,step,start:record.day});
+          if (step?.path === route) jobs.push({scope,goal,step,start:record.day});
         }
       }
     }
+    if (entry || ['race','tour','mystery'].includes(key)) startJobs(path);
     const course = jobs.find(job => job.step.pair);
     const splitRun = new Set(jobs.map(job=>job.step.detail).filter(Boolean)).size > 1;
-    function results(changes) {
+    function results(changes, parent = board) {
       for (const {scope,goal,step,start} of jobs) {
         const record = E.state.wallet[scope];
         if (record.day !== start) {
-          board.append(button('New '+scope+' challenges',()=>OddCounter.open(scope)));
+          parent.append(button('New '+scope+' challenges',()=>OddCounter.open(scope)));
           continue;
         }
         const count = OddExchange.progress(record,goal);
@@ -197,24 +201,19 @@ window.AtlasClub = (() => {
           box.append(node('span', retry+(step.rule?.detail || step.detail || goal.detail)));
           if (!step.rule) box.append(button('Try again',()=>render(main,api)));
         }
-        board.append(box);
+        parent.append(box);
       }
     }
     let mystery;
-    function win(cents = 500, raceSummary = null, bookIndex) {
-      if (!entry && key !== 'tour' && period !== (weeklyChallenge ? week() : day())) {
-        if (key === 'gallery') return render(main, api);
-        board.replaceChildren(node('h2', 'The challenge has changed.'),
-          node('p', 'The previous reward period ended during this round.'),
-          button('Start the new challenge', () => render(main, api)), link('Back to the Archives', ''));
-        return;
-      }
+    function claimPrize(cents, {raceSummary, bookIndex, raceDay = period}) {
+      const daily = evidence.path === 'race';
+      const rewardKey = daily ? 'race' + raceDay : token;
       let reason, replay = false, changes = [];
       const ok = save((a, s, credit) => {
         const wins = (a.wins ??= {});
-        replay = !!wins[token];
+        replay = !!wins[rewardKey];
         // A replay can satisfy a new brief, but cannot reissue the original prize.
-        if (entry || key === 'race' || key === 'mystery' || course) {
+        if (entry || daily || key === 'mystery' || course) {
           changes = OddExchange.onArchive?.(s.wallet,{...evidence,trail:raceSummary?.trail}) || [];
         }
         if (course || replay) return changes.length > 0;
@@ -230,16 +229,28 @@ window.AtlasClub = (() => {
           (a.issued ??= {})[serial] = day();
           credit(entry[1], 'Holographic', Math.floor(Math.random() * 1000000), false, serial);
         }
-        if(key==='race' && raceSummary)a.lastDailyRace={day:period,clicks:raceSummary.clicks};
-        wins[token] = true;
+        if (daily) a.lastDailyRace = {day:raceDay, clicks:raceSummary.clicks};
+        wins[rewardKey] = true;
         s.wallet.cents += cents;
       });
+      const failed = !ok && (changes.length > 0 || (!course && !replay));
+      return {ok, replay, changes, cents, failed, reason};
+    }
+    function win(cents = 500, raceSummary = null, bookIndex) {
+      if (!entry && key !== 'tour' && period !== (weeklyChallenge ? week() : day())) {
+        if (key === 'gallery') return render(main, api);
+        board.replaceChildren(node('h2', 'The challenge has changed.'),
+          node('p', 'The previous reward period ended during this round.'),
+          button('Start the new challenge', () => render(main, api)), link('Back to the Archives', ''));
+        return;
+      }
+      const {ok, replay, changes, cents:earned, failed, reason} = claimPrize(cents, {raceSummary, bookIndex});
       if (course && (E.fieldwork(course.scope).day !== course.start ||
           (!changes.length && WikiChallenges.next(E.state.wallet[course.scope],course.goal)?.path !== path))) {
         board.replaceChildren(node('h2','The tour has changed.'),button('View challenges',()=>OddCounter.open(course.scope)));
         return;
       }
-      if (!ok && (changes.length || (!course && !replay))) { note(reason || 'Could not save. Try again.'); return false; }
+      if (failed) { note(reason || 'Could not save. Try again.'); return false; }
       if (key === 'gallery') {
         render(main, api);
         api.toast(ok ? '$12 earned for your weekly exhibit.' : 'Already collected');
@@ -248,7 +259,7 @@ window.AtlasClub = (() => {
       board.replaceChildren(
         node('small', course ? 'WIKI RACE TOUR' : entry ? 'CASE CLOSED' : key === 'race' ? 'DAILY RACE FINISHED' : 'CHALLENGE COMPLETE'),
         node('h2', course ? (ok ? 'Route stamped' : 'Destination reached') :
-          ok && !replay ? money(cents) + ' earned' : changes.length ? 'Replay complete' : 'Already collected'),
+          ok && !replay ? money(earned) + ' earned' : changes.length ? 'Replay complete' : 'Already collected'),
       );
       if (replay && changes.length) board.append(node('small','Already collected'));
       results(changes);
@@ -288,12 +299,37 @@ window.AtlasClub = (() => {
       board.scrollIntoView({block:'nearest'});
       note('');
     }
+    function dailyReceipt(raceDay, raceSummary) {
+      const receipt = node('div');
+      function collect() {
+        if (day() !== raceDay) {
+          receipt.replaceChildren(progressLine('The daily race reset. This result is for the friend race only.'));
+          return;
+        }
+        const {failed, replay, changes, cents} = claimPrize(racePrize(raceSummary.clicks), {raceDay, raceSummary});
+        if (failed) {
+          receipt.replaceChildren('Daily prize not saved. ', button('Retry reward', collect));
+          return;
+        }
+        receipt.replaceChildren(progressLine('Daily complete ✓ · ' + (replay ? 'Already collected' : money(cents) + ' earned')));
+        results(changes, receipt);
+      }
+      collect();
+      return receipt;
+    }
     if (key) window.WikiArchives?.decorate(page, key, {cases, done});
     if (!key) return window.WikiArchives.render(main, api, {cases, day: day(), week: week(), done, save, exhibitValues,
       mysteryPrize, raceRange: money(raceMinimum) + '–' + money(racePrize(1))});
-    // Separate from win(): a shared link must never mint a foil or pay cash.
-    if (key === 'duel') return WikiDuel.open(board, (stage, pair, rival, finish) =>
-      race(stage, note, null, null, {pair, rival, finish}));
+    if (key === 'duel') return WikiDuel.open(board, (stage, pair, rival, finish) => {
+      // The ticket can select today's course. Only the local reader can finish it.
+      const today = day();
+      const daily = rival && WikiDuel.daily(today).every((title, i) => title === wikiTitle(pair[i]));
+      if (daily) startJobs('race');
+      race(stage, note, null, daily ? today : 0, {
+        pair, rival,
+        finish: summary => finish(summary, daily && dailyReceipt(today, summary))
+      }, daily ? jobs[0]?.step : null);
+    });
     if (key === 'lost-found') return WikiLostFound.draw(board,api,period,() => {
       let changes;
       const ok = save((_,s) => {
@@ -891,7 +927,7 @@ window.AtlasClub = (() => {
     return { content, anchors };
   }
   function race(stage, note, win, seed, duel = null, step) {
-    const [start, goal] = step?.pair || duel?.pair || (seed ? WikiDuel.daily(seed) : ['Banana', 'Jet ski']);
+    const [start, goal] = seed ? WikiDuel.daily(seed) : step?.pair || duel?.pair || ['Banana', 'Jet ski'];
     let target = goal, targetId = null, trail = [], anchors = new Map(), started = 0, finished = 0;
     let turn = 0, busy = false, controller, timer;
     const hud = node('div', null, 'race-hud'), heading = node('h2', start + ' → ' + goal);
@@ -920,7 +956,9 @@ window.AtlasClub = (() => {
     stage.classList.add('wiki-race');
     const paidRace = seed && !done('race'+seed);
     let rules = 'Reach the target in any number of clicks. This case is separate from the daily race.';
-    if (duel) rules = 'The shorter route wins. Equal clicks tie. Friend races pay no cash or cards.';
+    if (duel) rules = 'The shorter route wins. Equal clicks tie. ' + (paidRace
+      ? 'Finish to earn the daily prize, win or lose.'
+      : seed ? 'You already earned today’s prize.' : 'This route pays no cash or cards.');
     else if (step?.pair) rules = 'Stamp each route to earn the tour reward.';
     else if (paidRace) rules = 'Your first finish pays ' + money(racePrize(1)) + ' in one click. Each extra click takes off ' + money(raceStep) + ', down to ' + money(raceMinimum) + '.';
     else if (seed) rules = 'Practice round. You already earned today’s race prize.';
