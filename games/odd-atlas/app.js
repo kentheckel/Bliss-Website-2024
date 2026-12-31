@@ -759,7 +759,10 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-31-collector-profiles',title:'Put a name to your cards',date:'December 31, 2026',
+  const releases=[{id:'2026-12-31-market-search-and-reconnect',title:'Faster marketplace, safer reconnects',date:'December 31, 2026',notes:[
+    ['Card Marketplace','Search large listings by card, edition, pack or seller without repeatedly scanning the whole market.'],
+    ['Account reconnect','Close What’s new while your account is checking. Purchases, pack openings and other progress changes still wait until your account is ready.']
+  ]},{id:'2026-12-31-collector-profiles',title:'Put a name to your cards',date:'December 31, 2026',
     action:'Open my profile',visit:()=>navigate('friends/me'),notes:[
     ['Friends → My profile','Choose a name and picture. Look for the eight-character friend code when two people have the same name.'],
     ['Pinned cards & exhibits','Pin a favorite to show it beside your name, or arrange up to 12 prints in a themed exhibit. Published exhibits and pins are public.'],
@@ -916,7 +919,7 @@
         visit.textContent=r.action;visit.onclick=()=>{dialog.close();r.visit();};item.append(visit);
       }
     }
-    const close=document.createElement('button');close.type='button';close.className='btn btn-light';close.textContent='Back to the game';close.onclick=()=>dialog.close();
+    const close=document.createElement('button');close.type='button';close.className='btn btn-light';close.textContent='Back to the game';close.dataset.close='';close.onclick=()=>dialog.close();
     inner.append(close);dialog.append(inner);
     dialog.addEventListener('close',()=>{try{localStorage.setItem('wikitcg.release.seen',last.id);}catch{}dialog.remove();},{once:true});
     document.body.append(dialog);dialog.showModal();close.focus({preventScroll:true});dialog.scrollTop=0;

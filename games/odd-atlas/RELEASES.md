@@ -1,5 +1,19 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Faster marketplace, safer reconnects
+
+Card Marketplace keeps its existing card, edition, pack and seller search results, sort order and prices. Seller names are indexed once for the current listing snapshot; a refresh or sale replaces the index. In a local WebKit fixture containing 5,000 listings and 1,000 sellers, one no-match search went from 4,995 full listing-array scans to zero. Ten trials gave a 13.5 ms baseline median and an 8 ms patched median; these are synthetic browser measurements, not production latency.
+
+Close **What’s new** during an account reconnect with **Back to the game**. Navigation shortcuts and progress-changing actions are still blocked during recovery, and the account copy remains authoritative. No price, odds, reward, balance, live data or save-format changes.
+
+Regression coverage: `tests/odd-atlas-market-search.cjs` checks search equivalence, seller fallback and refresh invalidation; `tests/odd-atlas-account-resume.cjs` verifies that only the close action is permitted while the cloud read is held. Both run with `WEBKIT=1` or Chromium by default. Revert the game UI and associated tests together, and bump the offline edition again, if rollback is needed.
+
+### Under the Hood backlog · 2026-12-31
+
+- Measure marketplace refresh and card-grid rendering separately on a 5,000-listing fixture; optimize only demonstrated bottlenecks.
+- Verify profile-only changes are reflected when the marketplace shelf refreshes.
+- Profile large My Cards collections for scroll and sort responsiveness without changing ownership or filing behavior.
+
 ## 2026-12-31 · From your first pack to your last card
 
 Open **Packs** to tear your first seal or pick up your closest pinned binder. If you’re tracking a final card, that hunt takes the top spot. The receipt shows which pockets actually filled. Open several packs in a row and you can review each one, with prices and float a tap away.

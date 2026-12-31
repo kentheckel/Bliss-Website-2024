@@ -280,7 +280,19 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    }catch(err){if(turn!==generation||!d.open)return;data=null;status.textContent=[message,mode==='alerts'?'Could not load notifications.':err.message].filter(Boolean).join(' ');}
    paint();
  }
- function sellerName(id){return data.profiles?.[id]?.name||data.listings.find(l=>l.seller===id)?.dealer||'Collector '+id.slice(0,6);}
+ // The first listing for each seller supplies the same fallback as Array.find.
+ // Rebuild only when the listing snapshot changes (refresh, sale, new book).
+ let indexedListings, firstDealerBySeller;
+ function sellerName(id){
+   const name=data.profiles?.[id]?.name;
+   if(name)return name;
+   if(indexedListings!==data.listings){
+     indexedListings=data.listings;
+     firstDealerBySeller=new Map();
+     for(const l of indexedListings)if(!firstDealerBySeller.has(l.seller))firstDealerBySeller.set(l.seller,l.dealer);
+   }
+   return firstDealerBySeller.get(id)||'Collector '+id.slice(0,6);
+ }
  function profile(id,editing=false){
    const info=data.profiles?.[id]||{}, own=id===data.profile;
    section.replaceChildren(btn('Back to listings',()=>navigate('buy')),node('h2',sellerName(id)));
