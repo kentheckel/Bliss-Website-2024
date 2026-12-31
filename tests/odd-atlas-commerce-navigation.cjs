@@ -66,6 +66,53 @@ test('Commerce navigation',async t=>{
     assert.equal(await p.locator('dialog[open]').count(),1);
   });
 
+  await t.test('Back after funding drops sold peers and keeps the current asking price',async t=>{
+    const data={...market,listings:[{...listings[0],ask:800},{...listings[1],ask:1000}]};
+    const p=await scene(t,data);
+    await p.evaluate(()=>{
+      Object.defineProperty(OddAccount,'signedIn',{value:true});
+      OddEngine.state.wallet.cents=0;
+      WikiMarket.open();
+    });
+    await p.locator('.mx-query input').fill('Luna');
+    await p.getByRole('button',{name:/Compare copies/}).click();
+    await p.locator('.mx-cover').first().click();
+    await p.locator('[data-market-earn=sale]').click();
+    data.listings=[{...listings[0],ask:900}];
+    await p.evaluate(()=>{OddEngine.state.wallet.cents=830;});
+    await p.getByRole('button',{name:'Back to listing'}).click();
+    await p.locator('.mx-price',{hasText:'$9.00'}).waitFor();
+    await p.getByRole('button',{name:'← Back',exact:true}).click();
+    assert.equal(await p.locator('.mx-cover').count(),1);
+    await p.locator('.mx-cover').click();
+    assert.equal(await p.locator('.mx-price').innerText(),'$9.00');
+    assert.equal(await p.getByRole('button',{name:'Review purchase'}).isDisabled(),true);
+    await p.getByRole('button',{name:'← Back',exact:true}).click();
+    await p.getByRole('button',{name:'← Back to results'}).click();
+    assert.equal(await p.locator('.mx-query input').inputValue(),'Luna');
+  });
+
+  await t.test('seller returns to the current ask after an offer refresh',async t=>{
+    const data={...market,listings:[{...listings[0],ask:800}],swaps:[]};
+    const p=await scene(t,data);
+    await p.evaluate(()=>{
+      Object.defineProperty(OddAccount,'signedIn',{value:true});
+      OddEngine.state.wallet.cents=830;
+      WikiMarket.open();
+    });
+    await p.locator('.mx-cover').first().click();
+    await p.locator('[data-listing-seller]').click();
+    await p.locator('.mx-cover').first().click();
+    await p.locator('[data-offer-trade]').click();
+    data.listings[0].ask=900;
+    await p.getByRole('button',{name:'Back to listing',exact:true}).click();
+    await p.locator('.mx-price',{hasText:'$9.00'}).waitFor();
+    await p.getByRole('button',{name:'← Back',exact:true}).click();
+    await p.getByRole('button',{name:'Back to listing',exact:true}).click();
+    assert.equal(await p.locator('.mx-price').innerText(),'$9.00');
+    assert.ok(await p.getByRole('button',{name:'Review purchase'}).isDisabled());
+  });
+
   await t.test('a sale cannot substitute another print for a missing listing',async t=>{
     const data={...market,listings:[{...listings[0],ask:2000}]};
     const p=await scene(t,data);
