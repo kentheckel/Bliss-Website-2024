@@ -73,6 +73,13 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
         });
     },leaves,{timeout:2000});
   };
+  // Selling a card after completion must not revive the pin or a final-card hunt.
+  assert.equal(await page.locator('.binder-welcome h2').textContent(),'All pinned binders complete');
+  assert.equal(await page.locator('.binder-tile, .fh-tile').count(),0);
+  await page.locator('.binder-welcome a[href="#binder/discover"]').tap();
+  await page.getByLabel('Sort binders').selectOption('closest');
+  await page.getByRole('searchbox').fill('After Dark');
+  assert.equal(await page.locator('.binder-tile[data-ob-set="after-dark"]').count(),0);
   await page.locator('.binder-tabs a[href="#binder/completed"]').tap();
   await pick(data.atlas).waitFor();
   assert.equal(await page.locator('.nb-pick').count(),data.honors);

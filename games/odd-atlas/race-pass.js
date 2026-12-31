@@ -64,9 +64,9 @@ window.WikiRacePass = (() => {
     ['Ice cream', 'Volcano'], ['Wombat', 'United Kingdom'], ['Bagpipes', 'California'],
     ['Watermelon', 'Airplane'], ['Jellyfish', 'Africa'], ['Zipper', 'French Revolution'],
   ];
-  function courses(cadence, index) {
+  function courses(cadence, index, extended = true) {
     const long = cadence === 'monthly';
-    const pool = long ? monthly : weekly, count = long ? 6 : 3;
+    const pool = long ? monthly : weekly, count = long ? (extended ? 12 : 6) : 3;
     // After every pass through the starts, deal each one a new destination.
     return Array.from({length: count}, (_, i) => {
       const n = index * count + i, pass = Math.floor(n / pool.length);

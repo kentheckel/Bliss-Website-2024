@@ -198,6 +198,13 @@ window.AtlasClub = (() => {
     const course = jobs.find(job => job.step.pair);
     const splitRun = new Set(jobs.map(job=>job.step.detail).filter(Boolean)).size > 1;
     function results(changes, parent = board) {
+      if (changes.includes('quick')) {
+        const quick=WikiChallenges.goals('daily',E.state.wallet.daily.day).find(g=>g.key==='quick');
+        const strip=node('div',null,'job-strip');
+        strip.append(node('small','Daily · Quick win'),node('span',quick.title+' ✓'),
+          button('View challenges',()=>OddCounter.open('daily')));
+        parent.append(strip);
+      }
       for (const {scope,goal,step,start} of jobs) {
         const record = E.state.wallet[scope];
         if (record.day !== start) {

@@ -2,36 +2,50 @@
 // attempts stay in the room, never in a collector's save.
 window.WikiChallenges = (() => {
   'use strict';
+  // Keep the December case, article order and race routes stable through reset.
+  const expansion = Date.UTC(2027,0,1)/86400000;
   const files = ['1','2','4','5','6','7'];
   const file = key => 'File 0' + key;
   const remixes = {
     1: [
       ['Six swaps at sea', 'Restore the wave in six swaps, then remove the seal.', e => e.swaps === 6],
-      ['Seventy-one degrees', 'Remove the hidden seal with the light set to exactly 71.', e => e.light === 71]
+      ['Seventy-one degrees', 'Remove the hidden seal with the light set to exactly 71.', e => e.light === 71],
+      ['High tide', 'Restore the wave in exactly eight swaps. Remove the seal at 73°.', e => e.swaps === 8 && e.light === 73],
+      ['Low tide', 'Restore the wave in six swaps. Catch the first glint of the seal at 68°.', e => e.swaps === 6 && e.light === 68]
     ],
     2: [
       ['Backwards broadcast', 'Use Replay on the three carriers from highest to lowest, then transmit.', e => e.radio === '210'],
-      ['Middle of the air', 'Use Replay on the middle carrier, then the lowest, then the highest. Transmit the code.', e => e.radio === '102']
+      ['Middle of the air', 'Use Replay on the middle carrier, then the lowest, then the highest. Transmit the code.', e => e.radio === '102'],
+      ['Signal bounce', 'Tune all three stations. Replay high, low, high, then transmit.', e => e.radio === '202'],
+      ['One-note symphony', 'Tune all three stations. Press Replay three times on the middle station, then transmit.', e => e.radio === '111']
     ],
     4: [
       ['Lights out in 1905', 'Select the lamp first and the cube last. Develop the corrected print.', e => e.picks === 'lavalamp,slinky,cube'],
-      ['Spring cleaning', 'Select the spring first and the lamp second. Develop the corrected print.', e => e.picks === 'slinky,lavalamp,cube']
+      ['Spring cleaning', 'Select the spring first and the lamp second. Develop the corrected print.', e => e.picks === 'slinky,lavalamp,cube'],
+      ['Time in reverse', 'Select the three future objects newest first, from the cube to the spring. Develop the print.', e => e.picks === 'cube,lavalamp,slinky'],
+      ['Spring-loaded cube', 'Select the cube first, then the spring. Save the lamp for last and develop the print.', e => e.picks === 'cube,slinky,lavalamp']
     ],
     5: [
       ['Dial-up detective', 'Read the inbox, open the cached page, then restore and unzip the guestbook.', e => e.desktop === 'inbox,cache,restore'],
-      ['Dumpster diver', 'Restore the ZIP before opening the inbox. Read the cached page last, then unzip.', e => e.desktop === 'restore,inbox,cache']
+      ['Dumpster diver', 'Restore the ZIP before opening the inbox. Read the cached page last, then unzip.', e => e.desktop === 'restore,inbox,cache'],
+      ['Trash before treasure', 'Read Inbox, restore the ZIP, then open the cached page. Unzip the guestbook.', e => e.desktop === 'inbox,restore,cache'],
+      ['Read receipt', 'Open the cached page, restore the ZIP, then revisit Inbox before unzipping.', e => e.desktop === 'cache,restore,inbox']
     ],
     6: [
       ['The silent alarm', 'Get the red card out in 16 moves or fewer.', e => e.moves <= 16],
-      ['Gone in thirteen', 'Get the red card out in exactly 13 moves.', e => e.moves === 13]
+      ['Gone in thirteen', 'Get the red card out in exactly 13 moves.', e => e.moves === 13],
+      ['False start', 'Get the red card out on move 15. A little backtracking counts.', e => e.moves === 15],
+      ['The long con', 'Keep the vault busy. Slide the red card out on move 17 exactly.', e => e.moves === 17]
     ],
     7: [
       ['Return to sender', 'Read the photograph, then the log, then the receipt. Seal the estate.', e => e.letters === '210'],
-      ['No paper trail', 'Seal the estate without opening a single envelope.', e => e.letters === '']
+      ['No paper trail', 'Seal the estate without opening a single envelope.', e => e.letters === ''],
+      ['One witness', 'Open the photograph once. Leave the other envelopes sealed and settle the estate.', e => e.letters === '2'],
+      ['Double billing', 'Read the receipt, check the observatory log, then read the receipt again. Seal the estate.', e => e.letters === '010']
     ]
   };
   function remix(path, variant) {
-    const [title, detail, met] = remixes[path][variant % 2];
+    const [title, detail, met] = remixes[path][variant % remixes[path].length];
     return {path, label:file(path), title, detail, met};
   }
   const dailyDecks = [
@@ -69,13 +83,13 @@ window.WikiChallenges = (() => {
       detail:'Open these articles in order in '+deck+'. Empty slots count.'};
   }
   function tour(cadence, start, index, cash) {
-    const steps = WikiRacePass.courses(cadence,index).map(({pair,rule},i) => ({
+    const steps = WikiRacePass.courses(cadence,index,start>=expansion).map(({pair,rule},i) => ({
       path:'tour/'+cadence+'/'+start+'/'+i, label:pair.join(' → '), pair, rule
     }));
     const weekly = cadence === 'weekly';
     return {key:'tour',kind:'Wiki Race',n:steps.length,steps,cash,
       title:weekly?'Three improbable journeys':'The grand detour',
-      detail:weekly?'Finish all three routes in order. No click limit.':'Race all six routes in order. Each has its own rule for the stops along the way.'};
+      detail:weekly?'Finish all three routes in order. No click limit.':'Race all '+steps.length+' routes in order. Each has its own detour.'};
   }
   function stunt(path, index, cash) {
     const rule = WikiRacePass.rule(index);
@@ -85,19 +99,31 @@ window.WikiChallenges = (() => {
   }
   function build(cadence, start) {
     if (cadence === 'daily') {
-      const job = remix(files[start % files.length], Math.floor(start/files.length));
+      const variant = Math.floor(start/files.length);
+      const job = remix(files[start % files.length], start>=expansion ? variant : variant%2);
       const partner = files[(start+1+Math.floor(start/6)%5)%files.length];
       const duo = [{path:'mystery',label:'Mystery card'},{path:partner,label:file(partner)}];
       const titles = {'1':'Portrait of a stranger','2':'The voice on the wire','4':'An alibi from tomorrow',
         '5':'Who signed the guestbook?', '6':'A very safe secret','7':'The missing heir'};
       if (start%2) duo.reverse();
+      const doubleBill = {key:'doubleBill',kind:'Double bill',title:titles[partner],
+        detail:'Solve both in order. Replays count.',steps:duo,n:2,cash:35};
+      // On lighter days, a normal trip to the pack room or Archives can pay.
+      const quick = [
+        {title:'Break the seal',detail:'Open any pack. A free one counts.',path:'packs'},
+        {title:'Case of the day',detail:'Close any numbered case file. Replays count.',path:partner,anyCase:true},
+        {title:'Take the scenic route',detail:'Finish the daily Wiki Race. Any route counts.',path:'race'},
+        {title:'Name that card',detail:'Solve today’s Mystery card. Use as many clues as you like.',path:'mystery'}
+      ];
+      const extra = start<expansion || start%3===0 ? doubleBill :
+        {key:'quick',kind:'Quick win',n:1,cash:15,...quick[start%quick.length]};
       return [
+        WikiSortingRoom.goal('daily',start),
         stunt('race',start,85),
         {key:'lostFound',kind:'Lost & Found',title:WikiLostFound.round(start).title,n:1,cash:35,
           detail:'Match three cryptic requests to cards in the Archives.',steps:[{path:'lost-found',label:'Lost & Found'}]},
         {key:'remix',kind:'Case remix · '+job.label,title:job.title,detail:job.detail,n:1,cash:45,steps:[job]},
-        {key:'doubleBill',kind:'Double bill',title:titles[partner],
-          detail:'Solve both in order. Replays count.',steps:duo,n:2,cash:35},
+        extra,
         lineup(dailyDecks,start,3,25)
       ];
     }
@@ -117,11 +143,26 @@ window.WikiChallenges = (() => {
     }
     const date = new Date(start*86400000);
     const month = date.getUTCFullYear()*12+date.getUTCMonth();
-    const jobs = files.map((_,i) => remix(files[(month+i)%files.length], Math.floor(month/6)+i));
+    const extended = start>=expansion;
+    const jobs = files.map((_,i) => {
+      const variant = Math.floor(month/6)+i;
+      return remix(files[(month+i)%files.length], extended ? variant : variant%2);
+    });
+    if (extended) {
+      // A second circuit with new twists. Start three files further along so
+      // consecutive solves are always in different rooms.
+      const encore = jobs.map((_,i) => {
+        const j=(i+3)%jobs.length;
+        const job=remix(jobs[j].path,Math.floor(month/6)+j+2);
+        return {...job,id:'encore-'+job.path,label:job.label+' · Encore'};
+      });
+      jobs.push(...encore);
+    }
     return [
-      tour(cadence,start,month,1500),
-      {key:'remixRun',kind:'Case remixes',title:'The director’s cut',n:jobs.length,steps:jobs,cash:900,
-        detail:'Replay all six files in order, each with a twist.'},
+      WikiSortingRoom.goal('monthly',start),
+      tour(cadence,start,month,extended?3000:1500),
+      {key:'remixRun',kind:'Case remixes',title:'The director’s cut',n:jobs.length,steps:jobs,cash:extended?1800:900,
+        detail:extended?'Play six files twice in order. The second time, each case has a new twist.':'Replay all six files in order, each with a twist.'},
       {key:'nightShift',kind:'Archives',title:'Seven nights at the desk',n:7,cash:950,
         detail:'Solve Lost & Found and the Mystery card on the same day, seven times this month. Days needn’t be consecutive.'},
       lineup(monthlyDecks,month,8,650)
@@ -145,6 +186,13 @@ window.WikiChallenges = (() => {
   function waiting(wallet,goal,period) {
     return ['nightShift','returns'].includes(goal.key) && period[goal.key]?.includes(String(wallet.daily.day));
   }
+  function tooLate(wallet,goal,period) {
+    if (!['nightShift','returns'].includes(goal.key)) return false;
+    const scope=goal.key==='nightShift'?'monthly':'weekly';
+    const days=OddExchange.nextReset(scope,period.day).getTime()/86400000-wallet.daily.day;
+    const left=days-(waiting(wallet,goal,period)?1:0);
+    return goal.n-(period[goal.key]?.length||0)>left;
+  }
   function record(wallet,event) {
     const changes = [];
     const today = String(wallet.daily.day);
@@ -162,7 +210,10 @@ window.WikiChallenges = (() => {
       for (const goal of goals(cadence,period.day)) {
         if (period[goal.key]?.length >= goal.n) continue;
         const step = next(period,goal);
-        if (goal.deck) {
+        if (goal.key === 'sorting') continue;
+        if (goal.key === 'quick') {
+          if (goal.anyCase ? /^[1-8]$/.test(event.path) : goal.path===event.path) add(period,goal.key,today);
+        } else if (goal.deck) {
           if (step.id === event.article) add(period,goal.key,step.id);
         } else if (goal.key === 'returns') {
           if (event.path === goal.path) add(period,goal.key,today);
@@ -171,11 +222,11 @@ window.WikiChallenges = (() => {
         } else if (step.path === event.path && (!step.met || step.met(event))) {
           if ((step.rule || step.pair) && (!Array.isArray(event.trail) || event.trail.length < 2)) continue;
           if (step.rule && !step.rule.met(event.trail.slice(1,-1))) continue;
-          add(period,goal.key,step.path);
+          add(period,goal.key,step.id || step.path);
         }
       }
     }
     return changes;
   }
-  return {goals,next,path,waiting,record};
+  return {goals,next,path,waiting,tooLate,record};
 })();
