@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Choose binders on the pack summary
+
+Keep swiping and sort your pulls together. Tap **View progress** on the next sealed pack or reach the end of the run, then pick an opened pack. Tap the gold binder line under a card to move that copy to another open slot. The summary updates across the run. Leaving the card alone keeps its original placement.
+
 ## 2026-12-31 · 512 new Full Art editions
 
 Frank Lloyd Wright’s standard card shows his portrait. Look for his Home and Studio and the Walter Gale House as two separate Full Art prints of the same architect. Look for Alan Turing’s teddy bear or Halley’s Comet in the Bayeux Tapestry. Search and compare all 412 prints in **My Binders → Tools → Full Art gallery → From the article**. Every photo stays with its print through trades.

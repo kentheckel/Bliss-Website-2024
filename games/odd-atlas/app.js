@@ -162,6 +162,7 @@
   const api = {
     state, save:engine.save, grant:engine.grant, owned:engine.owned, finish:engine.finish,
     earnReward:engine.earnReward, showRewards, toast,
+    finishingPull:deck=>summary && window.WikiPackProgress.finisher(filedRun,deck),
     inspect:(id,finish)=>binder.inspect(id,api,finish), signal:chime, openPacks:()=>navigate('packs')
   };
   window.addEventListener('wiki:open-hunt',({detail})=>WikiFinalHunt.open(detail.deck,detail.card,api));
@@ -572,10 +573,9 @@
       <button type="button" class="icon-btn" data-sound aria-label="Turn sound on"></button>
       <button type="button" class="close-icon" data-close aria-label="Close pack opening">${icon('close')}</button></div></div>`;
   }
-  function offerNextHunt(pack) {
+  function offerNextHunt(pack,filing) {
     if (state.story.finalHunt || state.hunt && !engine.owned(state.hunt)) return;
     const atlas = window.OddWorldAtlas;
-    const filing=window.WikiFiling.index(state);
     const related = new Set(pack.cards.flatMap(pull => atlas.decksById.get(pull.id) || []));
     let best = null;
     for (const deck of atlas.decks) {
@@ -644,12 +644,39 @@
       <div class="desk-receipt-tools"><button type="button" data-show-values aria-pressed="false">Show prices &amp; float</button></div>
       <div class="summary-list"></div>
       <div class="reveal-actions"><button class="btn btn-line" data-viewbinder>View binder</button><button class="btn btn-light" data-another>${nextLabel}</button></div></div>`;
-    const {rows:advanced}=window.WikiPackProgress.changes(pulls,api);
-    const gains=window.WikiPackProgress.receipt(filedRun,api,hidePack,advanced,firstPack);
+    const progress=window.WikiPackProgress;
     const list=packBody.querySelector('.summary-list');
     const tools=packBody.querySelector('.desk-receipt-tools'),values=tools.querySelector('button');
-    if(gains)tools.before(gains);
-    let visiblePack=pack;
+    const view=packBody.querySelector('[data-viewbinder]'),next=packBody.querySelector('[data-another]');
+    let visiblePack=pack,filing,lead;
+    function showChoices(){
+      list.querySelectorAll('.wp-summary-choice,.wp-error').forEach(node=>node.remove());
+      list.querySelectorAll('.summary-row').forEach((row,index)=>{
+        progress.summaryChoice(visiblePack,index,filing,api,row,refreshProgress);
+      });
+    }
+    function refreshProgress(anchor){
+      const top=anchor?.getBoundingClientRect().top;
+      filing=window.WikiFiling.index(state);
+      const {rows}=progress.changes(pulls,api,filing);
+      const prior=packBody.querySelector('.wp-gains');
+      const gains=progress.receipt(filedRun,api,hidePack,rows,firstPack,!!prior?.querySelector('.wp-rest[open]'));
+      prior?.remove();
+      packBody.querySelector('.summary-hunt')?.remove();
+      if(gains)tools.before(gains);
+      else offerNextHunt(pack,filing);
+      lead=rows[0]?.deck;
+      if(lead)recentBinder=lead.rewardKey;
+      const guided=firstPack && lead && !lead.campaign;
+      view.textContent=guided?'View '+lead.title:lead?'View binder':'View My Cards';
+      view.className=guided?'btn btn-light':'btn btn-line';
+      next.className=guided?'btn btn-line':'btn btn-light';
+      view.parentElement.classList.toggle('desk-first-actions',!!guided);
+      if(lead)view.setAttribute('aria-label',guided?view.textContent+' binder':'View binder · '+lead.title);
+      else view.removeAttribute('aria-label');
+      showChoices();
+      if(anchor)packDialog.scrollTop+=anchor.getBoundingClientRect().top-top;
+    }
     function showPrints(){
       const details=values.getAttribute('aria-pressed')==='true';
       list.innerHTML=rowsFor(visiblePack);
@@ -671,6 +698,7 @@
           row.after(window.WikiMarketHistory.prices(card,pull.finish,pull.serial));
         }
       });
+      showChoices();
     }
     if(filedRun.length>1){
       const choose=document.createElement('select');
@@ -678,7 +706,13 @@
       for(let i=filedRun.length-1;i>=0;i--){
         choose.add(new Option((i+1)+' · '+room.get(filedRun[i].packType).title,String(i)));
       }
-      choose.onchange=()=>{visiblePack=filedRun[Number(choose.value)];showPrints();};
+      choose.onchange=()=>{
+        visiblePack=filedRun[Number(choose.value)];
+        showPrints();
+        // Switching at the bottom of another receipt starts on card one.
+        const offset=list.getBoundingClientRect().top-tools.getBoundingClientRect().bottom;
+        if(offset<0)packDialog.scrollTop+=offset-8;
+      };
       tools.prepend(choose);
     }
     values.onclick=()=>{
@@ -687,37 +721,33 @@
       values.textContent=show?'Hide prices & float':'Show prices & float';
       showPrints();
     };
+    refreshProgress();
     showPrints();
-    if (!gains) offerNextHunt(pack);
     bindPackClose();
-    const view=packBody.querySelector('[data-viewbinder]');
-    const lead=advanced[0]?.deck;
-    view.textContent=lead?'View binder':'View My Cards';
-    if(lead){
-      recentBinder=lead.rewardKey;
-      if(firstPack&&!lead.campaign){
-        view.textContent='View '+lead.title;
-        view.className='btn btn-light';
-        packBody.querySelector('[data-another]').className='btn btn-line';
-        packBody.querySelector('.reveal-actions').classList.add('desk-first-actions');
-      }
-      view.setAttribute('aria-label',firstPack&&!lead.campaign?view.textContent+' binder':'View binder · '+lead.title);
-    }
     view.onclick=()=>{
       hidePack();
       if(!lead && visit?.path==='packs')visit.path='binder/my-cards';
       navigate(!lead?'binder/my-cards':lead.campaign?'binder/campaign':'binder/'+encodeURIComponent(WikiDeckGallery.keyOf(lead)));
     };
-    packBody.querySelector('[data-another]').onclick=()=>{
+    next.onclick=()=>{
       const id=nextPackId(pack.packType);
       if(id) startPack(id);
       else hidePack();
     };
-    if (nextId) {
-      const next=packBody.querySelector('[data-another]');
-      next.setAttribute('aria-keyshortcuts','ArrowRight');
-      cleanupOpening=window.OddTear.bindOpeningKeys(packBody,()=>next.click());
-    }
+    if(nextId)next.setAttribute('aria-keyshortcuts','ArrowRight');
+    const unbind=nextId && window.OddTear.bindOpeningKeys(packBody,()=>next.click());
+    const events=new AbortController();
+    packDialog.addEventListener('cancel',event=>{
+      const close=list.querySelector('.wp-close');
+      if(close){event.preventDefault();close.click();}
+    },{signal:events.signal});
+    // The copy inspector can also change a pocket. Inline moves refresh
+    // synchronously once filePrint returns, after recording the final card.
+    window.addEventListener('atlas:filing',()=>{
+      const before=filing;
+      queueMicrotask(()=>{if(!events.signal.aborted && before===filing)refreshProgress();});
+    },{signal:events.signal});
+    cleanupOpening=()=>{events.abort();unbind?.();};
     packBody.querySelector('[data-pocket-upgrade]')?.addEventListener('click', () => {
       hidePack();
       workshop();
