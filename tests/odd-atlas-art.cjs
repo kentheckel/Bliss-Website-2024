@@ -24,28 +24,53 @@ async function verify(){
   };
   const checks=[];
   const assert=(ok,label)=>{if(!ok)throw Error(label);checks.push(label)};
+  const textVisible=()=>view.querySelector('.ob-entry')?.offsetHeight>100&&view.querySelector('.entry-lead').textContent.trim();
+  const framed=()=>!img.dataset.fallback&&!textVisible()&&getComputedStyle(view.querySelector('.ob-art')).visibility==='visible';
   let img=render('q355');
+  assert(framed(),'a bundled image reserves the picture layout on the first frame');
   await until(()=>img.dataset.ready);
   assert(img.naturalWidth===500&&img.title.includes('Meta Platforms'),'Facebook uses credited local artwork');
   img=render('q11660');
   await until(()=>img.dataset.ready);
   assert(img.naturalWidth>0&&img.title.includes('Rama'),'AI article uses the Kismet photograph');
   const native=Image.prototype.decode;
-  let release;
+  let release,decoding=false;
   const hold=new Promise(ok=>{release=ok});
   const id='q167';
   artCache.set(id,{src:'assets/atlas/q355-article.png',credit:'Delayed test photo',license:'Test'});
   Image.prototype.decode=async function(){
-    if(this.src.endsWith('q355-article.png'))await hold;
+    if(this.src.endsWith('q355-article.png')){decoding=true;await hold;}
     return native.call(this);
   };
   img=render(id);
-  const textVisible=()=>view.querySelector('.ob-entry')?.offsetHeight>100&&view.querySelector('.entry-lead').textContent.trim();
-  await until(()=>img.dataset.fallback&&textVisible());
-  assert(!img.getAttribute('src')&&textVisible(),'stalled image shows article text');
+  assert(framed(),'lazy photo lookup starts with the picture layout');
+  await until(()=>decoding);
+  const pictureBox=()=>view.querySelector('.ob-art').getBoundingClientRect().toJSON();
+  const pendingBox=pictureBox();
+  await wait(150);
+  assert(!img.dataset.ready&&framed(),'a slow decode never shows the article-only layout');
   release();
   await until(()=>img.title.startsWith('Delayed test'));
-  assert(!img.dataset.fallback&&img.naturalWidth===500,'photo replaces the article layout');
+  assert(framed()&&img.naturalWidth===500&&JSON.stringify(pendingBox)===JSON.stringify(pictureBox()),'photo appears in the reserved frame');
+  // Advance just the image deadline and then let the expired decode finish.
+  const schedule=window.setTimeout;
+  let expire,resume;
+  window.setTimeout=(callback,ms,...args)=>{
+    if(ms===20000){expire=callback;return;}
+    return schedule(callback,ms,...args);
+  };
+  Image.prototype.decode=async function(){
+    if(this.src.endsWith('q355-article.png'))await new Promise(resolve=>{resume=resolve;});
+    return native.call(this);
+  };
+  img=render(id);
+  await until(()=>resume&&expire);
+  window.setTimeout=schedule;
+  expire();
+  assert(img.dataset.fallback&&textVisible(),'an unresponsive image settles on a readable article');
+  resume();
+  await wait(120);
+  assert(!img.getAttribute('src')&&textVisible(),'a timed-out response cannot change the print later');
   Image.prototype.decode=native;
   artCache.set(id,{src:'assets/atlas/does-not-exist.png',credit:'Broken file',license:'Test'});
   img=render(id);
@@ -64,10 +89,29 @@ async function verify(){
   assert(!img.dataset.fallback,'connection restored upgrades art');
   for(const [key,file] of [['wrighthome','q5604-home.jpg'],['wrightgale','q5604-gale.jpg'],[null,'q5604.jpg']]){
     img=render('q5604',key);
+    assert(framed(),'picture layout at first paint for '+file);
     await until(()=>img.dataset.ready);
     assert(img.src.endsWith(file)&&!textVisible(),'Frank Lloyd Wright · '+file);
   }
-  artCache.set(id,null);
+  artCache.delete(id);
+  const request=window.fetch;
+  let absent;
+  window.fetch=(url,...args)=>{
+    const {hostname,searchParams}=new URL(url,location.href);
+    if(hostname==='en.wikipedia.org'&&searchParams.get('titles')===byId.get(id).article){
+      return new Promise(resolve=>{absent=()=>resolve(Response.json({query:{pages:[{missing:true}]}}));});
+    }
+    return request(url,...args);
+  };
+  img=render(id);
+  await until(()=>absent);
+  assert(framed(),'picture layout during uncached article lookup');
+  absent();
+  window.fetch=request;
+  await until(()=>img.dataset.fallback);
+  assert(textVisible()&&artCache.get(id)===null,'a confirmed miss switches to the article');
+  img=render(id);
+  assert(img.dataset.fallback&&textVisible(),'a cached no-image result immediately displays the article');
   const overlays=[];
   Image.prototype.decode=async function(){
     await native.call(this);
@@ -104,8 +148,12 @@ async function verify(){
   const fallback=await OddWorldAtlas.art({id:'body-figure',article:'Example',atlas:{}});
   window.fetch=fetchPage;
   assert(fallback?.credit==='Example'&&files.join()==='File:Later figure.jpg','body figure selected ahead of text, ignoring tiny and navigation images');
+  const emptyCover=WikiDeckGallery.cover(byId.get(id));
+  view.replaceChildren(emptyCover);
+  assert(getComputedStyle(emptyCover.querySelector('.deck-initial')).visibility==='visible','a confirmed miss keeps the shelf monogram');
   const cover=WikiDeckGallery.cover(byId.get('q355'),'Facebook','Technology');
   view.replaceChildren(cover);
+  assert(!cover.querySelector('img').getAttribute('src')&&getComputedStyle(cover.querySelector('.deck-initial')).visibility==='hidden','a pending cover never flashes a shelf illustration or monogram');
   await until(()=>cover.querySelector('img').title.includes('Meta Platforms'));
   assert(cover.classList.contains('has-image'),'shelf preview for a subject with no filename');
   const reg=await navigator.serviceWorker.register('./sw.js');
@@ -139,5 +187,5 @@ test('article layouts and photographs, slow or broken images, reconnect, thumbna
   await page.goto(url.href);
   await page.locator('.shop-header').waitFor();
   const result=await page.evaluate(verify);
-  assert.equal(result.length,20);
+  assert.equal(result.length,32);
 });

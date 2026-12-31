@@ -131,7 +131,10 @@ test('the edition shelf, exact finish finder and interactive samples work on tou
   assert.deepEqual(await keys(),all.slice(0,12));
   const choosePhotos=async id=>tools.locator('[data-views="'+id+'"]').tap();
   await choosePhotos('new');
-  assert.deepEqual(await keys(),all.slice(412,424));
+  const newest=await page.evaluate(()=>WikiSpecialPrints.series.get('From the article')
+    .filter(({edition})=>edition.collection===3).map(row=>row.edition.key));
+  assert.ok(newest.length>=500);
+  assert.deepEqual(await keys(),newest.slice(0,12));
   await choosePhotos('pairs');
   await search.fill('gale walter');
   assert.deepEqual(await keys(),['wrighthome','wrightgale']);

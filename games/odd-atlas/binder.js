@@ -402,8 +402,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     node.addEventListener('pointercancel', reset);
   }
 
-  // The article itself is the loading and offline layout. Retain the normal
-  // footer, serial and rarity without leaving a vacant picture rectangle.
+  // When artwork is unavailable the article fills the print, retaining
+  // the normal footer, serial and rarity.
   function articlePage(card, printNumber) {
     const page=el('div','ob-entry');
     const top=el('div','entry-mast');

@@ -216,7 +216,7 @@
     if (image.matches?.('img.ob-illustration:not([data-atlas-art-id]), .summary-row img:not([data-atlas-art-id])')) fitArtwork(image);
   }, true);
 
-  // Decode offscreen before switching away from the article layout.
+  // Decode offscreen so even a rejected thumbnail never paints a broken icon.
   async function preload(result) {
     const probe=new Image();
     probe.referrerPolicy='no-referrer';
@@ -239,7 +239,7 @@
     if(card.source!=='catalog')return;
     const local=localArt(card,edition);
     const current=()=>image.isConnected&&attachments.get(image)===show;
-    function useText(){
+    function resetImage(fallback){
       image.onload=image.onerror=null;
       image.removeAttribute('src');
       image.removeAttribute('title');
@@ -248,22 +248,40 @@
       delete image.dataset.mat;
       delete image.dataset.cutout;
       delete image.dataset.portrait;
-      image.dataset.fallback='true';
+      if(fallback)image.dataset.fallback='true';
+      else delete image.dataset.fallback;
       image.style.removeProperty('--art-crop');
     }
     image.dataset.atlasArtId=card.id;
     image.referrerPolicy='no-referrer';
-    // An entry is readable from its first frame, including while a file
-    // downloads. Only a decoded image can replace the article and its credit.
-    useText();
+    // Reserve the finished print's picture area through both lookup and
+    // decoding. Only a confirmed miss should switch to the article layout.
+    const unavailable=!local&&(navigator.onLine===false||artCache.get(card.id)===null);
+    resetImage(unavailable);
     async function show(){
+      if(!current())return;
+      // A hung image decode has no native deadline. Finish the face once,
+      // and ignore late callbacks so a settled article never flashes to art.
+      let pending=true;
+      const deadline=setTimeout(()=>fallback(),20000);
+      function settle(){
+        clearTimeout(deadline);
+        if(!pending||!current())return false;
+        pending=false;
+        return true;
+      }
+      function fallback(broken=false){
+        if(!settle())return;
+        if(broken&&!local)artCache.delete(card.id);
+        resetImage(true);
+      }
       try{
         const result=await art(card,edition);
-        if(!result||!current())return;
+        if(!result||!pending||!current())return fallback();
         const probe=await preload(result);
-        if(!current())return;
+        if(!pending||!current())return fallback();
         image.onload=()=>{
-          if(!current())return;
+          if(!settle())return;
           fitArtwork(image);
           if(image.naturalHeight>image.naturalWidth)image.dataset.portrait='true';
           delete image.dataset.fallback;
@@ -274,22 +292,16 @@
           image.title=result.credit+' · '+result.license;
           image.dispatchEvent(new CustomEvent('atlas:art-loaded',{bubbles:true,detail:result}));
         };
-        image.onerror=()=>{
-          if(!current())return;
-          artCache.delete(card.id);
-          useText();
-        };
+        image.onerror=()=>fallback(true);
         if(probe.crossOrigin==='anonymous')image.crossOrigin='anonymous';
         else image.removeAttribute('crossorigin');
         image.src=result.src;
-      }catch{
-        if(!current())return;
-        artCache.delete(card.id);
-        useText();
-      }
+      }catch{fallback(true);}
     }
     attachments.set(image,show);
-    if (local || !window.IntersectionObserver){queueMicrotask(show);return;}
+    if(unavailable)return;
+    // Start a lazy thumbnail's deadline only once it approaches the viewport.
+    if ((local&&image.loading!=='lazy') || !window.IntersectionObserver){queueMicrotask(show);return;}
     const observer=new IntersectionObserver(entries=>{
       if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();show();}
       else if(!image.isConnected)observer.disconnect();

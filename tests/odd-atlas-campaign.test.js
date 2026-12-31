@@ -357,10 +357,14 @@ test('the original photo run keeps issued Full Art numbers, serial keys, images 
   const books=prints.binders().map(b=>[b.rewardKey,b.prizeCents,b.cards.map(c=>[c.id,c.editionKeys])]);
   assert.equal(digest(numbers.slice(0,2001)),'c4b657e8988cd77d2fd860fbdb722f9ba5127b2735e7d08ff80ebc99ecc010cc','issued numbers');
   assert.equal(digest(photos),'4bb8b8a11df56ffe6db7b9c60d3e26e74b39ec2fe17a55bfd29a28f9c74222cd','original photos');
+  // The second collection shipped in 2d5d9c5.
+  assert.equal(digest(numbers.slice(0,2385)),'20f12be8162c6b4512b43046ebb556dda1b9ef3f344bb017196041ea01a1c780','second collection numbers');
+  const published=series.slice(0,1248).map(({subject,edition})=>[subject,edition.key,edition.photo.file]);
+  assert.equal(digest(published),'e6180f3267527607187bc0bc0efebfa61308d8f28af089116121c84b6660e9f8','published photos');
   assert.equal(digest(books),'98c2d929032c535e7f57df97b774ea7bfbbeaef173099ea9d792652fb7623b8c','edition binders');
 });
 
-test('500 more articles each have one to three distinct prints sharing one Full Art number',()=>{
+test('each new collection adds 500 different articles with up to three prints per subject',()=>{
   const game=open(), series=game.WikiSpecialPrints.series.get('From the article');
   const original=new Set(series.slice(0,412).map(row=>row.subject));
   assert.equal(original.size,411);
@@ -370,14 +374,21 @@ test('500 more articles each have one to three distinct prints sharing one Full 
     if(!subjects.has(subject))subjects.set(subject,[]);
     subjects.get(subject).push(edition);
   }
-  assert.equal(subjects.size,500);
-  const counts=new Set();
+  assert.equal(subjects.size,1000);
+  const runs=new Map();
   for(const [subject,views] of subjects){
-    counts.add(views.length);
+    const number=views[0].collection;
+    assert.ok(views.every(v=>v.collection===number),subject);
+    if(!runs.has(number))runs.set(number,[]);
+    runs.get(number).push(views.length);
     assert.equal(new Set(views.map(e=>e.name)).size,views.length,subject);
     assert.equal(new Set(views.map(e=>e.photo.caption)).size,views.length,subject);
   }
-  assert.deepEqual(counts,new Set([1,2,3]));
+  assert.deepEqual([...runs.keys()],[2,3]);
+  for(const sizes of runs.values()){
+    assert.equal(sizes.length,500);
+    assert.deepEqual(new Set(sizes),new Set([1,2,3]));
+  }
   const full=game.WikiEditions.full, issued=new Set(full.slice(0,1995));
   assert.deepEqual([...full.slice(1995)],[...subjects.keys()].filter(id=>!issued.has(id)));
 });

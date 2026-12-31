@@ -1,5 +1,10 @@
-/* The image stays measurable for lazy loading, even when its article is on top. */
-img[data-atlas-art-id][data-fallback] {visibility:hidden}
+/* Keep the picture slot measurable for lazy loading, including on thumbnails. */
+img[data-atlas-art-id]:not([data-ready]) {visibility:hidden}
+/* The shelf's monogram belongs only to a confirmed text-only card. */
+.deck-cover:has(img[data-atlas-art-id]:not([data-fallback])) {
+  background:linear-gradient(120deg,hsl(var(--deck-hue) 18% 36%),hsl(var(--deck-hue) 18% 22%));
+  & .deck-initial {visibility:hidden}
+}
 .ob-entry {display:none}
 .ob-card[data-origin=catalog]:has(.ob-illustration[data-fallback]) {
   & .ob-print {display:block; background:var(--stock,#fcfcfa); color:#202122}
@@ -45,7 +50,11 @@ img[data-atlas-art-id][data-fallback] {visibility:hidden}
 .ob-card[data-press-group="From the article"] {
   --stock:#f6f0df; --paper:#231f1b; --blend:normal;
   --texture:linear-gradient(122deg,#0000,#b5a28c24); --rim:inset 0 0 0 .45cqw #ab9571;
+  /* Keep the serial in view alongside long catalog categories. */
+  & .ob-family {white-space:normal;line-height:1.12;text-wrap:balance}
+  & .ob-family svg {flex:none}
   & .ob-art {inset:9% 4% 31%;border:.32cqw solid #3e352b;box-shadow:none;background:#282622}
+  & .ob-art:has(.ob-illustration:not([data-ready])) {background:radial-gradient(ellipse at 60% 20%,#b9ab90,#897961)}
   & .ob-art .ob-illustration[data-ready=true] {object-fit:cover;opacity:1}
   & .ob-art .ob-illustration[data-mat=true][data-ready=true] {object-fit:contain;background:#282622}
   & .ob-card-name {font:500 8.3cqw/1 Georgia,serif;letter-spacing:-.047em}

@@ -186,7 +186,9 @@ window.WikiSpecialPrints = (() => {
     series.set(group,views.map(photo=>{
       full.add(photo.id);
       const edition=register(photo.key,photo.name,[photo.id]);
-      Object.assign(edition,{group,photo,collection:firstRun.has(photo.id)?1:2});
+      // Later collections stamp v2q…, v3q…, etc. into permanent serials.
+      const collection=Number(/^v(\d+)q/.exec(photo.key)?.[1]||1);
+      Object.assign(edition,{group,photo,collection});
       return {edition,subject:photo.id,detail:photo.caption};
     }));
   }

@@ -57,9 +57,13 @@ test('Wikipedia stays exposed on full and compact prints across the press catalo
           if(footer.contains(label)||label.closest('.entry-title,.entry-lead,.ob-card-name,.ob-card-desc'))continue;
           if(label.getClientRects().length)check(label,card,print);
         }
-        // Exercise both CSS layouts without fetching any remote artwork.
-        const photo=face.querySelector('.ob-illustration[data-fallback]');
+        // A fresh face keeps its picture slot while loading. Exercise the
+        // settled article and photo layouts without fetching remote art.
+        const photo=face.querySelector('.ob-illustration[data-atlas-art-id]');
         if(photo){
+          photo.dataset.fallback='true';
+          check(footer,card,{...print,article:true});
+          for(const link of face.querySelectorAll('.ob-entry a'))check(link,card,{...print,article:true});
           delete photo.dataset.fallback;
           photo.dataset.ready='true';
           check(footer,card,{...print,artwork:true});

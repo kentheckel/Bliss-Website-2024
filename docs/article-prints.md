@@ -26,11 +26,11 @@
 
 Frank Lloyd Wright stays the subject on all three cards. His portrait is the standard print. Two other images on the same page show what he built. A collector can keep both houses, even if a house later gets an article card of its own. The Moon gets Earthrise, Mars gets a passing dust devil and the Grand Canyon gets a winter landscape.
 
-The gallery has 1,248 article prints across 911 subjects. The [second collection](article-photo-collection-2.csv) adds 836 prints on 500 additional subjects. Of these, 211 have one alternate, 242 have two and 47 have three. Each file comes from the corresponding article, differs from its lead image and has a credit and license. The two indexes record article revisions, lead images, chosen files, captions, authors, licenses and SHA-256 digests.
+The gallery has 2,049 article prints across 1,411 subjects. The [third collection](article-photo-collection-3.csv) adds 801 prints for another 500 subjects. Of these, 236 have one alternate, 227 have two and 37 have three. The [second collection](article-photo-collection-2.csv) added 836 prints on 500 other subjects. Each image comes from its subject’s article and differs from its lead image. The indexes record article revisions, lead images, chosen files, captions, creators, licenses and SHA-256 digests.
 
-Choose **New prints** to browse the second collection. Use **Pairs** or **Trios** to see related prints together. A caption search in either filter returns the complete set. Each alternate has a permanent serial key and shares the subject’s Full Art number. The first 412 prints retain their original order and issued numbers. Append subsequent subjects in print order and keep their views adjacent.
+Choose **New prints** to browse the latest collection. Use **Pairs** or **Trios** to see related prints together. A caption search in either filter returns the complete set. Each alternate has a permanent serial key and shares the subject’s Full Art number. The first 1,248 prints retain their original order and issued numbers. Append subsequent subjects in print order and keep their views adjacent.
 
-The first 12 prints appear below and are included in the offline download. The [next 400](article-photo-index.csv) and the second collection are cached on first view when storage allows.
+The first 12 prints appear below and are included in the offline download. The [next 400](article-photo-index.csv) and all later collections are cached on first view when storage allows.
 
 Open **My Binders → Tools → Full Art gallery → From the article**. Search by subject, print name or caption. Use **Show standard card** to compare each photo with its base print. Open **Estimated pack odds** on the edition to find eligible boosters. Gallery samples never add cards to a collection.
 
@@ -53,7 +53,7 @@ Open **My Binders → Tools → Full Art gallery → From the article**. Search 
 
 Each word became one design in a series of 25. The first card below is the gallery example. The subject count covers the deliberately matched articles for each design. The Cube can wear all 100 designs as a wildcard. It cannot take a photo from another article.
 
-There are 1,380 matches for word designs plus 1,248 for photo editions, across 1,856 different subjects before the Cube. They reach 89 Tier 10 subjects and 163 of the 183 packs in this build. Of these, 1,520 gained Full Art eligibility across the two releases. Existing Full Art numbers and edition binder lists stay intact. The existing 78% stamp roll on eligible Full Arts stays in place. A longer list of possible stamps lowers the chance of any one of them.
+There are 1,380 matches for word designs plus 2,049 for photo editions, across 2,306 different subjects before the Cube. They reach 90 Tier 10 subjects and 167 of the 183 packs in this build. Of these, 1,942 gained Full Art eligibility across the three releases. Existing Full Art numbers and edition binder lists stay intact. The existing 78% stamp roll on eligible Full Arts stays in place. A longer list of possible stamps lowers the chance of any one of them.
 
 ### Paper Trail
 
@@ -177,7 +177,7 @@ There are 1,380 matches for word designs plus 1,248 for photo editions, across 1
 
 ## Standard cards and offline text
 
-The catalog uses the page’s eligible lead image, then embedded candidates confirmed against the article, then illustrations in the introduction or body. Checks exclude navigation icons and require a supported Commons file and license. If a file is unavailable, the card displays an article heading, introduction, facts, category and source. A photo takes over after it decodes. Original founding cards and explicit Illustrator editions retain their own artwork.
+The catalog uses the page’s eligible lead image, then embedded candidates confirmed against the article, then illustrations in the introduction or body. Checks exclude navigation icons and require a supported Commons file and license. The picture area stays in place during lookup and decoding. A missing file, offline miss, failed request or 20-second timeout shows the article heading, introduction, facts, category and source. Lazy thumbnails start their deadline near the viewport. A late response cannot replace a settled article. Reopening a card or reconnecting can retry the image. Original founding cards and explicit Illustrator editions retain their own artwork.
 
 The game includes 7,033 short introductions for articles with sparse local copy, including 2,721 previously empty summaries. English Wikipedia contributors provide the text under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Excerpts have been shortened and some spacing and pronunciation punctuation cleaned up. Use the Wikipedia link on a card to reach its source, then **View history** for contributors. The shortened text remains under the same license.
 
