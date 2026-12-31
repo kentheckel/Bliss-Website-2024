@@ -2,7 +2,7 @@
 // Two isolated browser stores. The only shared state is the in-memory revisioned save.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
 const path=require('node:path');
 const {existsSync}=require('node:fs');
 const root=path.resolve(__dirname,'../games/odd-atlas');
@@ -19,7 +19,7 @@ const foreground=(page,visible)=>page.evaluate(show=>{
 },visible);
 
 async function devices(t){
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  const browser=await (process.env.WEBKIT?webkit.launch({executablePath:process.env.WEBKIT_PATH||undefined}):chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined}));
   t.after(()=>browser.close());
   const cloud={owner:'collector',revision:0,snapshot:null},errors=[],network={};
   async function open(width,height,control={}){
@@ -161,5 +161,38 @@ test('Competing offline and online wallet edits preserve both copies and allow a
   assert.equal(await pad.evaluate(()=>OddAccount.phase),'conflict');
   assert.deepEqual(await balances(pad),[2222,2222]);
   assert.deepEqual(cloud,account);
+  assert.deepEqual(errors,[]);
+});
+
+
+test('What’s new can close during account reconnect without allowing navigation or progress changes',{timeout:40000},async t=>{
+  const {phone,pad,cloud,network,errors}=await devices(t);
+  await pad.locator('.mast-more summary').tap();
+  await pad.getByRole('button',{name:'What’s new'}).tap();
+  const dialog=pad.getByRole('dialog',{name:'What’s new in WikiTCG'});
+  await dialog.locator('summary').filter({hasText:'Put a name to your cards'}).tap();
+  await foreground(pad,false);
+  await setCash(phone,4321);
+  await saved(phone);
+  const before={...cloud};
+  let release;
+  const started=new Promise(resolve=>network.started=resolve);
+  network.hold=new Promise(resolve=>release=resolve);
+  try{
+    await foreground(pad,true);
+    await started;
+    assert.equal(await pad.evaluate(()=>OddAccount.paused),true);
+    const visit=dialog.getByRole('button',{name:'Open my profile'});
+    await visit.tap();
+    assert.equal(await dialog.count(),1);
+    assert.equal(await pad.evaluate(()=>location.hash),'');
+    await dialog.getByRole('button',{name:'Back to the game'}).tap();
+    await dialog.waitFor({state:'detached'});
+    assert.equal(await pad.evaluate(()=>OddAccount.paused),true);
+    assert.deepEqual(cloud,before);
+    assert.deepEqual(await balances(pad),[1234,1234]);
+  }finally{release();delete network.hold;}
+  await saved(pad);
+  assert.deepEqual(await balances(pad),[4321,4321]);
   assert.deepEqual(errors,[]);
 });
