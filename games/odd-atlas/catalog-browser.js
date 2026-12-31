@@ -36,17 +36,61 @@
     sourceIndex={routes,pools};
     return sourceIndex;
   }
+  const originals={magiclantern:1,deadletter:2,tideclock:2,pneumatictube:2,palimpsest:3};
+  const protectedReward=card=>card.source==='story'||card.source==='mastery';
+  const earnedOnly=card=>protectedReward(card)||!!card.campaignCompanion;
   function earnedHow(card){
     if(card.campaignFinish)return (card.campaignTrigger==='discovery'?'Find the discovery in':'Complete')+' story chapter '+card.campaignChapter+'.';
-    if(card.campaignCompanion)return 'Open its earned story act pack.';
+    if(card.campaignCompanion)return 'Finish chapter '+(12*card.campaignAct)+' to earn the Act '+card.campaignAct+' pack.';
     if(card.source==='mastery'){
-      if(card.completesSet==='midnight-index')return 'File all 36 original Midnight Index subjects.';
+      if(card.completesSet==='midnight-index')return 'Collect all 36 original Midnight Edition subjects. Any finish counts.';
       const set=window.ODD_SETS.find(item=>item.id===card.completesSet);
       return set?'Complete the checklist for '+set.title+'.':'Complete its original binder set.';
     }
-    const chapter={magiclantern:'I',deadletter:'II',tideclock:'II',pneumatictube:'II',palimpsest:'III'}[card.id];
-    if(card.source==='story')return chapter?'Earn this card in story chapter '+chapter+'.':'Earn this card in the story.';
+    const chapter=originals[card.id];
+    if(card.source==='story')return chapter?'Earn this card in the original story “'+(window.OddStory?.originals[chapter-1]||'Chapter '+chapter)+'”.':'Earn this card in the story.';
     return 'No acquisition route is listed.';
+  }
+
+  function earnRoute(card,api){
+    const section=make('section',undefined,'finder-packs');
+    const note=make('p');
+    section.append(make('h3','How to earn'),note);
+    function go(label,destination){
+      const link=action(label,()=>{
+        // The card finder can be opened on top of the binder index.
+        document.querySelectorAll('dialog.atlas-browser[open],dialog.collector-market-room[open]').forEach(d=>d.close());
+        if(typeof destination==='function')destination();
+        else location.hash=destination;
+      });
+      link.classList.add('finder-earn');
+      section.append(link);
+    }
+    if(protectedReward(card)&&api.owned(card.id)){
+      section.firstChild.textContent='One-time reward';
+      note.textContent='You own this print. It can fill one pocket at a time. Moving it keeps any rewards you’ve earned.';
+      return section;
+    }
+    note.textContent=earnedHow(card);
+    if(card.campaignCompanion){
+      const pack=window.OACampaignCollection.getPack(card.campaignAct);
+      if(pack){
+        note.textContent=pack.filed?'This Act pack has already been filed. Check the market for another copy.':
+          'Your Act '+card.campaignAct+' pack is ready to open.';
+        if(!pack.filed)go('View story packs','#binder/campaign');
+        return section;
+      }
+    }
+    if(card.campaignFinish||card.campaignCompanion){
+      const chapter=card.campaignChapter||12*card.campaignAct;
+      let next=1;
+      while(next<chapter&&api.state.story['niCleared'+next])next++;
+      const verb=next<chapter?'Continue at ':api.state.story['niCleared'+chapter]?'Revisit ':'Play ';
+      go(verb+'chapter '+next,window.OACampaignCollection.chapterRoute(next));
+    }else if(originals[card.id])go('Open original story','#story/original/'+originals[card.id]);
+    else if(card.completesSet==='midnight-index')go('View Midnight Edition',()=>window.WikiOpenShop('midnight'));
+    else if(card.completesSet)go('Open required binder','#binder/'+encodeURIComponent(card.completesSet));
+    return section;
   }
 
   function revisedCards(key, original, byId) {
@@ -92,8 +136,8 @@
         row={pack,count:0,score:0,guaranteed:false,need,ready:bag.unlocked.includes(pack.id)||ownedTotal>=need};
         totals.set(pack.id,row);
       }
-      row.count++;
       const chance=window.OddEngine.editionChance(pack.id,card);
+      if(chance>0)row.count++;
       row.score+=chance;
       if(chance===1)row.guaranteed=true;
     }
@@ -106,20 +150,10 @@
     const oneIn=(1/chance).toLocaleString(undefined,{maximumFractionDigits:chance>.1?1:0});
     return chance>.95?percent+'%':percent+'% · 1 in '+oneIn;
   }
-  function packChoices(card,api,options,choosePack,hunt){
-    const engine=window.OddEngine, exchange=window.OddExchange;
-    const section=make('section',undefined,'finder-packs');
+  // Shared by the article hunt, card finder and binder recommendations.
+  function retailOptions(cards,api,options=routeOptions(Array.isArray(cards)?cards:[cards],api)){
+    const exchange=window.OddExchange;
     const packs=options.filter(row=>row.score>0);
-    const stock=engine.stock().stock;
-    // Previously issued and Collector's Edition wrappers keep their own IDs.
-    const held=Object.keys(stock).filter(id=>stock[id]>0 && engine.editionChance(id,card)>0);
-    if(!packs.length&&!held.length){
-      section.append(make('h3','How to earn'),make('p',earnedHow(card)));
-      return section;
-    }
-    const title=make('h3','Booster packs');
-    title.append(make('small',card.editionKeys?'Estimated odds per pack':'Odds per pack · any finish'));
-    section.append(title);
     const unlocked=api.state.pocket.unlocked;
     const available=new Set(window.OddMerch.editions.map(p=>p.id));
     function requirement({pack,ready,need}){
@@ -128,9 +162,28 @@
       if(!pack.atlas&&!unlocked.includes(pack.id))return 'Mount first to buy';
       return '';
     }
+    // Compare like-for-like retail options. Do not recommend a locked pack
+    // over a purchasable one, or a pricier pack with identical odds.
+    const retail=packs.map(row=>({...row,available:available.has(row.pack.id),price:exchange.buyPrice(row.pack),lock:requirement(row)}));
+    retail.sort((a,b)=>Number(!!a.lock)-Number(!!b.lock)||Number(b.ready)-Number(a.ready)||
+      b.score-a.score||a.price-b.price||a.pack.title.localeCompare(b.pack.title));
+    return retail;
+  }
+  function packChoices(card,api,options,choosePack,hunt,previewPack){
+    const engine=window.OddEngine, exchange=window.OddExchange;
+    const section=make('section',undefined,'finder-packs');
+    const retail=retailOptions(card,api,options);
+    const stock=engine.stock().stock;
+    // Previously issued and Collector's Edition wrappers keep their own IDs.
+    const held=Object.keys(stock).filter(id=>stock[id]>0 && engine.editionChance(id,card)>0);
+    if(!retail.length&&!held.length)return earnRoute(card,api);
+    const title=make('h3','Booster packs');
+    title.append(make('small',card.editionKeys?'Estimated odds per pack':'Odds per pack · any finish'));
+    section.append(title);
     function preview(pack){
       const id=pack.id;
       const b=action(undefined,()=>{
+        if(previewPack)return previewPack(id);
         b.closest('dialog')?.close();
         window.OddSelectPack(id,{preview:true});
       });
@@ -142,11 +195,6 @@
       b.setAttribute('aria-label','Preview '+pack.title+' · '+stock[id]+' sealed');
       return b;
     }
-    // Compare like-for-like retail options. Do not recommend a locked pack
-    // over a purchasable one, or a pricier pack with identical odds.
-    const retail=packs.map(row=>({...row,price:exchange.buyPrice(row.pack),lock:requirement(row)}));
-    retail.sort((a,b)=>Number(!!a.lock)-Number(!!b.lock)||Number(b.ready)-Number(a.ready)||
-      b.score-a.score||a.price-b.price||a.pack.title.localeCompare(b.pack.title));
     function wrapper(pack,chance,shop){
       const box=make('div',undefined,'finder-wrapper');
       const line=shop?action(undefined,()=>choosePack(pack.id)):make('div');
@@ -158,7 +206,7 @@
       if(shop){
         line.dataset.routePack=pack.id;
         if(shop.lock)words.append(make('small',shop.lock,'finder-lock'));
-        line.append(make('b',available.has(pack.id)?exchange.cash(shop.price):'Details'));
+        line.append(make('b',shop.available?exchange.cash(shop.price):'Details'));
       }
       box.append(line);
       section.append(box);
@@ -177,29 +225,65 @@
     if(hunt)WikiFinalHunt.recommendations(section,card,retail,wrappers,wrapper);
     return section;
   }
-  function routeList(cards,api,choosePack,origin,owned,hunt){
+  function routeList(cards,api,choosePack,origin,owned,hunt,previewPack){
     const options=routeOptions(cards,api);
     if(cards.length===1){
       const routes=make('div',undefined,'finder-routes'), single=make('section',undefined,'finder-single');
       single.append(make('h3','Single card'));
       if(cards[0].editionKeys)single.append(make('p','Required print · Full Art · '+cards[0].editionLabel,'edition-need'));
       if(owned)single.append(owned);
-      window.WikiMarket.cardLink(single,cards[0],origin);
-      routes.append(single,packChoices(cards[0],api,options,choosePack,hunt));
+      if(!protectedReward(cards[0]))window.WikiMarket.cardLink(single,cards[0],origin);
+      else single.firstChild.remove();
+      if(single.childElementCount||hunt)routes.append(single);
+      routes.append(packChoices(cards[0],api,options,choosePack,hunt,previewPack));
       return routes;
     }
     const box=make('div',undefined,'atlas-results hunt-options');
-    for(const {pack,count,ready,need,guaranteed} of options){
-      const b=action(pack.title,()=>choosePack(pack.id));b.dataset.routePack=pack.id;
-      const img=make('img');img.src='./'+pack.art;img.alt='';img.loading='lazy';b.prepend(img);
-      const label=guaranteed?'Guarantees your last card':count+' wanted / '+catalogRoutes().pools.get(pack.id).length+' possible';
-      b.append(make('small',label+' · '+(ready?window.OddExchange.cash(window.OddExchange.buyPrice(pack)):'Unlock at '+need+' subjects')));
-      box.append(b);
+    const engine=window.OddEngine,stock=engine.stock().stock;
+    // Include retired and collector wrappers the player already owns. Count
+    // matching empty pockets, never advertise the sum of odds as a chance.
+    const sealed=[];
+    for(const [id,qty] of Object.entries(stock)){
+      if(!qty)continue;
+      const pack=engine.gear.pack(id);
+      if(!pack)continue;
+      let count=0,score=0;
+      for(const card of cards){
+        const chance=engine.editionChance(id,card);
+        if(chance>0){count++;score+=chance;}
+      }
+      if(count)sealed.push({pack,count,score,qty});
     }
-    for(const c of cards.filter(c=>!catalogRoutes().routes.has(c.id))){
-      box.append(make('p',c.title+' · '+earnedHow(c)));
+    function shelf(title,rows,held){
+      if(!rows.length)return;
+      const group=make('section',undefined,'desk-options');
+      group.append(make('h4',title));
+      const more=make('details');
+      if(rows.length>3)more.append(make('summary','Show '+(rows.length-3)+' more'));
+      rows.forEach(({pack,count,qty,lock,price},i)=>{
+        const b=action(pack.title,()=>{
+          if(!held)return choosePack(pack.id);
+          b.closest('dialog')?.close();
+          document.querySelector('.collector-market-room[open]')?.close();
+          window.OddSelectPack(pack.id,{preview:true});
+        });
+        if(held)b.dataset.shelfPack=pack.id;
+        else b.dataset.routePack=pack.id;
+        const img=make('img');img.src='./'+pack.art;img.alt='';img.loading='lazy';b.prepend(img);
+        const match=count+(count===1?' possible match':' possible matches');
+        b.append(make('small',match+' · '+(held?qty+' sealed · Preview ›':lock||window.OddExchange.cash(price))));
+        (i<3?group:more).append(b);
+      });
+      if(rows.length>3)group.append(more);
+      box.append(group);
     }
+    shelf('On your shelf',sealed.sort((a,b)=>b.score-a.score),true);
+    shelf('Booster shop',retailOptions(cards,api,options),false);
     return box;
+  }
+  function huntRoutes(card,api,close){
+    return routeList([card],api,id=>close(()=>window.WikiOpenShop(id)),null,null,false,
+      id=>close(()=>window.OddSelectPack(id,{preview:true})));
   }
   function refreshFinder(dialog,refresh){
     const lifetime=new AbortController();
@@ -271,7 +355,7 @@
     document.body.append(dialog);dialog.showModal();
   }
   function routeLabel(card){
-    return catalogRoutes().routes.get(card.id)?.length?'Copies & packs':'Find card';
+    return earnedOnly(card)?'How to earn':catalogRoutes().routes.get(card.id)?.length?'Copies & packs':'Find card';
   }
   function findDeckPacks(api,choosePack,initialDeck=''){
     const all=collectingDecks().slice().sort((a,b)=>a.title.localeCompare(b.title));
@@ -301,8 +385,15 @@
       if(chosen.length===1 && filing.candidates(current,chosen[0]).length){
         results.append(action('Choose a copy you own',()=>window.WikiFilingDialog.open({deck:current,card:chosen[0]})));
       }
-      if(chosen.length)results.append(routeList(chosen,api,id=>{dialog.close();choosePack(id);}));
-      else results.append(make('strong','Binder complete'));
+      if(!chosen.length){results.append(make('strong','Binder complete'));return;}
+      const routes=routeList(chosen,api,id=>{dialog.close();choosePack(id);});
+      results.append(routes);
+      // Keep the exact story, checklist or held print one tap away.
+      if(chosen.length>1)for(const c of chosen.filter(earnedOnly)){
+        const b=action(c.title,()=>{cards.value=c.id;show();dialog.scrollTop=0;cards.focus();});
+        b.append(make('small',earnedHow(c)));
+        routes.append(b);
+      }
     }
     function select(){
       const previous=cards.value;
@@ -450,7 +541,7 @@
         });
         body.append(spread);
       }
-      if(decks)body.append(prize,action('Find packs for this deck',()=>{dialog.close();findDeckPacks(api,selectPack,selected.rewardKey);}));
+      if(decks)body.append(prize,action('Find packs for this binder',()=>{dialog.close();findDeckPacks(api,selectPack,selected.rewardKey);}));
       body.append(rows,more);update();
     }
     refreshFinder(dialog,()=>{
@@ -474,6 +565,6 @@
     shelf.onchange=()=>{fill();onSelect(packSelect.value);};
     packSelect.onchange=()=>onSelect(packSelect.value);
   }
-  window.OddCatalogBrowser={revisedCards,open,bindPicker,findDeckPacks,collectingDecks,showCardRoutes,routeLabel,routeOptions,earnedHow,controls:'<div class="atlas-controls atlas-wrapper-controls"><label>Store category<select data-atlas-shelf></select></label><label>Wrapper<select data-atlas-pack></select></label></div>'};
+  window.OddCatalogBrowser={revisedCards,open,bindPicker,findDeckPacks,collectingDecks,showCardRoutes,routeLabel,routeOptions,retailOptions,huntRoutes,earnedHow,earnedOnly,earnRoute,controls:'<div class="atlas-controls atlas-wrapper-controls"><label>Store category<select data-atlas-shelf></select></label><label>Wrapper<select data-atlas-pack></select></label></div>'};
 })();
 

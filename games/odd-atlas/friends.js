@@ -43,7 +43,7 @@
       if(total)a.setAttribute('aria-description',count(total,'new update'));
       else a.removeAttribute('aria-description');
       const hint=a.querySelector('small');
-      if(hint)hint.textContent=total?count(total,'new update')+' ›':'See pins & add friends ›';
+      if(hint)hint.textContent=total?count(total,'new update'):'Display cases & trades';
     }
     for(const b of document.querySelectorAll('[data-friend-tab]')) {
       const n=news[b.dataset.friendTab]||0;
@@ -131,7 +131,6 @@
   }
   // Index only the prints this profile is allowed to show. Keep the original
   // server object intact for sharing, inspection, and trading.
-  const fold=text=>text.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/['’]/g,'').replace(/[-·/]/g,' ').replace(/\bfull\s*arts?\b/g,'full art');
   function indexPrints(profile) {
     const search=window.OddBinder.printSearch;
     const self=profile.relation==='self';
@@ -143,15 +142,9 @@
       const {subject,finish:kind,grade,serial}=copy;
       const card=catalog.get(subject)||{id:subject,title:subject};
       const row={copy,card,kind,grade,serial,total:totals.get(subject),tier:search.tier(card),pullOrder:ranks.get(serial)||0};
-      const stamp=kind==='Full Art'&&window.WikiSpecialPrints.edition(serial);
-      const style=search.style(row)||'';
-      const family=style.replace(/^Misprint № .+$/,'Misprint').replace(/^Archive plate .+$/,'Archive plate');
-      if(family)styles.set(family,(styles.get(family)||0)+1);
-      row.family=family;
-      row.special=!!style||['Illustrator','Archive'].includes(card.campaignFinish||kind);
-      row.animated=stamp?.group==='Animated';
+      Object.assign(row,search.describePrint(row));
+      if(row.family)styles.set(row.family,(styles.get(row.family)||0)+1);
       row.favorite=!!story?.printStars?.[serial];
-      row.terms=fold([card.title,subject,card.article,kind,edition(copy),stamp?.group,card.rarity,serial].filter(Boolean).join(' '));
       return row;
     });
     return {entries,styles};
@@ -686,7 +679,7 @@
         return item;
       }
       function paint(preserve=false){
-        const key=finish.value,order=sort.value,terms=fold(query.value.trim()).split(/\s+/).filter(Boolean);
+        const key=finish.value,order=sort.value,terms=search.fold(query.value.trim()).split(/\s+/).filter(Boolean);
         const pinned=new Set(p.pins.map(c=>c.serial));
         full.hidden=!picker||!(pinned.size>=window.OddEngine?.gear?.caseSize?.(p.completed||0));
         manage.hidden=hide.disabled=key==='pinned';
@@ -795,8 +788,8 @@
       else body.append(caseTitle(),note(self?'Your pins show up here and beside your name in Friends.':'No cards pinned yet.'));
       const links=box('actions');
       if(Array.isArray(p.collection))links.append(button('Browse collection',()=>browse(p),'wf-btn wf-key'));
-      if(p.museum)links.append(link('Visit museum','#story/museum/'+p.id));
-      else if(self)links.append(link('My museum','#story/museum'));
+      if(self)links.append(link('My museum','#story/museum'),link('My exhibits','#story/gallery'));
+      else if(p.museum)links.append(link('Visit museum','#story/museum/'+p.id));
       body.append(links);
       if(p.updatedAt && Date.now()-Date.parse(p.updatedAt)>86400000)
         body.append(note('Collection last synced '+new Date(p.updatedAt).toLocaleDateString()+'.'));

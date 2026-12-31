@@ -1,56 +1,144 @@
+// The original custom binder saves contain article IDs, never physical prints.
+// Keep their names, order and contents as reading lists, separate from filing.
 (() => {
   'use strict';
-  const make=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
-  const btn=(label,fn)=>{const b=make('button',label);b.type='button';b.className='btn btn-line';b.onclick=fn;return b;};
-  window.OddDecks={open(api) {
-    const dialog=document.createElement('dialog');dialog.className='guide-dlg decks-dlg';dialog.setAttribute('aria-label','Your custom binders');
-    document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    let active=-1;
-    const library=()=>(Array.isArray(api.state.story.decks)?api.state.story.decks:[]).filter(d=>d && typeof d.name==='string' && Array.isArray(d.cards));
-    const available=window.ODD_CARDS.filter(c=>api.owned(c.id));
-    function show() {
-      const decks=library(),deck=decks[active],top=make('div');top.className='dialog-top';
-      top.append(make('span','Collection binder'),btn('Close',()=>dialog.close()));
-      const body=make('section');body.className='guide-inner';dialog.replaceChildren(top,body);
-      if(!deck) {
-        body.append(make('h2','Custom binders'));
-        if(!decks.length)body.append(make('p','Give a binder a name and pick the articles you want to keep together.'));
-        const covers=make('div');covers.className='personal-deck-grid';
-        decks.forEach((d,i)=>{
-          const b=btn(d.name+' · '+d.cards.length+' cards',()=>{active=i;show();});
-          b.prepend(window.WikiDeckGallery.cover(window.OddWorldAtlas.byId.get(d.cards[0])||available.find(c=>c.id===d.cards[0]),d.name));
+  const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
+  const btn=(label,fn,cls='btn btn-line')=>{const b=make('button',label,cls);b.type='button';b.onclick=fn;return b;};
+  const byId=new Map(window.ODD_CARDS.map(card=>[card.id,card]));
+  const count=n=>n+' article'+(n===1?'':'s');
+  function open(api){
+    const dialog=make('dialog',null,'guide-dlg decks-dlg');
+    dialog.setAttribute('aria-label','Reading lists');
+    const top=make('header',null,'dialog-top'),body=make('section',null,'guide-inner');
+    const feedback=make('p',null,'reading-message');
+    feedback.setAttribute('role','status');
+    const close=btn('Close',()=>dialog.close());
+    const back=btn('‹ All lists',()=>show());
+    top.append(back,close);
+    dialog.append(top,feedback,body);
+    const lifetime=new AbortController();
+    window.addEventListener('hashchange',close.onclick,{signal:lifetime.signal});
+    dialog.onclose=()=>{lifetime.abort();dialog.remove();};
+    document.body.append(dialog);
+    function show(i=-1,adding=false){
+      const lists=api.state.story.decks||[];
+      const list=lists[i];
+      const snapshot=JSON.stringify(lists);
+      top.replaceChildren(list?back:make('span','My Cards'),close);
+      const title=make('h2',list?list.name:'Reading lists');
+      title.tabIndex=-1;
+      body.replaceChildren(title);
+      feedback.textContent='';
+      if(dialog.open){dialog.scrollTop=0;title.focus({preventScroll:true});}
+      // The active index may now point to a different list after a cloud
+      // restore. Commit against exactly the library this collector reviewed.
+      function save(edit,next=i,add=false){
+        const ok=window.OddEngine.campaignTransaction(s=>{
+          const current=s.story.decks??=[];
+          if(!Array.isArray(current)||JSON.stringify(current)!==snapshot)return false;
+          return edit(current);
+        },true);
+        if(ok){show(next,add);return;}
+        feedback.replaceChildren('List not saved. Check for updates and try again. ',btn('Reload lists',()=>show()));
+        feedback.scrollIntoView({block:'nearest'});
+      }
+      function nameForm(){
+        const form=make('form'),label=make('label',list?'List name':'New list name'),input=make('input');
+        input.type='text';input.required=true;input.maxLength=48;input.pattern='.*\\S.*';
+        input.value=list?.name||'';input.placeholder='Things that fly';
+        label.append(input);
+        form.append(label,make('button',list?'Rename':'Create list','btn btn-light'));
+        form.onsubmit=event=>{
+          event.preventDefault();
+          const name=input.value.trim();
+          if(!name)return;
+          if(list)save(rows=>{rows[i].name=name;return true;});
+          else save(rows=>{rows.push({name,cards:[]});return true;},lists.length,true);
+        };
+        return form;
+      }
+      if(!list){
+        body.append(make('p','Group articles from My Cards to revisit later. A list never moves or protects a print.'),nameForm());
+        const covers=make('div',null,'personal-deck-grid');
+        if(Array.isArray(lists))lists.forEach((d,j)=>{
+          if(!d||typeof d.name!=='string'||!Array.isArray(d.cards))return;
+          const b=btn(d.name,()=>show(j));
+          b.prepend(window.WikiDeckGallery.cover(byId.get(d.cards[0]),d.name));
+          b.append(make('small',count(d.cards.length)));
           covers.append(b);
-        });body.append(covers);
-        const form=make('form');const label=make('label','New binder name');const input=make('input');input.maxLength=48;input.required=true;input.placeholder='e.g. Things that fly';label.append(input);
-        const create=make('button','Create binder');create.className='btn btn-light';form.append(label,create);
-        form.onsubmit=e=>{e.preventDefault();const name=input.value.trim();if(!name)return;decks.push({name,cards:[]});api.state.story.decks=decks;api.save();active=decks.length-1;show();};
-        body.append(form);return;
+        });
+        body.append(covers);
+        return;
       }
-      body.append(btn('Custom binders',()=>{active=-1;show();}),make('h2',deck.name));
-      const count=make('p');body.append(count);
-      const update=()=>{count.textContent=deck.cards.length+' cards in this binder';};
-      update();
-      if(!available.length)body.append(make('p','File a pack to choose your first cards.'));
-      const grid=make('div');grid.className='deck-grid';
-      let limit=0, query='';
-      const search=make('input');search.type='search';search.placeholder='Search owned articles';search.setAttribute('aria-label','Search owned articles');
-      const more=btn('Show more cards',()=>appendPage());
-      function appendPage() {
-        const matching=available.filter(card=>card.title.toLocaleLowerCase().includes(query));
-        for(const card of matching.slice(limit,limit+40)){
-        const b=make('button');b.type='button';const img=make('img');img.src='./'+card.image;img.alt='';img.loading='lazy';if(card.source==='catalog')window.OddWorldAtlas.attachImage(img,card);b.append(img,make('span',card.title));
-        b.setAttribute('aria-pressed',String(deck.cards.includes(card.id)));
-        b.onclick=()=>{const i=deck.cards.indexOf(card.id);if(i<0)deck.cards.push(card.id);else deck.cards.splice(i,1);api.save();b.setAttribute('aria-pressed',String(i<0));update();};
-        grid.append(b);
+      const toolbar=make('div',null,'reading-actions');
+      const toggle=btn(adding?'View list':'Add articles',()=>show(i,!adding),'btn btn-light');
+      toolbar.append(make('span',count(list.cards.length)),toggle);
+      const search=make('input');
+      search.type='search';search.placeholder=adding?'Search My Cards':'Search this list';
+      search.setAttribute('aria-label',search.placeholder);
+      const grid=make('div',null,'reading-grid');
+      const more=btn('Show more articles',()=>{limit+=40;paint();});
+      const selected=new Set(list.cards);
+      const ids=adding?Object.keys(api.state.collection).filter(id=>byId.has(id)&&api.owned(id)&&!selected.has(id))
+        .sort((a,b)=>byId.get(a).title.localeCompare(byId.get(b).title)):list.cards;
+      let limit=40;
+      function paint(){
+        const q=search.value.trim().toLocaleLowerCase();
+        const filtered=q?ids.filter(id=>byId.get(id)?.title.toLocaleLowerCase().includes(q)):ids;
+        grid.replaceChildren();
+        for(const id of filtered.slice(0,limit)){
+          const card=byId.get(id),name=card?.title||'Unavailable article';
+          const row=make('div',null,'reading-row');
+          const held=card&&api.owned(id);
+          const preview=btn(null,()=>{
+            if(api.owned(id))api.inspect(id);
+            else {
+              dialog.close();
+              window.OddCatalogBrowser.showCardRoutes(card,api);
+            }
+          },'reading-article');
+          preview.disabled=!card;
+          const label=make('span',name);
+          if(card)label.append(make('small',held?'Inspect card':'Find a copy'));
+          preview.append(window.WikiDeckGallery.cover(card,name),label);
+          const change=btn(adding?'Add':'Remove',()=>{
+            const y=dialog.scrollTop,text=search.value;
+            save(rows=>{
+              const cards=rows[i].cards;
+              if(adding){
+                if(!api.owned(id)||cards.includes(id))return false;
+                cards.push(id);
+              }else cards.splice(cards.indexOf(id),1);
+              return true;
+            },i,adding);
+            const field=body.querySelector('input[type=search]');
+            if(field&&field!==search){
+              field.value=text;
+              field.dispatchEvent(new Event('input'));
+              field.focus({preventScroll:true});dialog.scrollTop=y;
+            }
+          },'reading-change');
+          change.setAttribute('aria-label',(adding?'Add ':'Remove ')+name);
+          row.append(preview,change);grid.append(row);
+        }
+        more.hidden=filtered.length<=limit;
+        if(!filtered.length)grid.append(make('p',q?'No articles match.':adding?'No other articles in My Cards.':'Add articles from My Cards to get started.'));
       }
-        limit+=40;more.hidden=limit>=matching.length;
-      }
-      search.oninput=()=>{query=search.value.trim().toLocaleLowerCase();limit=0;grid.replaceChildren();appendPage();};
-      appendPage();body.append(search,grid,more);
+      search.oninput=()=>{limit=40;paint();};
+      body.append(toolbar,search,grid,more);
+      paint();
+      const edit=make('details'),remove=btn('Delete list',()=>{
+        remove.replaceWith(make('p','Delete “'+list.name+'”? Your cards will stay in My Cards.'),
+          btn('Keep list',()=>show(i)),btn('Confirm deletion',()=>save(rows=>{rows.splice(i,1);return true;},-1)));
+      });
+      edit.append(make('summary','Rename or delete list'),nameForm(),remove);
+      body.append(edit);
     }
     show();dialog.showModal();
-  }};
+  }
+  window.OddDecks={open};
 })();
+
 
 (() => {
   const node=(tag,content,cls)=>{const el=document.createElement(tag);if(content!=null)el.textContent=content;if(cls)el.className=cls;return el;};
@@ -188,7 +276,8 @@
       if(!discover&&!order)continue;
       const amount=filing.count(deck),left=deck.cards.length-amount;
       const paid=api.state.wallet.deckHonors?.[deck.rewardKey]?.cents||0;
-      entries.push({deck,key,order,amount,left,percent:amount/deck.cards.length,
+      const ready=order?0:filing.readyOnPin(deck);
+      entries.push({deck,key,order,amount,left,ready,percent:amount/deck.cards.length,
         reward:Math.max(0,window.OddEngine.deckPrize(deck)-paid)});
     }
     if(!discover&&!entries.length){
@@ -196,7 +285,7 @@
       const sample=node('span',null,'binder-samples');
       for(const d of catalog.slice(0,3))sample.append(jacket(d));
       const find=node('a','Discover binders','btn btn-light');find.href='#binder/discover';
-      empty.append(sample,node('h2','Pin your first binder'),node('p','Choose a binder in Discover to track it here and in the Pack Room. Any cards you’ve already filed will still be there.'),find);
+      empty.append(sample,node('h2','Pin your first binder'),node('p','Pin a binder to track it here and in the Pack Room. Each print fits one pocket at a time.'),find);
       root.append(empty);
       return;
     }
@@ -252,6 +341,7 @@
         const match=deck.cards.find(c=>matches(c,q));
         if(match)open.append(node('small','Includes '+(match.editionLabel||match.article||match.title),'binder-match'));
       }
+      if(row.ready)open.append(node('small',row.ready===left?'Pin to complete':'Pin to file '+row.ready+' now','binder-ready'));
       open.append(numbers,progress);
       const footer=node('div',null,'binder-tile-foot');
       const reward=view.sort==='value'?window.OddExchange.cash(value)+' value':window.OddEngine.deckRewardParts(deck)[0];
@@ -299,7 +389,7 @@
         const byName=a.deck.title.localeCompare(b.deck.title);
         if(view.sort==='name')return byName;
         if(view.sort==='newest')return b.order-a.order;
-        if(view.sort==='closest')return Number(!a.left)-Number(!b.left)||a.left-b.left||b.percent-a.percent||byName;
+        if(view.sort==='closest')return Number(!a.left)-Number(!b.left)||(a.left-a.ready)-(b.left-b.ready)||b.percent-a.percent||byName;
         return b[view.sort]-a[view.sort]||a.left-b.left||byName;
       });
       count.textContent=found.length+(discover?(found.length===1?' binder':' binders'):' pinned');

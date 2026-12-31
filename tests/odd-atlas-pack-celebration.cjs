@@ -91,7 +91,7 @@ test('Pack celebrations follow the specific print, even before the wrapper is fi
       location.hash='decks/'+encodeURIComponent(deck.rewardKey);
       return OddEngine.state.wallet.cents;
     });
-    const line=page.locator('.deck-spread .binder-bounty');
+    const line=page.locator('.binder-cover .binder-bounty');
     await line.waitFor();
     assert.match(await line.innerText(),/Complete for \$200/);
     assert.match(await line.locator('.binder-odds').innerText(),/11 cards below 1%/);

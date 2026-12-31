@@ -214,7 +214,7 @@ const wikiSectionPrints = {
     "edition": "Notable Discoveries",
     "anchor": "AC_and_the_induction_motor",
     "heading": "AC and the induction motor",
-    "text": "In late 1886, Tesla met Alfred S. Brown, a Western Union superintendent, and New York attorney Charles Fletcher Peck. The two men were experienced in setting up companies and promoting inventions and patents for financial gain. Based on Tesla's new ideas for electrical equipment, including a thermo-magnetic motor idea, they agreed to back the inventor financially and handle his patents. Together they formed the Tesla Electric Company in April 1887, with an agreement that profits from generated patents would go .mw-parser-output .frac{white-space:nowrap}.mw-parser-output .frac .num,.mw-parser-output .frac .den{font-size:80%;line-height:0;vertical-align:super}.mw-parser-output .frac .den{vertical-align:sub}.mw-parser-output .sr-only{border:0;clip:rect(0,0,0,0);clip-path:polygon(0px 0px,0px 0px,0px 0px);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px}1⁄3 to Tesla, 1⁄3 to Peck and Brown, and 1⁄3 to fund development. They set up a laboratory for Tesla at 89 Liberty Street in Manhattan, where he worked on improving and developing new types of electric motors, generators, and other devices."
+    "text": "In late 1886, Tesla met Alfred S. Brown, a Western Union superintendent, and New York attorney Charles Fletcher Peck. The two men were experienced in setting up companies and promoting inventions and patents for financial gain. Based on Tesla's new ideas for electrical equipment, including a thermo-magnetic motor idea, they agreed to back the inventor financially and handle his patents. Together they formed the Tesla Electric Company in April 1887, with an agreement that profits from generated patents would go 1⁄3 to Tesla, 1⁄3 to Peck and Brown, and 1⁄3 to fund development. They set up a laboratory for Tesla at 89 Liberty Street in Manhattan, where he worked on improving and developing new types of electric motors, generators, and other devices."
   },
   "q1035": {
     "edition": "Field Expedition",
@@ -230,6 +230,7 @@ const wikiSectionPrints = {
   }
 };
 window.WikiSectionEdition = id => wikiSectionPrints[id]?.edition;
+const wikiFeaturePrintIds = new Set(window.ODD_CARDS?.filter(c=>c.featurePrint).map(c=>c.id));
 window.WikiPrintTreatment = function printTreatment(subject, finish, grade, serial) {
   const stamp=serial?.slice(20);
   if(stamp==='zmisprint')return 'Misprint № '+serial.slice(8,14).toUpperCase();
@@ -246,7 +247,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
   if (finish === 'Full Art') {
     if (roll < 20) return 'Gilded';
     if (roll < 50) return 'Black & White';
-    if (roll < 65 && !window.ODD_CARDS?.find(c=>c.id===subject)?.featurePrint) return 'Newspaper';
+    if (roll < 65 && !wikiFeaturePrintIds.has(subject)) return 'Newspaper';
     return '';
   }
   if (roll < 8) return 'Black & White';
@@ -626,7 +627,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     }
     const rows=sets().map(set=>entry(set,originalSets.get(set.id)));
     for(const deck of window.OddCatalogBrowser.collectingDecks()){
-      if(deck.binder||!pins.has(deck.rewardKey))continue;
+      if(deck.binder||(!pins.has(deck.rewardKey)&&!filing.count(deck)))continue;
       rows.push(entry({id:deck.rewardKey,title:deck.title,description:deck.description},deck));
     }
     return rows.sort((a,b) => Number(a.complete) - Number(b.complete) ||
@@ -692,7 +693,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         return filing.count(home)===home.cards.length;
       });
       const status=available?'Loose copy':protectedOnly?'In full binder':candidates.length?'Filed elsewhere':'Missing';
-      const cta=filing.count(deck)===deck.cards.length-1?'Final Card Hunt':finder.routeLabel(card);
+      const cta=filing.count(deck)===deck.cards.length-1?'Final Card Hunt':
+        candidates.length?'Choose copy':finder.routeLabel(card);
       cardback.setAttribute('aria-label',[card.title,card.editionLabel,status,cta].filter(Boolean).join(' · '));
       const cover=window.WikiDeckGallery.cover(card,card.title,card.atlas?.shelf||'WikiTCG');
       const middle=el('span','hunt-card-info');
@@ -759,9 +761,15 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       if(!existing)tile.append(button);
       const line=tile.querySelector('.mc-home');
       line.textContent=location;
-      line.title=location;
+      const book=assignment?.deck;
+      const jump=book&&!book.night;
+      line.title=jump?'Open '+book.title:button.title;
       line.classList.toggle('mc-filed',!!assignment);
-      line.onclick=button.onclick;
+      line.classList.toggle('mc-jump',!!jump);
+      line.setAttribute('aria-label',jump?'Open binder · '+location:button.title);
+      line.onclick=jump?()=>{
+        window.location.hash=book.campaign?'binder/campaign':'binder/'+encodeURIComponent(window.WikiDeckGallery.keyOf(book));
+      }:button.onclick;
     }
     return button;
   }
@@ -796,8 +804,19 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const graded=Number.isInteger(b.grade)-Number.isInteger(a.grade);
     return graded||(order==='high'?b.grade-a.grade:a.grade-b.grade)||a.card.title.localeCompare(b.card.title);
   };
+  const fold=text=>text.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/['’]/g,'').replace(/[-·/]/g,' ').replace(/\bfull\s*arts?\b/g,'full art');
+  function describePrint(row){
+    const {card,serial,kind}=row;
+    const stamp=kind==='Full Art'&&window.WikiSpecialPrints.edition(serial);
+    const style=printStyle(row)||'';
+    const family=style.replace(/^Misprint № .+$/,'Misprint').replace(/^Archive plate .+$/,'Archive plate');
+    const special=!!style||['Illustrator','Archive'].includes(card.campaignFinish||kind);
+    const animated=stamp?.group==='Animated';
+    const terms=fold([card.title,card.id,card.article,kind,finishNames[card.campaignFinish||kind],style,stamp?.group,card.rarity,serial].filter(Boolean).join(' '));
+    return {family,special,animated,terms};
+  }
   const printSearch={editions:printEditions,sorts:printSorts,sortKey:cardSortKey,tier:printTier,
-    style:printStyle,estimate:printEstimate,pullRanks,matchesEdition,compare:comparePrints};
+    style:printStyle,estimate:printEstimate,pullRanks,matchesEdition,compare:comparePrints,fold,describePrint};
   let cardSort = 'priceDown';
   const galleryRefresh = new WeakMap();
   function bindPrintFan(fan,step){
@@ -864,16 +883,45 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const actions=el('div','gallery-nav');actions.append(back,sell);
     top.append(el('h1','ob-page-title','My cards'),actions);
     const controls=el('div','copy-controls');
-    const search=el('input','');search.type='search';search.placeholder='Search my cards';
-    search.setAttribute('aria-label',search.placeholder);controls.append(search);
+    const search=el('input','');search.type='search';search.placeholder='Card, edition, binder or print ID';
+    search.setAttribute('aria-label','Search my cards');search.title=search.placeholder;
+    if(matchMedia('(max-width:590px)').matches)search.placeholder='Search cards';
+    controls.append(search);
     function picker(label,items){
       const select=el('select','');
       select.setAttribute('aria-label',label);
       for(const [value,title] of items)select.add(new Option(title,value));
       controls.append(select);return select;
     }
-    const finish=picker('Edition',printEditions);
+    const scope=picker('Copy status',[['','All cards'],['favorites','★ Favorites'],['loose','Loose'],['filed','In binders']]);
+    const finish=picker('Edition',[...printEditions,['special','Special editions'],['animated','Animated']]);
+    const styles=el('optgroup');styles.label='In this collection';finish.append(styles);
     const sort=picker('Sort by',printSorts);
+    const clear=el('button','mc-clear','Clear filters');clear.type='button';
+    const empty=el('section','mc-empty');
+    const art=el('div'),intro=el('p'),open=el('button','btn btn-light');
+    open.type='button';
+    empty.append(art,el('h2','','Your first cards'),intro,open);
+    const firstPack=()=>{
+      const stock=window.OddEngine.stock().stock;
+      return Object.keys(stock).find(id=>stock[id]>0);
+    };
+    open.onclick=()=>{
+      const id=firstPack();
+      if(id)window.OddSelectPack(id,{preview:true});
+      else window.WikiOpenShop();
+    };
+    function emptyState(){
+      const pack=window.OddEngine.gear.pack(firstPack());
+      art.replaceChildren();
+      if(pack){
+        const img=el('img');img.alt='';img.src=pack.art;art.append(img);
+      }
+      intro.textContent=pack?'You have a sealed '+pack.title+' pack. Open it to add seven cards to your collection.':
+        'Choose a booster in the shop or wait for a free refill in the Pack Room.';
+      open.textContent=pack?'Open a pack':'Browse boosters';
+    }
+    clear.onclick=()=>{search.value=scope.value=finish.value='';update();search.focus();};
     const status=el('p'),list=el('div','print-gallery'),bar=el('div','mc-bar');
     const view=el('div','mc-views'),viewKey=cardSortKey+'-view';
     view.setAttribute('role','group');view.setAttribute('aria-label','Display cards');
@@ -889,7 +937,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       };
       view.append(mode);
     }
-    bar.append(status,view);
+    const count=el('div','mc-results');count.append(status,clear);
+    bar.append(count,view);
     status.setAttribute('role','status');
     const batchSize=18;
     let copies=[],groups=[],shelf;
@@ -897,6 +946,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       shelf=window.WikiFiling.index(api.state);
       copies=[];
       const pullOrder=pullRanks(api.state.story);
+      const names=new Map();
       for(const [id,holding] of Object.entries(api.state.collection)){
         const card=cardById(id);if(!card)continue;
         const tier=printTier(card);
@@ -906,9 +956,19 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
           copy.pullOrder=pullOrder.get(copy.serial)||0;
           copy.total=owned.length;
           copy.price=window.WikiMarket.unit(card,copy.kind);
+          Object.assign(copy,describePrint(copy));
+          const home=shelf.bySerial.get(copy.serial)?.deck;
+          if(home)copy.terms+=' '+fold(home.title);
+          if(copy.family)names.set(copy.family,(names.get(copy.family)||0)+1);
           copies.push(copy);
         }
       }
+      // Keep an active filter even when its last print leaves in a sale.
+      const selected=finish.value;
+      if(selected.startsWith('style:')&&!names.has(selected.slice(6)))names.set(selected.slice(6),0);
+      styles.replaceChildren(...[...names].sort(([a],[b])=>a.localeCompare(b))
+        .map(([label,n])=>new Option(label+' ('+n.toLocaleString()+')','style:'+label)));
+      finish.value=selected;
     }
     function tile({prints:group,editionCopies,allPrints=group}){
       const first=group[0],card=first.card;
@@ -1013,6 +1073,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const matchCount=editionCopies+' '+(finishNames[finish.value]||(editionCopies===1?'article section':'article sections'));
       const count=el('span','gallery-count',(finish.value?matchCount:editionCount)+' · '+group.length+' '+(group.length===1?'copy':'copies')+(finish.value?' total':''));
       if(spread)count.textContent=first.total===1?'Single copy':first.total+' copies owned';
+      else if(scope.value||['special','animated'].includes(finish.value)||finish.value.startsWith('style:'))
+        count.textContent=editionCopies+' matching · '+first.total+' owned';
       if(group.length>1){
         slot.append(pager);
         bindPrintFan(fan,step);
@@ -1041,8 +1103,19 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       if(observer && list.childElementCount<groups.length)observer.observe(list.lastElementChild);
     }
     function update(preserve=false){
-      const q=search.value.trim().toLowerCase();
-      const order=sort.value,edition=finish.value;
+      const blank=!copies.length;
+      controls.hidden=bar.hidden=list.hidden=sell.hidden=blank;
+      empty.hidden=!blank;
+      if(blank){
+        observer?.disconnect();
+        list.replaceChildren();groups=[];
+        emptyState();
+        return;
+      }
+      const q=fold(search.value.trim());
+      const terms=q.split(/\s+/).filter(Boolean);
+      const order=sort.value,edition=finish.value,filter=scope.value;
+      clear.hidden=!(q||edition||filter);
       view.firstChild.setAttribute('aria-pressed',String(!spread));
       view.lastChild.setAttribute('aria-pressed',String(spread));
       if(order==='market'){
@@ -1057,9 +1130,12 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
         const id=c.card.id;
         if(!bySubject.has(id))bySubject.set(id,{id,prints:[],others:[],editionCopies:0});
         const group=bySubject.get(id);
-        const eligible=matchesEdition(c,edition);
-        if(eligible)group.editionCopies++;
-        if(eligible && (!q||c.card.title.toLowerCase().includes(q)||editionLabel(c).toLowerCase().includes(q))){
+        const eligible=edition==='special'?c.special:edition==='animated'?c.animated:
+          edition.startsWith('style:')?c.family===edition.slice(6):matchesEdition(c,edition);
+        const included=!filter||(filter==='favorites'?window.WikiFavorites.has(c.serial):
+          shelf.bySerial.has(c.serial)===(filter==='filed'));
+        if(eligible&&included)group.editionCopies++;
+        if(eligible&&included&&terms.every(t=>t.startsWith('#')?c.serial?.toLowerCase().includes(t.slice(1)):c.terms.includes(t))){
           group.prints.push(c);matches++;
         }else group.others.push(c);
       }
@@ -1067,15 +1143,21 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       groups=[...bySubject.values()].filter(group=>group.prints.length);
       for(const group of groups){
         group.matched=group.prints.length;
-        group.prints=group.prints.sort(compare).concat(group.others.sort(compare));
+        group.prints.sort(compare);
+        group.allPrints=group.prints.concat(group.others.sort(compare));
+        // With a status filter on, an unstarred or filed print must never
+        // be the next swipe in a stack of favorites or loose copies.
+        if(!filter)group.prints=group.allPrints;
+        else group.editionCopies=group.matched;
       }
       if(spread){
         groups=groups.flatMap(g=>g.prints.slice(0,g.matched).map((c,i)=>({
-          id:c.serial||g.id+'/'+i,prints:[c],allPrints:g.prints,editionCopies:1
+          id:c.serial||g.id+'/'+i,prints:[c],allPrints:g.allPrints,editionCopies:1
         })));
       }
       groups.sort((a,b)=>compare(a.prints[0],b.prints[0]));
-      status.textContent=matches?matches.toLocaleString()+(q||edition?' matching ':' owned ')+(matches===1?'copy':'copies'):q?'No cards match your search.':copies.length?'No cards in this edition yet.':'Open a pack to add your first cards.';
+      status.textContent=matches?matches.toLocaleString()+(clear.hidden?' owned ':' matching ')+(matches===1?'copy':'copies'):
+        filter==='favorites'&&!edition&&!q?'Star a print to see it here.':'No matching cards.';
       if(!preserve){list.replaceChildren();next();return;}
 
       // Keep loaded fans and their selected copies in place across a trade.
@@ -1085,7 +1167,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       Array.from(list.children).forEach((item,i)=>{
         const old=previous[i],current=visible.get(old.id);
         const oldPrints=old.allPrints||old.prints,newPrints=current?.allPrints||current?.prints;
-        if(current && newPrints.length===oldPrints.length && newPrints.every((c,j)=>{
+        if(current && current.prints.length===old.prints.length && newPrints.length===oldPrints.length && newPrints.every((c,j)=>{
           const was=oldPrints[j];
           return c.serial===was.serial && c.kind===was.kind && c.grade===was.grade && c.price===was.price && c.market===was.market;
         })){
@@ -1104,7 +1186,14 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       observer?.disconnect();
       if(observer && limit<groups.length)observer.observe(list.lastElementChild);
     }
-    search.oninput=finish.onchange=()=>update();
+    search.oninput=finish.onchange=scope.onchange=()=>update();
+    // An inspector and its underlying gallery can both change a favorite.
+    function onStar(event){
+      if(!page.isConnected||scope.value!=='favorites'||!event.target.closest('[data-copy-star]'))return;
+      update(true);
+    }
+    document.addEventListener('click',onStar);
+    window.addEventListener('hashchange',()=>document.removeEventListener('click',onStar),{once:true});
     try { cardSort=localStorage.getItem(cardSortKey) || cardSort; } catch {}
     sort.value=cardSort;
     if(sort.selectedIndex<0)sort.value='priceDown';
@@ -1129,7 +1218,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       window.addEventListener('hashchange',()=>scroller.removeEventListener('scroll',nearEnd),{once:true});
     }
     galleryRefresh.set(page,()=>{readCollection();update(true);});
-    page.append(top,controls,bar,list);container.replaceChildren(page);readCollection();update();
+    page.append(top,empty,controls,bar,list);container.replaceChildren(page);readCollection();update();
     // Sorting by live values needs the same snapshot as the visible labels.
     function onMarket(){
       if(!page.isConnected){window.removeEventListener('atlas:market',onMarket);return;}
@@ -1302,7 +1391,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const b=el('button','btn btn-line',name);b.type='button';b.onclick=action;sheet.append(b);
     }
     tool('Full Art gallery',window.WikiDeckGallery.fullArtGallery);
-    tool('Custom binders',()=>window.OddDecks.open(api));
+    tool('Reading lists',()=>window.OddDecks.open(api));
     tool('Article index',()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'index'));
     tool('Sell cards',()=>window.OddCounter.open('sale',()=>{
       if(top.isConnected)render(container,api);
@@ -1347,7 +1436,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       link.append(el('span','',deck.title.replace(/^2026 · /,'')),progress);
       grid.append(link);
     }
-    book.insertBefore(strip,book.lastElementChild);
+    // Give the first pin priority over the seasonal shelf on an empty desk.
+    if(book.querySelector('.binder-welcome'))book.append(strip);
+    else book.insertBefore(strip,book.lastElementChild);
   }
 
   function render(container,api){
@@ -1372,9 +1463,9 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     }else if(completed){
       window.WikiNotebooks.shelf(panel,completedBooks(api,filing),deck=>openBook(deck,api));
     }else{
-      yearEndSpotlight(book,filing,discover);
       if(!discover)window.WikiFinalHunt?.shelf(panel,api,filing);
       gallery.render(panel,api,filing,discover);
+      yearEndSpotlight(book,filing,discover);
       if(!discover&&window.WikiNight?.entered()&&window.WikiNightBooks){
         const link=el('button','nr-bookmark','Night binders');
         link.type='button';link.onclick=()=>window.WikiNightBooks.open();book.append(link);
@@ -1463,7 +1554,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const sectionReading=el('section','ob-article-section');
     const pricing=el('div','ob-market-pricing');
     let filing=window.WikiFiling.index(api.state);
-    let selectedPrint;
+    let selectedPrint,saleLocks;
     const assignment=el('div','mc-assignment');
     function showAssignment(copy) {
       selectedPrint=copy;
@@ -1472,6 +1563,13 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       assignment.replaceChildren();
       if(membership)assignment.append(membership);
       if(serial&&!filing.bySerial.has(serial)&&window.OddExchange.price(card,finish)){
+        const favorite=window.WikiFavorites.protected(serial);
+        const extra=window.WikiBinderSales?.policy(api.state)==='all'&&
+          (saleLocks??=window.WikiBinderSales.locks(api.state,filing)).blocks(id,serial,finish);
+        if(favorite||extra){
+          assignment.append(el('p','mc-protected',favorite?'★ Favorite · Protected from sale':'Completed binder extra · Protected from sale'));
+          return;
+        }
         const list=el('button','mc-list','List this print');list.type='button';
         list.onclick=()=>{
           dismiss();
@@ -1599,9 +1697,13 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const viewer=window.WikiPrintViewer.mount({dialog,panel,close,head,details,prints,start,miniPrint,editionLabel,gradeLabel,render:display,filing});
     function refreshAssignment(){
       filing=window.WikiFiling.index(api.state);
+      saleLocks=null;
       viewer.updateFiling(filing);
       if(selectedPrint)showAssignment(selectedPrint);
     }
+    dialog.addEventListener('click',event=>{
+      if(selectedPrint&&event.target.closest('[data-copy-star]'))showAssignment(selectedPrint);
+    });
     window.addEventListener('atlas:filing',refreshAssignment);
     dialog.append(panel);
     document.body.append(dialog);
@@ -1682,6 +1784,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const status=acquired===group.length?'Complete':pinned?'Pinned':deck.shelf;
     copy.append(el('span','binder-eyebrow',status),el('h2','',deck.title),
       el('p','',acquired+' of '+group.length+' collected'),progress,prizeLine(deck));
+    const ready=pinned?0:filing.readyOnPin(deck);
+    if(ready)copy.append(el('p','binder-ready','Pin to file '+ready+' available '+(ready===1?'print':'prints')+' here. Unpinning keeps cards in place.'));
     if(hasBook(deck,api)||acquired===group.length)copy.append(readButton(deck,api));
     if(group.length-acquired===1){
       const last=group.find(card=>!filed(card));
@@ -1724,7 +1828,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       if(cube&&!filed(cube))copy.append(el('p','cube-tip','Cube bonus · Half of all special Cube rolls target your latest pin with an empty Cube pocket.'));
     }
     const routes=el('details','cabinet-routes');
-    routes.append(el('summary','','Where to open'));
+    const rewardsOnly=group.every(window.OddCatalogBrowser.earnedOnly);
+    routes.append(el('summary','',rewardsOnly?'How to earn':'Where to open'));
     routes.ontoggle=()=>{
       if(routes.open&&!routes.querySelector('.cabinet-route-list'))showPacks(routes,deck,filing,api);
     };
@@ -1769,16 +1874,19 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const missing=deck.cards.filter(card=>!filing.slot(deck,card));
     const cards=missing.length?missing:deck.cards;
     const remaining=new Set(cards.map(c=>c.id));
-    for(const {pack} of window.OddCatalogBrowser.routeOptions(cards,api)){
+    for(const {pack,price,lock} of window.OddCatalogBrowser.retailOptions(cards,api)){
       const slots=cards.filter(card=>window.OddEngine.editionChance(pack.id,card)>0);
       if(!slots.some(card=>remaining.has(card.id)))continue;
       for(const card of slots)remaining.delete(card.id);
       const button=el('button'),art=el('img'),label=el('span','',pack.title);
       button.type='button';art.src=pack.art;art.alt='';art.loading='lazy';
-      label.append(el('small','',slots.length+(missing.length?' missing':' filed')+' · '+window.OddExchange.cash(pack.cost)));
+      label.append(el('small','',slots.length+(missing.length?' missing':' filed')+' · '+(lock||window.OddExchange.cash(price))));
       button.append(art,label);button.onclick=()=>window.WikiOpenShop(pack.id);list.append(button);
       if(!remaining.size)break;
     }
+    const rewards=cards.filter(window.OddCatalogBrowser.earnedOnly);
+    if(rewards.length)list.append(el('p','',rewards.length+' reward '+(rewards.length===1?'card':'cards')+
+      ' outside booster packs. Choose a pocket to see how to earn it.'));
     if(!list.childElementCount)list.append(el('p','','Open a pocket to see where to find that card.'));
     routes.append(list);
   }

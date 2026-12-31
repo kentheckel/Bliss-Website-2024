@@ -87,3 +87,12 @@
   @keyframes fan-gloss {to{background-position:0 0}}
   @keyframes fan-label {from{opacity:.5;translate:0 5px}}
 }
+
+.pool-missing {display:flex;gap:9px;min-height:46px;align-items:center;cursor:pointer}
+.pool-missing input {margin:0;width:18px;height:18px;accent-color:#e4c68a}
+.shop-guide .shop-checklist li:has(button) {padding:0}
+.shop-checklist button {display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:54px;background:none;border:0;text-align:left;padding:9px 0;font:500 17px/1.25 Georgia,serif;color:#fff5dd}
+.shop-checklist button span {overflow-wrap:anywhere}
+.shop-checklist button small {display:block;margin-top:4px;color:#b9cbbe;font:500 12px/1.2 system-ui}
+.shop-checklist button b {flex:none;color:#ecc98a;font:600 14px/1.25 system-ui;font-variant-numeric:tabular-nums}
+.shop-checklist button:hover {background:#253c32}

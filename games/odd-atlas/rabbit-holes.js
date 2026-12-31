@@ -126,9 +126,11 @@
         const row=node('li'),c=byId.get(id);
         if(seen(t,id)){
           row.append(node('strong',(E.owned(id)?'✓ ':'')+c.title),link('Wikipedia',c.url));
-          if(!E.owned(id))row.append(action('Find card',()=>window.OddCatalogBrowser.showCardRoutes(c,api,pack=>{
-            dialog.close(); document.querySelector('.ob-inspector[open]')?.close();window.OddSelectPack(pack);
-          })));
+          if(!E.owned(id))row.append(action('Find card',()=>{
+            dialog.close();
+            document.querySelector('.ob-inspector[open]')?.close();
+            window.OddCatalogBrowser.showCardRoutes(c,api);
+          }));
         }else row.textContent=t.clues[i];
         list.append(row);
       }
@@ -173,7 +175,7 @@
         const anchor=t.ids.find(id=>E.owned(id)),r=record(t);
         const label=r.solved?'View spread':r.found?'Resume · '+r.found.length+'/'+t.ids.length:anchor?'Open clue':'Find '+byId.get(t.ids[0]).title;
         board.append(action(t.title+' · '+label,()=>{
-          if(!r.found&&!anchor)return window.OddCatalogBrowser.showCardRoutes(byId.get(t.ids[0]),api,window.OddSelectPack);
+          if(!r.found&&!anchor)return window.OddCatalogBrowser.showCardRoutes(byId.get(t.ids[0]),api);
           if(!r.found&&!mark(t,anchor))return api.toast('Could not save. Try again.');
           open(t,api,draw);
         },'rh-file'));

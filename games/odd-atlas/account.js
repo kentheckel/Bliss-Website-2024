@@ -2,6 +2,7 @@
   'use strict';
   const prefix='odd-atlas.';
   const legacy=prefix+'collection.v1';
+  const guest=prefix+'guest',guestOwner=guest+'.claimed';
   const lastOwner=prefix+'last-account';
   const legacyOwner=prefix+'local-collection-owner';
   const read=k=>{try{return localStorage.getItem(k);}catch{return null;}};
@@ -12,8 +13,8 @@
   let message='Opening collection…', phase='loading', enabled=false, onlineIdentity=false, busy=false, repeat=false, timer;
   let initialized=false, hasPassword=null, cloudRevision=null, checkedAt=null, cloudMounts=null;
   let retryTimer, retryDelay=2000, queuedRead=false, checking=false, applying=false;
-  let lastSent=null, bootCopy=null, trading=false, expired=false;
-  const paused=()=>expired || Boolean(owner && !applying &&
+  let lastSent=null, bootCopy=null, trading=false, expired=false, migrationBlocked=false;
+  const paused=()=>migrationBlocked || expired || Boolean(owner && !applying &&
     (checking || trading || conflict || ['error','switched','offline','guest'].includes(phase)));
   // The game still writes every action to its normal device slot synchronously.
   // Keep the common ancestor outside that storage quota for three-way reconciliation.
@@ -483,27 +484,52 @@
     owner=remote?.owner || (remote?.guest?'':read(lastOwner)||'');
     onlineIdentity=Boolean(remote?.owner);
     hasPassword=remote?.hasPassword ?? null;
-    if (remote?.guest) {
+    const claimed=read(guestOwner);
+    if (remote?.guest || (!owner&&claimed)) {
       // An expired cookie is different from an explicit logout. Do not open
       // the previous account or start a parallel guest playthrough.
       expired=Boolean(read(lastOwner));
-      if(read(prefix+'guest.claimed')) {remove(prefix+'guest');remove(prefix+'guest.claimed');}
+      if(claimed){
+        // Older clients could mark a guest as transferred even if the new
+        // slot was never written. Keep the sole copy for that login only.
+        // A guest may itself be an upgraded legacy collection. Transfer its
+        // old ownership too, or signing out would recreate it for the next guest.
+        if((read(claimed)||!read(guest))&&(read(legacyOwner)!==guest||write(legacyOwner,claimed))){
+          remove(guest);
+          if(!read(guest))remove(guestOwner);
+          else expired=true;
+        }else expired=true;
+      }
     }
     if (owner && onlineIdentity) write(lastOwner,owner);
-    key=owner?prefix+'account.'+encodeURIComponent(owner):prefix+'guest';
-    metaKey=key+'.sync';
+    key=owner?prefix+'account.'+encodeURIComponent(owner):expired&&claimed?prefix+'signed-out':guest;
     let before=read(key);
-    const previous=read(legacy);
-    if (!before && previous && (read(legacyOwner)===key || (!remote?.snapshot && !read(legacyOwner)))) {
-      before=previous;write(key,before);write(legacyOwner,key);
+    // Never let a small starter save replace a larger guest or legacy save
+    // that could not be copied. Retry an interrupted ownership marker only
+    // when the two copies still match byte for byte.
+    function migrate(source,marker){
+      const prior=read(marker);
+      if(expired||(prior&&prior!==key))return;
+      if(remote?.snapshot&&!(source===legacy&&prior===key))return;
+      if(before&&prior)return;
+      const value=read(source);
+      if(!value||(before&&before!==value))return;
+      if((!before&&(!write(key,value)||read(key)!==value))||(!prior&&!write(marker,key))){
+        migrationBlocked=true;
+        key=source;
+        return;
+      }
+      before=value;
     }
-    if (!before && onlineIdentity && !remote.snapshot && read(prefix+'guest') && !read(prefix+'guest.claimed')) {
-      before=read(prefix+'guest');write(key,before);write(prefix+'guest.claimed',key);
-    }
-    await loadAccepted(remote);
+    migrate(legacy,legacyOwner);
+    if(!migrationBlocked&&onlineIdentity)migrate(guest,guestOwner);
+    metaKey=key+'.sync';
+    if(!migrationBlocked)await loadAccepted(remote);
     if(remote?.owner && Number.isInteger(remote.revision))noteCloud(remote.revision,remote.snapshot);
     await loadScripts([...document.querySelectorAll('script[data-game]')].map(s=>s.dataset.game));
-    if (window.OddEngine.storageAvailable) {
+    if(migrationBlocked){
+      display('Your original collection is safe. Free up device storage, then reload to finish copying it.','error');
+    }else if (window.OddEngine.storageAvailable) {
       enabled=Boolean(owner);
       if(enabled && (!before || before===accepted.snapshot))bootCopy=snapshot();
       if(enabled && accepted.snapshot && !remote?.guest)void checkpoint(accepted);

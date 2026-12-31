@@ -230,10 +230,14 @@
     };
     if(selected===3) {
       if(!state.transit || typeof state.transit!=='object' || Array.isArray(state.transit))state.transit={};
+      const key='story:transit:palimpsest';
+      // The room and its delivery were saved separately in earlier builds.
+      const deliver=()=>api.state.collection.palimpsest?.Archive || api.state.rewards?.[key] || api.earnReward('palimpsest',key);
+      if(state.transit.furthest===5 || state.transit.pages?.[4]?.solved===true)deliver();
       container.innerHTML=chapterNav(3,api)+'<div data-stranded></div>';
       return window.OddExpansion.render(container.querySelector('[data-stranded]'),{
-        progress:state.transit, save:api.save,
-        reward:()=>{api.earnReward('palimpsest','story:transit:palimpsest');api.showRewards();},
+        progress:api.state.story.transit, save:api.save,
+        reward:()=>{if(deliver())api.showRewards();},
         exit:()=>{location.hash='story/chapters';}
       });
     }

@@ -816,6 +816,12 @@
 }
 .binder-samples .deck-cover:nth-child(2) {transform:none;z-index:1}
 .binder-samples .deck-cover:last-child {transform:translate(-14px,6px) rotate(12deg)}
+@media (max-height:680px) {
+  .binder-welcome {padding-block:14px}
+  .binder-welcome h2 {margin-top:12px;font-size:28px}
+  .binder-welcome p {margin:9px auto 13px}
+  .binder-samples .deck-cover {width:58px;height:76px}
+}
 .binder-actions {justify-content:space-between}
 .binder-back,.binder-detail .deck-link {
   display:inline-flex;align-items:center;color:var(--binder-brass);
@@ -871,3 +877,26 @@
   .binder-sort select {max-width:144px;font-size:13px}
   .binder-count {font-size:12px}
 }
+
+/* Reading lists are article bookmarks. Their controls are separate from slots. */
+.decks-dlg .dialog-top {position:sticky;top:0;z-index:2}
+.decks-dlg .reading-message:not(:empty) {padding:10px 18px;background:#51392e;color:#fff1c9}
+.decks-dlg .reading-message:empty {display:none}
+.decks-dlg .guide-inner h2 {overflow-wrap:anywhere;margin:0 0 12px}
+.decks-dlg .guide-inner form {padding-top:0;margin:0 0 18px;gap:8px}
+.decks-dlg .guide-inner label {flex:1;min-width:min(170px,100%)}
+.decks-dlg .guide-inner .personal-deck-grid button {white-space:normal;overflow-wrap:anywhere}
+.decks-dlg .guide-inner .personal-deck-grid small {font-weight:500;color:#e0c794}
+.decks-dlg .guide-inner details {margin-top:18px}
+.reading-grid {margin:12px 0}
+.reading-actions,.reading-row,.reading-article {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.reading-actions {margin-bottom:12px;font:500 14px system-ui;color:#d0dece}
+.reading-row {border-bottom:1px solid #ffffff25}
+.reading-article,.reading-change {padding:8px 0;background:none;border:0;min-height:44px;cursor:pointer}
+.reading-article {flex:1;min-width:0;justify-content:flex-start;overflow-wrap:anywhere;text-align:left;color:#fff3da;font:500 18px/1.2 Georgia,serif}
+.reading-article .deck-cover {width:42px;height:56px;flex:none;border-radius:5px}
+.reading-article small {display:block;color:#b2cabc;font:500 12px system-ui;margin-top:4px}
+.reading-change {color:#efce93;font:600 13px system-ui;min-width:44px}
+.reading-row button:hover {text-decoration:underline}
+.binder-library .binder-ready {font:600 13px/1.4 system-ui;color:#a8e0c4;display:block;margin:4px 0 6px}
+.binder-library .binder-cover .binder-ready {color:#daffdf}

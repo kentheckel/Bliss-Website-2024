@@ -4,8 +4,7 @@
   // exclusion for collectors who also want to keep completed-set extras.
   const policy=(state=window.OddEngine.state)=>state.story.binderSalePolicy==='all'?'all':'last';
 
-  function locks(state=window.OddEngine.state){
-    const index=window.WikiFiling.index(state);
+  function locks(state=window.OddEngine.state,index=window.WikiFiling.index(state)){
     const filed=index.bySerial, excluded=new Map();
     if(policy(state)==='all'){
       for(const deck of window.OddBinder.completedBooks({state},index)){
@@ -75,6 +74,8 @@
     const state=JSON.parse(raw),guard=locks(state),holdings=new Map();
     for(const {subject,serial,finish} of copies){
       if(guard.blocks(subject,serial,finish))throw Error('This print is protected. Check your binders in My Cards before selling.');
+      if(!listed&&state.story.excludePrintStars!==false&&state.story.printStars?.[serial])
+        throw Error('A favorite is protected. Review your sale again.');
       if(listed)continue;
       const ids=state.collection[subject]?.serials?.[finish];
       if(!holdings.has(ids))holdings.set(ids,new Set(ids));

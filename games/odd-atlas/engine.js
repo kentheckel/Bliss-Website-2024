@@ -7,7 +7,7 @@
   // Keep this key stable: old open tabs protect versions they cannot read.
   const version = 9;
   const packSize = 7;
-  const backupPrefix = 'ODDATLAS9.';
+  const backupPrefix = 'ODDATLAS'+version+'.';
   const supportedPrefixes = [backupPrefix, 'ODDATLAS8.', 'ODDATLAS7.', 'ODDATLAS6.', 'ODDATLAS5.', 'ODDATLAS4.', 'ODDATLAS3.', 'ODDATLAS2.', 'ODDATLAS1.'];
   const cards = window.ODD_CARDS;
   const isExclusive = card => card.source === 'story' || card.source === 'mastery';
@@ -866,9 +866,7 @@
     if (id !== null && !drawableIds.has(id)) return false;
     sync();
     if (id === state.hunt) return true;
-    state.hunt = id;
-    persist();
-    return true;
+    return campaignTransaction(s => { s.hunt = id; return true; }, true);
   }
 
   function poolFor(packId = 'midnight') {
@@ -1012,28 +1010,41 @@
     return backupPrefix + btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
   }
 
-  function importSave(code) {
-    if (window.OddAccount?.paused || typeof code !== 'string') return false;
-    if (code.length > 4_100_000) return false;
-    const compact = code.trim().replace(/\s/g, '');
+  // File uploads and pasted codes must agree about which editions we read.
+  // Previewing a file never adopts it or writes to the player account.
+  function readBackup(code) {
+    if (typeof code !== 'string' || code.length > 4_100_000) return null;
+    const compact = code.replace(/\s/g, '');
     const prefix = supportedPrefixes.find(candidate => compact.startsWith(candidate));
-    if (!prefix) return false;
+    if (!prefix) return null;
     const payload = compact.slice(prefix.length);
-    if (!/^[a-zA-Z0-9_-]+$/.test(payload)) return false;
+    if (!/^[a-zA-Z0-9_-]+$/.test(payload)) return null;
     try {
       const binary = atob(payload.replaceAll('-', '+').replaceAll('_', '/'));
       const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
-      const record = parseSave(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-      if (!record || window.OddAccount?.signedIn && (state.wallet.marketStamp||null)!==(record.wallet.marketStamp||null)) return false;
-      dismissOpening();
+      return parseSave(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    } catch { return null; }
+  }
+
+  function importSave(code) {
+    if (window.OddAccount?.paused) return false;
+    const record = readBackup(code);
+    if (!record) return false;
+    sync();
+    if (window.OddAccount?.signedIn && (record.wallet.marketHold || (state.wallet.marketStamp||null)!==(record.wallet.marketStamp||null))) return false;
+    const before=clone(state);
+    const sessionOnly=!storageAvailable && !lastRaw && !window.OddAccount?.signedIn;
+    try {
       adopt(record);
-      // Even if persistent storage is blocked, the imported run is playable
-      // in this tab and can be exported again.
-      persist(true);
-      return true;
-    } catch {
-      return false;
-    }
+      // Keep session-only play available in browsers without local storage.
+      // A failed replacement of an existing save must leave that run intact.
+      if (persist(true) || sessionOnly) {
+        dismissOpening();
+        return true;
+      }
+    } catch { /* Restore the original in-memory copy as well as the saved one. */ }
+    adopt(before);
+    return false;
   }
 
   function fieldwork(cadence='daily') {
@@ -1075,13 +1086,10 @@
       const age=Math.floor(Date.now()/86400000)-Date.parse(issue+'T00:00:00Z')/86400000;
       if(!Number.isInteger(age)||age<1||age>3||day!==s.wallet.daily.day||s.wallet.daily.packs<3||
          s.story.lastPressIssue>=issue||s.story.pressDay===day||!shopEditions.some(p=>p.id===id&&!p.collectorBase)||
-         pocket.view(s.pocket).full)return false;
-      pocket.settle(s.pocket);
-      if(!s.pocket.unlocked.includes(id))s.pocket.unlocked.push(id);
-      s.pocket.stock[id]=(s.pocket.stock[id]||0)+1;
+         !pocket.addReward(s.pocket,id))return false;
       s.story.lastPressIssue=issue;s.story.pressDay=day;
       return true;
-    }));
+    },true));
   }
 
   async function claimFoundry(answer) {
@@ -1119,13 +1127,8 @@
     const goal=exchange.goalsFor(cadence,period).find(item=>item.key===key);
     if(!goal || exchange.progress(period,goal)<goal.n)return false;
     const reward=challengePack(goal),bag=state.pocket;
-    if(reward && pocket.view(bag).full)return false;
     const oldBag=reward?clone(bag):null;
-    if(reward){
-      pocket.settle(bag);
-      if(!bag.unlocked.includes(reward.id))bag.unlocked.push(reward.id);
-      bag.stock[reward.id]=(bag.stock[reward.id]||0)+1;
-    }
+    if(reward && !pocket.addReward(bag,reward.id))return false;
     const before=state.wallet.cents;
     period.claimed.push(key);
     state.wallet.cents=Math.min(Number.MAX_SAFE_INTEGER,before+goal.cash);
@@ -1134,11 +1137,7 @@
     state.wallet.cents=before;period.claimed.pop();return false;
   }
   async function claimChallenge(key,date,cadence) {
-    const claim=()=>collectGoal(key,date,cadence);
-    if(window.navigator?.locks?.request){
-      return window.navigator.locks.request(storageKey+':fieldwork',claim);
-    }
-    return claim();
+    return withPocketLock(()=>collectGoal(key,date,cadence));
   }
 
   function checkout(id, quantity, price, expectedPurchased) {
@@ -1263,7 +1262,7 @@
   window.addEventListener('storage', event => {
     if (event.key === storageKey || event.key === null) sync();
   });
-  window.OddEngine = { state, save, campaignTransaction, filePrint, grant, owned, finish, deal, revealNight, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, importSave,
+  window.OddEngine = { state, save, campaignTransaction, filePrint, grant, owned, finish, deal, revealNight, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, readBackup, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckDifficulty, deckRewardParts, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, editionChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     honorValue:key=>collectingDecks.has(key)?deckPrize(collectingDecks.get(key)):undefined,
     claimPress,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };

@@ -149,16 +149,62 @@
       pose(false,strip.scrollLeft-before);
     };
   }
-  function openPool(p, dialog, topBar) {
-    const pool = engine.poolFor(p.id), group = base(p);
-    const groupIds = [...new Set(pool.map(c=>c.set))];
-    dialog.querySelector('#guide-content').innerHTML = topBar('Pack pool') + `<section class="guide-inner shop-guide"><h2 id="guide-title">${esc(p.title)}</h2>
-      <p>${pool.length} possible articles · 7 different cards per pack.</p>
-      <div class="shop-pool-groups">${groupIds.map(id=>`<div><strong>${esc(id==='press-inserts'?group.title+' exclusive':nameOf(id))}</strong><span>${pool.filter(c=>c.set===id).length}</span></div>`).join('')}</div>
-      ${p.focusSet?`<p>Four subjects come from ${esc(nameOf(p.focusSet))}. Three come from the rest of this pool.</p>`:'<p>Each pack contains seven different subjects. Inspect a subject to see its pull chance.</p>'}
-      <details><summary>Show article names</summary><ul class="shop-checklist">${pool.map(c=>`<li><span>${esc(c.title)}</span><small>${engine.owned(c.id)?'In My Cards':c.packOnly?'Pack exclusive':esc(c.rarity)}</small></li>`).join('')}</ul></details></section>`;
+  function openPool(p,dialog,topBar,api) {
+    const pool=engine.poolFor(p.id), group=base(p);
+    const groups=new Map();
+    for(const card of pool){
+      const name=card.set==='press-inserts'?group.title+' exclusive':card.atlas?.shelf||nameOf(card.set)||group.title;
+      groups.set(name,(groups.get(name)||0)+1);
+    }
+    const owned=pool.filter(c=>engine.owned(c.id)).length;
+    dialog.querySelector('#guide-content').innerHTML=topBar('Pack pool')+`<section class="guide-inner shop-guide">
+      <h2 id="guide-title">${esc(p.title)}</h2>
+      <p>${owned} of ${pool.length} articles in My Cards · 7 draws per pack</p>
+      <details><summary>What’s inside</summary>
+      <div class="shop-pool-groups">${Array.from(groups,([name,n])=>`<div><strong>${esc(name)}</strong><span>${n}</span></div>`).join('')}</div>
+      ${group.focusSet?`<p>Four subjects come from ${esc(nameOf(group.focusSet))}. Three come from the rest of this pool.</p>`:''}</details>
+      <p>Chance per pack, any finish, before surprise replacements. Tap an article to inspect the card.</p>
+      <input type="search" placeholder="Search this pack" aria-label="Search this pack">
+      <label class="pool-missing"><input type="checkbox"> Missing only</label>
+      <ul class="shop-checklist"></ul>
+      <button type="button" class="btn btn-line" data-pool-more>Show more articles</button>
+      </section>`;
+    const list=dialog.querySelector('.shop-checklist'),more=dialog.querySelector('[data-pool-more]');
+    const search=dialog.querySelector('.shop-guide input[type=search]'),missing=dialog.querySelector('.pool-missing input');
+    const percent=new Intl.NumberFormat(undefined,{style:'percent',maximumSignificantDigits:3});
+    let results=[],shown=0;
+    function next(){
+      for(const card of results.slice(shown,shown+40)){
+        const item=document.createElement('li'),b=document.createElement('button');
+        const odds=engine.pullChance(p.id,card.id);
+        const chance=odds>=1-1e-12?'Guaranteed':odds>.9995?'>99.9%':percent.format(odds);
+        b.type='button';b.dataset.article=card.id;
+        b.innerHTML=`<span>${esc(card.title)}<small>${engine.owned(card.id)?'In My Cards':esc(card.rarity)}</small></span><b>${chance} ›</b>`;
+        b.onclick=()=>{
+          if(engine.owned(card.id)&&api)return api.inspect(card.id);
+          const sample={subject:card.id,finish:'Standard',preview:true};
+          window.WikiInspectCard.open([sample],sample,p.title);
+        };
+        item.append(b);list.append(item);
+      }
+      shown=list.childElementCount;more.hidden=shown>=results.length;
+    }
+    function update(){
+      const query=window.OddBinder.printSearch.fold(search.value.trim());
+      results=pool.filter(c=>(!missing.checked||!engine.owned(c.id))&&
+        (!query||window.OddBinder.printSearch.fold(c.title).includes(query)));
+      list.replaceChildren();shown=0;next();
+      if(!results.length){
+        const empty=document.createElement('li');
+        empty.textContent=missing.checked&&!query?'You own every article in this pack.':'No matching articles.';
+        list.append(empty);
+      }
+    }
+    search.oninput=missing.onchange=update;more.onclick=next;update();
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-    if(!dialog.open)dialog.showModal();dialog.querySelector('[data-close]').focus({preventScroll:true});
+    if(!dialog.open)dialog.showModal();
+    dialog.scrollTop=0;
+    dialog.querySelector('[data-close]').focus({preventScroll:true});
   }
   function tick(root,id,refresh) {
     if(refresh && root.querySelector('.pack-fan[data-dragging]'))return;

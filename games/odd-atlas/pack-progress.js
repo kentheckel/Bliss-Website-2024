@@ -68,8 +68,7 @@
     label.classList.add('wp-final-pull');
     label.prepend(book);
   }
-  function receipt(run,api,leave) {
-    const {rows}=changes(run.flatMap(pack=>pack.cards),api);
+  function receipt(run,api,leave,rows=changes(run.flatMap(pack=>pack.cards),api).rows) {
     const box=el('section','wp-gains');
     if (!rows.length) return null;
     box.setAttribute('aria-label','Binder progress');

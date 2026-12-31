@@ -62,7 +62,7 @@
         '<span class="wkshop-caption"><small>Tray '+(i+1)+clock(i)+'</small><b>'+g.specs[k].name+'</b>'+
         '<span>'+escape(label(i))+'</span><small>'+w.trays[i].length+' / '+w.limits[i]+' in tray</small></span></button>').join('')+'</div>'+
         '<div class="wkshop-inner"><div class="wkshop-row"><h3>Refill trays</h3><b>'+v.used+' free · '+v.paid+' bought</b></div>'+
-        '<p>'+(v.used>v.limit?'All your packs are safe. Open free packs to restart production. ':'')+'Set any tray to zero to pause it. Purchases always fit.</p>'+
+        '<p>'+(v.limit===0?'All refills are paused. Give a tray at least one slot to restart. ':v.full?'Open '+(v.used-v.limit+1)+' free '+(v.used===v.limit?'pack':'packs')+' to make room for refills. ':'Set any tray to zero to pause it. ')+'Purchases and earned packs always fit.</p>'+
         '<div class="wkshop-row">'+w.limits.map((n,i)=>'<label>Tray '+(i+1)+'<input type="number" min="0" max="'+b.capacity+'" step="1" value="'+n+'" data-limit></label>').join('')+
         '<label>Allocated<output>'+v.limit+' / '+b.capacity+'</output></label>'+btn('limits','Save',true)+'</div>'+
         (next?'<div class="wkshop-progress"><span>Next · '+next.capacity+' slots</span><span>'+fmt(opened)+' / '+fmt(next.requirement)+' opens</span><progress value="'+opened+'" max="'+next.requirement+'"></progress></div>'+(opened>=next.requirement?btn('expand','Expand to '+next.capacity+' for free'):''):'<p>Maximum refill capacity · 25</p>')+
@@ -83,8 +83,6 @@
       const opts=(list,value)=>list.map(([id,title])=>'<option value="'+escape(id)+'" '+(value===id?'selected':'')+'>'+escape(title)+'</option>').join('');
       const types=window.OddMerch.editions.filter(p=>p.atlas||b.unlocked.includes(p.id));
       const list=[...new Set([...b.unlocked,...types.map(p=>p.id)])].filter(id=>!g.pack(id)?.collectorBase).map(id=>[id,g.pack(id).title]).sort((a,b)=>a[1].localeCompare(b[1]));
-      const filing=k==='research'?window.WikiFiling.index(e.state):null;
-      const books=filing?catalog.filter(d=>!d.campaign).map(d=>[d.rewardKey,(e.state.pinnedSets.includes(d.rewardKey)?'★ ':'')+d.title+' · '+filing.count(d)+'/'+d.cards.length]).sort((a,b)=>a[1].localeCompare(b[1])):[];
       const current=manual(w.machines[i])?b.mounts[i]?.id:'';
       const preview=(id,place)=>{
         const design=window.OddMerch.canonical(id)?.id||id;
@@ -93,7 +91,7 @@
       const available=list.filter(([id])=>!preview(id,i));
       const selected=current||available[0]?.[0];
       const settings=manual(k)?'<label>Wrapper<select data-wrapper>'+opts(list,selected)+'</select></label>':
-        k==='research'?'<label>Binder<select data-focus>'+opts(books,w.focus||e.state.pinnedSets.at(-1))+'</select></label><p data-plan></p>':'';
+        k==='research'?'<label>Find a binder<input type="search" data-book-search placeholder="Search by name"></label><label>Target binder<select data-focus></select></label><p data-plan role="status"></p>':'';
       return '<div class="wkshop-scene wkshop-large"><div class="wkshop-key">'+figure(k)+'<small>'+
         (working?'Tray '+(i+1)+' · '+clock(i):s.hours?s.hours+'h per run':'Wrapper timer')+'</small></div>'+
         (working?slotArt(i,true):window.machineArt(k,true,true))+'</div>'+
@@ -126,11 +124,30 @@
       }
       const focus=dlg.querySelector('[data-focus]');
       if(focus){
+        const filing=window.WikiFiling.index(e.state),search=dlg.querySelector('[data-book-search]');
+        const pins=new Map(e.state.pinnedSets.map((key,i)=>[key,i+1]));
+        const books=catalog.filter(d=>!d.campaign).map(d=>({
+          key:d.rewardKey,title:d.title,rank:pins.get(d.binder?d.id:d.rewardKey)||0,
+          count:filing.count(d),total:d.cards.length
+        })).sort((a,b)=>Number(a.count===a.total)-Number(b.count===b.total)||b.rank-a.rank||a.title.localeCompare(b.title));
         focus.onchange=()=>{
-          const packs=g.research(focus.value);
-          dlg.querySelector('[data-plan]').textContent=packs.length?'Best match · '+packs[0].title:'No matching regular packs. Choose another binder.';
+          const book=books.find(b=>b.key===focus.value);
+          const packs=book?g.researchChoices(book.key,filing):[];
+          dlg.querySelector('[data-plan]').textContent=!book?'No matching binders. Try another name.':
+            book.count===book.total?'This binder is complete. Choose a new target.':
+            !packs.length?'No eligible six-hour packs can fill those gaps. Choose another binder.':
+            (packs.length===1?'Best match · ':'Each run picks one of these boosters · ')+packs.map(p=>p.title).join(', ');
           dlg.querySelector('[data-w="install"]').disabled=!packs.length;
-        };focus.onchange();
+        };
+        search.oninput=()=>{
+          const q=search.value.trim().toLowerCase(),previous=focus.value||bag().workshop.focus;
+          const options=books.filter(b=>b.title.toLowerCase().includes(q));
+          focus.replaceChildren(...options.map(b=>new Option((b.rank?'★ ':'')+b.title+' · '+b.count+'/'+b.total,b.key)));
+          if(options.some(b=>b.key===previous))focus.value=previous;
+          focus.disabled=!options.length;
+          focus.onchange();
+        };
+        search.oninput();
       }
       dlg.scrollTop=keep?pos:kind?0:oldScroll;
       dirty=false;
@@ -168,7 +185,7 @@
       try{
         const ok=await actions[a]();
         if(ok&&a==='install'){kind='';oldScroll=0;}
-        draw(ok?(a==='install'?'Machine ready':'Saved'):'Could not save. Check your balance, requirements and duplicate wrappers.',a!=='install');
+        draw(ok?(a==='install'?'Machine ready':a==='build'&&v==='0'?'Built. Choose a slot below to start printing.':'Saved'):'Could not save. Check your balance, requirements and setup.',a!=='install');
       }finally{busy=false;}
     };
     let total=e.stock().total;

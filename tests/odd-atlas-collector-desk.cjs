@@ -1,0 +1,220 @@
+// Local-only journeys. The service never sees a collection, account, or backup.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium,webkit}=require('playwright');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const game=path.resolve(__dirname,'../games/odd-atlas'),url='http://localhost/games/odd-atlas/';
+const read=file=>fs.readFileSync(path.join(game,file),'utf8');
+
+test('The offline edition contains the complete runtime and every listed file exists',()=>{
+  const shell=read('index.html');
+  const worker=vm.createContext({URL,self:{registration:{scope:url},addEventListener(){}}});
+  const allowed=vm.runInContext(read('sw.js')+'\nArray.from(allowed)',worker);
+  for(const src of [...shell.matchAll(/(?:data-game|src|href)="(?:\.\/)?([^"]+\.(?:css|js))"/g)].map(m=>m[1]).concat('app.js')){
+    assert.ok(allowed.includes(url+src),src+' is missing from the offline edition');
+  }
+  for(const asset of allowed){
+    assert.ok(asset.startsWith(url)&&fs.existsSync(path.join(game,asset.slice(url.length)||'index.html')),asset);
+  }
+});
+
+test('Every ordinary subject has a draw path, each pack has seven expected draws and all checklist IDs resolve',()=>{
+  const g=vm.createContext({crypto,structuredClone,console,TextEncoder,TextDecoder,navigator:{},
+    addEventListener(){},localStorage:{getItem:()=>null,setItem(){}}});
+  g.window=g;
+  for(const [,file] of read('index.html').matchAll(/data-game="([^"]+)"/g)){
+    vm.runInContext(read(file),g,{filename:file});
+    if(file==='engine.js')break;
+  }
+  const e=g.OddEngine,catalog=new Set(g.ODD_CARDS.map(c=>c.id)),retail=new Set(g.OddMerch.editions.map(p=>p.id));
+  const reachable=new Set();
+  assert.equal(catalog.size,g.ODD_CARDS.length);
+  for(const pack of g.ODD_PACKS){
+    const pool=e.poolFor(pack.id);
+    assert.ok(pool.length>=7&&new Set(pool.map(c=>c.id)).size===pool.length,pack.id);
+    let expected=0;
+    for(const card of pool){
+      const odds=e.pullChance(pack.id,card.id);
+      assert.ok(odds>=0&&odds<=1&&catalog.has(card.id),card.id);
+      expected+=odds;
+      if(odds>0&&retail.has(pack.id))reachable.add(card.id);
+    }
+    assert.ok(Math.abs(7-expected)<1e-6,pack.id);
+    assert.ok(fs.existsSync(path.join(game,pack.art)),pack.art);
+  }
+  for(const card of g.ODD_CARDS){
+    if(e.drawable(card.id))assert.ok(reachable.has(card.id),card.title);
+    if(card.source!=='catalog'&&card.image&&!/^(data:|https?:)/.test(card.image))assert.ok(fs.existsSync(path.join(game,card.image)),card.image);
+  }
+  for(const deck of [...g.OddCatalogBrowser.collectingDecks(),...g.OACampaignCollection.rewardDecks]){
+    assert.ok(deck.cards.length&&deck.cards.every(c=>catalog.has(c.id)),deck.title);
+    assert.equal(new Set(deck.cards.map(c=>c.id)).size,deck.cards.length,deck.title);
+  }
+});
+
+async function launch(t,width=375,height=812){
+  const b=await (process.env.WEBKIT?webkit.launch({executablePath:process.env.WEBKIT_PATH}):chromium.launch({executablePath:process.env.CHROMIUM_PATH}));
+  const page=await b.newPage({viewport:{width,height},hasTouch:true,isMobile:true,reducedMotion:'reduce',serviceWorkers:'block'});
+  const errors=[];
+  t.after(async()=>{await b.close();assert.deepEqual(errors,[]);});
+  page.on('pageerror',e=>errors.push(e.message));
+  page.setDefaultTimeout(13000);
+  await page.route('**/*',r=>{
+    const u=new URL(r.request().url());
+    if(u.origin!=='http://localhost')return r.abort();
+    if(u.pathname.startsWith('/api/'))return r.fulfill({status:401,json:{}});
+    if(!u.href.startsWith(url))return r.abort();
+    const file=path.resolve(game,u.pathname.slice('/games/odd-atlas/'.length)||'index.html');
+    return file.startsWith(game+path.sep)&&fs.existsSync(file)?r.fulfill({path:file}):r.abort();
+  });
+  await page.goto(url);
+  await page.waitForSelector('.shop-header');
+  return page;
+}
+
+test('First pack, real filing, receipt destination, pin, then one missing print on a phone',async t=>{
+  const p=await launch(t,320,640);
+  const first=p.getByRole('button',{name:'Open my first pack',exact:true});
+  assert.ok(await first.evaluate(b=>b.getBoundingClientRect().bottom<=document.querySelector('#mobile-nav').getBoundingClientRect().top));
+  assert.equal(await p.locator('.desk-focus').count(),0);
+  await p.evaluate(()=>{Math.random=()=>.12;});
+  await first.tap();
+  await p.locator('#pack-dialog [data-open="top"]').tap();
+  await p.locator(".os-action").waitFor();
+  const top=await p.evaluate(()=>{
+    const e=OddEngine,pack=e.opening;
+    return WikiPackProgress.changes(pack.cards,{state:e.state}).rows[0]?.deck.id;
+  });
+  assert.ok(top);
+  for(let i=0;i<9;i++)await p.locator('.os-action[aria-disabled=false],.os-action:not([aria-disabled])').tap();
+  const review=p.locator('.wp-run');
+  await review.waitFor();
+  assert.match(await review.innerText(),/View progress/);
+  await review.tap();
+  assert.equal(await p.locator('.summary-row').count(),7);
+  const toggle=p.locator('[data-show-values]');
+  assert.equal(await p.locator('.summary-list .mh-prices').count(),0);
+  await toggle.tap();
+  assert.equal(await p.locator('.summary-list .mh-prices').count(),7);
+  assert.equal(await p.locator('.summary-row .oc-row-copy small').filter({hasText:/Float 0\./}).count(),7);
+  await toggle.tap();
+  assert.equal(await p.locator('.summary-list .mh-prices').count(),0);
+  await p.locator('[data-viewbinder]').tap();
+  await p.locator('.binder-cover').waitFor();
+  assert.equal(new URL(p.url()).hash,'#binder/'+encodeURIComponent(top));
+  await p.locator('.binder-detail [data-set-pin]').tap();
+  await p.locator('#mobile-nav [data-page=packs]').tap();
+  await p.locator('.desk-focus').waitFor();
+  assert.equal(await p.locator('.desk-focus a').first().getAttribute('href'),'#binder/'+encodeURIComponent(top));
+  assert.equal(await p.locator('.mast-ledger a').innerText(),'7 cards');
+  await p.evaluate(()=>{
+    const e=OddEngine, deck=OddCatalogBrowser.collectingDecks().find(d=>d.id==='after-dark');
+    e.setPinned(deck.id,true);
+    for(const card of deck.cards)if(card.id!=='luna')e.grant(card.id);
+    window.dispatchEvent(new Event('atlas:restored'));
+  });
+  await p.locator('[data-desk-last]').tap();
+  await p.locator('dialog.fh-dialog[open]').waitFor();
+  assert.match(await p.locator('.fh-dialog').innerText(),/Luna Moth/);
+  await p.locator('.fh-focus button').first().tap();
+  await p.keyboard.press('Escape');
+  await p.reload();
+  const resume=p.locator('.fh-resume');
+  await resume.waitFor();
+  assert.match(await resume.innerText(),/Luna Moth/);
+  assert.ok(await resume.evaluate(b=>b.getBoundingClientRect().bottom<=document.querySelector('.pack-desk').getBoundingClientRect().top));
+  assert.equal(await p.locator('[data-desk-last]').isVisible(),false);
+  await resume.tap();
+  await p.locator('.fh-focus button').first().tap();
+  await p.keyboard.press('Escape');
+  await p.locator('[data-desk-last]').waitFor();
+  for(const [width,height] of [[320,640],[375,812],[768,1024],[1024,768],[1366,856]]){
+    await p.setViewportSize({width,height});
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'width '+width);
+  }
+});
+
+test('The current device TXT loads for review, rejects bad data and restores only after confirmation',async t=>{
+  const p=await launch(t);
+  await p.evaluate(()=>{OddEngine.grant('luna');OddEngine.save();});
+  await p.locator('#backup').tap();
+  await p.getByText('Optional backups and restore',{exact:true}).tap();
+  const [download]=await Promise.all([p.waitForEvent('download'),p.locator('#download-code').tap()]);
+  const buffer=fs.readFileSync(await download.path());
+  const input=p.locator('#save-file'),confirm=p.locator('#restore-code');
+  const upload=buffer=>input.setInputFiles({name:'collection.txt',mimeType:'text/plain',buffer});
+  await upload(Buffer.from('ODDATLAS9.bad_payload'));
+  await p.locator('#save-msg').filter({hasText:'unchanged'}).waitFor();
+  assert.equal(await p.locator('#save-code').inputValue(),'');
+  await p.evaluate(()=>OddEngine.grant('cube'));
+  await upload(buffer);
+  await p.locator('#save-msg').filter({hasText:'Backup ready'}).waitFor();
+  assert.equal(await p.locator('#save-code').inputValue(),buffer.toString());
+  await confirm.tap();
+  assert.equal(await p.evaluate(()=>OddEngine.owned('cube')),true);
+  await confirm.tap();
+  await p.waitForSelector('#guide-dialog',{state:'hidden'});
+  await p.reload();
+  await p.waitForSelector('.shop-header');
+  assert.deepEqual(await p.evaluate(()=>[OddEngine.owned('luna'),OddEngine.owned('cube')]),[true,false]);
+  const held=await p.evaluate(()=>{
+    const e=OddEngine,backup=e.exportSave();
+    e.grant('cube');
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=()=>{throw Error('Device full');};
+    try{return [e.importSave(backup),e.owned('cube'),e.importSave(backup),e.owned('cube')];}
+    finally{Storage.prototype.setItem=write;}
+  });
+  assert.deepEqual(held,[false,true,false,true]);
+});
+
+test('The closest pinned binder offers sealed previews and shop prices, without spending a pack',async t=>{
+  const p=await launch(t);
+  await p.locator('#auction-bell').tap();
+  const alerts=p.locator('dialog[open]').filter({hasText:'Sign in to see notifications'});
+  await alerts.waitFor();
+  assert.doesNotMatch(await alerts.innerText(),/could not load/i);
+  await p.keyboard.press('Escape');
+  const before=await p.evaluate(()=>{
+    OddEngine.setPinned('after-dark',true);
+    window.dispatchEvent(new Event('atlas:restored'));
+    return OddEngine.stock().total;
+  });
+  await p.locator('[data-desk-packs]').tap();
+  const picker=p.locator('.atlas-browser[open]');
+  assert.match(await picker.innerText(),/After Dark/);
+  const retail=picker.locator('[data-route-pack="midnight"]');
+  const price=await p.evaluate(()=>OddExchange.cash(OddExchange.buyPrice(OddMerch.editions.find(x=>x.id==='midnight'))));
+  assert.ok((await retail.textContent()).includes(price));
+  const pack=picker.locator('[data-shelf-pack="midnight"]');
+  assert.match(await pack.innerText(),/Preview/);
+  await pack.tap();
+  await p.locator('#pack-dialog [data-open="top"]').waitFor();
+  await p.locator('#pack-dialog [data-close]').tap();
+  assert.deepEqual(await p.evaluate(()=>[OddEngine.stock().total,OddEngine.state.packsOpened]),[before,0]);
+});
+
+test('A two-pack receipt switches between the actual seven serials without consuming the preview',async t=>{
+  const p=await launch(t,375,812);
+  const stock=await p.evaluate(()=>{Math.random=()=>.12;return OddEngine.stock().total;});
+  await p.getByRole('button',{name:'Open my first pack',exact:true}).tap();
+  const packs=[];
+  for(let pack=0;pack<2;pack++){
+    await p.locator('#pack-dialog [data-open="top"]').tap();
+    await p.locator('.os-action').waitFor();
+    packs.push(await p.evaluate(()=>OddEngine.opening.cards.map(c=>c.serial)));
+    for(let i=0;i<9;i++)await p.locator('.os-action[aria-disabled=false],.os-action:not([aria-disabled])').tap();
+    await p.locator('.wp-run').waitFor();
+  }
+  await p.locator('.wp-run').tap();
+  const select=p.getByLabel('Review opened pack');
+  await select.waitFor();
+  const readSerials=()=>p.locator('.summary-row').evaluateAll(rows=>rows.map(row=>row.dataset.printSerial));
+  assert.deepEqual(await readSerials(),packs[1]);
+  assert.notDeepEqual(packs[0],packs[1]);
+  await select.selectOption('0');
+  assert.deepEqual(await readSerials(),packs[0]);
+  await select.selectOption('1');
+  assert.deepEqual(await readSerials(),packs[1]);
+  assert.deepEqual(await p.evaluate(()=>[OddEngine.stock().total,OddEngine.state.packsOpened]),[stock-2,2]);
+});

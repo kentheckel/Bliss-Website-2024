@@ -87,9 +87,17 @@
   }
   // All production now runs in the same locked gear.refill transaction.
   function settle() {}
+  // Capacity stops automatic refills only. A claimed booster is free stock,
+  // never a purchase or a machine run, even when every tray is paused.
+  function addReward(p,id){
+    if(!known(id)||!Number.isSafeInteger(total(p)+1))return false;
+    if(!p.unlocked.includes(id))p.unlocked.push(id);
+    p.stock[id]=(p.stock[id]||0)+1;
+    return true;
+  }
   function nextUpgrade(p) {
     const i=sizes.indexOf(p.capacity)+1;
     return i<sizes.length ? {capacity:sizes[i], requirement:requirements[i]} : null;
   }
-  window.OddPocket={starter,migrate,split,valid,view,settle,nextUpgrade,unlockAt};
+  window.OddPocket={starter,migrate,split,valid,view,settle,addReward,nextUpgrade,unlockAt};
 })();

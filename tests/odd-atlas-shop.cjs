@@ -111,3 +111,80 @@ test('Shop switches departments without stacking dialogs or buying previews',asy
     assert.deepEqual(errors,[]);
   });
 });
+
+test('Earned boosters, auction actions and edition-aware trades stay reachable on a small phone',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const p=await browser.newPage({viewport:{width:320,height:670},hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce'});
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  p.setDefaultTimeout(20000);
+  const market={listings:[],sales:[],auctions:[],profile:'me',profiles:{},swaps:[],pickups:[],notices:[]};
+  await p.route('**/*',route=>{
+    const req=route.request(),u=new URL(req.url());
+    if(u.host!=='localhost')return route.abort();
+    if(u.pathname==='/api/odd-market'){
+      if(u.searchParams.get('op')==='save')return route.fulfill({json:{guest:true}});
+      if(req.method()==='POST'){
+        const {action}=req.postDataJSON();
+        if(!['social','interest'].includes(action))errors.push('Unexpected trade: '+action);
+        return route.fulfill({json:{}});
+      }
+      return route.fulfill({json:market});
+    }
+    const file=path.resolve(game,u.pathname.slice('/games/odd-atlas/'.length)||'index.html');
+    return file.startsWith(game+path.sep)&&existsSync(file)?route.fulfill({path:file}):route.abort();
+  });
+  await p.goto('http://localhost/games/odd-atlas/');
+  await p.locator('.shop-header').waitFor();
+  const card=await p.evaluate(()=>{
+    const e=OddEngine,books=OddCatalogBrowser.collectingDecks(),s=e.state;
+    for(const d of books.filter(d=>e.gear.qualifies(d)).slice(0,2))s.wallet.deckHonors[d.rewardKey]={seen:true,cents:e.deckPrize(d)};
+    s.wallet.cents=100;
+    s.pocket.workshop.limits=[0];
+    e.setPinned('edition:wood',true);
+    return books.find(d=>d.rewardKey==='edition:wood').cards.find(c=>c.article==='Woodworking').id;
+  });
+  const before=await p.evaluate(()=>OddEngine.stock().total);
+  await p.locator('.mast-shop').click();
+  await p.locator('.earned summary').click();
+  assert.equal(await p.locator('#guide-dialog').evaluate(d=>d.scrollWidth-d.clientWidth),0);
+  await p.locator('[data-collect-all]').click();
+  await p.locator('[data-gear-status]').filter({hasText:'2 Collector'}).waitFor();
+  assert.equal(await p.evaluate(()=>OddEngine.stock().total),before+2);
+  assert.equal(await p.locator('.earned').count(),0);
+  const standard={subject:card,serial:'s'.repeat(20),finish:'Standard',grade:123456,ask:75,seller:'seller'};
+  const wood={...standard,serial:'m'.repeat(20)+'zwood',finish:'Full Art'};
+  const mine={...listings[0],mine:true,dealer:null,seller:'me'};
+  market.listings=[standard,wood,mine];
+  const auction={...listings[1],ends:new Date(Date.now()+3600000).toISOString(),price:250};
+  market.auctions=[{...auction,id:'active'}, {...auction,id:'mine',mine:true,subject:'opal'},
+    {...auction,id:'won',closed:true,leading:true,collect:true,subject:'luna'}];
+  market.swaps=[{incoming:true,other:'seller',id:'review',expires:auction.ends,wanted:mine.serial,give:[wood.serial],prints:[mine,wood]}];
+  await p.evaluate(()=>Object.defineProperty(OddAccount,'signedIn',{value:true}));
+  await p.locator('[data-store-market]').click();
+  const mx=p.locator('.collector-market-room');
+  await mx.locator('.mx-query').waitFor();
+  await mx.locator('[data-mode=auctions]').click();
+  assert.deepEqual(await mx.locator('h3:not(.mx-caption h3)').allTextContents(),['Ready to collect · 1','Your auctions and leading bids','Open for bidding']);
+  await mx.locator('.mx-cover').first().click();
+  await mx.getByText('Collect won card',{exact:true}).waitFor();
+  await mx.getByText('← Back',{exact:true}).click();
+  await mx.locator('.mx-cover').last().click();
+  await mx.getByText('You need $1.50 more game cash to bid.').waitFor();
+  await mx.locator('.mx-more summary').click();
+  await mx.locator('.mx-more').getByText('Trades',{exact:true}).click();
+  await mx.getByText('Review trade',{exact:true}).click();
+  await mx.getByText('Accept trade',{exact:true}).waitFor();
+  await mx.getByText('← Trades',{exact:true}).click();
+  const pick=mx.locator('.wt-desk > button').filter({hasText:'Woodworking'});
+  assert.equal(await pick.count(),1);
+  assert.match(await pick.textContent(),/Woodcut/);
+  await pick.click();
+  await mx.locator('.wt-picker button').first().click();
+  await mx.getByText('Review offer',{exact:true}).click();
+  await mx.getByText('Change cards',{exact:true}).click();
+  assert.ok(await mx.getByText('Review offer',{exact:true}).isEnabled());
+  assert.equal(await mx.evaluate(d=>d.scrollWidth-d.clientWidth),0);
+  assert.deepEqual(errors,[]);
+});

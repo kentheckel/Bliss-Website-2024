@@ -120,7 +120,7 @@
     if (!card) {
       card={id:entry.qid.toLowerCase(),canonicalId:entry.qid.toLowerCase(),qid:entry.qid,pageId:entry.pageid,
         title:entry.title,article:entry.title,number:'FC'+String(entry.key).padStart(2,'0'),
-        set:companionSet,source:'campaign-companion',campaignCompanion:true,rarity:tiers[tier-1][0],finish:'Standard',
+        set:companionSet,source:'campaign-companion',campaignCompanion:true,campaignAct:Math.ceil(Number(entry.key)/4),rarity:tiers[tier-1][0],finish:'Standard',
         campaignValue:standardSell[tier-1],readership:entry.views,readershipPeriod:'November 2026 • English Wikipedia',
         image:'campaign-art/'+entry.image,url:wiki(entry.title),printLead:entry.note,desc:entry.note};
       add(card);
@@ -428,7 +428,8 @@
     const progress=decks.map((_,i)=>deckProgress(i,filing));
     const earned=rewardDecks.map((deck,i)=>!!state.wallet.deckHonors?.[deck.rewardKey] || progress[i]===deck.cards.length);
     const complete=earned.filter(Boolean).length;
-    header.append(el('p','oc-subtitle',complete+' of 6 decks completed'));
+    header.append(el('p','oc-subtitle',complete+' of 6 story binders completed'),
+      el('p','oc-note','Earn chapter rewards, open an act pack and find the remaining cards in booster packs. A copy fits one binder at a time. Moving it keeps rewards you’ve earned.'));
     main.append(header);
     const shelf=el('div','oc-shelf');
     for(let a=1;a<=3;a++){
@@ -438,7 +439,7 @@
     if(shelf.children.length)main.append(shelf);
     if(complete===6){
       const unlocked=el('aside','oc-title-display');
-      unlocked.append(el('strong','','Night Staff'),el('p','','You’ve completed all six campaign decks.'));
+      unlocked.append(el('strong','','Night Staff'),el('p','','You’ve completed all six story binders.'));
       const choice=state.story.niStaffDisplay!=='night';
       unlocked.dataset.display=choice?'day':'night';
       unlocked.append(button('Display '+(choice?'night':'day')+' side',()=>{
@@ -447,35 +448,78 @@
       }));main.append(unlocked);
     }
     const sections=el('div','oc-decks');
+    let next=1;
+    while(next<36 && state.story['niCleared'+next])next++;
+    function chapterSeat(chapter,label) {
+      const target=Math.min(next,chapter);
+      const verb=target<chapter?'Continue at ':state.story['niCleared'+chapter]?'Revisit ':'Play ';
+      const seat=link('',chapterRoute(target));
+      seat.className='oc-seat unopened';
+      seat.append(el('span','',label),el('strong','',verb+'chapter '+target));
+      return seat;
+    }
+    function seatFor(deck,c){
+      const print=filing.slot(deck,c);
+      if(print){
+        const {subject,finish,serial,grade}=print;
+        const seat=button('',()=>window.OddBinder.inspect(subject,api,finish,{serial,condition:grade}),'oc-seat acquired');
+        seat.dataset.serial=serial;
+        seat.append(artwork(cards.get(subject)),el('span','',c.title),el('small','',cards.get(subject).campaignFinish||finish));
+        return seat;
+      }
+      const copies=filing.candidates(deck,c);
+      const find=()=>window.OddCatalogBrowser.showCardRoutes(c,api,window.WikiOpenShop,deck,()=>{
+        if(location.hash!==binderRoute)location.hash=binderRoute;
+        else render(host,api);
+      });
+      if(copies.length){
+        const homes=copies.map(p=>filing.bySerial.get(p.serial)?.deck).filter(Boolean);
+        const loose=homes.length<copies.length;
+        const review=()=>window.WikiFilingDialog.open({deck,card:c});
+        const seat=button('',c.campaignFinish||c.campaignCompanion?review:find,'oc-seat unopened');
+        seat.append(el('span','',c.title));
+        if(!loose)seat.append(el('small','',homes.length===1?'Filed in '+homes[0].title:homes.length+' copies filed'));
+        seat.append(el('strong','',loose?'File a copy':'Review move'));
+        return seat;
+      }
+      // Keep chapter and companion titles under wraps until the reward is revealed.
+      if(c.campaignFinish){
+        const n=c.campaignChapter;
+        return chapterSeat(n,'Chapter '+n+(c.campaignTrigger==='discovery'?' discovery':' reward'));
+      }
+      if(c.campaignCompanion){
+        const act=c.campaignAct, pack=getPack(act);
+        if(!pack)return chapterSeat(act*12,'Act '+act+' companion · chapter '+act*12);
+        if(!pack.filed){
+          const seat=button('',()=>renderPack(host,act),'oc-seat unopened');
+          seat.append(el('span','','Field companion'),el('strong','',(pack.torn?'Resume':'Open')+' Act '+act+' pack'));
+          return seat;
+        }
+      }
+      const seat=button('',find,'oc-seat unopened');
+      seat.append(el('span','',c.title),el('strong','',c.campaignCompanion?'Find a copy':'Find packs'));
+      return seat;
+    }
     decks.forEach(([name],i)=>{
       const act=(i>>1)+1;
       const deck=rewardDecks[i];
-      const opened=act===1 || !!state.story['niCleared'+(12*(act-1))] || !!getPack(act) || progress[i]>0 || earned[i];
+      const unlock=12*(act-1);
+      const opened=act===1 || !!state.story['niCleared'+unlock] || !!getPack(act) || progress[i]>0 || earned[i];
       const group=el('details','oc-deck');group.open=expanded[i]??(opened && i===0);
       const summary=el('summary','');
-      summary.append(el('span','oc-label','Act '+act),el('strong','',opened?name:'Sealed deck'),el('span','oc-counter',progress[i]+' / '+rewardDecks[i].cards.length));
-      group.append(summary,el('p','oc-deck-prize',game().deckRewardLabel(rewardDecks[i])));
-      const seats=el('div','oc-seats');
-      for(const c of deck.cards){
-        const print=filing.slot(deck,c);
-        if(print){
-          const {subject,finish,serial,grade}=print;
-          const seat=button('',()=>window.OddBinder.inspect(subject,api,finish,{serial,condition:grade}),'oc-seat acquired');
-          seat.dataset.serial=serial;
-          seat.append(artwork(cards.get(subject)),el('span','',c.title),el('small','',cards.get(subject).campaignFinish||finish));
-          seats.append(seat);
-        }else if(filing.candidates(deck,c).length){
-          const seat=button('',()=>window.WikiFilingDialog.open({deck,card:c}),'oc-seat unopened');
-          seat.append(el('span','',c.title),el('strong','','File a copy'));
-          seats.append(seat);
-        }else{
-          const canRevisit=c.campaignTrigger==='discovery' && state.story['niCleared'+c.campaignChapter];
-          const label=c.campaignFinish?(c.campaignTrigger==='discovery'?'Story discovery':'Chapter reward'):'Act pack companion';
-          const node=canRevisit?link('Revisit chapter '+c.campaignChapter,chapterRoute(c.campaignChapter)):el('span','',label);
-          const seat=el('div','oc-seat unopened');seat.append(el('i','oc-slot-mark'),node);seats.append(seat);
-        }
+      summary.append(el('span','oc-label','Act '+act),el('strong','',opened?name:'Sealed binder'),el('span','oc-counter',progress[i]+' / '+deck.cards.length));
+      group.append(summary);
+      if(opened){
+        group.append(el('p','oc-deck-prize',earned[i]?'Reward earned':game().deckRewardLabel(deck)));
+        const seats=el('div','oc-seats');
+        for(const c of deck.cards)seats.append(seatFor(deck,c));
+        group.append(seats);
+      } else {
+        const note=el('p','oc-deck-prize','Complete chapter '+unlock+' to open this binder. ');
+        note.append(link('Continue at chapter '+next,chapterRoute(next)));
+        group.append(note);
       }
-      group.append(seats);sections.append(group);
+      sections.append(group);
     });
     main.append(sections,link('Continue story mode','#story/campaign'));
     host.replaceChildren(main);

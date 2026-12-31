@@ -74,7 +74,7 @@ window.WikiArchives = (() => {
     </svg>`;
     const route = window.WikiDuel?.daily(day);
     const lead = el('div','ar-lead');
-    lead.append(el('small','',finished ? 'Daily complete ✓' + score : 'Daily challenge · Earn $5+'),
+    lead.append(el('small','',finished ? 'Daily complete ✓' + score : 'Daily race · $5+'),
       el('h2','','Wiki Race'), el('p','ar-route',route ? route.join(' → ') : 'Follow Wikipedia links to the finish.'));
     const actions = el('div','ar-play');
     actions.append(link('race', finished ? 'Race again' : 'Start daily race','ar-start'),
@@ -143,7 +143,7 @@ window.WikiArchives = (() => {
   window.addEventListener('hashchange',()=>{
     if (!/^#story(?:\/|$)/.test(location.hash)) returnTo = null;
   });
-  function render(main, api, {cases, day, week, done, save}) {
+  function render(main, api, {cases, day, week, done, save, exhibitValues}) {
     const {story, wallet} = api.state;
     const club = story.club || {};
     const page = el('section','club ar-index');
@@ -171,14 +171,16 @@ window.WikiArchives = (() => {
 
     page.append(header, nav, board);
     const reset = new Date((day+1)*86400000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-    const daily = shelf('Today','Today','Resets at '+reset);
+    const daily = shelf('Today','Today','Daily reset · '+reset);
     const opportunities = el('div','ar-rows');
     const clueLevel = club.clue?.day === day ? club.clue.level : 0;
     const opened = wallet.daily?.day === day ? Math.min(wallet.daily.packs,3) : 0;
     const prompt = ['rarities','finishes','topics'][week%3];
+    const best = Math.max(0, ...(club.books || []).map(book => exhibitValues(book,week%3).size));
+    const weekly = best >= 3 ? 'Ready to file · $12' : best ? best+'/3 '+prompt+' · $12' : 'Show three '+prompt+' · $12';
     opportunities.append(row('mystery','Mystery card',done('mystery'+day) ? 'Solved today ✓' : 'Guess the article · $'+(6-2*clueLevel)),
       row('press','The Atlas Gazette',story.pressDay === day ? 'Booster claimed ✓' : opened >= 3 ? 'Check today’s featured booster' : opened+'/3 packs for a featured booster'),
-      row('weekly','Weekly exhibit',done('weekly'+week) ? 'Filed this week ✓' : 'Show three '+prompt+' · $12'));
+      row('weekly','Weekly exhibit',done('weekly'+week) ? 'Filed this week ✓' : weekly));
     const games = el('div','ar-games');
     games.append(race(story,day,done('race'+day)),opportunities);
     daily.append(games);
@@ -209,8 +211,8 @@ window.WikiArchives = (() => {
     const tools = el('div','ar-rows ar-tools');
     const books = club.books?.length || 0;
     const wishes = club.wishes?.length || 0;
-    tools.append(row('museum','Personal museum',story.museum?.published ? 'Public · Manage rooms' : 'Private · Hang prints & notebooks'),
-      row('gallery','My exhibits',books ? books+' saved exhibit'+(books===1?'':'s') : 'Arrange a page for the weekly exhibit.'),
+    tools.append(row('museum','Personal museum',story.museum?.published ? 'Public · Manage rooms' : 'Private · Hang prints and notebooks in three rooms.'),
+      row('gallery','My exhibits',books ? books+' saved exhibit'+(books===1?'':'s') : 'Make a page of up to 12 prints for the weekly theme.'),
       row('watch','Wishlist',wishes ? wishes+' subject'+(wishes===1?'':'s')+' on watch' : 'Get alerts for new listings.'));
     studio.append(tools);
     page.append(button('ar-top','Back to top ↑',()=>{
@@ -242,9 +244,9 @@ window.WikiArchives = (() => {
     const back = page.querySelector(':scope > a');
     if (back) nav.append(back);
     if (key === 'race' || key === 'duel' || key === '3') {
-      for (const [route,title] of [['race','Daily'],['duel','Multiplayer']]) {
+      for (const [route,title] of [['race','Daily'],['duel','Friend race']]) {
         const a = link(route,title);
-        if (key === route && location.hash === a.getAttribute('href')) a.setAttribute('aria-current','page');
+        if (key === route) a.setAttribute('aria-current','page');
         nav.append(a);
       }
     } else if (cases[Number(key)-1]) {

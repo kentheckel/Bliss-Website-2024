@@ -26,13 +26,16 @@ test('the edition shelf, exact finish finder and interactive samples work on tou
     if(process.env.SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,name+'.png')});
   }
   await page.goto('http://localhost/games/odd-atlas/#binder');
+  const discover=page.locator('.binder-tabs a[href="#binder/discover"]');
+  const edition=id=>page.locator('.binder-tile[data-ob-set="edition:'+id+'"] .binder-open');
+  await discover.tap();
   await page.locator('.edition-door').waitFor();
   await check('binder');
   await page.locator('.edition-door').tap();
-  await page.locator('[data-edition-book=animated]').waitFor();
-  assert.equal(await page.locator('[data-edition-book]').count(),12);
+  await edition('animated').waitFor();
+  assert.equal(await page.locator('.binder-tile[data-ob-set^="edition:"]').count(),12);
   await check('shelf');
-  await page.locator('[data-edition-book=animated]').tap();
+  await edition('animated').tap();
   const finish=page.getByLabel('Required edition');
   await finish.selectOption('snowglobe');
   assert.ok(await page.locator('.edition-gap').count()>=6);
@@ -48,17 +51,20 @@ test('the edition shelf, exact finish finder and interactive samples work on tou
   await check('preview');
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Close card finder'}).tap();
-  await page.locator('.deck-back').tap();
-  await page.locator('[data-edition-book=wood]').tap();
-  await page.getByRole('button',{name:'Pin to My Sets'}).tap();
-  await page.getByText('Open in My Sets',{exact:true}).tap();
+  await page.locator('.binder-back').tap();
+  await edition('wood').tap();
+  await page.getByRole('button',{name:'Pin to My Binders'}).tap();
+  await page.locator('[data-set-pin="edition:wood"][aria-pressed=true]').waitFor();
+  await page.locator('.binder-tabs a[href="#binder"]').tap();
+  await edition('wood').tap();
   await page.locator('[data-set-pin="edition:wood"]').waitFor();
   assert.ok(await page.locator('.edition-gap').count()>=20);
   await page.setViewportSize({width:820,height:1180});
   await check('pinned');
-  await page.locator('.edition-door').tap();
-  await page.locator('[data-edition-book=wood]').waitFor();
+  await discover.tap();
+  await edition('wood').waitFor();
   await check('tablet');
+  await page.locator('.binder-tools summary').tap();
   await page.getByRole('button',{name:'Full Art gallery'}).tap();
   for(const [group,count] of [['Materials',17],['Animated',20]]){
     await page.locator('.full-art-gallery select').selectOption(group);
