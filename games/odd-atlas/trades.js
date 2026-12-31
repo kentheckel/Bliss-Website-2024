@@ -1,12 +1,12 @@
 (() => {
  'use strict';
- function draw({section,data,copy,btn,node,face,edition,titleOf,sellerName,navigate,refresh,focusPanel,status}){
+ function draw({section,data,copy,btn,node,face,edition,titleOf,sellerName,navigate,refresh,focusPanel,status,backToListing}){
    const desk=node('div',null,'wt-desk');
    section.replaceChildren(desk);
    let busy=false;
    function start(title,back){
      desk.replaceChildren();
-     if(back)desk.append(btn('← Trades',home));
+     if(back)desk.append(backToListing?btn('Back to listing',backToListing):btn('← Trades',copy?()=>navigate('trades'):home));
      desk.append(node('h2',title));
      focusPanel();
    }
@@ -40,7 +40,7 @@
      desk.append(node('p','You get · '+(target.dealer||sellerName(target.seller))));
      cards(desk,[target]);
      desk.append(node('h3','You give · up to 3 listed cards'));
-     if(!mine.length){desk.append(node('p','List a card to make your first offer. Buyers can still purchase it while a trade is pending.'),btn('List a card',()=>navigate('list')));return;}
+     if(!mine.length){desk.append(node('p','List a card to make your first offer. Buyers can still purchase it while a trade is pending.'),btn('List a card',()=>navigate('list',old?null:target)));return;}
      const picked=node('div'),options=node('div',null,'wt-picker'),search=node('input');
      search.type='search';search.placeholder='Card, edition or print ID';search.setAttribute('aria-label','Find one of your listings');search.value=query;
      let limit=36;

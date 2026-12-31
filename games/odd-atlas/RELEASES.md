@@ -1,5 +1,12 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Return to a listing, auction or trade
+
+- **Notifications** now opens the current private trade desk. Collect outstanding prints there. If nothing is waiting, recent trade history opens instead.
+- **Offer a trade** keeps the listing and your previous search. After choosing **List a card**, use **Return to offer** to check the original print again. If it sold, the game explains what changed.
+- When game cash is short on a purchase or bid, open a matching card hunt, view challenges or sell extra cards. Back returns to the print and checks the current price or bid. A listing or lot can change while you’re away.
+- **Collector bounties** now offers **Find this print** for requests without a match. Review the edition and condition rules before choosing a source.
+
 ## 2026-12-31 · Meet the collectors
 
 Choose a public name and portrait in **Friends → My profile**. Your friend code stays the same when you rename yourself. Older accounts get recognizable temporary labels. Give a friend a private nickname on the People tab.

@@ -2,7 +2,7 @@
   'use strict';
   const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
   const action=(label,fn,cls='btn btn-line')=>{const b=el('button',label,cls);b.type='button';b.onclick=fn;return b;};
-  function open(mode,onClose,initialGoal) {
+  function open(mode,onClose,initialGoal,closeLabel='Close') {
     const e=window.OddEngine, ex=window.OddExchange;
     const art={openPacks:'discoball',packStyles:'origami',foilSubjects:'opal',sorting:'curiositycabinet',quick:'paperclip',stunt:'labyrinth',lostFound:'cardcatalog',doubleBill:'camera',readingList:'letterlocking',
       tour:'hotair',caseChain:'pneumatictube',returns:'deadletter',remixRun:'pennyblack',nightShift:'luna'};
@@ -14,7 +14,7 @@
     }
     let policy='each', selection=new Map(), notice='';
     const body=el('section',undefined,'guide-inner');const header=el('div',undefined,'dialog-top');
-    header.append(el('span','Collector’s counter','overline'),action('Close',()=>dialog.close()));
+    header.append(el('span','Collector’s counter','overline'),action(closeLabel,()=>dialog.close()));
     const status=el('p',undefined,'counter-notice');status.setAttribute('role','status');
     dialog.append(header,body);
     function heading(title) {
@@ -430,8 +430,13 @@
     paint();dialog.showModal();
     if(initialGoal==='sorting')sortingRoom(mode,displayedPeriod);
     if(initialGoal==='readingList'){
-      const hunt=WikiChallenges.goals(mode,displayedPeriod).find(g=>g.cryptic);
-      if(hunt)play(hunt,mode,e.fieldwork(mode));
+      const period=e.fieldwork(mode);
+      const hunt=ex.goalsFor(mode,period).find(g=>g.key==='readingList');
+      const target=body.querySelector('[data-goal="readingList"] button');
+      if(hunt&&target){
+        if(ex.progress(period,hunt)<hunt.n)play(hunt,mode,period);
+        else target.focus();
+      }
     }
   }
   window.OddCounter={open};

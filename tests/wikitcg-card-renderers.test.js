@@ -13,7 +13,7 @@ const views={
   'filing-dialog.js':3, 'inspect-card.js':1, 'notebooks.js':1, 'pack-room.js':1,
   'pack-stack.js':1, 'print-viewer.js':1,
   // Finder, galleries, profiles, trades, sale drafts and purchases
-  'bulk-list.js':1, 'catalog-browser.js':4, 'club.js':6, 'collector-market.js':6,
+  'bulk-list.js':1, 'catalog-browser.js':4, 'club.js':6, 'collector-market.js':7,
   'compare.js':1, 'counter.js':2, 'decks.js':2, 'friend-trades.js':2, 'friends.js':3,
   'hunts.js':1, 'monthly.js':2, 'museum.js':2, 'press.js':2, 'share-print.js':4,
   // The Night Clerk passes the card renderer to each room as ctx.card.

@@ -37,7 +37,7 @@
       const samples=card.editionKeys.map(key=>({subject:card.id,finish:'Full Art',preview:true,previewEdition:window.WikiSpecialPrints.byKey(key)}));
       return action('Preview '+card.editionLabel+' in 3D',()=>window.WikiInspectCard.open(samples,samples[0],'Edition preview'));
     }
-    if(api.owned(card.id))return action('Inspect your copy',()=>window.OddBinder.inspect(card.id,api));
+    if(!card.bounty&&api.owned(card.id))return action('Inspect your copy',()=>window.OddBinder.inspect(card.id,api));
     const sample={subject:card.id,finish:card.finish||'Standard',preview:true};
     return action('Preview in 3D',()=>window.WikiInspectCard.open([sample],sample,'Card finder'));
   }
@@ -266,11 +266,17 @@
     const options=routeOptions(cards,api);
     if(cards.length===1){
       const routes=make('div',undefined,'finder-routes'), single=make('section',undefined,'finder-single');
-      single.append(make('h3','Single card'));
-      if(cards[0].editionKeys)single.append(make('p','Required print · Full Art · '+cards[0].editionLabel,'edition-need'));
+      const bounty=cards[0].bounty;
+      single.append(make('h3',bounty?bounty.dealer:'Single card'));
+      if(bounty){
+        single.append(make('p','Required print · '+bounty.rule,'edition-need'));
+        const source=bounty.originalOnly?'Pull this print yourself. Bought or traded copies cannot qualify.':
+          'Check matching listings or pull a copy from a pack.';
+        single.append(make('p',source+(bounty.maxGrade<1000000?' Pack odds exclude the float requirement.':'')));
+      }else if(cards[0].editionKeys)single.append(make('p','Required print · Full Art · '+cards[0].editionLabel,'edition-need'));
       if(owned)single.append(owned);
-      if(!protectedReward(cards[0]))window.WikiMarket.cardLink(single,cards[0],origin);
-      else single.firstChild.remove();
+      if(protectedReward(cards[0]))single.firstChild.remove();
+      else if(!bounty?.originalOnly)window.WikiMarket.cardLink(single,cards[0],origin);
       if(single.childElementCount||hunt)routes.append(single);
       routes.append(packChoices(cards[0],api,options,choosePack,hunt,previewPack));
       return routes;
@@ -421,6 +427,11 @@
       art.replaceChildren(face,make('span','3D'));
       head.replaceChildren(art,title,close);
       status.textContent=deck ? deck.title+' · '+filing.count(deck)+'/'+deck.cards.length+' filed' : api.owned(card.id)?'Collected':'Missing';
+      if(card.bounty){
+        const back=action('‹ Back to bounty',()=>dialog.close());
+        back.className='finder-binder';
+        status.replaceChildren(back);
+      }
       if(deck && !deck.night && !deck.campaign && (!location.hash || location.hash==='#packs')){
         status.replaceChildren(binderButton(origin,status.textContent));
       }
@@ -434,6 +445,7 @@
     refreshFinder(dialog,render);render();
     dialog.append(head,body);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
     document.body.append(dialog);dialog.showModal();
+    return dialog;
   }
   function routeLabel(card){
     return earnedOnly(card)?'How to earn':catalogRoutes().routes.get(card.id)?.length?'Copies & packs':'Find card';

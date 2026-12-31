@@ -409,3 +409,7 @@ dialog.card-finder {
 .mx-pickup span {display:grid;gap:4px;font:500 15px/1.2 system-ui}
 .mx-pickup small {font:500 13px/1.4 system-ui;color:#d4e5d7}
 .mx-pickup b {white-space:nowrap;color:#ffda91;font:650 13px/1.4 system-ui}
+
+.mx-funding {display:flex;align-items:stretch;flex-wrap:wrap;gap:8px;min-width:0}
+.mx-funding small {flex-basis:100%;color:var(--mx-muted);font:500 13px/1.45 system-ui}
+.collector-market-room .mx-funding .btn {flex:1 1 128px;line-height:1.25;min-height:44px;white-space:normal}

@@ -114,7 +114,8 @@
       }finally{lock(false);}
     }
     async function inbox(message){
-      page('Private trades');
+      const checkPickups=resume?.pickupNotice;
+      page('Private trades',checkPickups?()=>d.close():null);
       status.textContent=message||'Opening your trades…';
       const current=turn;
       try{
@@ -130,7 +131,7 @@
         const tools=box('ft-tools'),refresh=button('↻',()=>inbox(),'ft-refresh');
         refresh.setAttribute('aria-label','Refresh');
         tools.append(button('New offer',pickFriend,'wf-key'),button('Mark my cards',markCards),refresh);
-        const empty=!incoming.length&&!sent.length&&!pickups.length;
+        const empty=!checkPickups&&!incoming.length&&!sent.length&&!pickups.length;
         if(empty){
           const panel=box('ft-empty');
           const emblem=box('ft-emblem');
@@ -141,6 +142,12 @@
         }
         body.append(tools);
         if(empty)body.append(note('Mark loose copies “For trade” so friends can request them. You keep them until you agree to a trade.'));
+        // Notifications have no serial. Only the current desk can say which
+        // prints are waiting, and they may come from several different trades.
+        if(checkPickups){
+          if(pickups.length)body.append(note('Showing pickups from all your private trades.'));
+          else body.append(heading('No prints waiting for collection'),note('Collected prints go to My Cards.'));
+        }
         if(pickups.length){
           body.append(heading('Ready to collect · '+pickups.length));
           for(const p of pickups){
@@ -167,17 +174,20 @@
               'Expires '+new Date(o.expires).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})));body.append(row);
           }
         }
-        list('Incoming',incoming);
-        list('Sent',sent);
+        let log;
         if(history.length){
-          const log=node('details','ft-log');
+          log=node('details','ft-log');
+          log.open=!!checkPickups&&!pickups.length;
           log.append(node('summary','wf-section','Recent trades · '+history.length));
           for(const o of history){
             const row=box('wf-row');
             row.append(artwork(o.wanted),note(partner(o)+' · '+title(o.wanted)),label(o.status));log.append(row);
           }
-          body.append(log);
         }
+        if(log?.open)body.append(log);
+        list('Incoming',incoming);
+        list('Sent',sent);
+        if(log&&!log.open)body.append(log);
       }catch(error){
         if(turn!==current||!d.open)return;
         status.textContent=[message,error.message||'Cannot refresh right now.'].filter(Boolean).join(' ');
@@ -385,6 +395,7 @@
       }
     }
     if(!OddAccount.signedIn){page('Private trades');body.append(note('Sign in and sync to trade with friends.'));}
+    else if(resume?.pickupNotice)inbox();
     else if(resume?.target)resumeOffer();
     else if(resume)markCards();
     else if(!profile)inbox();

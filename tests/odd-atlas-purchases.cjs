@@ -9,11 +9,11 @@ require('../games/odd-atlas/save-codec.js');
 const game=path.resolve(__dirname,'../games/odd-atlas');
 const luna='1'.repeat(20),aurora='2'.repeat(20);
 
-async function setup(page,{rejectFirst=true,stock={luna,aurora}}={}){
+async function setup(page,{rejectFirst=true,stock={luna,aurora},bounties=[]}={}){
   const remote={owner:'test',revision:0,snapshot:null};
   const listings=Object.entries(stock).map(([subject,serial])=>({subject,serial,
     grade:123456,ask:125,finish:'Standard',dealer:'Local Dealer',seller:'local'}));
-  const market={profile:'test',profiles:{},listings,sales:[],notices:[],auctions:[]};
+  const market={profile:'test',profiles:{},listings,sales:[],notices:[],auctions:[],bounties};
   const attempts=[],refresh=Promise.withResolvers();
   await page.route('**/*',async route=>{
     const req=route.request(),u=new URL(req.url());
@@ -69,6 +69,37 @@ async function setup(page,{rejectFirst=true,stock={luna,aurora}}={}){
   });
   return {attempts,refresh,prize,remote};
 }
+
+test('Wikipedia opens from a protected bounty print without listing or selling it',async t=>{
+  const {readWikipedia}=require('./helpers/card-wikipedia.cjs');
+  const browser=await (process.env.WEBKIT?webkit.launch({executablePath:process.env.WEBKIT_PATH})
+    :chromium.launch({executablePath:process.env.CHROMIUM_PATH}));
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce',serviceWorkers:'block'});
+  page.setDefaultTimeout(8000);
+  await page.context().route('https://en.wikipedia.org/**',r=>r.fulfill({contentType:'text/html',body:'Article'}));
+  const {attempts,refresh}=await setup(page,{bounties:[{
+    id:'moon',subject:'luna',finish:'Standard',maxGrade:1000000,dealer:'Museum',amount:50,
+    expires:new Date(Date.now()+3600000).toISOString()
+  }]});
+  t.after(()=>refresh.resolve());
+  await page.locator('.binder-cover').waitFor();
+  await page.evaluate(()=>{
+    OddEngine.grant('luna');
+    WikiMarket.open(null,null,false,undefined,null,'bounties');
+  });
+  const request=page.locator('[data-bounty="moon"]');
+  await request.getByRole('button',{name:/Inspect protected print/}).click();
+  await readWikipedia(page.locator('.wi-gallery[open] .ob-card[data-subject="luna"]').first());
+  await page.keyboard.press('Escape');
+  assert.equal(await request.locator('select').count(),0);
+  await request.locator('[data-find-bounty]').click();
+  const finder=page.locator('.card-finder[open]');
+  await finder.getByText('Required print · Standard · Any float').waitFor();
+  await finder.getByRole('button',{name:/Back to bounty/}).click();
+  await page.waitForFunction(()=>document.activeElement.matches('[data-find-bounty="moon"]'));
+  assert.deepEqual(attempts,[]);
+});
 
 test('Wikipedia works from marketplace tiles, checkout and sale drafts without changing the transaction',async t=>{
   const browser=await (process.env.WEBKIT

@@ -15,7 +15,7 @@ const market={profile:'me',profiles:{seller:{name:'Sample Seller'}},listings,sal
 test('Commerce navigation',async t=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
   t.after(()=>browser.close());
-  async function scene(t){
+  async function scene(t,book=market){
     const page=await browser.newPage({viewport:{width:375,height:812},reducedMotion:'reduce',serviceWorkers:'block'});
     const errors=[];
     t.after(async()=>{await page.close();assert.deepEqual(errors,[]);});
@@ -31,7 +31,7 @@ test('Commerce navigation',async t=>{
           if(!['social','interest'].includes(action))errors.push('Unexpected transaction '+action);
           return route.fulfill({json:{incoming:0,unread:0,count:1}});
         }
-        return route.fulfill({json:market});
+        return route.fulfill({json:book});
       }
       if(!u.pathname.startsWith('/games/odd-atlas/'))return route.abort();
       const file=path.resolve(root,u.pathname.slice('/games/odd-atlas/'.length)||'index.html');
@@ -41,6 +41,73 @@ test('Commerce navigation',async t=>{
     await page.locator('.shop-header').waitFor();
     return page;
   }
+
+  await t.test('card hunt opens over the exact listing, then refreshes funds and price before review',async t=>{
+    const data={...market,listings:[{...listings[0],ask:1}]};
+    const p=await scene(t,data);
+    await p.evaluate(()=>{
+      Object.defineProperty(OddAccount,'signedIn',{value:true});
+      OddEngine.state.wallet.cents=0;
+      WikiMarket.open();
+    });
+    await p.locator('.mx-cover').first().click();
+    const hunt=p.locator('[data-market-earn=daily]');
+    assert.equal(await hunt.innerText(),'Open card hunt');
+    await hunt.click();
+    await p.locator('dialog.atlas-browser[open]').waitFor();
+    await p.keyboard.press('Escape');
+    await p.evaluate(()=>{OddEngine.state.wallet.cents=10;});
+    data.listings[0].ask=5;
+    await p.getByRole('button',{name:'Back to listing'}).click();
+    await p.locator('.mx-ask .mx-price',{hasText:'$0.05'}).waitFor();
+    assert.ok(await p.getByRole('button',{name:'Review purchase'}).isEnabled());
+    assert.match(await p.locator('.mx-facts').innerText(),/00000000/);
+    assert.equal(await hunt.count(),0);
+    assert.equal(await p.locator('dialog[open]').count(),1);
+  });
+
+  await t.test('a sale cannot substitute another print for a missing listing',async t=>{
+    const data={...market,listings:[{...listings[0],ask:2000}]};
+    const p=await scene(t,data);
+    await p.evaluate(()=>{
+      Object.defineProperty(OddAccount,'signedIn',{value:true});
+      OddEngine.state.wallet.cents=0;
+      WikiMarket.open();
+    });
+    await p.locator('.mx-query input').fill('Luna');
+    await p.locator('.mx-cover').first().click();
+    await p.locator('[data-market-earn=sale]').click();
+    data.listings=[listings[1]];
+    await p.getByRole('button',{name:'Back to listing'}).click();
+    await p.locator('.mx-status',{hasText:'no longer available'}).waitFor();
+    assert.equal(await p.locator('.mx-query input').inputValue(),'Luna');
+    assert.equal(await p.locator('.mx-detail').count(),0);
+  });
+
+  await t.test('auction shortfall rechecks the lot and current minimum after Challenges or Sell',async t=>{
+    const lot={...listings[1],id:'abc',price:1200,ends:new Date(Date.now()+3600000).toISOString()};
+    const data={...market,auctions:[lot]};
+    const p=await scene(t,data);
+    await p.evaluate(()=>{
+      Object.defineProperty(OddAccount,'signedIn',{value:true});
+      OddEngine.state.wallet.cents=0;
+      WikiMarket.open();
+    });
+    await p.locator('[data-mode=auctions]').click();
+    await p.locator('.mx-cover').first().click();
+    await p.getByRole('button',{name:'View challenges'}).click();
+    await p.locator('.challenge-board[open]').waitFor();
+    lot.price=1999;lot.leader='another player';
+    await p.getByRole('button',{name:'Back to auction'}).click();
+    await p.locator('.mx-notes',{hasText:'$20.00 more'}).waitFor();
+    await p.locator('[data-market-earn=sale]').click();
+    await p.evaluate(()=>{OddEngine.state.wallet.cents=5000;});
+    await p.getByRole('button',{name:'Back to auction'}).click();
+    const bid=p.locator('.mx-offer input');
+    assert.equal(await bid.getAttribute('min'),'20.00');
+    assert.equal(await bid.inputValue(),'');
+    assert.equal(await p.locator('.mx-funding').count(),0);
+  });
 
   await t.test('a cash shortfall opens either counter and returns to the selected booster box',async t=>{
     const p=await scene(t);
