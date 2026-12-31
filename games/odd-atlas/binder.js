@@ -402,6 +402,33 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     node.addEventListener('pointercancel', reset);
   }
 
+  // The article itself is the loading and offline layout. Retain the normal
+  // footer, serial and rarity without leaving a vacant picture rectangle.
+  function articlePage(card, printNumber) {
+    const page=el('div','ob-entry');
+    const top=el('div','entry-mast');
+    top.append(el('span','','Wikipedia'),el('span','',printNumber+'№ '+serial(card)));
+    const title=el('div','entry-title',card.title);
+    const intro=el('div','entry-lead');
+    const notes=el('dl','entry-facts');
+    const category=el('div','entry-category');
+    category.append(el('span','','Category'),el('strong','',card.atlas.category));
+    page.append(top,title,el('div','entry-subtitle','From Wikipedia, the free encyclopedia'),intro,notes,category);
+    function fill(info) {
+      const text=(info?.paragraph||card.atlas.intro||info?.lead||card.desc||'').replace(/\(\s*[;,]\s*/g,'(').replace(/\s*\(\s*[;,]?\s*\)/g,'').trim();
+      intro.replaceChildren();
+      if(text.startsWith(card.title))intro.append(el('strong','',card.title),text.slice(card.title.length));
+      else intro.textContent=text;
+      const facts=(info?.facts||[]).filter(([key,value])=>key.length<=18&&value.length<=32).slice(0,2);
+      if(!facts.length && card.readershipRank)facts.push(['Readership','Rank '+card.readershipRank.toLocaleString('en-US')]);
+      facts.push(['Wikidata',card.atlas.qid],['Rarity',card.rarity]);
+      notes.replaceChildren();
+      for(const [key,value] of facts)notes.append(el('dt','',key),el('dd','',value));
+    }
+    fill(window.WikiAlmanac.current(card));
+    return {page,fill};
+  }
+
   // A split in the wood, repaired with two brass butterfly keys. Keep both
   // halves, the fasteners and the secret inscription on the print's plane.
   function splinterInlay(print){
@@ -442,6 +469,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const archive = finish === 'Archive' && (legacyArchiveIds.has(id) || exclusive(card));
     const night=finish==='Full Art'&&window.WikiSpecialPrints.edition(opts.serial)?.night;
     const fullArt = finish === 'Full Art' && (night || fullArtIds.includes(id) || ['window','applecut'].includes(window.WikiSpecialPrints.edition(opts.serial)?.key));
+    const special = fullArt && (opts.previewEdition || window.WikiSpecialPrints.edition(opts.serial));
     const editionKey = fullArt ? 'Full Art' : illustrator ? 'Illustrator' : archive ? 'Archive' : holographic ? 'Holographic' : 'Standard';
     const set = sets().find(item => item.id === card.set);
     const name = set?.title || 'WikiTCG';
@@ -466,21 +494,16 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     img.decoding = 'async';
     img.draggable = false;
     art.append(img);
-    if(card.source==='catalog' && (illustrator || (fullArt && illustratorIds.has(id)))){
+    let entry;
+    if(card.source==='catalog' && (illustrator || (!special && fullArt && illustratorIds.has(id)))){
       img.src='assets/illustrator/'+id+'.webp';
       img.dataset.ready='true';
       face.classList.add('studio-print');
     } else if(card.source==='catalog'){
-      const plate=el('div','atlas-type-plate');
-      plate.setAttribute('aria-hidden','true');
-      const words=card.article.match(/[\p{L}\p{N}]+/gu) || [card.article];
-      const initials=words.length>1 ? [...words[0]][0]+[...words[words.length-1]][0] : [...words[0]].slice(0,2).join('');
-      plate.append(el('span','atlas-initials',initials.toLocaleUpperCase()),
-        el('span','atlas-plate-number',String(card.number).padStart(5,'0')));
       art.dataset.ink=String(card.number%6);
-      art.prepend(plate);
-      face.dataset.longTitle=String(card.title.length>55?'very':card.title.length>29?'long':'short');
-      window.OddWorldAtlas.attachImage(img,card);
+      face.dataset.longTitle=card.title.length>55?'very':card.title.length>29?'long':'short';
+      entry=articlePage(card,printNumber);
+      window.OddWorldAtlas.attachImage(img,card,special);
     }
     if (holographic) art.append(el('div', 'ob-art-foil'));
     if (illustrator) {
@@ -493,7 +516,6 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       seal.append(glyph('archive'));
       art.append(seal);
     }
-    const special = fullArt && (opts.previewEdition || window.WikiSpecialPrints.edition(opts.serial));
     const treatment = special?.name || window.WikiPrintTreatment(id,finish,opts.condition,opts.serial);
     const excerpt=wikiSectionPrints[id]?.edition===treatment ? wikiSectionPrints[id] : null;
     const body = el('div', 'ob-card-body');
@@ -510,7 +532,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       const lead=body.querySelector('.ob-card-desc');
       if(!lead.textContent)lead.textContent=card.atlas.category;
       window.WikiAlmanac.attach(face,card,info=>{
-        if(info.lead && !excerpt)lead.textContent=info.lead;
+        entry?.fill(info);
+        if(info.lead && !excerpt && !special?.photo)lead.textContent=info.lead;
         const facts=info.facts.filter(([,value])=>value.length<=42).slice(0,2);
         if(facts.length){body.append(factList(facts,'ob-print-facts'));face.classList.add('has-atlas-facts');}
       });
@@ -532,6 +555,21 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if (special) {
       face.dataset.press = special.key;
       if (special.group) face.dataset.pressGroup = special.group;
+      if (special.photo) {
+        body.querySelector('.ob-card-desc').textContent=special.photo.caption;
+        art.append(el('span','view-label',special.name));
+      }
+      if (special.plate) {
+        // Plates are static game artwork. Keep article and player text out of SVG markup.
+        const plate = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        plate.setAttribute('class','wp-plate');
+        plate.setAttribute('viewBox','0 0 100 100');
+        plate.setAttribute('preserveAspectRatio','none');
+        plate.setAttribute('aria-hidden','true');
+        plate.setAttribute('fill','none');
+        plate.innerHTML = special.plate;
+        art.append(plate);
+      }
       if (special.key === 'terminal') {
         const command = el('span', 'press-command', '> ' + card.title);
         command.setAttribute('aria-hidden', 'true');
@@ -596,6 +634,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     }
     bottom.append(edition);
     print.append(band, art, body, bottom);
+    if(entry)print.append(entry.page);
     face.append(print);
     applyWear(face,id,opts.condition);
     if(night){
@@ -843,7 +882,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const family=styleFamily(style);
     const special=!!style||['Illustrator','Archive'].includes(card.campaignFinish||kind);
     const animated=stamp?.group==='Animated';
-    const terms=fold([card.title,card.id,card.article,kind,finishNames[card.campaignFinish||kind],style,stamp?.group,card.rarity,serial].filter(Boolean).join(' '));
+    const terms=fold([card.title,card.id,card.article,kind,finishNames[card.campaignFinish||kind],style,stamp?.group,stamp?.word,card.rarity,serial].filter(Boolean).join(' '));
     return {family,special,animated,terms};
   }
   const printSearch={editions:printEditions,sorts:printSorts,sortKey:cardSortKey,tier:printTier,

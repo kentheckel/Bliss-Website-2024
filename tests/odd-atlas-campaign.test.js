@@ -310,13 +310,14 @@ test('My Sets includes saved catalog decks alongside original sets, newest first
   assert.deepEqual(pins().map(row=>row.set.id),[original.id]);
 });
 
-test('the Cube can mint every registered printing and keeps a seasonal print after December', () => {
+test('the Cube can mint wildcard printings and keeps a seasonal print after December', () => {
   const game=open(), engine=game.OddEngine, prints=game.WikiSpecialPrints;
   const cube=game.ODD_CARDS.find(card=>card.id==='cube');
   const loom=game.ODD_CARDS.find(card=>card.id==='jacquard');
   const december=new Date(2026,11,8), january=new Date(2027,0,1);
   const options=prints.pool(cube,december);
   assert.ok(options.length>=40);
+  assert.ok(!options.some(print=>print.photo));
   assert.ok(game.WikiEditions.names.every(name=>options.some(print=>print.name===name)));
   assert.ok(prints.pool(loom,december).some(print=>print.name==='Punch Card'));
   assert.ok(!prints.pool(loom,december).some(print=>print.name==='Ice'));
@@ -336,37 +337,207 @@ test('the Cube can mint every registered printing and keeps a seasonal print aft
   assert.equal(prints.edition(restored.collection.cube.serials['Full Art'][0]).name,'Christmas Lights');
 });
 
+test('the original photo editions keep their subjects and keys alongside 300–500 more subjects',()=>{
+  const game=open(), prints=game.WikiSpecialPrints;
+  const originals={
+    wrighthome:'q5604',wrightgale:'q5604',viewq405:'q405',viewq111:'q111',viewq193:'q193',
+    viewq2:'q2',viewq118841:'q118841',viewq351:'q351',viewq33609:'q33609',
+    viewq33741:'q33741',viewq26685:'q26685',viewq7343:'q7343'
+  };
+  const series=prints.series.get('From the article');
+  const idsByKey=new Map(series.map(({edition,subject})=>[edition.key,subject]));
+  assert.equal(idsByKey.size,series.length);
+  for(const [key,id] of Object.entries(originals))assert.equal(idsByKey.get(key),id,key);
+  const additions=new Set(idsByKey.values());
+  for(const id of Object.values(originals))additions.delete(id);
+  assert.ok(additions.size>=300&&additions.size<=500,additions.size+' new photo subjects');
+});
+
+test('article photos can only be stamped on their own subjects',()=>{
+  const game=open(), prints=game.WikiSpecialPrints;
+  const declared=game.WikiArticlePhotos.filter(photo=>photo.key);
+  const photos=prints.series.get('From the article');
+  assert.equal(photos.length,declared.length);
+  const shown=new Set(), matched=new Set();
+  for(const {subject,edition,detail} of photos){
+    const photo=edition.photo;
+    assert.equal(edition.group,'From the article');
+    assert.equal(photo.id,subject);
+    assert.equal(edition.name,photo.name);
+    assert.equal(edition.key,photo.key);
+    assert.equal(detail,photo.caption);
+    assert.ok(photo.name.trim()&&photo.caption.trim(),photo.key);
+    assert.equal(game.OddWorldAtlas.byId.get(subject)?.source,'catalog',subject);
+    assert.ok(game.WikiEditions.full.includes(subject),subject);
+    assert.ok(!edition.challengeOnly&&!edition.month,photo.key);
+    assert.equal(prints.byKey(photo.key),edition);
+    shown.add(photo.key);
+  }
+  for(const card of game.ODD_CARDS)for(const edition of prints.pool(card)){
+    if(!edition.photo)continue;
+    assert.equal(edition.photo.id,card.id,edition.key+' on '+card.id);
+    assert.ok(!matched.has(edition.key),edition.key);
+    matched.add(edition.key);
+  }
+  assert.deepEqual(shown,new Set(declared.map(photo=>photo.key)));
+  assert.deepEqual(matched,shown);
+});
+
 test('gallery specimens can be pulled, stamped and restored on their named subjects', () => {
   const game = open();
+  vm.runInContext(read('binder.js'),game);
   const prints = game.WikiSpecialPrints;
-  const decks = game.OddMerch.editions.flatMap(pack => game.OddEngine.poolFor(pack.id));
-  const drawable = new Set(decks.map(card => card.id));
+  const packs = new Map();
+  for(const pack of game.OddMerch.editions)for(const card of game.OddEngine.poolFor(pack.id)){
+    if(!packs.has(card.id)&&game.OddEngine.pullChance(pack.id,card.id)>0)packs.set(card.id,pack.id);
+  }
   const snapshot = JSON.parse(JSON.stringify(game.OddEngine.state));
   const serial = '0123456789abcdef0123';
   const specimens = [...prints.series.values()].flat();
-  assert.equal(new Set(specimens.map(s => s.edition.key)).size, 47);
+  assert.equal(specimens.filter(s=>!s.edition.photo).length,147);
+  assert.equal(new Set(specimens.map(s => s.edition.key)).size,specimens.length);
+  const when=new Date(2027,0,10);
+  vm.runInContext('Math.random=()=>rolls.shift()',game);
   for (const [index, {edition, subject}] of specimens.entries()) {
     const card = game.ODD_CARDS.find(c => c.id === subject || c.article === subject);
-    assert.ok(drawable.has(card.id), subject);
-    const choices = prints.pool(card);
+    assert.ok(packs.has(card.id), subject);
+    const choices = prints.pool(card,when);
     if (edition.challengeOnly) {assert.ok(!choices.includes(edition)); continue;}
     const position = choices.indexOf(edition);
     assert.ok(position >= 0, edition.name + ' is unavailable for ' + subject);
-    const roll = (position + .5) / choices.length;
-    vm.runInContext('Math.random=(()=>{const rolls=[0,' + roll + ']; return ()=>rolls.shift()})()', game);
-    const stamped = prints.stamp(index.toString(16).padStart(20, '0'), card, 'Full Art');
+    assert.ok(game.OddEngine.editionChance(packs.get(card.id),{...card,editionKeys:[edition.key]})>0,edition.key);
+    game.rolls=[0,(position+.5)/choices.length];
+    const prefix=index.toString(16).padStart(20,'0');
+    const stamped = prints.stamp(prefix,card,'Full Art',when);
+    assert.match(stamped,/^[a-z0-9]{20}z[a-z0-9]{1,15}$/);
+    assert.equal(stamped,prefix+'z'+edition.key);
     assert.equal(prints.edition(stamped), edition);
-    snapshot.collection[card.id] = {Standard:0,Holographic:0,Illustrator:0,Archive:0,'Full Art':1,
-      prints:{'Full Art':[42]}, serials:{'Full Art':[stamped]}};
+    assert.equal(game.WikiPrintTreatment(card.id,'Full Art',42,stamped),edition.name);
+    // One subject can have several collectible photographs at the same grade.
+    const counts=snapshot.collection[card.id]??={Standard:0,Holographic:0,Illustrator:0,Archive:0,
+      'Full Art':0,prints:{'Full Art':[]},serials:{'Full Art':[]}};
+    counts['Full Art']++;
+    counts.prints['Full Art'].push(42);
+    counts.serials['Full Art'].push(stamped);
     assert.equal(prints.stamp(serial, card, 'Standard'), serial);
   }
   const restored = game.OddEngine.parseSave(JSON.stringify(snapshot));
   assert.ok(restored);
   for (const [subject, copies] of Object.entries(snapshot.collection))
-    assert.equal(restored.collection[subject].serials['Full Art'][0], copies.serials['Full Art'][0]);
+    assert.deepEqual([...restored.collection[subject].serials['Full Art']],copies.serials['Full Art'],subject);
   for (const title of ['Jade Goody', 'Hugo Weaving']) {
     const card = game.ODD_CARDS.find(c => c.article === title);
-    assert.equal(prints.pool(card).filter(edition => edition.group).length, 0);
+    assert.equal(prints.pool(card).filter(edition => edition.group&&!edition.photo).length, 0);
+  }
+});
+
+test('Wright’s portrait and both house prints keep separate images and credits after reload', async () => {
+  const storage=new Map(), initial=open(storage).OddEngine;
+  const state=structuredClone(initial.state);
+  const standard='1'.repeat(20), home='2'.repeat(20)+'zwrighthome', gale='3'.repeat(20)+'zwrightgale';
+  // Equal grades ensure that only the serial can distinguish the two views.
+  state.collection.q5604={
+    Standard:1,Holographic:0,Illustrator:0,Archive:0,'Full Art':2,
+    prints:{Standard:[40000],'Full Art':[40000,40000]},
+    serials:{Standard:[standard],'Full Art':[home,gale]}
+  };
+  assert.ok(initial.applySnapshot(JSON.stringify(state)));
+  const game=open(storage), atlas=game.OddWorldAtlas, prints=game.WikiSpecialPrints;
+  game.navigator.onLine=false;
+  const saved=game.OddEngine.state.collection.q5604;
+  assert.equal(saved.Standard,1);
+  assert.equal(saved['Full Art'],2);
+  assert.deepEqual([...saved.serials.Standard,...saved.serials['Full Art']],[standard,home,gale]);
+  const wright=atlas.byId.get('q5604'), other=atlas.byId.get('q355');
+  const [studio,house]=saved.serials['Full Art'].map(prints.edition);
+  const portrait=atlas.localArt(wright,prints.edition(saved.serials.Standard[0]));
+  assert.equal(portrait.src,'assets/atlas/q5604.jpg');
+  assert.match(portrait.credit,/Al Ravenna/);
+  assert.equal(portrait.license,'Public domain');
+  const first=atlas.localArt(wright,studio), second=atlas.localArt(wright,house);
+  assert.equal(first.src,'assets/atlas/q5604-home.jpg');
+  assert.equal(first.credit,'John Delano of Hammond, Indiana');
+  assert.equal(first.licenseUrl,first.url+'#Licensing');
+  assert.equal(second.src,'assets/atlas/q5604-gale.jpg');
+  assert.equal(second.credit,'IvoShandor');
+  assert.equal(second.licenseUrl,'https://creativecommons.org/licenses/by/2.5/');
+  for(const view of [studio,house]){
+    assert.ok(!prints.pool(other).includes(view));
+    assert.deepEqual(await atlas.art(other,view),atlas.localArt(other));
+    assert.equal(atlas.localArt(atlas.byId.get('q405'),view),null);
+  }
+  // Switching views must never replace the subject's portrait in the art cache.
+  assert.deepEqual(await atlas.art(wright,house),second);
+  assert.deepEqual(await atlas.art(wright,studio),first);
+  assert.deepEqual(await atlas.art(wright),portrait);
+});
+
+test('all 100 word editions have playable subjects, offline plates and persistent serials', () => {
+  const game=open(), E=game.OddEngine, prints=game.WikiSpecialPrints;
+  vm.runInContext(read('binder.js'),game);
+  const groups=['Paper Trail','Handcrafted','Into the Wild','After Hours'];
+  const index=new Map(game.ODD_CARDS.map(c=>[c.id,c]));
+  const articles=new Map(game.ODD_CARDS.filter(c=>!c.campaignFinish).map(c=>[c.article,c]));
+  const full=new Set(game.WikiEditions.full);
+  const packs=new Map();
+  for(const p of game.OddMerch.editions)for(const c of E.poolFor(p.id)) {
+    if(!packs.has(c.id)&&E.pullChance(p.id,c.id)>0)packs.set(c.id,p.id);
+  }
+  const cached=vm.runInNewContext(read('sw.js')+'\nfiles',{
+    URL,self:{registration:{scope:'https://example.test/game/'},addEventListener(){}}
+  });
+  const css=['paper','textile','wild','sky'].map(name=>{
+    for(const suffix of ['.js','.css'])assert.ok(cached.includes('press-'+name+suffix));
+    return read('press-'+name+'.css');
+  }).join('\n');
+  const state=JSON.parse(JSON.stringify(E.state));
+  const when=new Date(2027,0,10), words=new Set(), names=new Set(), plates=new Set();
+  const declared=new Set(), matched=new Set();
+  let serialIndex=0;
+  vm.runInContext('Math.random=()=>rolls.shift()',game);
+  for(const group of groups) {
+    const rows=prints.series.get(group);
+    assert.equal(rows.length,25);
+    for(const {edition,subjects} of rows){
+      const {key,word,plate,name}=edition;
+      assert.equal(key,'wp'+word);
+      assert.match(key,/^[a-z0-9]{1,15}$/);
+      assert.equal(prints.byKey(key),edition);
+      assert.ok(css.includes('[data-press='+key+']'),key);
+      assert.ok(plate.length>40);
+      assert.doesNotMatch(plate,/<(?:script|image|foreignObject)|\b(?:href|on\w+|id)\s*=/i);
+      words.add(word); names.add(name); plates.add(plate);
+      const picks=subjects.map(s=>index.get(s)||articles.get(s));
+      assert.ok(picks.length>=8);
+      assert.equal(new Set(picks).size,picks.length);
+      for(const c of [...picks,index.get('cube')]) {
+        assert.ok(c&&full.has(c.id)&&packs.has(c.id),key+' '+c?.id);
+        const pool=prints.pool(c,when), position=pool.indexOf(edition);
+        assert.ok(position>=0,key+' '+c.id);
+        const pack=packs.get(c.id);
+        assert.ok(E.editionChance(pack,{...c,editionKeys:[key]})>0,key+' '+pack);
+        game.rolls=[0,(position+.5)/pool.length];
+        const serial=prints.stamp((++serialIndex).toString(36).padStart(20,'0'),c,'Full Art',when);
+        assert.equal(prints.edition(serial),edition);
+        assert.equal(game.WikiPrintTreatment(c.id,'Full Art',200000,serial),name);
+        declared.add(c.id+':'+key);
+        const counts=state.collection[c.id]??={Standard:0,Holographic:0,Illustrator:0,Archive:0,
+          'Full Art':0,prints:{'Full Art':[]},serials:{'Full Art':[]}};
+        counts['Full Art']++;
+        counts.prints['Full Art'].push(200000);
+        counts.serials['Full Art'].push(serial);
+      }
+    }
+  }
+  for(const set of [words,names,plates])assert.equal(set.size,100);
+  for(const c of index.values())for(const edition of prints.pool(c,when)) {
+    if(edition.word)matched.add(c.id+':'+edition.key);
+  }
+  assert.deepEqual(matched,declared);
+  const restored=E.parseSave(JSON.stringify(state));
+  assert.ok(restored);
+  for(const [id,c] of Object.entries(state.collection)){
+    assert.deepEqual([...restored.collection[id].serials['Full Art']],c.serials['Full Art']);
   }
 });
 

@@ -1078,7 +1078,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(card){
      const img=node('img');img.alt='';img.loading='lazy';img.decoding='async';
      art.append(img);
-     if(card.source==='catalog')window.OddWorldAtlas.attachImage(img,card);
+     if(card.source==='catalog')window.OddWorldAtlas.attachImage(img,card,window.WikiSpecialPrints.edition(sale.serial));
      else if(card.image){img.src=card.image;img.onerror=()=>img.remove();}
    }
    return art;
