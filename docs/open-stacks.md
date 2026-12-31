@@ -72,7 +72,7 @@ The save capacity test uses one real catalog entry per subject, purchased and ea
 
 The first mobile pilot purchase restored all seven Night Tracks prints after reload and again after adding the other volumes. A second purchase in The Deep Sky increased both progress counts to 14. The 160-pack test mounts, buys and opens every booster and restores all 1,120 purchased prints with their original serial, grade and source. The original pilot verification also exercised offline reload. The integrated release checks the entire service worker manifest and records its content digest on the build host.
 
-The integrated run passed 297 Node tests and four Python tests, including compact Friends, Archives drafts, progression, Owl and numbered and monthly prints. The static build included all 160 valid wrapper SVGs. The generated catalog script is 1,573,485 bytes, about 640 KB gzipped. On a local Chromium run with 45,484 prints, exporting the backup took about 155 ms and a save about 175 ms. These measurements used desktop hardware and emulated viewport widths from 320 to 1,280 pixels. They do not predict physical phone performance.
+The integrated run passed 313 Node tests and four Python tests, including compact Friends, Archives drafts, progression, Owl and numbered and monthly prints. The static build included all 160 valid wrapper SVGs. The generated catalog script is 1,573,485 bytes, about 640 KB gzipped. On a local Chromium run with 45,484 prints, exporting the backup took about 155 ms and a save about 175 ms. These measurements used desktop hardware and emulated viewport widths from 320 to 1,280 pixels. They do not predict physical phone performance.
 
 ```sh
 node --test tests/odd-atlas-*.test.js \

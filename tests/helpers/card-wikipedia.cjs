@@ -40,7 +40,9 @@ async function readWikipedia(card,{source=card.locator('.ob-card-source'),articl
   assert.equal(await source.count(),1,String(card));
   // My Cards delays offscreen layout. The reward face also exists before
   // its reveal animation has turned to the front.
-  await source.scrollIntoViewIfNeeded();
+  // On the shared WebKit runner the initial full binder layout can delay
+  // stable-frame detection. Keep the visibility, tap and navigation checks.
+  await source.scrollIntoViewIfNeeded(process.env.WEBKIT ? {timeout:20000} : {});
   assert.match(await source.innerText(),/Wikipedia/i);
   const expected=await card.evaluate(face=>window.ODD_CARDS.find(c=>c.id===face.dataset.subject)?.url);
   const href=await source.evaluate(a=>a.href);
