@@ -1,0 +1,44 @@
+name: WikiTCG Wikipedia links
+
+on:
+  pull_request:
+    paths:
+      - 'games/odd-atlas/**'
+      - 'tests/odd-atlas-*'
+      - 'tests/wikitcg-*'
+      - 'tests/helpers/card-wikipedia.cjs'
+      - 'package*.json'
+      - '.github/workflows/odd-atlas-card-links.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'games/odd-atlas/**'
+      - 'tests/odd-atlas-*'
+      - 'tests/wikitcg-*'
+      - 'tests/helpers/card-wikipedia.cjs'
+      - 'package*.json'
+      - '.github/workflows/odd-atlas-card-links.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  card-links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Chromium card views and related game interactions
+        run: npm run test:card-links
+      - name: WebKit Wikipedia checks
+        run: npm run test:card-links:core
+        env:
+          WEBKIT: '1'

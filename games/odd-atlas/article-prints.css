@@ -17,7 +17,8 @@ img[data-atlas-art-id][data-fallback] {visibility:hidden}
   & .ob-bottom :is(.ob-card-source,.ob-float,.ob-finish) {color:inherit;text-shadow:none}
   & .ob-bottom .ob-card-source {color:#315ca3}
   & .entry-mast {display:flex; align-items:center; justify-content:space-between; font:500 2.6cqw/1.1 var(--ob-mono); color:#54595d}
-  & .entry-mast span:first-child {font:small-caps 6cqw/1 Georgia,serif; letter-spacing:.018em; color:#141515}
+  & .entry-mast a {font:small-caps 6cqw/1 Georgia,serif; letter-spacing:.018em; color:#141515}
+  & .entry-subtitle a {color:#315ca3}
   & .entry-title {margin-top:2.5cqw; font:400 9.5cqw/1.05 Georgia,serif; letter-spacing:-.038em; padding-bottom:1.3cqw; border-bottom:.32cqw solid #a2a9b1; overflow-wrap:anywhere}
   & .entry-subtitle {font-size:3.4cqw;color:#54595d}
   & .entry-lead {margin:1.5cqw 0; font-size:4.6cqw; flex:0 1 auto; overflow:hidden; overflow-wrap:anywhere; min-height:0;line-height:1.38;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical}

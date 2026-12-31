@@ -407,13 +407,15 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
   function articlePage(card, printNumber) {
     const page=el('div','ob-entry');
     const top=el('div','entry-mast');
-    top.append(el('span','','Wikipedia'),el('span','',printNumber+'№ '+serial(card)));
+    top.append(articleLink('', 'Wikipedia', card.url),el('span','',printNumber+'№ '+serial(card)));
     const title=el('div','entry-title',card.title);
+    const subtitle=el('div','entry-subtitle');
+    subtitle.append('From ',articleLink('', 'Wikipedia', card.url),', the free encyclopedia');
     const intro=el('div','entry-lead');
     const notes=el('dl','entry-facts');
     const category=el('div','entry-category');
     category.append(el('span','','Category'),el('strong','',card.atlas.category));
-    page.append(top,title,el('div','entry-subtitle','From Wikipedia, the free encyclopedia'),intro,notes,category);
+    page.append(top,title,subtitle,intro,notes,category);
     function fill(info) {
       const text=(info?.paragraph||card.atlas.intro||info?.lead||card.desc||'').replace(/\(\s*[;,]\s*/g,'(').replace(/\s*\(\s*[;,]?\s*\)/g,'').trim();
       intro.replaceChildren();
@@ -1373,7 +1375,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       face.style.clipPath='polygon('+pieces.flat().join(',')+')';
     }
     if(kind==='top')face.querySelectorAll('.ob-bottom a,.oc-face-foot a').forEach(link=>link.inert=true);
-    if(kind==='bottom')face.querySelectorAll('.press-running-head a').forEach(link=>link.inert=true);
+    if(kind==='bottom')face.querySelectorAll('.press-running-head a,.ob-entry a').forEach(link=>link.inert=true);
   }
 
   function applyWear(face,id,grade){

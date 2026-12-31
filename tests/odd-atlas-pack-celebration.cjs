@@ -1,5 +1,6 @@
 // Exercise the actual pack, filing, and ceremony UI with a disposable local save.
 const {test} = require('node:test');
+const {readWikipedia} = require('./helpers/card-wikipedia.cjs');
 const assert = require('node:assert/strict');
 const {chromium,webkit} = require('playwright');
 const path = require('node:path');
@@ -399,6 +400,7 @@ test('Pack celebrations follow the specific print, even before the wrapper is fi
     assert.ok((await popup.locator('.oc-payout').allTextContents()).some(s=>s.includes('$'+expected.night/100+' ')));
     await popup.locator('.oc-main').tap();
     await popup.locator('.oc-obverse .ob-card').waitFor();
+    await readWikipedia(popup.locator('.oc-obverse .ob-card'));
     await popup.locator('.oc-main').tap();
     await page.waitForFunction(()=>!document.querySelector('.oc-ceremony')&&!history.state?.oddAtlasReward);
     const balance=expected.cash+expected.night+expected.inventions;

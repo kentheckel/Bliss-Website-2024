@@ -368,7 +368,9 @@
         window.OddCelebration.afterRewards(()=>{
           if(location.href!==start)return;
           if(back)back();
-          else location.hash=binderHash(deck);
+          // A pack search can be three dialogs deep in the Full Art gallery.
+          // Wait for any reward before leaving that stack, even on the same hash.
+          else window.OddBinder.openBook(binderHash(deck));
         });
       }
       return {deck,card,closeFinder,returnToBinder};

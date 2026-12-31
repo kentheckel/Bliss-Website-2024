@@ -6,6 +6,14 @@ The collection has doubled to 22,758 subjects. Find **Open Stacks** in Packs to 
 
 Your cards keep their grades, serials, finishes and binder pockets. Saves and exported backups now use a more compact format. Update the game on your other devices before continuing a collection there. You can still restore older backups.
 
+## 2026-12-31 · Wikipedia on text-only cards
+
+When a picture is still loading or unavailable, tap **Wikipedia** in the heading, subtitle or footer to open the article in a new tab. The card stays face up.
+
+## 2026-12-31 · Open a binder from the gallery
+
+Opening a binder through the Full Art gallery, Marketplace and Find packs now closes the gallery and shows the selected checklist.
+
 ## 2026-12-31 · Choose binders on the pack summary
 
 Keep swiping and sort your pulls together. Tap **View progress** on the next sealed pack or reach the end of the run, then pick an opened pack. Tap the gold binder line under a card to move that copy to another open slot. The summary updates across the run. Leaving the card alone keeps its original placement.
