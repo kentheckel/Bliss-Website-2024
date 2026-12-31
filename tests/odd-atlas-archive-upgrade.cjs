@@ -27,7 +27,7 @@ test('Saved Archives survive an update on device and from a cloud snapshot', asy
       if(u.origin!=='http://localhost')return route.abort();
       if(u.pathname==='/api/odd-market'){
         if(u.searchParams.get('op')==='save'){
-          if(!account)return route.fulfill({json:{guest:true}});
+          if(!account || account.guest)return route.fulfill({json:{guest:true}});
           if(req.method()==='PUT'){
             const body=req.postDataJSON();
             if(body.owner!==cloud.owner||body.revision!==cloud.revision)return route.fulfill({status:409,json:{}});
@@ -44,7 +44,7 @@ test('Saved Archives survive an update on device and from a cloud snapshot', asy
     });
     await p.goto(url);
     await p.locator('.ar-index').waitFor();
-    if(account)await p.waitForFunction(()=>OddAccount.phase==='saved'&&!OddAccount.paused);
+    if(account && !account.guest)await p.waitForFunction(()=>OddAccount.phase==='saved'&&!OddAccount.paused);
     return p;
   }
   const device=await open(false);
@@ -129,5 +129,44 @@ test('Saved Archives survive an update on device and from a cloud snapshot', asy
   assert.equal(synced.story.archiveDrafts[4].cleared,true);
   delete synced.story.archiveDrafts;
   assert.deepEqual(synced,before);
+
+  // Use the actual old client to create the local keys, then upgrade only
+  // that browser. A second device has no local storage in common with it.
+  root=baseline;
+  const original=await open(true);
+  await original.goto(url+'/2');
+  await original.getByLabel('Frequency').fill('49');
+  await original.getByLabel('Three digits').fill('4');
+  root=game;
+  await original.reload();
+  await original.waitForFunction(()=>OddAccount.phase==='saved'&&!OddAccount.paused);
+  const desktop=await open(true);
+  await desktop.locator('.ar-continue').click();
+  assert.equal(await desktop.getByLabel('Frequency').inputValue(),'49');
+  assert.equal(await desktop.getByLabel('Three digits').inputValue(),'4');
+  const upgraded=JSON.parse(translateSnapshot(cloud,false).snapshot);
+  delete upgraded.story.archiveDrafts;
+  assert.deepEqual(upgraded,before);
+
+  // A guest becoming a new player carries drafts with the claimed binder.
+  root=baseline;
+  const identity={guest:true};
+  const guest=await open(identity);
+  await guest.goto(url+'/4');
+  await guest.locator('.evidence [data-id=cube]').click();
+  const prior=await guest.evaluate(()=>JSON.parse(OddAccount.deviceSnapshot));
+  root=game;
+  await Promise.all([original.close(),desktop.close(),account.close()]);
+  Object.assign(cloud,{owner:'new-player',revision:0,snapshot:null});
+  identity.guest=false;
+  await guest.reload();
+  await guest.waitForFunction(()=>OddAccount.phase==='saved'&&!OddAccount.paused);
+  const claimed=JSON.parse(translateSnapshot(cloud,false).snapshot);
+  assert.deepEqual(claimed.story.archiveDrafts[4].data.selected,['cube']);
+  delete claimed.story.archiveDrafts;
+  assert.deepEqual(claimed,prior);
+  const secondDevice=await open(true);
+  await secondDevice.locator('.ar-continue').click();
+  await secondDevice.locator('.evidence [data-id=cube][aria-pressed=true]').waitFor();
   assert.deepEqual(errors,[]);
 });

@@ -123,7 +123,7 @@
   function snapshot() {return read(key) || JSON.stringify(window.OddEngine.state);}
   // Writes to individual boards are synchronous on disk. Batch them into
   // the next revision, including when a tab goes into the background.
-  let draftsPending = false, draftTimer;
+  let draftsPending = false, draftTimer, transferredGuest;
   function draftChanged() {
     if (!enabled || !owner || conflict) return;
     draftsPending = true;
@@ -135,7 +135,8 @@
     if (!draftsPending) return;
     clearTimeout(draftTimer);
     draftTimer=undefined;
-    draftsPending=window.WikiArchives?.flushDrafts(key)===false;
+    draftsPending=window.WikiArchives?.flushDrafts(key,transferredGuest)===false;
+    if (!draftsPending) transferredGuest=undefined;
   }
   function install(raw,eventName='atlas:restored',action,purchase) {
     if (initialized && eventName==='atlas:restored' && window.OddEngine.storeDrafts) {
@@ -564,7 +565,12 @@
       before=value;
     }
     migrate(legacy,legacyOwner);
-    if(!migrationBlocked&&onlineIdentity)migrate(guest,guestOwner);
+    if(!migrationBlocked&&onlineIdentity){
+      migrate(guest,guestOwner);
+      // Follow the same verified transfer as the guest collection. Signing
+      // into an unrelated existing binder never claims this browser's drafts.
+      if(!migrationBlocked && before && read(guestOwner)===key && read(guest))transferredGuest=guest;
+    }
     metaKey=key+'.sync';
     if(!migrationBlocked)await loadAccepted(remote);
     if(remote?.owner && Number.isInteger(remote.revision))noteCloud(remote.revision,remote.snapshot);

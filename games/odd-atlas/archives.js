@@ -51,7 +51,7 @@ window.WikiArchives = (() => {
   }
 
   // The keys used before account sync double as a durable buffer for rapid
-  // edits. Read only this player's known puzzles. Guest data stays separate.
+  // edits. Read only this player's known puzzles and verified transfers.
   const slots = ['1','2','3','4','5','6','7','8','race','duel','invite','tour-weekly','tour-monthly',
     'mystery','foundry','lost-found','trail-post','trail-shadow','trail-loom','trail-film','trail-orbit'];
   const draftKey = (slot, owner) => 'odd-atlas.puzzle.v1.'+slot+':'+owner;
@@ -78,17 +78,21 @@ window.WikiArchives = (() => {
     }
     return result;
   }
-  function flushDrafts(owner) {
-    const pending = {};
-    for (const slot of slots) {
-      const row = readRow(draftKey(slot,owner));
-      if (row) pending[slot] = row;
+  function flushDrafts(owner,transferredGuest) {
+    const pending = {}, sources = new Map();
+    for (const source of transferredGuest ? [transferredGuest,owner] : [owner]) {
+      for (const slot of slots) {
+        const key = draftKey(slot,source);
+        const row = readRow(key);
+        if (!row) continue;
+        sources.set(key,row);
+        pending[slot] = latest(pending[slot],row);
+      }
     }
-    if (!Object.keys(pending).length) return true;
+    if (!sources.size) return true;
     const merged = mergeDrafts(pending,OddEngine.state.story.archiveDrafts);
     if (!OddEngine.storeDrafts(merged)) return false;
-    for (const [slot,row] of Object.entries(pending)) {
-      const key = draftKey(slot,owner);
+    for (const [key,row] of sources) {
       try {
         if (localStorage.getItem(key) === JSON.stringify(row)) localStorage.removeItem(key);
       } catch { /* The next sync can safely process it again. */ }
