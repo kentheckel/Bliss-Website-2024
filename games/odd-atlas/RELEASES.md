@@ -1,5 +1,13 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Seven figures from the Workshop
+
+Open **Packs → Workshop** and tap a machine to see its labeled illustration. Look for the Luna moth under the Research Station’s lens, the postmark on the Traveling Press and the second hand running backward on the Time Machine.
+
+The same drawings appear on the pack shelf, in the trays and in the machine collection. Installed machines stop moving when production pauses. Reduce Motion keeps every figure still. Prices, odds, timers and saved collections are unchanged.
+
+Run `node --test tests/odd-atlas-workshop.cjs` in Chromium or set `WEBKIT=1` for WebKit.
+
 ## 2026-12-30 · Browse copies in My Cards
 
 In Stacks, swipe or drag across a fan to browse your copies. You can also scroll horizontally or use the arrow keys with the fan focused. Tap to inspect the front copy. Both the fan and the viewer stop at the first and last copy. When you close the viewer, the copy you chose stays in front.

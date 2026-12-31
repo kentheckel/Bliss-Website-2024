@@ -7,6 +7,9 @@
   const time=n=>n>=3600?Math.floor(n/3600)+'h '+Math.floor(n/60)%60+'m':Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
   const rank=n=>n>=500?'Master':n>=200?'Expert':n>=50?'Specialist':n>=10?'Operator':'Apprentice';
   const manual=k=>k==='press'||k==='foil';
+  const kinds=Object.keys(g.specs);
+  const figure=k=>'<i class="wkshop-fig">Fig. '+(kinds.indexOf(k)+1)+'</i>';
+  // A live clock is a number of seconds. Text describes a stopped or waiting machine.
   function status(i){
     const b=bag(),w=b.workshop,m=b.mounts[i];
     if(!m)return 'Choose a pack';
@@ -15,7 +18,7 @@
     if(window.OddPocket.view(b).full)return 'Refills paused';
     if(w.machines[i]==='foundry'&&!w.fuel)return 'Needs duplicates';
     const seconds=g.nowReady(m);
-    return seconds?time(seconds):w.machines[i]==='research'?'Check target':'Printing…';
+    return seconds||(w.machines[i]==='research'?'Check target':'Printing…');
   }
   function label(i){
     const b=bag(),w=b.workshop,k=w.machines[i];
@@ -25,17 +28,24 @@
     if(k==='travel')return g.theme();
     return k==='foundry'?w.fuel+' runs loaded':k==='time'?'Archive surprise':'Daily mystery';
   }
-  const clock=i=>'<span data-w-clock="'+i+'">'+status(i)+'</span>';
+  const clockText=value=>typeof value==='number'?time(value):value;
+  const clock=i=>'<span data-w-clock="'+i+'">'+clockText(status(i))+'</span>';
+  function slotArt(i,detail=false){
+    return '<span class="wkshop-plate" data-w-plate="'+i+'">'+
+      window.machineArt(bag().workshop.machines[i],typeof status(i)==='number',detail)+'</span>';
+  }
   function door(){
     const b=bag(),w=b.workshop,v=window.OddPocket.view(b);
-    return '<button class="wkshop-door" data-workshop><span class="wkshop-portraits">'+w.machines.map((k,i)=>window.machineArt(k,!!b.mounts[i]&&!!g.nowReady(b.mounts[i])&&!v.full)).join('')+
+    return '<button class="wkshop-door" data-workshop><span class="wkshop-portraits">'+w.machines.map((_,i)=>slotArt(i)).join('')+
       '</span><span><strong>Workshop</strong> · '+v.used+'/'+v.limit+' free'+(v.paid?' · +'+v.paid+' bought':'')+
       '<small>'+w.machines.map((_,i)=>clock(i)).join(' · ')+'</small></span><b>›</b></button>';
   }
   function tick(root){
     for(const span of root.querySelectorAll('[data-w-clock]')){
-      const s=status(Number(span.dataset.wClock));
+      const state=status(Number(span.dataset.wClock)),s=clockText(state);
       if(s!==span.textContent)span.textContent=s;
+      const svg=span.closest('.wkshop-scene,.wkshop-door,.refill-exhibit')?.querySelector('[data-w-plate="'+span.dataset.wClock+'"] svg');
+      if(svg)svg.classList.toggle('wk-running',typeof state==='number');
     }
   }
   function open(refresh){
@@ -48,14 +58,20 @@
     function overview(){
       const b=bag(),w=b.workshop,v=window.OddPocket.view(b),n=b.mounts.length,r=n===3?null:g.rules[n===1?'second':'third'];
       const next=window.OddPocket.nextUpgrade(b),opened=e.state.packsOpened;
-      return '<div class="wkshop-scene">'+w.machines.map((k,i)=>'<button data-w="slot-'+i+'"><small>0'+(i+1)+' · '+clock(i)+'</small>'+window.machineArt(k,!!b.mounts[i]&&!v.full&&!!g.nowReady(b.mounts[i])&&w.trays[i].length<w.limits[i]&&(k!=='foundry'||!!w.fuel))+
-        '<b>'+g.specs[k].name+'</b><span>'+escape(label(i))+'</span><small>'+w.trays[i].length+' / '+w.limits[i]+' in tray</small></button>').join('')+'</div>'+
+      return '<div class="wkshop-scene">'+w.machines.map((k,i)=>'<button data-w="slot-'+i+'">'+slotArt(i)+
+        '<span class="wkshop-caption"><small>Tray '+(i+1)+clock(i)+'</small><b>'+g.specs[k].name+'</b>'+
+        '<span>'+escape(label(i))+'</span><small>'+w.trays[i].length+' / '+w.limits[i]+' in tray</small></span></button>').join('')+'</div>'+
         '<div class="wkshop-inner"><div class="wkshop-row"><h3>Refill trays</h3><b>'+v.used+' free · '+v.paid+' bought</b></div>'+
         '<p>'+(v.used>v.limit?'All your packs are safe. Open free packs to restart production. ':'')+'Set any tray to zero to pause it. Purchases always fit.</p>'+
         '<div class="wkshop-row">'+w.limits.map((n,i)=>'<label>Tray '+(i+1)+'<input type="number" min="0" max="'+b.capacity+'" step="1" value="'+n+'" data-limit></label>').join('')+
         '<label>Allocated<output>'+v.limit+' / '+b.capacity+'</output></label>'+btn('limits','Save',true)+'</div>'+
         (next?'<div class="wkshop-progress"><span>Next · '+next.capacity+' slots</span><span>'+fmt(opened)+' / '+fmt(next.requirement)+' opens</span><progress value="'+opened+'" max="'+next.requirement+'"></progress></div>'+(opened>=next.requirement?btn('expand','Expand to '+next.capacity+' for free'):''):'<p>Maximum refill capacity · 25</p>')+
-        '<h3>Machine collection <small>'+Object.keys(w.levels).length+' / 7</small></h3><div class="wkshop-grid">'+Object.entries(g.specs).map(([k,s])=>'<button data-w="see-'+k+'">'+window.machineArt(k,false)+'<b>'+s.name+'</b><small>'+(w.levels[k]?(w.machines.includes(k)?'Active · ':'Owned · ')+'Lv '+w.levels[k]:cash(s.price))+'</small></button>').join('')+'</div>'+
+        '<h3 class="wkshop-collection">Machine collection <small>'+Object.keys(w.levels).length+' / '+kinds.length+'</small></h3>'+
+        '<div class="wkshop-grid">'+kinds.map(k=>{
+          const owned=w.levels[k],s=g.specs[k],note=owned?(w.machines.includes(k)?'Active · ':'Owned · ')+'Lv '+owned:cash(s.price);
+          return '<button data-w="see-'+k+'">'+figure(k)+window.machineArt(k,false)+
+            '<span class="wkshop-caption"><b>'+s.name+'</b><small>'+note+'</small></span></button>';
+        }).join('')+'</div>'+
         (r?'<section><h3>'+r.title+'</h3><p>'+g.honors()+' / '+r.decks+' distinct binder honors · '+fmt(opened)+' / '+fmt(r.packs)+' opens</p>'+btn('unlock-'+(n===1?'second':'third'),'Unlock for '+cash(r.price),opened<r.packs||g.honors()<r.decks||e.state.wallet.cents<r.price)+'</section>':'')+
         '<details><summary>How refills and surprises work</summary><p>Every machine uses one slot. Each run makes one seven-card pack. Changing a setup restarts that clock. Sealed packs keep their original machine bonus. The free limit includes older packs and rewards. Buying packs never uses tray space.</p><p>In regular boosters after your first, look for a numbered Misprint (1 in 1,000) or a God Pack (1 in 100,000). All seven God Pack cards are holographic or better.</p></details></div>';
     }
@@ -78,7 +94,9 @@
       const selected=current||available[0]?.[0];
       const settings=manual(k)?'<label>Wrapper<select data-wrapper>'+opts(list,selected)+'</select></label>':
         k==='research'?'<label>Binder<select data-focus>'+opts(books,w.focus||e.state.pinnedSets.at(-1))+'</select></label><p data-plan></p>':'';
-      return '<div class="wkshop-scene wkshop-large"><div>'+window.machineArt(k,true)+'<small>'+(working?'Tray '+(i+1)+' · '+clock(i):s.hours?s.hours+'h per run':'Wrapper timer')+'</small></div></div>'+
+      return '<div class="wkshop-scene wkshop-large"><div class="wkshop-key">'+figure(k)+'<small>'+
+        (working?'Tray '+(i+1)+' · '+clock(i):s.hours?s.hours+'h per run':'Wrapper timer')+'</small></div>'+
+        (working?slotArt(i,true):window.machineArt(k,true,true))+'</div>'+
         '<div class="wkshop-inner"><h3>'+s.name+'</h3><p>'+escape(k==='foil'&&level?s.info.replace('25%',(25+2.5*(level-1))+'%'):s.info)+'</p>'+
         (level?'<strong>'+rank(xp)+' · Lv '+level+' · '+fmt(xp)+' printed</strong>':'')+
         (o?'<section><p>'+(level?upgrade:'Blueprint')+' · '+fmt(o.count)+' / '+fmt(o.min)+(level?' printed':' opened')+'</p>'+btn('build-'+level,(level?'Upgrade':'Build')+' for '+cash(o.price),!o.ready)+'</section>':'<p>Masterwork · fully upgraded</p>')+
@@ -91,6 +109,7 @@
     function draw(note='',keep=false){
       const pos=dlg.scrollTop;
       dlg.innerHTML='<header>'+btn(kind?'back':'exit',kind?'‹ Back':'×',false,'wkshop-close')+'<h2>Workshop</h2><b>'+cash(e.state.wallet.cents)+'</b></header><div class="wkshop-notice" role="status">'+escape(note)+'</div>'+(kind?detail():overview());
+      if(!kind)dlg.querySelector('.wkshop-close').setAttribute('aria-label','Close workshop');
       const wrapper=dlg.querySelector('[data-wrapper]');
       const place=dlg.querySelector('[data-place]');
       if(wrapper){
@@ -161,5 +180,5 @@
     dlg.onclose=()=>{clearInterval(timer);dlg.remove();refresh();};
     draw();dlg.showModal();
   }
-  window.WikiWorkshop={open,door,tick,label};
+  window.WikiWorkshop={open,door,tick,label,slotArt};
 })();

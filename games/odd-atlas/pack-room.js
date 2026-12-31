@@ -47,7 +47,7 @@
       <div class="shop-shelf" data-owned-shelf role="group" aria-label="Your sealed packs">${tiles}</div>`;
     if(!stock.total){
       return header+`<div class="hero-scene shop-scene shelf-rest"><div class="chart" aria-hidden="true"></div>
-        <div class="refill-exhibit"><div><span class="overline">Workshop · Tray 1</span><h3>${esc(window.WikiWorkshop.label(0))}</h3><span class="refill-clock" data-w-clock="0"></span></div></div>
+        <div class="refill-exhibit">${window.WikiWorkshop.slotArt(0)}<div><span class="overline">Workshop · Tray 1</span><h3>${esc(window.WikiWorkshop.label(0))}</h3><span class="refill-clock" data-w-clock="0"></span></div></div>
         </div><div class="shelf-rest-actions"><span>Your shelf is empty.</span><button type="button" class="btn btn-light" data-empty-shop>Browse boosters</button></div></section>`;
     }
     return header+`
