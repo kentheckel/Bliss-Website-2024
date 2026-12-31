@@ -83,6 +83,29 @@ async function dismiss(page) {
   await page.locator('.oc-ceremony').waitFor({state:'detached'});
   await page.waitForFunction(()=>!history.state?.oddAtlasReward);
 }
+async function prepareDeskDrawer(page,packsOpened=0){
+  await page.setViewportSize({width:375,height:812});
+  const expected=await page.evaluate(packsOpened=>{
+    const e=OddEngine,second=OddCatalogBrowser.collectingDecks().find(d=>d.id==='desk-drawer-ii');
+    // File the other 24 prints into II first. Pinning the original afterwards
+    // sends the new Bubble Wrap there, leaving a real choice on card two.
+    e.campaignTransaction((s,credit)=>{
+      s.packsOpened=packsOpened;
+      s.pinnedSets=[second.id];
+      for(const card of second.cards)if(card.id!=='bubblewrap')credit(card.id,'Standard');
+    });
+    e.setPinned(second.id,false);
+    e.setPinned('desk-drawer',true);
+    window.dispatchEvent(new Event('atlas:restored'));
+    Math.random=()=>.12;
+    return {title:second.title,cash:e.state.wallet.cents+e.deckPrize(second)};
+  },packsOpened);
+  const placement=()=>page.evaluate(()=>{
+    const books=OddEngine.state.story.binderFiles.books;
+    return [books['set:desk-drawer']?.bubblewrap,books['set:desk-drawer-ii']?.bubblewrap];
+  });
+  return {expected,placement};
+}
 test('Pack celebrations follow the specific print, even before the wrapper is filed',async t=>{
   const browser=await (process.env.WEBKIT ? webkit.launch({executablePath:process.env.WEBKIT_PATH}) :
     chromium.launch({executablePath:process.env.CHROMIUM_PATH}));
@@ -131,31 +154,13 @@ test('Pack celebrations follow the specific print, even before the wrapper is fi
   });
   await t.test('Swipe keeps the default, then a reviewed pull can finish another binder once',async t=>{
     const {page,errors}=await open(browser,t,'choices');
-    await page.setViewportSize({width:375,height:812});
-    const expected=await page.evaluate(()=>{
-      const e=OddEngine,second=OddCatalogBrowser.collectingDecks().find(d=>d.id==='desk-drawer-ii');
-      // File the other 24 prints into II first. Pinning the original afterwards
-      // sends the new Bubble Wrap there, leaving a real choice on card two.
-      e.campaignTransaction((s,credit)=>{
-        s.pinnedSets=[second.id];
-        for(const card of second.cards)if(card.id!=='bubblewrap')credit(card.id,'Standard');
-      });
-      e.setPinned(second.id,false);
-      e.setPinned('desk-drawer',true);
-      window.dispatchEvent(new Event('atlas:restored'));
-      Math.random=()=>.12;
-      return {title:second.title,cash:e.state.wallet.cents+e.deckPrize(second)};
-    });
+    const {expected,placement}=await prepareDeskDrawer(page);
     await page.locator('[data-stock-pack="midnight"]').tap();
     await page.locator('#pack-dialog [data-open="top"]').tap();
     await advance(page); // extract
     await advance(page); // flip
     await advance(page); // second pull
     const serial=await page.evaluate(()=>OddEngine.opening.cards[1].serial);
-    const placement=()=>page.evaluate(()=>{
-      const books=OddEngine.state.story.binderFiles.books;
-      return [books['set:desk-drawer']?.bubblewrap,books['set:desk-drawer-ii']?.bubblewrap];
-    });
     const trigger=page.locator('.wp-choose'),panel=page.locator('.wp-choices');
     assert.deepEqual(await placement(),[serial,undefined]);
     assert.match(await trigger.innerText(),/2 other binders/i);
@@ -208,6 +213,129 @@ test('Pack celebrations follow the specific print, even before the wrapper is fi
     assert.match(await receipt.innerText(),/Desk Drawer · II/);
     assert.match(await receipt.innerText(),/Bubble Wrap/);
     assert.equal(await page.locator('.summary-row').count(),7);
+    await page.reload();
+    await page.locator('.shop-header').waitFor();
+    assert.deepEqual(await placement(),[undefined,serial]);
+    assert.equal(await page.evaluate(()=>OddEngine.peekReward()),null);
+    assert.equal(await page.evaluate(()=>OddEngine.state.wallet.cents),expected.cash);
+    assert.deepEqual(errors,[]);
+  });
+  await t.test('The first receipt survives Escape and a failed save without awarding a completion',async t=>{
+    const {page,errors}=await open(browser,t,'choices');
+    const {expected,placement}=await prepareDeskDrawer(page);
+    await page.locator('[data-stock-pack="midnight"]').tap();
+    await page.locator('#pack-dialog [data-open="top"]').tap();
+    for(let i=0;i<8;i++)await advance(page);
+    await page.locator('.os-action').tap();
+    const choice=page.locator('.summary-row[data-inspect="bubblewrap"] + .wp-summary-choice');
+    const toggle=choice.locator('.wp-choose');
+    const target=choice.locator('.wp-option').filter({hasText:expected.title});
+    const gains=page.locator('.wp-gains');
+    const before=await gains.innerText(),files=await placement();
+    await toggle.tap();
+    await page.keyboard.press('Escape');
+    await toggle.waitFor();
+    assert.equal(await page.locator('#pack-dialog[open]').count(),1);
+    await toggle.tap();
+    await target.evaluate(button=>{
+      const write=Storage.prototype.setItem;
+      Storage.prototype.setItem=()=>{throw Error('Device full');};
+      try{button.click();}finally{Storage.prototype.setItem=write;}
+    });
+    assert.match(await page.locator('.wp-error').innerText(),/Move not saved/);
+    assert.equal(await gains.innerText(),before);
+    assert.deepEqual(await placement(),files);
+    assert.equal(await page.evaluate(()=>OddEngine.peekReward()),null);
+    assert.equal(await page.locator('.oc-ceremony').count(),0);
+    await toggle.tap();
+    await target.tap();
+    await dismiss(page);
+    assert.equal(await page.locator('.wp-error').count(),0);
+    assert.equal(await page.locator('[data-viewbinder]').innerText(),'View '+expected.title);
+    assert.deepEqual(await placement(),[undefined,files[0]]);
+    assert.equal(await page.evaluate(()=>OddEngine.state.wallet.cents),expected.cash);
+    assert.deepEqual(errors,[]);
+  });
+  await t.test('An earlier receipt can refile its own print, update the run and finish a binder once',async t=>{
+    const {page,errors}=await open(browser,t,'choices');
+    const {expected,placement}=await prepareDeskDrawer(page,1); // past the guided first pack
+    await page.locator('[data-stock-pack="midnight"]').tap();
+    const packs=[];
+    for(let i=0;i<2;i++){
+      // The second pack leaves the last pocket in Desk Drawer II empty.
+      if(i)await page.evaluate(()=>{Math.random=()=>251/501;});
+      await page.locator('#pack-dialog [data-open="top"]').tap();
+      await page.locator('.os-action').waitFor();
+      packs.push(await page.evaluate(()=>OddEngine.opening.cards.map(c=>c.serial)));
+      for(let j=0;j<8;j++)await advance(page);
+      await page.locator('.os-action').tap();
+      await page.locator('.wp-run').waitFor();
+    }
+    const serial=packs[0][1];
+    assert.deepEqual(await placement(),[serial,undefined]);
+    await page.locator('.wp-run').tap();
+    const select=page.getByLabel('Review opened pack');
+    await select.waitFor();
+    const serials=()=>page.locator('.summary-row').evaluateAll(rows=>rows.map(r=>r.dataset.printSerial));
+    assert.deepEqual(await serials(),packs[1]);
+    await page.locator('.wp-rest summary').tap();
+    await page.locator('.wp-rest .wp-gain').first().waitFor();
+    await page.locator('#pack-dialog').evaluate(dialog=>{dialog.scrollTop=dialog.scrollHeight;});
+    await select.selectOption('0');
+    assert.ok(await page.locator('.summary-row').first().evaluate(row=>{
+      const top=row.getBoundingClientRect().top,tools=document.querySelector('.desk-receipt-tools');
+      return top>=tools.getBoundingClientRect().bottom-1 && top<innerHeight/2;
+    }),'the pack selector returns to the first card of the chosen pack');
+    await page.locator('[data-show-values]').tap();
+    const row=id=>'.summary-row[data-print-serial="'+id+'"]';
+    const choice=page.locator(row(serial)+' + .wp-summary-choice');
+    const toggle=choice.locator('.wp-choose');
+    const original=page.locator('.wp-gain progress[aria-label="Desk Drawer collected"]');
+    const count=await original.evaluate(meter=>meter.value);
+    assert.match(await toggle.innerText(),/Finish Desk Drawer · II/);
+    await toggle.tap();
+    assert.equal(await choice.locator('.wp-option.is-current small').innerText(),'Filed here · '+count+'/20');
+    await choice.locator('.wp-close').tap();
+    assert.deepEqual(await placement(),[serial,undefined]);
+    // Both packs contain Paper Clip. Only the earlier copy should move.
+    const clip=packs[0][2];
+    const clipChoice=page.locator(row(clip)+' + .wp-summary-choice');
+    await clipChoice.locator('.wp-choose').tap();
+    await clipChoice.locator('.wp-option').filter({hasText:'The Midnight Collection'}).tap();
+    assert.match(await clipChoice.locator('.wp-choose').innerText(),/The Midnight Collection/);
+    assert.equal(await original.evaluate(meter=>meter.value),count-1);
+    assert.equal(await page.locator('.wp-rest[open]').count(),1);
+    await toggle.tap();
+    await choice.locator('.wp-option').filter({hasText:expected.title}).tap();
+    const popup=page.locator('.oc-ceremony[open]');
+    await popup.waitFor();
+    assert.equal(await popup.locator('.oc-title').innerText(),expected.title);
+    assert.match(await popup.locator('.oc-total').first().innerText(),/Bubble Wrap/);
+    await dismiss(page);
+    assert.deepEqual(await placement(),[undefined,serial]);
+    assert.equal(await select.inputValue(),'0');
+    assert.deepEqual(await serials(),packs[0]);
+    assert.equal(await page.locator('.summary-list .mh-prices').count(),7);
+    assert.match(await page.locator(row(serial)+' small').innerText(),/Float /);
+    assert.equal(await toggle.count(),0,'do not offer to reopen the completed binder');
+    assert.match(await page.locator('.wp-gain.wp-finished').innerText(),/Desk Drawer · II[\s\S]*Bubble Wrap/);
+    assert.match(await page.locator('[data-viewbinder]').getAttribute('aria-label'),/Desk Drawer · II/);
+    await page.locator(row(clip)+' .oc-row-copy').tap();
+    const viewer=page.locator('.mc-viewer');
+    assert.equal(await viewer.locator('.mc-book-link').getAttribute('data-serial'),clip);
+    assert.match(await viewer.locator('.mc-book-link').innerText(),/The Midnight Collection/);
+    await viewer.locator('.ob-close').tap();
+    await select.selectOption('1');
+    assert.deepEqual(await serials(),packs[1]);
+    const other=page.locator('.summary-row[data-inspect="paperclip"] + .wp-summary-choice');
+    await other.locator('.wp-choose').tap();
+    const choices=await other.locator('.wp-choices').innerText();
+    assert.match(choices,/Desk Drawer/);
+    assert.doesNotMatch(choices,/The Midnight Collection/);
+    await select.selectOption('0');
+    assert.equal(await page.locator('.wp-choices').count(),0);
+    assert.equal(await toggle.count(),0);
+    assert.equal(await popup.count(),0);
     await page.reload();
     await page.locator('.shop-header').waitFor();
     assert.deepEqual(await placement(),[undefined,serial]);

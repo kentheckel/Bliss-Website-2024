@@ -3,10 +3,9 @@
   // When a player goes back to file a previous pull, the card that finishes
   // a binder can be earlier in the stack than the other cards in its receipt.
   const finishers=new WeakMap();
-  function changes(pulls, api) {
+  function changes(pulls, api, filing=window.WikiFiling.index(api.state)) {
     // The whole pack is filed together. Only the serial in a pocket earns
     // progress, including a duplicate that filled a different binder.
-    const filing=window.WikiFiling.index(api.state);
     const order=new Map(), touched=new Set();
     pulls.forEach(({id,serial,finish},i)=>{
       if(!serial || order.has(serial))return;
@@ -158,10 +157,11 @@
     b.setAttribute('aria-expanded','false');
     return b;
   }
-  function chooser(strip,current,others,active,move){
+  function chooser(strip,current,others,active,move,subject){
     const toggle=trigger(current,others,expand);
+    if(subject)toggle.setAttribute('aria-label',subject+'. '+toggle.getAttribute('aria-label'));
     strip.append(toggle);
-    const close=()=>resize(strip,collapse);
+    const close=()=>subject?collapse():resize(strip,collapse);
     function collapse(){
       panel.remove();
       toggle.hidden=false;
@@ -169,9 +169,10 @@
       toggle.focus({preventScroll:true});
     }
     const panel=el('section','wp-choices');
-    panel.setAttribute('aria-label','Choose a binder');
+    panel.setAttribute('aria-label',subject?'Choose a binder for '+subject:'Choose a binder');
     function expand(){
       if(!active())return;
+      if(subject)strip.parentElement.querySelector('.wp-close')?.click();
       const head=el('div','wp-heading','Choose a binder');
       const dismiss=button('wp-close',close);
       dismiss.textContent='×';
@@ -183,11 +184,15 @@
         if(active() && panel.isConnected)move(row);
       }));
       panel.replaceChildren(head,list);
-      resize(strip,()=>{
+      function show(){
         toggle.hidden=true;
         toggle.setAttribute('aria-expanded','true');
         strip.append(panel);
-      });
+      }
+      if(subject){
+        show();
+        panel.scrollIntoView({block:'nearest'});
+      }else resize(strip,show);
       list.firstChild.focus({preventScroll:true});
     }
   }
@@ -202,6 +207,16 @@
     change();
     strip.animate([{height:height+'px',overflow:'clip'},{height:strip.offsetHeight+'px',overflow:'clip'}],
       {duration:215,easing:'ease-out'});
+  }
+  function fileChoice(pull,current,row){
+    return window.OddEngine.filePrint(pull.serial,row.deck,row.card,{
+      from:current,fromCount:current?.actual,toCount:row.actual
+    });
+  }
+  function moveError(){
+    const msg=el('small','wp-error','Move not saved. Check the binder choices and try again.');
+    msg.setAttribute('role','alert');
+    return msg;
   }
   function opening(pack,api){
     let filing=window.WikiFiling.index(api.state);
@@ -221,21 +236,39 @@
         if(celebrate)reveal({pull,pack,api,anchor,progress:current,index,interactive});
       }
       function move(current,row){
-        const saved=window.OddEngine.filePrint(pull.serial,row.deck,row.card,{
-          from:current,fromCount:current?.actual,toCount:row.actual
-        });
+        const saved=fileChoice(pull,current,row);
         filing=window.WikiFiling.index(api.state);
         resize(strip,()=>paint(saved));
         if(saved)api.signal('seal');
-        else{
-          const msg=el('small','wp-error','Move not saved. Check the binder choices and try again.');
-          msg.setAttribute('role','alert');
-          strip.append(msg);
-        }
+        else strip.append(moveError());
         (strip.querySelector('.wp-choose')||primary).focus({preventScroll:true});
       }
       paint(fresh);
     };
+  }
+  function summaryChoice(pack,index,filing,api,button,refresh){
+    const {current,others}=placement(pack,index,filing,api.state);
+    if(!others.length)return;
+    const pull=pack.cards[index];
+    const strip=el('div','wp-summary-choice');
+    button.after(strip);
+    chooser(strip,current,others,()=>strip.isConnected,row=>{
+      const saved=fileChoice(pull,current,row);
+      if(saved){
+        if(row.actual+1===row.total)finishers.set(pull,row.deck);
+        api.signal('seal');
+      }
+      // A move can open a pocket for another copy in this same receipt.
+      refresh(button);
+      const next=button.nextElementSibling;
+      const toggle=next?.matches('.wp-summary-choice') && next.querySelector('.wp-choose');
+      if(saved && toggle)next.classList.add('wp-refiled');
+      if(!saved)(toggle?next:button).after(moveError());
+      (toggle||button).focus({preventScroll:true});
+    },button.querySelector('.oc-row-copy strong').textContent);
+  }
+  function finisher(run,deck){
+    return run.flatMap(pack=>pack.cards).find(pull=>finishers.get(pull)===deck);
   }
   function reveal(event) {
     const {pull,pack,anchor,progress,index=pack.index}=event;
@@ -254,7 +287,7 @@
     label.classList.add('wp-final-pull');
     label.prepend(book);
   }
-  function receipt(run,api,leave,rows=changes(run.flatMap(pack=>pack.cards),api).rows,firstPack=false) {
+  function receipt(run,api,leave,rows=changes(run.flatMap(pack=>pack.cards),api).rows,firstPack=false,expanded=false) {
     const box=el('section','wp-gains');
     if (!rows.length) return null;
     box.setAttribute('aria-label','Binder progress');
@@ -295,9 +328,10 @@
       rest.ontoggle=()=>{
         if (rest.open && rest.childElementCount===1) rows.slice(visible).forEach(row=>rest.append(show(row)));
       };
+      if(expanded){rest.open=true;rest.ontoggle();}
       box.append(rest);
     }
     return box;
   }
-  window.WikiPackProgress={changes,hint,placement,opening,reveal,receipt};
+  window.WikiPackProgress={changes,hint,placement,opening,reveal,receipt,summaryChoice,finisher};
 })();

@@ -215,7 +215,8 @@
     const title = el('h2', 'oc-title', mastery && origin ? origin.title : 'From the archive');
     title.id = 'oc-heading';
     heading.append(kicker, title);
-    const lastId=completed.get(engine.opening)?.get(reward.deck?.rewardKey);
+    const lastId=completed.get(engine.opening)?.get(reward.deck?.rewardKey) ||
+      (reward.deck && api.finishingPull?.(reward.deck)?.id);
     const last=lastId && cards().find(c=>c.id===lastId);
     if (mastery && goal) {
       const photos=last ? [...montage.filter(c=>c.id!==last.id).slice(0,5),last] : montage.slice(0,6);

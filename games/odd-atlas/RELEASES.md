@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Choose binders on the pack summary
+
+Keep swiping and sort your pulls together. Tap **View progress** on the next sealed pack or reach the end of the run, then pick an opened pack. Tap the gold binder line under a card to move that copy to another open slot. The summary updates across the run. Leaving the card alone keeps its original placement.
+
 ## 2026-12-31 · Finding your way back
 
 Article hunt stays on an empty pack shelf. The Gazette links to Pack Room even if there’s no issue, and a shortfall in the shop lets you sell extras or check challenges before returning to the same booster.
