@@ -228,7 +228,7 @@ window.WikiArchives = (() => {
     section.append(pair);
   }
 
-  function unfinished({story,wallet,cases,day,done,drafts,clueLevel},openSorting) {
+  function unfinished({story,wallet,cases,day,done,drafts,clueLevel},openMonthly) {
     const items = WikiDuel.unfinished();
     const add = (path,title,detail,time=0) => items.push({path,title,detail,time});
     cases.forEach(([title],i)=>{
@@ -247,16 +247,28 @@ window.WikiArchives = (() => {
     for (const scope of ['weekly','monthly']) {
       const record = wallet[scope];
       const goal = WikiChallenges.goals(scope,record.day).find(g=>g.key==='tour');
-      const path = WikiChallenges.next(record,goal)?.path;
-      if (!path) continue;
-      const time = checkpoint('tour-'+scope,path).time;
-      const leg = (record.tour?.length || 0)+1;
-      if (time || leg>1) add(path,goal.title,(scope==='weekly'?'Weekly':'Monthly')+' tour · Route '+leg+'/'+goal.n,time);
+      const draft=checkpoint('tour-'+scope);
+      const step=WikiChallenges.next(record,goal,draft.scope) || WikiChallenges.next(record,goal);
+      if (!step) continue;
+      const time = draft.scope===step.path ? draft.time : 0;
+      const leg = goal.steps.indexOf(step)+1;
+      const retry = goal.fastRequired && WikiRacePass.status(record,goal).replay;
+      if (time || leg>1 || retry) {
+        const label=retry?'Improve route '+leg:(scope==='weekly'?'Weekly':'Monthly')+' tour · Route '+leg+'/'+goal.steps.length;
+        add(step.path,goal.title,label,time);
+      }
     }
-    const sorted = wallet.monthly.sorting?.length;
-    if (sorted) {
-      const goal = WikiSortingRoom.goal('monthly',wallet.monthly.day);
-      if (sorted < goal.n) add(null,'Sorting Room','Monthly · '+sorted+'/'+goal.n+' filed');
+    const month=wallet.monthly;
+    const task=WikiSortingRoom.goal('monthly',month.day);
+    const {solved,first,done:drawersDone}=WikiSortingRoom.status(month,task);
+    if ((solved || month.sortingMissed) && !drawersDone) {
+      const detail=solved===task.n?'Extra puzzles · '+first+'/'+task.firstTarget+' first tries':'Monthly · '+solved+'/'+task.n+' filed';
+      items.push({goal:'sorting',title:'Sorting Room',detail,time:0});
+    }
+    const hunt=WikiChallenges.goals('monthly',month.day).find(g=>g.cryptic);
+    const found=month.readingList?.length || 0;
+    if (hunt && found && found<hunt.n) {
+      items.push({goal:hunt.key,title:hunt.title,detail:'Monthly · '+found+'/'+hunt.n+' clues solved',time:0});
     }
     for (const t of WikiTrails.trails) {
       const record = story.trails?.[t.id];
@@ -281,7 +293,7 @@ window.WikiArchives = (() => {
     const list = el('ul','ar-saves');
     for (const item of items.sort((a,b)=>b.time-a.time)) {
       const li = el('li');
-      const resume = item.path ? link(item.path,null,'ar-continue') : button('ar-continue','',openSorting);
+      const resume = item.path ? link(item.path,null,'ar-continue') : button('ar-continue','',()=>openMonthly(item.goal));
       const words = el('span','ar-label');
       words.append(el('strong','',item.title),el('span','',item.detail));
       resume.append(words,el('span','ar-action','Resume ›'));
@@ -329,7 +341,7 @@ window.WikiArchives = (() => {
     function refreshUnfinished() {
       const old = page.querySelector('.ar-unfinished');
       const restore = old?.contains(document.activeElement);
-      const section = unfinished({story,wallet,cases,day,done,drafts,clueLevel},()=>openJobs('monthly','sorting'));
+      const section = unfinished({story,wallet,cases,day,done,drafts,clueLevel},goal=>openJobs('monthly',goal));
       old?.remove();
       if (section) nav.after(section);
       if (restore) (section?.querySelector('button') || jobs).focus({preventScroll:true});

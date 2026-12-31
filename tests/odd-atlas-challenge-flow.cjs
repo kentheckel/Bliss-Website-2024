@@ -317,10 +317,15 @@ test('monthly preview, earned card, new month and past proofs fit the phone',asy
   assert.match(await p.locator('.am-info').innerText(),/Starts January 1/);
   await p.locator('.challenge-board .dialog-top button').click();
   await p.evaluate(()=>{
-    for(let i=0;i<9;i++)advance();
+    for(let i=0;i<16;i++)advance();
     const period=OddEngine.fieldwork('monthly');
     for (const goal of WikiChallenges.goals('monthly',period.day)){
-      period[goal.key]=Array.from({length:goal.n-Number(goal.key==='sorting')},(_,i)=>String(i));
+      if(goal.fastRequired){
+        period.tour=goal.steps.map(step=>step.path);
+        period.tourFast=period.tour.slice(0,4);
+      }else{
+        period[goal.key]=Array.from({length:goal.n-Number(goal.key==='sorting')},(_,i)=>goal.steps?.[i].id||String(i));
+      }
     }
     OddEngine.save();
   });
@@ -368,4 +373,83 @@ test('the board lists game cash, the booster and which wrappers already counted'
   await p.locator('.counter-tabs button').last().click();
   assert.equal(await p.locator('.am-total').innerText(),'$76.00 game cash + Flight Hardware booster');
   assert.equal(await p.locator('.am-prize .am-progress i').count(),5);
+});
+
+test('January’s cross-binder hunt requires explicit guesses, offers hints, resumes and pays once', async t=>{
+  const p=await start(t);
+  await p.evaluate(()=>advance());
+  await p.reload();
+  await p.locator('.ar-jobs').click();
+  await p.locator('.counter-tabs button').last().click();
+  const row=p.locator('[data-goal=readingList]');
+  const clues=await p.evaluate(()=>WikiMonthlyHunt.build(OddEngine.fieldwork('monthly').day).steps);
+  const count=()=>p.evaluate(()=>OddEngine.state.wallet.monthly.readingList?.length||0);
+  assert.equal(clues.length,12);
+  assert.ok(!(await row.innerText()).includes(clues[0].label));
+  await row.locator('.job-play').click();
+  const note=p.locator('.mh-case');
+  const find=async label=>{
+    await p.locator('.atlas-browser input[type=search]').fill(label);
+    await p.locator('.atlas-results button').filter({hasText:label}).first().click();
+    await note.locator('.mh-submit').waitFor();
+  };
+  await find(clues[1].label);
+  await note.locator('.mh-submit').click();
+  assert.match(await note.innerText(),/doesn’t fit/);
+  assert.equal(await count(),0);
+  await note.locator('summary').click();
+  await note.locator('details button').click();
+  assert.equal(await p.locator('.atlas-browser select[aria-label=Binder]').inputValue(),clues[0].deck);
+  for(const [i,clue] of clues.entries()){
+    assert.ok((await note.innerText()).includes(clue.clue));
+    assert.ok(await p.locator('.atlas-browser').evaluate(n=>n.scrollWidth<=n.clientWidth));
+    await find(clue.label);
+    assert.equal(await count(),i);
+    await note.locator('.mh-submit').click();
+    assert.equal(await count(),i+1);
+    if(i===1){
+      await p.reload();
+      await p.locator('.ar-continue').filter({hasText:'clues solved'}).click();
+    }
+  }
+  await note.getByText('Return to rewards').click();
+  await row.getByText('Claim reward').click();
+  await row.locator('.claim-state').waitFor();
+  assert.equal(await p.evaluate(()=>OddEngine.state.wallet.cents),650);
+  assert.equal(await p.evaluate(()=>OddEngine.state.wallet.monthlyPrints),undefined);
+});
+
+test('January extra puzzle and six-click tour retry both resume through the Archives',async t=>{
+  const p=await start(t);
+  await p.evaluate(()=>{
+    advance();
+    const r=OddEngine.fieldwork('monthly');
+    const tour=WikiChallenges.goals('monthly',r.day).find(g=>g.key==='tour');
+    r.tour=tour.steps.map(s=>s.path);
+    r.tourFast=r.tour.slice(0,3);
+    r.sorting=Array.from({length:24},(_,i)=>String(i));
+    r.sortingFirst=17;
+    OddEngine.save();
+  });
+  await p.reload();
+  await p.locator('.ar-continue').filter({hasText:'Extra puzzles'}).click();
+  await p.locator('.sort-meta').filter({hasText:'Extra puzzle 1'}).waitFor();
+  const answer=await p.evaluate(()=>WikiSortingRoom.ticket('monthly',OddEngine.state.wallet.monthly.day,24).answer.id);
+  await p.locator('.sort-options').getByRole('button',{name:answer,exact:true}).click();
+  await p.locator('.sorting-room > .btn-light').click();
+  await p.locator('[data-goal=sorting][data-state=ready]').waitFor();
+  const tour=p.locator('[data-goal=tour]');
+  assert.equal(await tour.locator('.tour-replay option').count(),9);
+  const path=await tour.locator('.tour-replay option').evaluateAll(options=>options.find(o=>o.textContent.includes('Cheese')).value);
+  await tour.locator('select').selectOption(path);
+  await tour.locator('.job-play').click();
+  await p.locator('a[data-wiki-article="House of the Sun"]').click();
+  await p.locator('.race-twist[data-met=true]').waitFor();
+  await p.goto(url+'#story');
+  await p.locator('.ar-continue').filter({hasText:'Improve route 7'}).click();
+  await p.waitForSelector('.race-twist[data-met=true]');
+  await p.locator('a[data-wiki-article="Mars"]').click();
+  await p.getByText('Fast stamp earned',{exact:true}).waitFor();
+  assert.equal(await p.evaluate(()=>OddEngine.state.wallet.monthly.tourFast.length),4);
+  assert.equal(await p.evaluate(()=>OddEngine.state.wallet.monthly.tour.length),12);
 });

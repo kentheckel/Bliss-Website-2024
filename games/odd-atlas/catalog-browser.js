@@ -526,11 +526,66 @@
     const sorted=[...world.cards].sort((a,b)=>a.article.localeCompare(b.article));
     const originFor=binderOrigin(dialog);
     let detailCard=null;
+    let huntReceipt='';
+    function huntNote(period,step,count) {
+      const {day,goal}=reading;
+      const note=make('section',undefined,'mh-case');
+      note.setAttribute('aria-label',goal.title);
+      body.prepend(note);
+      if(period.day!==day){
+        note.append(make('strong','A new month has started.'),action('Return to Challenges',()=>dialog.close()));
+        return;
+      }
+      if(huntReceipt)note.append(make('div','✓ '+huntReceipt,'mh-receipt'));
+      if(!step){
+        note.append(make('strong','All 12 clues solved.'),action('Return to rewards',()=>dialog.close()));
+        return;
+      }
+      note.append(make('small',goal.title+' · Clue '+(count+1)+' of '+goal.n),make('strong',step.clue));
+      const hint=make('details'), help=make('summary','Show a hint');
+      const search=(deck)=>{
+        mode=deck?'decks':'index';
+        if(deck){selected=deck;shelf=deck.shelf;}
+        articleShelf='';query='';missing=false;limit=40;
+        render();dialog.scrollTop=0;
+        body.querySelector('input[type=search]')?.focus({preventScroll:true});
+      };
+      hint.append(help,make('p',step.hint));
+      const binder=collectingDecks().find(d=>d.title===step.deck && d.cards.some(c=>c.id===step.id));
+      if(binder)hint.append(action('Browse '+binder.title,()=>search(binder)));
+      note.append(hint);
+      if(!detailCard){
+        note.append(make('p','Open an article to submit your answer. Unowned cards count.'));
+        return;
+      }
+      const choice=detailCard;
+      const feedback=make('p','', 'mh-feedback');
+      feedback.setAttribute('role','status');
+      const submit=action('Submit “'+choice.article+'”',()=>{
+        const current=window.OddEngine.fieldwork('monthly');
+        if(current.day!==day || OddExchange.progress(current,goal)!==count){
+          huntReceipt='';search();return;
+        }
+        if(choice.id!==step.id){
+          feedback.textContent='That article doesn’t fit. Check the hint or try another card.';
+          return;
+        }
+        if(!WikiChallenges.answerHunt(window.OddEngine,day,count,choice.id)){
+          feedback.textContent='Could not save this clue. Try submitting again.';
+          return;
+        }
+        huntReceipt=choice.article+' · '+step.deck;
+        search();
+      });
+      submit.classList.add('mh-submit');
+      note.append(submit,feedback);
+    }
     function readingNote(){
       if(!reading)return;
       const {scope,day,goal}=reading, period=window.OddEngine.fieldwork(scope);
       const step=WikiChallenges.next(period,goal);
       const count=OddExchange.progress(period,goal);
+      if(goal.cryptic)return huntNote(period,step,count);
       const text=period.day!==day?'New challenge available. Reopen the board.':
         step?count+'/'+goal.n+' · Find '+step.label:'✓ All articles found. Close to claim your reward.';
       const note=make('div',text,'reading-note');

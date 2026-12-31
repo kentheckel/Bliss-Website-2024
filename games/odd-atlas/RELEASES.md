@@ -1,5 +1,17 @@
 # Odd Atlas release log
 
+## 2026-12-31 · A harder monthly board
+
+Starting January 1 UTC, finish all five monthly challenges to earn that month’s dated Full Art card automatically. The monthly board still pays $76 in game cash and a themed booster through the individual claim buttons. December keeps its existing goals.
+
+- **The grand detour** requires all 12 routes in order, each with its detour. Earn four fast stamps by finishing four different routes in six clicks or fewer. After route 12, choose any slower route to improve.
+- **The director’s cut** keeps both six-case circuits with different restrictions on the second visit.
+- **The great reshuffle** requires 24 solves and 18 correct first tries. A wrong answer stays recorded across restarts. Finish that puzzle, then use fresh extras after the fourth drawer if needed.
+- **Fifteen nights at the desk** pairs Lost & Found and the Mystery card on 15 different UTC days. Days can be nonconsecutive.
+- **Archive riddles** replace the monthly reading list. Submit one answer at a time across 12 binders. Ownership is optional. For a lead, open a hint and browse the suggested binder.
+
+January opens with *The Twelve Witnesses of Midnight* and **Aurora · Polar Crown**. Each new month deals another set of routes, case instructions, questions and clues. The first three years use 36 distinct subjects. Later issues combine a new dated engraving with rotating subjects, palettes and titles.
+
 ## 2026-12-31 · Unfinished puzzles in the Archives
 
 Open **Archives → Unfinished puzzles** to pick up a puzzle you’ve started. Your most recent saves come first. Choose **Resume** beside a title to return to that puzzle. Finished puzzles and expired daily boards leave the list automatically.

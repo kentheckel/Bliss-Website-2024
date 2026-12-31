@@ -185,7 +185,7 @@ window.AtlasClub = (() => {
         evidence.starts[scope] = Number.isInteger(saved.starts?.[scope]) ? saved.starts[scope] : record.day;
         if (evidence.starts[scope] !== record.day) continue;
         for (const goal of WikiChallenges.goals(scope,record.day)) {
-          const step = WikiChallenges.next(record,goal);
+          const step = WikiChallenges.next(record,goal,route);
           if (step?.path === route) jobs.push({scope,goal,step,start:record.day});
         }
       }
@@ -206,7 +206,7 @@ window.AtlasClub = (() => {
     }
     const course = jobs.find(job => job.step.pair);
     const splitRun = new Set(jobs.map(job=>job.step.detail).filter(Boolean)).size > 1;
-    function results(changes, parent = board) {
+    function results(changes, parent = board, raceSummary) {
       if (changes.includes('quick')) {
         const quick=WikiChallenges.goals('daily',E.state.wallet.daily.day).find(g=>g.key==='quick');
         const strip=node('div',null,'job-strip');
@@ -224,7 +224,8 @@ window.AtlasClub = (() => {
         const complete = count >= goal.n;
         const box = node('div',null,'job-strip');
         const credit = changes.includes(goal.key) || complete;
-        box.append(node('small',scope+' · '+goal.title+' · '+count+'/'+goal.n));
+        const tour = goal.fastRequired && WikiRacePass.status(record,goal);
+        box.append(node('small',scope+' · '+goal.title+' · '+(tour ? tour.label : count+'/'+goal.n)));
         if (complete) {
           const visit = button('',()=>OddCounter.open(scope,refresh));
           function refresh() {
@@ -235,6 +236,11 @@ window.AtlasClub = (() => {
           }
           refresh();
           box.append(visit);
+        } else if (tour?.replay) {
+          const missed = !credit && !step.rule.met(raceSummary.trail.slice(1,-1));
+          box.append(node('span', (missed ? 'Missed the detour. ' : '')+
+            'Retry a slower route with its detour in '+goal.clickLimit+' clicks or fewer.'),
+            button('Choose a route',()=>OddCounter.open(scope)));
         } else if (credit) {
           const next = WikiChallenges.next(record,goal);
           box.append(link('Next · '+next.label+' →',next.path));
@@ -288,7 +294,7 @@ window.AtlasClub = (() => {
       }
       const {ok, replay, changes, cents:earned, failed, reason} = claimPrize(cents, {raceSummary, bookIndex});
       if (course && (E.fieldwork(course.scope).day !== course.start ||
-          (!changes.length && WikiChallenges.next(E.state.wallet[course.scope],course.goal)?.path !== path))) {
+          (!changes.length && WikiChallenges.next(E.state.wallet[course.scope],course.goal,path)?.path !== path))) {
         board.replaceChildren(node('h2','The tour has changed.'),button('View challenges',()=>OddCounter.open(course.scope)));
         return;
       }
@@ -299,18 +305,21 @@ window.AtlasClub = (() => {
         api.toast(ok ? '$12 earned for your weekly exhibit.' : 'Already collected');
         return;
       }
+      const fastStamp = course && E.state.wallet[course.scope].tourFast?.includes(path);
+      const routeResult = !ok ? 'Destination reached' : fastStamp ? 'Fast stamp earned' : 'Route stamped';
       board.replaceChildren(
         node('small', course ? 'WIKI RACE TOUR' : entry ? 'CASE CLOSED' : key === 'race' ? 'DAILY RACE FINISHED' : 'CHALLENGE COMPLETE'),
-        node('h2', course ? (ok ? 'Route stamped' : 'Destination reached') :
+        node('h2', course ? routeResult :
           ok && !replay ? money(earned) + ' earned' : changes.length ? 'Replay complete' : 'Already collected'),
       );
       if (replay && changes.length) board.append(node('small','Already collected'));
-      results(changes);
+      results(changes,board,raceSummary);
       if (key === 'mystery') {
         const wallet = E.state.wallet;
+        const shift=WikiChallenges.goals('monthly',wallet.monthly.day).find(g=>g.key==='nightShift');
         if (changes.includes('nightShift')) {
-          board.append(button('Seven nights · '+wallet.monthly.nightShift.length+'/7',()=>OddCounter.open('monthly')));
-        } else if (!wallet.daily.lostFound?.length && (wallet.monthly.nightShift?.length || 0)<7) {
+          board.append(button(shift.title+' · '+wallet.monthly.nightShift.length+'/'+shift.n,()=>OddCounter.open('monthly')));
+        } else if (!wallet.daily.lostFound?.length && (wallet.monthly.nightShift?.length || 0)<shift.n) {
           board.append(link('Finish today’s shift in Lost & Found →','lost-found'));
         }
       }
@@ -524,7 +533,19 @@ window.AtlasClub = (() => {
       return;
     }
     if (key === 'race' || key === '3' || course) {
-      return race(stage,note,win,key === 'race' ? period : 0,null,checkpoint,jobs[0]?.step);
+      const tour = course?.goal.fastRequired && WikiRacePass.status(E.state.wallet[course.scope],course.goal);
+      const limit = tour && tour.fast.size < course.goal.fastRequired ? course.goal.clickLimit : 0;
+      if (tour) {
+        const strip = node('div',null,'job-strip');
+        const task = tour.replay ? 'Retry with the detour in '+limit+' clicks or fewer.' :
+          limit ? 'Finish 4 different routes in '+limit+' clicks or fewer. Retry slower routes after route 12.' :
+          'All fast stamps earned. Finish the remaining detours at your own pace.';
+        strip.append(node('small','Monthly · '+tour.label),
+          node('span',task),
+          button(tour.replay ? 'Change route' : 'Challenges',()=>OddCounter.open(course.scope)));
+        stage.before(strip);
+      }
+      return race(stage,note,win,key === 'race' ? period : 0,null,checkpoint,jobs[0]?.step,limit,tour?.replay);
     }
     if (key === '1') {
       p(
@@ -1040,7 +1061,7 @@ window.AtlasClub = (() => {
     for (const child of source.content.childNodes) copy(child, content);
     return { content, anchors };
   }
-  function race(stage, note, win, seed, duel, checkpoint, step) {
+  function race(stage, note, win, seed, duel, checkpoint, step, fastLimit, replay) {
     const [start, goal] = seed ? WikiDuel.daily(seed) : step?.pair || duel?.pair || ['Banana', 'Jet ski'];
     let target = goal, targetId = null, trail = [], anchors = new Map(), started = 0, finished = 0;
     let turn = 0, busy = false, controller, timer;
@@ -1073,13 +1094,13 @@ window.AtlasClub = (() => {
     if (duel) rules = 'The shorter route wins. Equal clicks tie. ' + (paidRace
       ? 'Finish to earn the daily prize, win or lose.'
       : seed ? 'You already earned today’s prize.' : 'This route pays no cash or cards.');
-    else if (step?.pair) rules = 'Stamp each route to earn the tour reward.';
+    else if (step?.pair) rules = fastLimit ? 'The final click counts toward the fast stamp.' : 'Stamp each route to earn the tour reward.';
     else if (paidRace) rules = 'Your first finish pays ' + money(racePrize(1)) + ' in one click. Each extra click takes off ' + money(raceStep) + ', down to ' + money(raceMinimum) + '.';
     else if (seed) rules = 'Practice round. You already earned today’s race prize.';
     if (step?.rule) rules += ' Only the titles you land on between the start and finish count for the detour.';
     stage.append(hud, node('p', 'Follow blue links to the target. Only a change of article counts. Time doesn’t affect your score. ' + rules, 'race-rules'), frame);
     const potential = node('small');
-    if (paidRace) hud.append(potential);
+    if (paidRace || fastLimit) hud.append(potential);
     const attribution = node('p', 'Wikipedia contributors · ', 'race-attribution');
     const sourceLink = node('a', 'Source article'); sourceLink.href = wikiUrl(start);
     sourceLink.target = '_blank'; sourceLink.rel = 'noopener noreferrer';
@@ -1099,6 +1120,11 @@ window.AtlasClub = (() => {
       const clicks = Math.max(0, trail.length - 1);
       count.textContent = clicks + (clicks === 1 ? ' click' : ' clicks');
       if (paidRace) potential.textContent = 'Finish on the next click for ' + money(racePrize(clicks+1));
+      if (fastLimit && !reached) {
+        const left = fastLimit - clicks;
+        potential.textContent = left>0 ? 'Fast stamp · '+left+(left===1?' click left':' clicks left') :
+          replay ? 'Restart to earn a fast stamp' : 'Finish for a regular stamp or restart to try for fast';
+      }
       trailView.textContent = trail.length ? trail.join(' → ') : start;
       trailView.scrollLeft = trailView.scrollWidth;
       updateClock();

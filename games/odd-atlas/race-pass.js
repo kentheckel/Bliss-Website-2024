@@ -74,5 +74,42 @@ window.WikiRacePass = (() => {
       return {pair, rule: long ? rule(n) : null};
     });
   }
-  return {rule, courses};
+  // Only routes stamped in order can carry a fast stamp. Never count the
+  // same route twice towards the quota, even when restoring a saved board.
+  function status(period,goal) {
+    const fast = new Set();
+    let completed = 0;
+    for (const {path} of goal.steps) {
+      if (period.tour?.[completed] !== path) break;
+      completed++;
+      if (fast.size < goal.fastRequired && period.tourFast?.includes(path)) fast.add(path);
+    }
+    const replay = completed === goal.steps.length && fast.size < goal.fastRequired;
+    const label = completed+'/'+goal.steps.length+' routes · '+fast.size+'/'+goal.fastRequired+' fast';
+    return {completed, fast, replay, label};
+  }
+  function progress(period,goal) {
+    if (!goal.fastRequired) return period.tour?.length || 0;
+    const {completed,fast} = status(period,goal);
+    return completed + fast.size;
+  }
+  function next(period,goal,requested) {
+    const {completed,fast,replay} = status(period,goal);
+    if (!replay) return goal.steps[completed];
+    return goal.steps.find(s => !fast.has(s.path) && (!requested || s.path === requested));
+  }
+  function record(period,goal,{path,trail}) {
+    const step = next(period,goal,path);
+    if (!step || step.path !== path || !Array.isArray(trail) || trail.length < 2 ||
+        !trail.every(name => typeof name === 'string' && name.trim()) ||
+        !step.rule.met(trail.slice(1,-1))) return false;
+    const {completed,fast,replay} = status(period,goal);
+    // The reader adds one title per article change, including the destination.
+    const earnedFast = trail.length-1 <= goal.clickLimit && fast.size < goal.fastRequired;
+    if (replay && !earnedFast) return false;
+    if (!replay) period.tour = [...(period.tour || []).slice(0,completed),path];
+    if (earnedFast) period.tourFast = [...fast,path];
+    return true;
+  }
+  return {rule, courses, status, progress, next, record};
 })();

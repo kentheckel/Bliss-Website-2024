@@ -516,7 +516,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
          if(!hunt||period.claimed.includes(hunt.key))continue;
          const label=scope[0].toUpperCase()+scope.slice(1);
          box.append(node('small','In Challenges → '+label+', '+(ex().progress(period,hunt)>=hunt.n?
-           'claim your card hunt reward':'find '+hunt.n+' cards in '+hunt.deck)+' for '+ex().cash(hunt.cash)+'.'));
+           'claim your card hunt reward':hunt.cryptic?'solve the 12 Archive riddles':'find '+hunt.n+' cards in '+hunt.deck)+' for '+ex().cash(hunt.cash)+'.'));
          break;
        }
      }

@@ -422,9 +422,10 @@ window.WikiLostFound = (() => {
       const actions = el('div', 'lf-actions');
       actions.append(button('View daily challenges', () => window.OddCounter.open('daily')));
       const wallet = window.OddEngine.state.wallet;
+      const shift=WikiChallenges.goals('monthly',wallet.monthly.day).find(g=>g.key==='nightShift');
       if (wallet.monthly.nightShift?.includes(String(day))) {
-        actions.append(button('Seven nights · '+wallet.monthly.nightShift.length+'/7',()=>window.OddCounter.open('monthly')));
-      } else if ((wallet.monthly.nightShift?.length || 0) < 7) {
+        actions.append(button(shift.title+' · '+wallet.monthly.nightShift.length+'/'+shift.n,()=>window.OddCounter.open('monthly')));
+      } else if ((wallet.monthly.nightShift?.length || 0) < shift.n) {
         const mystery = el('a','','Finish today’s shift with the Mystery card →');
         mystery.href = '#story/mystery';
         actions.append(mystery);

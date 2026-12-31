@@ -15,7 +15,31 @@ window.WikiMonthly = (() => {
     ['orrery','Clockwork Sky','#edac76','#3d2415'],
     ['jackalope','Wild Hunt','#ff986a','#4f1c13'],
     ['ammonite','Deep Time','#ceb3ff','#301d4b'],
-    ['astrolabe','Winter Star','#a5d3ff','#102340']
+    ['astrolabe','Winter Star','#a5d3ff','#102340'],
+    ['pulsar','Radio Winter','#8cf4fc','#182344'],
+    ['amber','Honey Vault','#f7b866','#461e1f'],
+    ['axolotl','Rose Water','#f2b3d2','#38233d'],
+    ['origami','Paper Garden','#afeac2','#253429'],
+    ['funicular','Summit Line','#b0dadb','#203942'],
+    ['cyanotype','Sun Print','#8cb8ff','#121d42'],
+    ['lighthouse','Harbor Light','#feeeae','#0c2c41'],
+    ['moai','Island Watch','#edb18d','#4a2624'],
+    ['chladni','Sand Choir','#ace3c1','#0e3230'],
+    ['theremin','Ghost Signal','#cabcff','#251945'],
+    ['sailingstones','Stone Tracks','#e8ac66','#482c26'],
+    ['discoball','Mirror Midnight','#a1cfff','#0e1d45'],
+    ['curling','Frozen Orbit','#bdefff','#0f303a'],
+    ['paperclip','Silver Loop','#f1d2db','#3f2445'],
+    ['coelacanth','Living Fossil','#7beacb','#063538'],
+    ['wombat','Dusk Patrol','#ffd297','#3a321f'],
+    ['camera','Borrowed Light','#ffc99b','#4a2141'],
+    ['bubblewrap','Pocket Sky','#b8deff','#1c2d48'],
+    ['cube','Color Theory','#72e4c2','#123048'],
+    ['dodo','Last Feather','#ffcf8a','#423321'],
+    ['slinky','Spring Tide','#cabffa','#261948'],
+    ['labyrinth','Golden Thread','#f7d06c','#321b2e'],
+    ['lavalamp','Liquid Sunset','#ffad89','#4a1e2e'],
+    ['fortunecookie','New Fortune','#ffe9a5','#401b22']
   ];
   const monthNames='January February March April May June July August September October November December'.split(' ');
   const dateCode=at=>new Date(at).toISOString().slice(0,7).replace('-','');
@@ -23,12 +47,15 @@ window.WikiMonthly = (() => {
   function edition(code) {
     if (!/^\d{4}(0[1-9]|1[0-2])$/.test(code) || code<first) return;
     const year=Number(code.slice(0,4)), month=Number(code.slice(4))-1;
-    // In subsequent volumes subjects move to a different month. Never change
-    // old issues when adding art. The date and engraving are part of the print.
-    const [subject,title,tint,ink]=plates[(month+(year-2027)*5)%12];
+    // Keep the founding 36 plates in issue order. Later volumes recombine
+    // subjects, titles, foil colors and star charts. Never reissue a print.
+    const number=(year-2027)*12+month+1, volume=Math.floor((number-1)/36);
+    const [subject]=plates[(number-1+volume*7)%36];
+    const [,title]=plates[(number-1+volume*2)%36];
+    const [,,tint,ink]=plates[(number-1+volume*13)%36];
     const label=monthNames[month]+' '+year;
     return {key:'month'+code,monthly:true,challengeOnly:true,subject,title,tint,ink,
-      code,label,name:title+' · '+label,number:(year-2027)*12+month+1};
+      code,label,name:title+' · '+label,number};
   }
   function finished(period) {
     return WikiChallenges.goals('monthly',period.day).filter(g=>OddExchange.progress(period,g)>=g.n).length;

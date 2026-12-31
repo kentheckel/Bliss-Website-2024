@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "wikitcg-archives-unfinished-1";
+const edition = "wikitcg-almanac-circuits-1";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition + ':art-mats';
@@ -173,7 +173,7 @@ files.push('data/cabinet-editions.js', ...["finger-tricks","blue-line-supply","n
 files.push('data/weird-desk.js', ...["swear-jar","spare-parts","incident-report","animals-on-payroll","questionable-buffet","beaded-curtain-video"].map(slug => 'assets/packs/press/weird-' + slug + '.svg'));
 files.push('data/deck-checklists.js');
 files.push('night-twelve.js','night-twelve.css');
-files.push('monthly.js','monthly.css');
+files.push('monthly-hunt.js','monthly.js','monthly.css');
 files.push('night-reply.js','night-reply.css');
 files.push('night-ledger.js','night-ledger.css');
 files.push('night-fourth.js','night-fourth.css');
