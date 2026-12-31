@@ -245,7 +245,7 @@
               if(live.restored)return false;
               const copy=restore(subject,live.half,fresh.mate);
               if(owned(s,copy))return false;
-              grant(credit,copy);live.restored=copy.serial;r.trust+=1;return true;
+              grant(credit,copy);live.restored=copy.serial;WikiNight.awardTrust(r,1);return true;
             },record.clerk?'Restored print filed.':'Restored print filed. Your partner can claim theirs separately.');
           }),'key'));
           else {
@@ -267,7 +267,7 @@
           if(!fresh.mate){show(fresh);return;}
           commit((s,r,credit,live)=>{
             if(live.sealed||spread(s,live,issue,fresh.copies).some(p=>!p.copy))return false;
-            live.sealed=true;r.trust+=3;return true;
+            live.sealed=true;WikiNight.awardTrust(r,3);return true;
           },'Traveling Binder sealed · +3 trust');
         }));
         if(limited)info.append(note('Only your partner’s public pins are visible. The clerk can complete the other page.'));

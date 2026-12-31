@@ -106,7 +106,7 @@
       }));
       state.wallet.cents-=lot.price;
       ctx.creditPack({packType:'night-'+lot.id,purchased:true,cards:pulls});
-      if(!old)red.trust=(red.trust||0)+1;
+      if(!old)WikiNight.awardTrust(red,1);
       book[lot.id]={week:w,cards:pulls,art:lot.issue?.art||'assets/packs/night-'+lot.id+'.svg'};
       return true;
     });

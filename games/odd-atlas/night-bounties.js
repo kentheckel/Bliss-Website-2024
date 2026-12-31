@@ -50,7 +50,7 @@
     return {loose:loose.sort(sort),heldBack,filed,location};
   }
 
-  const daily=[
+  const rotating=[
     ['creases','Folded corners','Float 0.800000 or higher',
       p=>p.grade>=800000,'q1811550','invisible'],
     ['photos','The darkroom','2 Standards · Float below 0.200000 each',
@@ -58,9 +58,10 @@
     ['dots','Three of a kind','3 Standards · Different subjects, any float',
       ()=>true,'q3115080','deleted']
   ];
-  function jobs(){
-    const index=((week()%daily.length)+daily.length)%daily.length;
-    const [id,name,note,accept,subject,key]=daily[index];
+  const rotation=w=>((w%rotating.length)+rotating.length)%rotating.length;
+  function jobs(w){
+    const index=rotation(w);
+    const [id,name,note,accept,subject,key]=rotating[index];
     const take=(pile,n,match,unique=false)=>{
       const picks=[],seen=new Map();
       for(const p of pile)if(match(p)&&(seen.get(p.subject)||0)<(unique?1:p.limit)){
@@ -118,7 +119,7 @@
       }
       if(state.story.myPackPrints)state.story.myPackPrints=state.story.myPackPrints.filter(id=>!removed.has(id));
       credit(gift.subject,gift.finish,gift.grade,true,gift.serial);
-      red.trust+=job.points;(red.bounties??={})[job.id]={week:w,serial:gift.serial};
+      WikiNight.awardTrust(red,job.points);(red.bounties??={})[job.id]={week:w,serial:gift.serial};
       return true;
     });
   }
@@ -355,8 +356,16 @@
     const label=new Date(Date.UTC(2026,11,28)+(w+1)*604800000).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
     body.append(el('h2','Wanted','nr-title'),
       el('p','Spare cards fill these slots automatically. You keep at least one copy of each subject. Binder cards and favorites stay put. Nothing leaves until you confirm.','nr-muted'));
+    if(ctx.rank>=4){
+      const [id,name,note,,subject,key]=rotating[rotation(w+1)];
+      const preview=el('details','','nr-muted nr-advance');
+      preview.append(el('summary','Lookout · Next week’s request'),
+        el('strong',name+' · '+label),el('p',id==='creases'?'1 Standard · '+note:note),
+        el('p','Reward · '+cards.get(subject).title+' · '+WikiSpecialPrints.byKey(key).name+' · +1 trust'));
+      body.append(preview);
+    }
     const grid=el('div','','nr-shelves');body.append(grid);
-    for(const job of jobs()){
+    for(const job of jobs(w)){
       const offer=el('article','','nr-wanted');
       offer.dataset.job=job.id;
       grid.append(offer);

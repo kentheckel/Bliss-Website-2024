@@ -62,7 +62,7 @@ function fixture(name='Ada',trust=1){
   const elements=()=>[...body.walk()],find=predicate=>elements().find(predicate);
   function refresh(){
     const red=s.story.redLink;
-    desk.render({body,state:s,red,trust:red.trust,rank:[1,5,12,24].filter(n=>red.trust>=n).length,
+    desk.render({body,state:s,red,trust:red.trust,rank:g.WikiNight.rank(),
       card:copy=>Object.assign(new Element('span'),{copy}),inspect(){},
       cash:g.OddExchange.cash,refresh,notice:msg=>{notice=msg;},react:deal=>reactions.push(deal),
       mint:(id,f,key)=>crypto.randomUUID().replaceAll('-','').slice(0,20)+'z'+key,
@@ -70,7 +70,8 @@ function fixture(name='Ada',trust=1){
     });
     for(const el of elements())Object.defineProperty(el,'isConnected',{configurable:true,get:()=>elements().includes(el)});
   }
-  g.WikiNight={register:(id,section)=>{if(id==='club')desk=section;}};
+  vm.runInContext(read('night.js'),g);
+  g.WikiNight.register=(id,section)=>{if(id==='club')desk=section;};
   vm.runInContext(read('night-club.js'),g);
   const has=regex=>find(el=>regex.test(el.textContent||''));
   function button(regex){
@@ -110,6 +111,7 @@ test('Solo issues survive reload, credit once, count real scans and preserve old
   const join=a.button(/^Join the halves/);
   join.onclick();join.onclick();
   assert.equal(a.s.story.redLink.trust,2);
+  assert.equal(a.s.story.redLink.trustStamps.length,1);
   assert.equal(a.peer.copies().length,2);
   assert.ok(a.e.parseSave(JSON.stringify(a.s)));
   a.tap(/^Open Traveling/);

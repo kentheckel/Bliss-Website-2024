@@ -5,10 +5,44 @@
   const cards = new Map(ODD_CARDS.map(c => [c.id,c]));
   const cash = OddExchange.cash;
   const sections = new Map();
-  const names = ['Stranger','Regular','Trusted','Insider','Accomplice'];
-  const levels = [0,1,5,12,24];
+  const ranks = [
+    {name:'Stranger',trust:0,stamps:0,perk:'Prints, Wanted and Estate Sale'},
+    {name:'Regular',trust:1,stamps:0,perk:'Packs and The Other Half'},
+    {name:'Trusted',trust:5,stamps:0,perk:'Three private binders'},
+    {name:'Insider',trust:12,stamps:0,perk:'Auction, Black Book and tomorrow’s prints'},
+    {name:'Lookout',trust:24,stamps:2,perk:'A look at next week’s Wanted request'},
+    {name:'Confidant',trust:48,stamps:4,perk:'See the next three days of prints'},
+    {name:'Accomplice',trust:84,stamps:7,perk:'The master key'}
+  ];
+  const last=ranks.length-1,goal=ranks[last];
   const trust = () => state.story.redLink?.trust || 0;
-  const rank = () => levels.filter(n => trust() >= n).length - 1;
+  // Each collector's seven-day windows start with their first earned stamp,
+  // independent of weekly stock, account age and optional discovery analytics.
+  const weekMs=7*86400000;
+  const period=(first,time)=>Math.floor((time-first)/weekMs);
+  function stamps(red){
+    const times=red?.trustStamps;
+    if(!Array.isArray(times)||times.length>goal.stamps)return [];
+    return times.every((t,i)=>Number.isSafeInteger(t)&&t>0&&t<8640000000000000&&
+      (!i||period(times[0],t)>period(times[0],times[i-1])))?times:[];
+  }
+  // All trust awards, including binder completions at marketplace checkout, share
+  // the same save transaction. A failed save rolls back both the points and stamp.
+  function awardTrust(red,points){
+    if(!Number.isSafeInteger(points)||points<1)throw Error('Invalid trust award');
+    red.trust=(red.trust||0)+points;
+    if(red.drawer)return;
+    const times=stamps(red),now=Date.now();
+    if(!times.length||times.length<goal.stamps&&period(times[0],now)>period(times[0],times.at(-1))){
+      red.trustStamps=[...times,now];
+    }
+  }
+  function rank(red=state.story.redLink){
+    // A key already issued under the original rules is permanent.
+    if(red?.drawer)return last;
+    const n=stamps(red).length;
+    return ranks.filter(r=>(red?.trust||0)>=r.trust&&n>=r.stamps).length-1;
+  }
   const entered = () => state.story.redLink?.found === true;
   const today = () => Math.floor(Date.now()/86400000);
   const weekNumber = () => Math.floor((today()+3)/7);
@@ -239,7 +273,7 @@
         if(week!==weekNumber() || (first?red.welcome:(!red.welcome||red.letter>=week||week%4!==0)))return false;
         credit(c.subject,c.finish,c.grade,true,c.serial);
         if(first){red.welcome=true;red.box=c.serial.slice(0,5).toUpperCase();}
-        red.letter=week;red.trust++;
+        red.letter=week;awardTrust(red,1);
         return true;
       }))return;
       sound('seal');render('home');notice('Letter filed in My Cards · +1 trust');inspect(c);
@@ -329,10 +363,12 @@
   }
   function rankStrip(level){
     const progress=button('',()=>visit('drawer','.nr-trust'),'nr-trust');
-    const current=trust(),max=levels[level+1];
-    progress.append(glyph('<path d="m12 2 2.9 6.1L22 9l-5 4.8 1.2 7L12 17.6l-6.2 3.2 1.2-7L2 9l7.1-.9Z"/>'),el('b','',names[level]));
-    const p=el('progress');p.max=max||levels.at(-1);p.value=current;p.setAttribute('aria-label','Trust');
-    progress.append(p,el('span','',current+' trust'),el('small','',max?names[level+1]+' at '+max:'Highest rank'),el('i','','›'));
+    const current=trust(),n=stamps(state.story.redLink).length,next=ranks[level+1];
+    progress.append(glyph('<path d="m12 2 2.9 6.1L22 9l-5 4.8 1.2 7L12 17.6l-6.2 3.2 1.2-7L2 9l7.1-.9Z"/>'),el('b','',ranks[level].name));
+    const p=el('progress');p.max=1;
+    p.value=next?Math.min(current/next.trust,next.stamps?n/next.stamps:1):1;
+    p.setAttribute('aria-label',next?'Progress to '+next.name:'Highest rank');
+    progress.append(p,el('span','',current+' trust'),el('small','',next?n+'/'+goal.stamps+' stamps':'Highest rank'),el('i','','›'));
     content.append(progress);
   }
   function home(){
@@ -350,9 +386,9 @@
       packs:level?'Three weekly lots':'Unlock at 1 trust',
       books:count?count+' of 5 owned':'Preview five books',
       club:level?'Pair up or bid':'Unlock at 1 trust',
-      drawer:level===4?(r.drawer?'Master key filed':'Claim the key'):'Unlock at 24 trust'
+      drawer:level===last?(r.drawer?'Master key filed':'Claim the key'):goal.trust+' trust + '+goal.stamps+' stamps'
     };
-    const options=[...sections,['drawer',{title:level===4?'Bottom drawer':'Locked drawer'}]];
+    const options=[...sections,['drawer',{title:level===last?'Bottom drawer':'Locked drawer'}]];
     for(const [id,section] of options){
       const b=button('',()=>visit(id),id==='drawer'?'nr-shelf nr-drawer':'nr-shelf');
       b.dataset.shelf=id;
@@ -381,25 +417,56 @@
       content.append(post);
     }
   }
-  function drawer(){
-    content.append(el('i','nr-object'),el('h2','nr-title','The bottom drawer'));
-    for(const [i,label] of ['Prints, Wanted and Estate Sale','Packs and The Other Half','Three private binders','Auction, Black Book and early preview','A key to the drawer'].entries()){
-      const item=el('div','nr-rank');
-      if(rank()===i)item.dataset.current='true';
-      item.append(el('b','',names[i]),el('span','',label),el('b','',rank()>=i?'✓':levels[i]));
-      content.append(item);
+  function stampLedger(level){
+    const times=stamps(state.story.redLink),n=times.length,next=ranks[level+1];
+    const ledger=el('section','nr-ledger'),row=el('div','nr-marks');
+    row.setAttribute('aria-hidden','true');
+    for(let i=0;i<goal.stamps;i++){
+      const mark=el('span','nr-mark-slot');
+      if(i<n){
+        mark.dataset.ink='true';
+        mark.append(glyph('<path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="2" fill="currentColor"/>'));
+      }else mark.textContent=String(i+1);
+      row.append(mark);
     }
-    content.append(el('p','nr-muted','Earn trust by opening letters, buying from the counter and completing requests.'));
-    if(rank()<4)return;
-    const claimed=state.story.redLink.drawer;
-    if(claimed){content.append(el('p','nr-muted','You own the master key. Look for the numbered plate in My Cards.'));return;}
-    content.append(el('p','nr-note','A tiny brass drawer holds the key to the entire archive. The clerk has crossed out the price.'),button('Take the master key',()=>{
+    ledger.append(el('strong','',ranks[level].name+' · '+trust()+' trust'),
+      el('span','nr-stamp-count',n+' of '+goal.stamps+' weekly stamps'),row);
+    const need=[];
+    if(trust()<next.trust)need.push((next.trust-trust())+' more trust point'+(next.trust-trust()===1?'':'s'));
+    if(n<next.stamps)need.push((next.stamps-n)+' more stamp'+(next.stamps-n===1?'':'s'));
+    ledger.append(el('b','',need.join(' and ')+' to reach '+next.name+'.'));
+    if(n<goal.stamps){
+      const reset=n?times[0]+(period(times[0],times.at(-1))+1)*weekMs:0;
+      const firstTip=trust()?'Your points carried over. Earn trust again for your first stamp.':'Open the clerk’s letter for your first stamp.';
+      const tip=Date.now()>=reset?(n?'Your next stamp is ready. Earn trust to collect it.':firstTip):
+        'Stamped this week. Next stamp opens '+new Date(Math.ceil(reset/60000)*60000).toLocaleString(undefined,
+          {month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})+'.';
+      ledger.append(el('span','',tip));
+    }
+    content.append(ledger);
+    content.append(el('p','nr-muted','Your first stamp starts a seven-day week. Earn trust each week for one stamp. Extra points count too. Miss a week and you keep your stamps.'));
+  }
+  function drawer(){
+    const level=rank();
+    content.append(el('i','nr-object'),el('h2','nr-title','The bottom drawer'));
+    if(level<last)stampLedger(level);
+    else if(state.story.redLink.drawer)content.append(el('p','nr-muted','Accomplice · Your master key has already been issued.'));
+    else content.append(el('p','nr-note','A tiny brass drawer holds the key to the entire archive. The clerk has crossed out the price.'),button('Take the master key',()=>{
       const serial=mint('q228039','Full Art','masterkey');
       if(transact((s,r,credit)=>{
-        if(r.drawer||rank()<4)return false;
+        if(r.drawer||rank(r)!==last)return false;
         r.drawer=serial;credit('q228039','Full Art',404,true,serial);return true;
       })){render('drawer');inspect({subject:'q228039',finish:'Full Art',grade:404,serial});react({kind:'key'});}
     }));
+    for(const [i,r] of ranks.entries()){
+      const item=el('div','nr-rank');
+      if(level===i)item.dataset.current='true';
+      const cost=el('small','',i<=level?'✓':r.trust+' trust');
+      if(i>level&&r.stamps)cost.append(el('span','','+ '+r.stamps+' stamps'));
+      item.append(el('b','',r.name),el('span','',r.perk),cost);
+      content.append(item);
+    }
+    content.append(el('p','nr-muted','Earn trust from letters, Wanted trades, daily prints, new pack designs, Night binders and club projects.'));
   }
 
   // One shared window display per UTC day. The actual print is issued only at checkout.
@@ -465,7 +532,7 @@
         const confirm=button('Buy for '+cash(c.cost),()=>{
           if(transact((s,red,credit)=>{
             if(day!==today()||red.buys?.[c.key]>=day||s.wallet.cents<c.cost)return false;
-            s.wallet.cents-=c.cost;(red.buys??={})[c.key]=day;red.trust++;
+            s.wallet.cents-=c.cost;(red.buys??={})[c.key]=day;awardTrust(red,1);
             credit(c.subject,c.finish,c.grade,true,c.serial);return true;
           })){
             render('singles');notice(cards.get(c.subject).title+' filed · +1 trust');inspect(c);
@@ -484,10 +551,14 @@
     }
     if(ctx.rank>=3){
       const preview=el('details','nr-muted nr-advance');
-      preview.append(el('summary','','Insider · Tomorrow’s delivery'));
-      for(let i=0;i<3;i++){
-        const [id,key,cost]=lotAt(day+1,i);
-        preview.append(el('p','',cards.get(id).title+' · '+WikiSpecialPrints.byKey(key).name+' · '+cash(cost)));
+      const days=ctx.rank>=5?3:1;
+      preview.append(el('summary','',days===1?'Insider · Tomorrow’s delivery':'Confidant · The next three deliveries'));
+      for(let offset=1;offset<=days;offset++){
+        if(days>1)preview.append(el('strong','',date(day+offset)+' UTC'));
+        for(let i=0;i<3;i++){
+          const [id,key,cost]=lotAt(day+offset,i);
+          preview.append(el('p','',cards.get(id).title+' · '+WikiSpecialPrints.byKey(key).name+' · '+cash(cost)));
+        }
       }
       content.append(preview);
     }
@@ -510,5 +581,5 @@
     if(!entered())window.WikiDiscovery?.observe?.(ad,'gazette');
     return ad;
   }
-  window.WikiNight={reverseName,register:(key,section)=>sections.set(key,section),open,entered,bookmark,listing,classified};
+  window.WikiNight={reverseName,register:(key,section)=>sections.set(key,section),open,entered,bookmark,listing,classified,awardTrust,rank};
 })();

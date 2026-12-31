@@ -209,7 +209,7 @@
       }
       (red.books??={})[book.id]={version:2,slots:{},starters,paid:0};
       state.wallet.cents-=book.price;
-      red.trust=(red.trust||0)+1;
+      WikiNight.awardTrust(red,1);
       return true;
     });
   }
@@ -222,7 +222,7 @@
       if(!Number.isSafeInteger(state.wallet.cents+book.prize))return false;
       state.wallet.cents+=book.prize;
       record.paid=book.prize;
-      red.trust=(red.trust||0)+2;
+      WikiNight.awardTrust(red,2);
     }
     record.slots[i]={subject,finish,serial};
     return true;

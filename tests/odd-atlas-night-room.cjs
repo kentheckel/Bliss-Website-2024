@@ -7,8 +7,8 @@ const clerk=readFileSync(__dirname+'/../games/odd-atlas/night-clerk.js','utf8');
 function fixture(known=true,realStock=false){
   const story=known?{redLink:{found:true,trust:1,welcome:true,letter:99999}}:{};
   const state={story,collection:{},wallet:{cents:1000}};
-  const events=new EventTarget(),entries=[],visits=[];
-  let active,modalCount=0,overlay;
+  const events=new EventTarget(),entries=[],visits=[],credits=[];
+  let active,modalCount=0,overlay,now=Date.UTC(2026,11,30);
   class El extends EventTarget {
     constructor(tag){
       super();this.tag=tag;this.children=[];this.dataset={};this.scrollTop=0;
@@ -34,12 +34,16 @@ function fixture(known=true,realStock=false){
   }
   const body=new El('body');
   const g=vm.createContext({
-    Date:class extends Date{static now(){return Date.UTC(2026,11,30);}},
+    Date:class extends Date{
+      constructor(...args){super(...(args.length?args:[now]));}
+      static now(){return now;}
+    },
     Event,crypto,ODD_CARDS:[
-      {id:'q435',title:'Library of Alexandria'},{id:'q313742',title:'Pinhole camera'},{id:'q3387426',title:'Atolla jellyfish'}
+      {id:'q435',title:'Library of Alexandria'},{id:'q313742',title:'Pinhole camera'},{id:'q3387426',title:'Atolla jellyfish'},
+      {id:'q228039',title:'Key'}
     ],OddAccount:{paused:false},OddExchange:{cash:String,finishes:['Full Art']},
     OddBinder:{cardFace:()=>new El('card')},WikiSpecialPrints:{byKey:key=>({name:key})},
-    OddEngine:{state,owned:()=>false,parseSave:JSON.parse,campaignTransaction:fn=>fn(state,()=>{})},
+    OddEngine:{state,owned:()=>false,parseSave:JSON.parse,campaignTransaction:fn=>fn(state,(...args)=>credits.push(args))},
     document:{body,createElement:tag=>new El(tag),get activeElement(){return active;},querySelector:()=>overlay?.open?overlay:null},
     addEventListener:events.addEventListener.bind(events),dispatchEvent:events.dispatchEvent.bind(events),
     matchMedia:()=>({matches:true}),requestAnimationFrame:fn=>fn(),
@@ -63,6 +67,7 @@ function fixture(known=true,realStock=false){
   }
   const find=selector=>body.querySelector(selector);
   return {state,events,night,entries,visits,find,room:()=>find('.nr-room'),g,viewer:()=>overlay,
+    credits,at:time=>{now=time;},claim:()=>[...body.walk()].find(n=>n.tag==='button'&&n.textContent==='Take the master key'),
     back:()=>find('.nr-nav').querySelector('.nr-back'),active:()=>active,count:()=>modalCount};
 }
 
@@ -145,6 +150,90 @@ test('the rank shortcut returns focus to trust, not to the bottom drawer off scr
   assert.equal(f.active(),f.find('.nr-trust'));
 });
 
+const week=7*86400000,first=Date.UTC(2027,0,3,23,59,59);
+test('day-one trust is banked but stock rollovers and extra deals cannot accelerate stamps',()=>{
+  const f=fixture(),red=f.state.story.redLink;
+  red.trust=0;
+  f.at(first);
+  assert.equal(f.night.rank(),0);
+  for(const [points,level] of [[1,1],[4,2],[7,3],[12,3],[60,3]]){
+    f.night.awardTrust(red,points);
+    assert.equal(f.night.rank(),level);
+  }
+  f.at(first+1000); // Monday's rotation a second after the first deal
+  f.night.awardTrust(red,1);
+  f.at(first+week-1);f.night.awardTrust(red,1);
+  assert.equal(red.trust,86);
+  assert.deepEqual([...red.trustStamps],[first]);
+  f.night.open('drawer');assert.ok(!f.claim());
+  for(const [i,level] of [4,4,5,5,5,6].entries()){
+    f.at(first+(i+1)*week-1);f.night.awardTrust(red,1);
+    assert.equal(red.trustStamps.length,i+1);
+    f.at(first+(i+1)*week);f.night.awardTrust(red,1);
+    assert.equal(red.trustStamps.length,i+2);
+    assert.equal(f.night.rank(),level);
+    f.night.open('drawer');assert.equal(!!f.claim(),i===5);
+  }
+});
+
+test('weekly stamps never replace the point requirement at 24, 48 or 84 trust',()=>{
+  const f=fixture(),red=f.state.story.redLink;
+  red.trust=0;
+  for(const [i,points] of [5,18,1,23,1,1,34].entries()){
+    f.at(first+i*week);f.night.awardTrust(red,points);
+    assert.equal(f.night.rank(),[2,3,4,4,5,5,5][i]);
+  }
+  assert.equal(red.trust,83);
+  assert.equal(red.trustStamps.length,7);
+  f.night.open('drawer');assert.ok(!f.claim());
+  f.at(first+7*week);f.night.awardTrust(red,1);
+  assert.equal(red.trustStamps.length,7);
+  assert.equal(f.night.rank(),6);
+});
+
+test('legacy points and earned stamps survive inactivity, without passive or backfilled stamps',()=>{
+  const f=fixture(),red=f.state.story.redLink;
+  red.trust=90;
+  const original=JSON.stringify(red);
+  f.at(first);f.night.open();f.find('.nr-drawer').click();
+  assert.equal(f.night.rank(),3);assert.ok(!f.claim());
+  assert.equal(JSON.stringify(red),original);
+  f.night.awardTrust(red,1);
+  f.at(first+10*week+5000);f.night.open('drawer');
+  assert.deepEqual([...red.trustStamps],[first]);
+  f.night.awardTrust(red,1);
+  assert.equal(red.trust,92);
+  assert.equal(red.trustStamps.length,2);
+  assert.equal(f.night.rank(),4);
+  f.at(first+week);f.night.awardTrust(red,1);
+  assert.equal(red.trustStamps.length,2,'an older device clock cannot fill in a skipped week');
+  f.at(first+11*week);f.night.awardTrust(red,1);
+  assert.equal(red.trustStamps.length,3,'future weeks stay anchored to the first stamp');
+});
+
+test('a stale key button checks the latest ledger and cannot issue a second print',()=>{
+  const f=fixture(),red=f.state.story.redLink;
+  for(let i=0;i<7;i++){f.at(first+i*week);f.night.awardTrust(red,12);}
+  f.night.open('drawer');
+  const stale=f.claim(),seventh=red.trustStamps.pop();
+  stale.click();assert.equal(f.credits.length,0);assert.ok(!red.drawer);
+  red.trustStamps.push(seventh);
+  f.night.open('drawer');
+  const claim=f.claim();claim.click();claim.click();
+  assert.match(red.drawer,/zmasterkey$/);
+  assert.deepEqual(f.credits,[['q228039','Full Art',404,true,red.drawer]]);
+  assert.ok(!f.claim());
+});
+
+test('an already-issued master key retains its rank and cannot be claimed again',()=>{
+  const f=fixture(),red=f.state.story.redLink;
+  red.trust=24;red.drawer='a'.repeat(20)+'zmasterkey';
+  const original=JSON.stringify(red);
+  f.night.open('drawer');assert.equal(f.night.rank(),6);
+  assert.ok(!f.claim());assert.equal(f.credits.length,0);
+  assert.equal(JSON.stringify(red),original);
+});
+
 test('an exact print has a reaction only after checkout and inspection, including with reduced motion',()=>{
   const f=fixture(true,true);
   f.night.open('singles');
@@ -163,6 +252,7 @@ test('an exact print has a reaction only after checkout and inspection, includin
   assert.equal(f.find('.nr-line').textContent,line);
   f.find('.nr-talk').click();assert.notEqual(f.find('.nr-line').textContent,line);
   assert.equal(f.state.story.redLink.trust,2);
+  assert.deepEqual([...f.state.story.redLink.trustStamps],[f.g.Date.now()]);
 });
 
 test('a deal is specific to the trade and its room, even when an old viewer closes late',()=>{

@@ -294,8 +294,25 @@ dialog.nr-room {
 .nr-room .nr-body>.nr-btn{margin:14px auto}
 .nr-room[data-page=drawer]{--nr-bound:640px}
 .nr-room[data-page=drawer] .nr-object{margin:auto;width:clamp(86px,13vh,144px)}
-.nr-rank{display:grid;grid-template-columns:minmax(90px,1fr) minmax(100px,2fr) auto;align-items:center;gap:14px;padding:19px 12px;border-bottom:1px solid var(--nr-rule);color:#e3d5bc;font:15px/1.3 system-ui}
+.nr-ledger{
+  display:grid;justify-items:center;gap:6px;text-align:center;margin:20px auto 0;max-width:494px;
+  padding:20px 16px;border-block:2px solid #ca9c5d;border-radius:6px;
+  background:repeating-linear-gradient(4deg,#50290805 0 1px,transparent 1px 4px),#f1dfb9;
+  color:#48311f;box-shadow:inset 0 0 0 5px #dfc397,inset 0 0 0 6px #78442e66,inset 0 0 31px #88451b41,0 5px 12px #070b0970;
+  font:14px/1.4 system-ui
+}
+.nr-ledger strong{font:700 25px/1.1 var(--serif);color:#66291c}
+.nr-ledger .nr-stamp-count{font:650 12px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.nr-marks{width:100%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(4px,1vw,9px);margin:8px 0}
+.nr-mark-slot{display:grid;place-items:center;aspect-ratio:1;border:1px dashed #906848;border-radius:50%;font:italic 18px/1 var(--serif);color:#866342;background:#ffe9c347}
+.nr-mark-slot[data-ink]{color:#882e1d;border:2px solid currentColor;box-shadow:inset 0 0 0 2px #e7cfaa,inset 0 0 0 3px currentColor;transform:rotate(-11deg)}
+.nr-mark-slot[data-ink]:nth-child(even){transform:rotate(9deg)}
+.nr-mark-slot i{display:grid;width:75%}
+.nr-mark-slot svg{width:100%;height:auto}
+.nr-rank{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,2fr) auto;align-items:center;gap:14px;padding:19px 12px;border-bottom:1px solid var(--nr-rule);color:#e3d5bc;font:15px/1.3 system-ui}
 .nr-rank b{font:600 18px var(--serif);color:var(--nr-gold)}
+.nr-rank small{min-width:76px;text-align:right;color:#ead1a2;font-weight:650}
+.nr-rank small span{display:block}
 .nr-rank[data-current]{background:linear-gradient(90deg,#96602847,#c89a481c);box-shadow:inset 3px 0 0 #fbd187}
 .nr-room[data-page=drawer] .nr-muted,.nr-room[data-page=drawer] .nr-note{text-align:center;margin:22px auto;max-width:48ch}
 .nr-lots,.nr-room[data-page=bounties] .nr-shelves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,25px);margin:28px auto 0}
@@ -315,6 +332,8 @@ dialog.nr-room {
 .nr-bill{display:grid;font-size:13px;gap:6px}
 .nr-advance summary{cursor:pointer;min-height:44px;padding:12px 0;color:var(--nr-gold)}
 .nr-advance p{margin:5px 0}
+.nr-advance strong{display:block;margin-top:14px;color:#f8da98}
+.nr-room[data-page=bounties] .nr-advance{max-width:934px;margin:0 auto;text-align:center}
 .nr-room[data-page=bounties]:has(.nr-body>.nr-give,.nr-body>.nw-protected){--nr-bound:740px}
 .nr-room[data-page=bounties] .nr-shelves{grid-template-columns:repeat(2,minmax(0,1fr));max-width:934px;gap:25px}
 .nr-room .nr-wanted{

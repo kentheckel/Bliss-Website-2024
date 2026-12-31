@@ -103,6 +103,7 @@ test('all seven weekly designs file seven bought cards, never double-charge and 
     assert.equal(slip.cards.length,7);
     assert.equal(state.packsOpened,++total);
     assert.equal(state.story.redLink.trust,1+total);
+    assert.equal(state.story.redLink.trustStamps.length,1+Math.floor(i/3));
     assert.equal(state.wallet.cents,before-prices[id]+Object.entries(state.wallet.deckHonors||{})
       .filter(([key])=>!known.has(key)).reduce((sum,[key,v])=>{known.add(key);return sum+v.cents;},0));
     assert.equal(new Set(slip.cards.map(c=>c.id)).size,7);
@@ -140,6 +141,7 @@ test('all seven weekly designs file seven bought cards, never double-charge and 
   assert.equal(other.reactions.length,1);
   assert.equal(other.reactions[0].first,false);
   assert.equal(other.state.story.redLink.trust,8);
+  assert.deepEqual([...other.state.story.redLink.trustStamps],[monday,monday+604800000,monday+2*604800000]);
   assert.equal(other.state.packsOpened,8);
 });
 test('the clerk reacts to a saved pack once, even if the wrapper or its receipt is reopened',()=>{
@@ -182,6 +184,7 @@ test('entry, funds, clock rollover, interrupted saves and stale receipts are gua
   g.localStorage.setItem=()=>{throw Error('Storage full');};
   all('buy')[0].onclick();g.localStorage.setItem=write;
   assert.equal(state.wallet.cents,10000);assert.equal(state.packsOpened,0);assert.equal(state.story.redLink.packs,undefined);
+  assert.equal(state.story.redLink.trustStamps,undefined);
   assert.equal(reactions.length,0);
   pick('evidence');const stale=all('buy')[0];pick('evidence');all('buy')[0].onclick();
   stale.onclick();assert.equal(state.wallet.cents,9200);assert.equal(state.packsOpened,1);

@@ -1,5 +1,11 @@
 # Odd Atlas release log
 
+## 2026-12-31 · The Night Clerk’s weekly stamps
+
+The master key now takes 84 trust and seven weekly stamps. Earn trust to get your first stamp and start your own seven-day cycle. Earn trust in another week for another stamp. Extra trust always counts. Skipping a week costs nothing and awards no stamp.
+
+Lookout unlocks next week’s Wanted preview at 24 trust and two stamps. Confidant unlocks a three-day preview of counter prints at 48 trust and four stamps. Previous trust, binder and auction access, and keys already claimed carry over. Returning collectors start their stamps the next time they earn trust.
+
 ## 2026-12-31 · Weekly exhibits
 
 Full Art, Full Art · Newspaper and Full Art · Ice count as three finishes, even on the same subject. See which finishes count and claim $12 once per week from a private or public exhibit. Pine, Claret and Ochre only change the cover color.
@@ -121,7 +127,7 @@ Look for the damaged Plywood ad in the Gazette or the hint on a shop receipt. Se
 
 The counter has three singles per UTC day. Wanted trades consume only the reviewed spares and recheck their serials before settlement. Set a match aside by making it a favorite. Keep the favorite exclusion on for bulk sales. The Monday shipment rotates three of seven pack designs, with each design limited to one purchase per collector per issue. See Also uses a curated tree of 64 routes starting on the Moon.
 
-The Estate Sale costs $4.50 in game cash. Eleven prints stay bound to that book. File thirteen more to receive $50 and the Northern lights cover once. Double Life, The Redacted Files and The Counterfeit Collection open at five trust. The Black Book and tomorrow’s single preview open at twelve. Look for the clerk’s sealed riddle every fourth week and the bottom drawer at twenty-four trust.
+The Estate Sale costs $4.50 in game cash. Eleven prints stay bound to that book. File thirteen more to receive $50 and the Northern lights cover once. Double Life, The Redacted Files and The Counterfeit Collection open at five trust. The Black Book and tomorrow’s single preview open at twelve. Look for the clerk’s sealed riddle every fourth week. The drawer now uses the weekly stamps described above.
 
 The Other Half and the Traveling Binder use Friends visibility or a solo clerk. Both players keep their cards. The monthly auction uses three simulated bidders. The Roughest Spare window holds a private scan. A pair of inverse Wrong Back prints in the display case hides another surprise.
 

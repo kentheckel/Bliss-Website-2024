@@ -503,7 +503,7 @@ test('Night purchases recheck the delivered grade and never replace a filled poc
 });
 
 test('The last Night purchase pays once and a refill keeps the original reward',()=>{
-  const {state,engine,open,select,press,routes,issue,find}=guest();
+  const {state,engine,open,select,press,routes,issue,find,day}=guest();
   state.wallet.cents=450;
   open('estate');press(/Buy binder/);
   select(1);
@@ -515,18 +515,22 @@ test('The last Night purchase pays once and a refill keeps the original reward',
   }
   select(1);
   find(n=>n.className==='nk-books').isConnected=true;
+  day(7);
   const serial=checkout(engine,routes.at(-1),100000);
   routes.at(-1).back();
   assert.ok(find(n=>n.textContent?.includes?.('deposited')));
   assert.equal(state.story.redLink.books.estate.slots[1].serial,serial);
   assert.equal(state.wallet.cents,5000);
   assert.equal(state.story.redLink.trust,3);
+  assert.equal(state.story.redLink.trustStamps.length,2);
+  day(14);
   press(/Open completed book/);select(1);press(/Return to My Cards/);
   select(1);press(/Find copies/);
   const next=checkout(engine,routes.at(-1),200000);
   assert.equal(state.story.redLink.books.estate.slots[1].serial,next);
   assert.equal(state.wallet.cents,5000);
   assert.equal(state.story.redLink.trust,3);
+  assert.equal(state.story.redLink.trustStamps.length,2);
 });
 
 test('New volumes use drawable catalogue prints and unique covers. All regular slots have a real source',()=>{

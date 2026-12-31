@@ -69,6 +69,26 @@ function guest(){
     preview:()=>preview,next:()=>{clock+=604800000;}};
 }
 
+test('weekly trust unlocks accurate previews without consuming stock or issuing rewards',()=>{
+  const {g,s,find,offer,next,job}=guest(),red=s.story.redLink;
+  const advance=()=>find(n=>n.className==='nr-muted nr-advance')[0];
+  g.WikiNight.awardTrust(red,60);
+  offer('wood');assert.ok(!advance());
+  g.WikiNight.open('singles');assert.equal(advance().children.filter(n=>n.tag==='p').length,3);
+  next();g.WikiNight.awardTrust(red,1);
+  offer('wood');
+  assert.match(content(advance()),/Lookout.*Three of a kind.*3 Standards/);
+  next();offer('wood');
+  assert.ok(job('dots'));
+  assert.match(content(advance()),/Folded corners.*1 Standard/);
+  g.WikiNight.awardTrust(red,1);next();g.WikiNight.awardTrust(red,1);
+  const before=JSON.stringify(red);
+  g.WikiNight.open('singles');
+  assert.match(content(advance()),/Confidant/);
+  assert.equal(advance().children.filter(n=>n.tag==='p').length,9);
+  assert.equal(JSON.stringify(red),before);
+});
+
 test('a collector can set a matched spare aside before a bulk sale',()=>{
   const {g,s,issue,offer,find}=guest();
   const [id]=issue([wood,970000],[wood,200000]);
@@ -228,6 +248,7 @@ test('ice bounty needs three distinct stamped subjects and a worn puck',()=>{
   assert.deepEqual([...s.collection[puck].prints.Standard],[799999]);
   assert.ok(s.collection[puck].serials['Full Art'][0].endsWith('zinvisible'));
   assert.equal(s.story.redLink.trust,5);
+  assert.equal(s.story.redLink.trustStamps.length,1);
   assert.ok(engine.parseSave(JSON.stringify(s)));
 });
 
