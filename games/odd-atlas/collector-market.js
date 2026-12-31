@@ -33,7 +33,29 @@ function inboxFor(data){
   const seen=new Set(hunts.map(h=>h.offer.serial));
   return {sales,fresh,notices,unread,wanted:wanted.filter(l=>!seen.has(l.serial)),hunts};
 }
-let socialCount=0, requests=0, latestSocialCheck=0;
+let socialCount=0, requests=0, latestSocialCheck=0, sender, needsName=false, later=false;
+function identityPrompt(){
+  const target=document.querySelector('[data-collector-setup]');
+  if(!target)return;
+  target.hidden=!needsName||later||!window.OddAccount?.signedIn;
+  if(!target.hidden){
+    const text=node('div');
+    text.append(node('strong','What should friends call you?'),node('small','Choose a public name and picture for requests and trades.'));
+    target.replaceChildren(text,btn('Choose a name',()=>{location.hash='friends/me';}),
+      btn('Later',()=>{later=true;target.hidden=true;}));
+  }
+}
+function forgetMarket(){snapshot=pending=null;freshUntil=0;}
+window.addEventListener('wiki:case',forgetMarket);
+window.addEventListener('wiki:identity',()=>{
+  latestSocialCheck++;needsName=false;identityPrompt();forgetMarket();checkFriends();
+});
+window.addEventListener('atlas:market',({detail})=>{
+  if(detail?.profile&&window.WikiIdentity){
+    needsName=!WikiIdentity.named(detail.profiles?.[detail.profile]);
+    identityPrompt();
+  }
+});
 async function checkFriends(){
   if(!window.WikiSocial||!window.OddAccount?.signedIn||document.hidden)return;
   const turn=++latestSocialCheck;
@@ -41,11 +63,19 @@ async function checkFriends(){
     const data=await WikiSocial.call('summary');
     if(turn!==latestSocialCheck)return;
     requests=data.incoming||0;socialCount=(data.unread||0)+requests;
+    sender=data.sender;
+    if(typeof data.needsName==='boolean'){needsName=data.needsName;identityPrompt();}
     updateBell(snapshot||{sales:[],notices:[],listings:[]});
     for(const b of document.querySelectorAll('[data-friend-alerts]'))b.textContent=friendLabel();
   }catch{} // Sales and auction notices work independently.
 }
-function friendLabel(){return 'Friends'+(socialCount?' · '+socialCount+' new':'');}
+function friendLabel(){
+  if(requests&&sender?.code){
+    const label=window.WikiIdentity?.label(sender)||'Collector';
+    return 'Friend request from '+label+' · #'+sender.code.toUpperCase()+(requests>1?' and '+(requests-1)+' more':'');
+  }
+  return 'Friends'+(socialCount?' · '+socialCount+' new':'');
+}
 window.addEventListener('wiki:friends',checkFriends);
 function updateBell(data){
   const bell=document.querySelector('#auction-bell');
@@ -381,7 +411,13 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        }));
        for(const c of shown)display.append(btn('Unpin '+(cards.get(c.subject)?.title||c.subject)+' · '+fmt(c.grade),async()=>{
          if(working)return;working=true;
-         try{await window.OddAccount.trade('showcase',{copies:[c]});await refresh('Showcase updated.');}
+         try{
+           await window.WikiSocial.setPin(c,false);
+           const next=await window.WikiSocial.call('profile',{id});
+           if(!display.isConnected)return;
+           data={...data,showcase:[...(data.showcase||[]).filter(x=>x.seller!==id),...next.pins.map(x=>({...x,seller:id}))]};
+           renderCase(next.pins);status.textContent='Showcase updated.';
+         }
          catch(err){status.textContent=err.message;}finally{working=false;}
        }));
      }
@@ -1579,5 +1615,5 @@ if(bell){
   window.addEventListener('online',check);
   check();
 }
-window.WikiMarket={revealBounty,open,listPrint:(copy,onListed)=>open(null,null,false,undefined,copy,null,{onListed}),settings:()=>open(null,null,true),cardLink,book,cachedBook,unit,rankList,bulk};
+window.WikiMarket={identityPrompt,revealBounty,open,listPrint:(copy,onListed)=>open(null,null,false,undefined,copy,null,{onListed}),settings:()=>open(null,null,true),cardLink,book,cachedBook,unit,rankList,bulk};
 })();

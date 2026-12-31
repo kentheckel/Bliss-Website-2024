@@ -6,7 +6,7 @@
     if(!OddAccount.signedIn)throw Error('Sign in to use Friends.');
     if(op==='mark'&&input.enabled&&window.WikiMonthly?.isSerial(input.serial))
       throw Error('Monthly trophies cannot be marked for trade.');
-    if(['status','share','mark','privacy'].includes(op)&&OddAccount.phase!=='saved'&&!await OddAccount.syncNow())
+    if(['status','share','mark','privacy','pin','feature'].includes(op)&&OddAccount.phase!=='saved'&&!await OddAccount.syncNow())
       throw Error('Wait for your cards to finish syncing, then try again.');
     const compressed=op==='profile'&&typeof DecompressionStream==='function';
     if(compressed)input={...input,profileEncoding:'gzip-v1'};
@@ -51,5 +51,13 @@
       inspect:c=>WikiFriends.inspect(profile,c,null,copies,deck.title)};
     WikiNotebooks.open(deck,deck.cards,{visitor:visit,owned:()=>false,signal:()=>{},state:{wallet:{},collection:{}}});
   }
-  window.WikiSocial={call,route,book};
+  async function setPin(copy,enabled){
+    const {serial}=copy;
+    const current=await window.WikiSocial.call('status',{serial});
+    if(current.pinned===enabled)return;
+    if(current.setPin)await window.WikiSocial.call('pin',{serial,enabled});
+    else await OddAccount.trade('showcase',{copies:[copy]});
+    window.dispatchEvent(new Event('wiki:case'));
+  }
+  window.WikiSocial={call,route,book,setPin};
 })();

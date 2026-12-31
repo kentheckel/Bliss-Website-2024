@@ -1,5 +1,7 @@
 (() => {
   'use strict';
+  const collector=p=>p&&(window.OddEngine?.state?.story?.club?.friendLabels?.[p.id]||window.WikiIdentity?.label(p)||p.name)||'your friend';
+  const partner=o=>collector({id:o.other,name:o.otherName});
   const catalog=new Map(ODD_CARDS.map(c=>[c.id,c]));
   const title=c=>catalog.get(c.subject)?.title||c.subject;
   const edition=c=>[...new Set([c.finish,window.WikiPrintTreatment(c.subject,c.finish,c.grade,c.serial)])].filter(Boolean).join(' · ');
@@ -154,7 +156,7 @@
             const row=button('',()=>review(o),'ft-row');
             const lead=box('ft-lead');
             const prompt=node('span','ft-prompt',o.status==='expired'?'Reclaim ›':'Review ›');
-            lead.append(node('strong','wf-name',(o.incoming?'From ':'To ')+o.otherName),prompt);
+            lead.append(node('strong','wf-name',(o.incoming?'From ':'To ')+partner(o)),prompt);
             const summary=box('ft-offer');
             for(const [name,items] of [['You get',o.incoming?o.give:[o.wanted]],['You give',o.incoming?[o.wanted]:o.give]]){
               const side=box('ft-part');
@@ -172,7 +174,7 @@
           log.append(node('summary','wf-section','Recent trades · '+history.length));
           for(const o of history){
             const row=box('wf-row');
-            row.append(artwork(o.wanted),note(o.otherName+' · '+title(o.wanted)),label(o.status));log.append(row);
+            row.append(artwork(o.wanted),note(partner(o)+' · '+title(o.wanted)),label(o.status));log.append(row);
           }
           body.append(log);
         }
@@ -208,14 +210,14 @@
               const next=await WikiSocial.call('profile',{id:f.id});
               if(!d.open||turn!==visit)return;
               if(next.relation!=='friend')throw Error('This collector is no longer in your friends list.');
-              profile=next;name=profile.name||'your friend';fromChooser=true;browse();
+              profile=next;name=collector(profile);fromChooser=true;browse();
             }catch(err){if(d.open&&turn===visit)status.textContent=err.message;}
           },'ft-person');
           const photo=/^data:image\/jpeg;base64,/.test(f.avatar);
-          const avatar=node(photo?'img':'span','wf-avatar',photo?'':f.name?.[0]||'✧');
+          const avatar=node(photo?'img':'span','wf-avatar',photo?'':collector(f)[0]||'✧');
           if(photo){avatar.src=f.avatar;avatar.alt='';}
           const caption=box('ft-caption');
-          caption.append(node('strong','wf-name',f.name||'Collector'),node('span','wf-sub','#'+(f.code||f.id.slice(0,8)).toUpperCase()));
+          caption.append(node('strong','wf-name',collector(f)),node('span','wf-sub','#'+(f.code||f.id.slice(0,8)).toUpperCase()));
           pick.append(avatar,caption,node('span','ft-prompt','View ›'));
           list.append(pick);
         }
@@ -305,7 +307,7 @@
     }
     let selecting=false;
     const chosen=new Map();
-    let name=profile?.name||'your friend';
+    let name=collector(profile);
     function browse(){
       selecting=false;chosen.clear();page('Choose a print',fromChooser?pickFriend:()=>inbox());
       body.append(heading(name+' · For trade'));
@@ -370,7 +372,7 @@
         body.append(heading('Offer expired'),note('Withdraw this offer to release your prints, then collect them here.'),...give.map(preview));
         foot.append(button('Withdraw and reclaim',recover,'wf-key'));return;
       }
-      details((incoming?'From ':'To ')+o.otherName,incoming?give:[wanted],incoming?[wanted]:give,!incoming);
+      details((incoming?'From ':'To ')+partner(o),incoming?give:[wanted],incoming?[wanted]:give,!incoming);
       if(incoming){
         const valid=!give.some(c=>window.WikiMonthly?.isSerial(c.serial))&&owned().some(c=>same(c,wanted));
         const accept=button('Accept trade',()=>send({verb:'accept',id,wanted},'Trade accepted. Collect your new prints.'),'wf-key');

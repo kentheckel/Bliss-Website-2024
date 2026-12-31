@@ -12,7 +12,16 @@
     return '';
   }
   const named = p => !validate(p?.name);
-  const label = p => named(p) ? clean(p.name) : 'Unnamed collector';
+  // Label old accounts without displaying a login or mistaking the label for a chosen name.
+  function label(p) {
+    if (named(p)) return clean(p.name);
+    const code = (p?.code || p?.id || '').slice(0,8);
+    if (!/^[a-f0-9]{8}$/i.test(code)) return 'Unnamed collector';
+    const colors = ['Amber','Silver','Indigo','Copper','Golden','Crimson','Coral','Ivory','Jade','Ruby','Violet','Blue','Scarlet','Teal','Ochre','Emerald'];
+    const animals = ['Finch','Moth','Marten','Owl','Otter','Manta','Raven','Fox','Falcon','Lynx','Hare','Magpie','Heron','Puffin','Whale','Gecko'];
+    const number = parseInt(code,16);
+    return colors[(number>>>16)%16]+' '+animals[number%16];
+  }
   const photo = s => typeof s === 'string' && /^data:image\/jpeg;base64,[a-z0-9+/=]{1,24000}$/i.test(s);
   function el(tag, text, cls) {
     const n = document.createElement(tag);
@@ -143,7 +152,35 @@
     const detail = el('div'), showName = el('strong');
     showName.dir = 'auto';
     detail.append(el('small','Friend request preview'), showName, el('code','#'+(p.code || p.id.slice(0,8)).toUpperCase()));
+    const caption = el('span',null,'wid-caption');
+    detail.append(caption);
     preview.append(badge,detail);
+    const themes = ['Pine','Ocean','Claret','Ochre'];
+    const customize = themes.includes(p.theme);
+    let theme = customize ? p.theme : 'Pine';
+    const about = el('input'), aboutLabel = el('label','What I collect (optional)');
+    about.type = 'text'; about.maxLength = 96; about.autocomplete = 'off';
+    about.placeholder = 'e.g. Wooden cards and anything from space';
+    about.value = p.about || '';
+    aboutLabel.htmlFor = about.id = 'wid-about';
+    const palette = el('div',null,'wid-palette');
+    palette.setAttribute('role','group'); palette.setAttribute('aria-label','Profile color');
+    function tint(value) {
+      theme = preview.dataset.theme = value;
+      for (const b of palette.children) b.setAttribute('aria-pressed',String(b.dataset.theme===theme));
+    }
+    for (const color of themes) {
+      const b = button(color,()=>tint(color));
+      b.dataset.theme = color;
+      palette.append(b);
+    }
+    tint(theme);
+    about.oninput = () => {
+      about.removeAttribute('aria-invalid');
+      if (!save.disabled) status.textContent = '';
+      caption.textContent = clean(about.value);
+    };
+    caption.textContent = clean(about.value);
     const field = el('label','Display name'), input = el('input');
     field.htmlFor = input.id = 'wid-name';
     input.type = 'text'; input.autocomplete = 'off'; input.spellcheck = false;
@@ -166,7 +203,12 @@
     status.setAttribute('role','alert');
     const save = el('button','Save profile','wid-save'); save.type = 'submit';
     foot.append(status,save);
-    body.append(preview,field,input,hint,legend,icons,actions);
+    body.append(preview,field,input,hint);
+    if (customize) {
+      hint.textContent = 'Use a nickname friends know. Your name, photo and introduction are public. Leave out contact details.';
+      body.append(aboutLabel,about,el('h3','Profile color'),palette);
+    }
+    body.append(legend,icons,actions);
     form.append(head,body,foot); dialog.append(form);
     const original = photo(p.avatar) ? p.avatar : '';
     let avatar = original, busy = false, generation = 0;
@@ -234,25 +276,36 @@
         input.focus();
         return;
       }
+      if (customize && /[\p{Cc}\p{Cs}\p{Bidi_Control}\u200b\ufeff<>]|\S@\S|https?:\/\/|www\./iu.test(clean(about.value))) {
+        status.textContent = 'Leave links, special formatting and contact details out of your introduction.';
+        about.setAttribute('aria-invalid','true'); about.focus(); return;
+      }
       lock(true);
       status.textContent = '';
       let sentAvatar;
       try {
-        // The existing API replaces the entire public profile. Retain the
-        // latest featured binders and any picture the player didn't edit.
-        const data = await window.WikiMarket.book(false);
-        if (!window.OddAccount.signedIn || !p.id || data.profile !== p.id || !data.profiles)
-          throw Error('Your account changed. Reopen My profile before editing.');
-        const current = data.profiles[p.id] || {};
-        if (current.deckPins != null && !Array.isArray(current.deckPins))
-          throw Error('Could not check your featured binders. Reopen My profile.');
-        sentAvatar = avatar === original ? current.avatar ?? original : avatar;
-        if (sentAvatar && !photo(sentAvatar)) throw Error('Choose a new profile picture or use your initial.');
-        await window.OddAccount.trade('profile', {name, avatar:sentAvatar, deckPins:current.deckPins || []});
-        // The first profile write creates the row that holds public exhibits.
-        // A failed follow-up read must never retry a confirmed profile save.
-        if (!data.profiles[p.id]) {
-          try { await window.WikiMarket.book(false); } catch { /* The next market visit refreshes it. */ }
+        if (customize) {
+          const expected = {name:p.name,avatar:p.avatar||'',about:p.about||'',theme:p.theme};
+          const saved = await window.WikiSocial.call('identity',{id:p.id,name,avatar,about:clean(about.value),theme,expected});
+          if (saved.id!==p.id || saved.name!==name) throw Error('Could not verify this update. Reopen My profile.');
+          sentAvatar = saved.avatar;
+        } else {
+          // The existing API replaces the entire public profile. Retain the
+          // latest featured binders and any picture the player didn't edit.
+          const data = await window.WikiMarket.book(false);
+          if (!window.OddAccount.signedIn || !p.id || data.profile !== p.id || !data.profiles)
+            throw Error('Your account changed. Reopen My profile before editing.');
+          const current = data.profiles[p.id] || {};
+          if (current.deckPins != null && !Array.isArray(current.deckPins))
+            throw Error('Could not check your featured binders. Reopen My profile.');
+          sentAvatar = avatar === original ? current.avatar ?? original : avatar;
+          if (sentAvatar && !photo(sentAvatar)) throw Error('Choose a new profile picture or use your initial.');
+          await window.OddAccount.trade('profile', {name, avatar:sentAvatar, deckPins:current.deckPins || []});
+          // The first profile write creates the row that holds public exhibits.
+          // A failed follow-up read must never retry a confirmed profile save.
+          if (!data.profiles[p.id]) {
+            try { await window.WikiMarket.book(false); } catch { /* The next market visit refreshes it. */ }
+          }
         }
       } catch (e) {
         lock(false);
@@ -260,7 +313,8 @@
         return;
       }
       dialog.close();
-      onSaved?.({name,avatar:sentAvatar});
+      window.dispatchEvent(new Event('wiki:identity'));
+      onSaved?.({name,avatar:sentAvatar,...(customize?{about:clean(about.value),theme}:{})});
     };
     dialog.addEventListener('cancel', e => {if (busy) e.preventDefault();});
     dialog.addEventListener('close', () => dialog.remove(), {once:true});

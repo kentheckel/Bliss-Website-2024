@@ -1,5 +1,11 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Meet the collectors
+
+Choose a public name and portrait in **Friends → My profile**. Your friend code stays the same when you rename yourself. Older accounts get recognizable temporary labels. Give a friend a private nickname on the People tab.
+
+**Create from pins** starts a separate private exhibit with those exact prints. Keep editing from your profile, then publish when you’re ready. Use **Privacy** to share your full collection with confirmed friends and **Preview** to see both views. Published exhibits and pins are public. Your drafts stay private.
+
 ## 2026-12-31 · 801 new article prints for 500 more cards
 
 The [third collection](../../docs/article-photo-collection-3.csv) adds 236 singles, 227 pairs and 37 trios. Watch the construction of Hoover Dam, the filling of Lake Mead and a test of the outlet works. Look for George Stephenson’s cottage, his safety lamp and Locomotion No. 1. Search **My Binders → Tools → Full Art gallery → From the article → New prints** for the latest collection. The gallery now holds 2,049 prints for 1,411 subjects.

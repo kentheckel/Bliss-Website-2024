@@ -14,7 +14,8 @@ for(const path of [
   "supabase/migrations/20261230025543_wikitcg_collector_view.sql",
   "supabase/migrations/20261230035626_wikitcg_friend_directory.sql",
   "supabase/migrations/20261230042924_wikitcg_friend_actions.sql",
-  "supabase/migrations/20261230043037_wikitcg_friend_service.sql"
+  "supabase/migrations/20261230043037_wikitcg_friend_service.sql",
+  "supabase/migrations/20261231203439_wikitcg_collector_identity.sql"
 ])await db.exec(readFileSync(path,'utf8'));
 const a='a'.repeat(64), b='b'.repeat(64), c='c'.repeat(64);
 const copy={subject:'luna',serial:'testserial123456',grade:1123,finish:'Standard'};
@@ -66,6 +67,58 @@ assert((await run(a,'share',{serial:copy.serial})).error);
 await run(b,'remove',{id:A.id});
 assert.equal((await run(b,'home')).events.length,0);
 assert.equal((await run(b,'profile',{id:A.id})).forTrade.length,0);
+const d='d'.repeat(64), e='e'.repeat(64);
+const D=(await run(d,'home')).me, E=(await run(e,'home')).me;
+const expected=p=>({name:p.name,avatar:p.avatar,about:p.about,theme:p.theme});
+const update={id:D.id,name:'River',avatar:'',about:'Ice collector',theme:'Ocean',expected:expected(D)};
+assert.equal((await run(d,'summary')).needsName,true);
+assert.ok((await run(e,'identity',update)).error);
+assert.equal((await run(d,'identity',update)).about,update.about);
+assert.ok((await run(d,'identity',update)).error);
+assert.equal((await run(d,'summary')).needsName,false);
+assert.ok((await run(d,'askName',{id:E.id})).error);
+await run(d,'request',{id:E.id});
+assert.equal((await run(e,'summary')).sender.name,'River');
+const invitation=(await run(e,'home')).incoming[0];
+assert.ok(invitation.connectedAt);
+assert.equal(invitation.requestedByMe,false);
+assert.equal(invitation.theme,'Ocean');
+await run(e,'accept',{id:D.id});
+for(let i=0;i<2;i++)assert.ok((await run(d,'askName',{id:E.id})).ok);
+assert.equal((await run(e,'home')).events.filter(x=>x.kind==='askName').length,1);
+assert.ok((await run(e,'identity',{...update,name:'Sage',id:E.id,expected:expected(E)})).code);
+assert.equal((await run(e,'home')).events.filter(x=>x.kind==='askName').length,0);
+assert.ok((await run(d,'askName',{id:E.id})).error);
+const inventory=[copy,...[1,2,3].map(n=>({...copy,serial:'testserial12345'+n}))];
+const held=inventory.map(c=>c.serial);
+const exhibits=[{name:'Spotlight',items:[copy]}];
+const snapshot={...snap,revision:2,inventory,held,exhibits};
+const pin=(serial,enabled=true)=>run(d,'pin',{snapshot,serial,enabled});
+assert.ok((await pin('notmyprint123')).error);
+for(const serial of held.slice(0,3))assert.ok((await pin(serial)).ok);
+assert.ok((await pin(held[3])).error);
+assert.ok((await pin(held[0])).ok);
+assert.ok((await run(d,'feature',{snapshot,serial:held[0]})).ok);
+assert.ok((await run(d,'feature',{snapshot,serial:held[3]})).error);
+for(const who of [e,c]){
+ const view=await run(who,'profile',{id:D.id});
+ assert.equal(view.pins.length,3);
+ assert.equal(view.pins[0].serial,held[0]);
+ assert.equal(view.featured,held[0]);
+ assert.equal(view.collection,null);
+ assert.deepEqual(view.exhibits,exhibits);
+ assert.equal(view.connectedAt!==null,who===e);
+}
+assert.equal((await run(e,'home')).friends[0].featured,held[0]);
+assert.ok((await pin(held[1],false)).ok);
+assert.ok((await pin(held[1],false)).ok);
+assert.ok((await run(d,'refresh',{snapshot:{...snapshot,revision:3,inventory:inventory.slice(2),held:held.slice(2),exhibits:[]}})).ok);
+const remaining=await run(e,'profile',{id:D.id});
+assert.equal(remaining.featured,held[2]);
+assert.equal(remaining.pins.length,1);
+assert.deepEqual(remaining.exhibits,[]);
+assert.ok((await run(d,'privacy',{sharing:true,activity:true})).error);
+assert.equal((await run(e,'profile',{id:D.id})).sharing,false);
 await db.exec("set role authenticated");
 await assert.rejects(()=>run(a,'home'),/permission denied/);
 console.log('Social RPC: confirmed visibility, reactions, no self approval, stale sync, links and revocation OK.');

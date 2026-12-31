@@ -70,3 +70,15 @@
   .wid-editor header,.wid-editor footer {padding-block:5px}
   .wid-editor .wid-message {max-height:15vh;overflow-y:auto}
 }
+.wid-caption {display:block;overflow-wrap:anywhere;color:#f8f1e0;font:14px/1.35 system-ui;margin-top:6px}
+.wid-caption:empty {display:none}
+.wid-palette {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 16px}
+.wid-editor .wid-palette button {padding:6px 0;font-size:13px;border:2px solid transparent}
+.wid-editor .wid-palette button[aria-pressed=true] {border-color:#f5d795;box-shadow:inset 0 0 0 2px #111a17}
+.wid-editor #wid-about {margin-bottom:14px}
+:is(.wid-preview,.wid-palette button,.wf-profile.wf-well,.wf-person,.wf-request)[data-theme] {
+  background:linear-gradient(124deg,var(--wid-paper,#335c4a),var(--wid-binding,#192f28) 85%);
+}
+:is(.wid-editor,.wf-room) [data-theme=Ocean] {--wid-paper:#2c5376;--wid-binding:#182a42}
+:is(.wid-editor,.wf-room) [data-theme=Claret] {--wid-paper:#73374b;--wid-binding:#331c2a}
+:is(.wid-editor,.wf-room) [data-theme=Ochre] {--wid-paper:#75512a;--wid-binding:#302418}

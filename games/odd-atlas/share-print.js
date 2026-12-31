@@ -316,8 +316,8 @@
       }
       const pin=button(state.pinned?'Unpin':'Pin card',()=>refresh(
         ()=>changeProfile(async()=>{
-          // The original showcase command toggles. A stale sheet on a second
-          // device must not undo a pin the player just made on the first.
+          if(WikiSocial.setPin)return WikiSocial.setPin(copy,!state.pinned);
+          // Compatibility with older social clients.
           const current=await WikiSocial.call('status',{serial});
           if(current.pinned===state.pinned)await OddAccount.trade('showcase',{copies:[copy]});
         }),state.pinned?'Removed from your display case.':'Pinned to your display case.'));

@@ -317,6 +317,7 @@
         <small>${pins.length?'Closest pin':'Closest binder'} · ${activeBook.amount} / ${activeBook.group.length}</small><strong>${escapeHTML(activeBook.set.title)}</strong>${stalled?'<span class="refill-nudge">No matches in your current refills</span>':''}</span></a>
         ${lastCard?'<button type="button" data-desk-last>Find last card ›</button>':canDraw?'<button type="button" data-desk-packs>Find packs ›</button>':`<a class="desk-go" href="${escapeHTML(path(activeBook))}">${left(activeBook)} left ›</a>`}
       </div>`:''}
+      <aside data-collector-setup hidden></aside>
       <div class="desk-layout pack-desk">
         ${room.shelf(current,icon)}
         <div class="rail">
@@ -330,6 +331,7 @@
       </div>
       <div class="home-foot"><button type="button" data-sell-cards>Sell cards</button><button type="button" id="odds">How pulls work</button><button type="button" id="backup">Save &amp; backup</button></div>`;
     showReturn(main.querySelector('.desk-head'));
+    window.WikiMarket?.identityPrompt?.();
     if(fresh){
       // The first decision is which seal to open. Keep the machine accessible
       // after the pack instead of making it the first thing a guest sees.
@@ -866,7 +868,12 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-31-article-collection-3',title:'801 new article prints',date:'December 31, 2026',
+  const releases=[{id:'2026-12-31-friend-introductions',title:'Meet the collectors',date:'December 31, 2026',
+    action:'Open my profile',visit:()=>navigate('friends/me'),notes:[
+    ['Introduce yourself','Choose a public name and picture friends recognize. Older accounts have temporary names until their owners choose one.'],
+    ['Recognize friends','Check their eight-character code and add a private nickname from People.'],
+    ['Start an exhibit','Turn your pins into a private draft. Publish it when you’re ready. Full collection sharing stays under Privacy.']
+  ]},{id:'2026-12-31-article-collection-3',title:'801 new article prints',date:'December 31, 2026',
     action:'Browse the new prints',visit:()=>window.WikiDeckGallery.fullArtGallery(api,'new'),notes:[
     ['500 more cards','See Hoover Dam take shape, watch Lake Mead fill and catch the gates opening. Every new print uses a different image from the subject’s Wikipedia page.'],
     ['227 pairs and 37 trios','Try Vera Rubin with her instruments and the observatory named for her. Or find Larry, the Downing Street cat, greeting visitors, napping and reporting for duty.'],

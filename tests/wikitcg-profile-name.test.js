@@ -4,8 +4,7 @@ import {createRequire} from 'node:module';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-import {project} from '../supabase/functions/wikitcg-live-exchange/social.js';
-import '../games/odd-atlas/save-codec.js';
+import {project,socialCommand} from '../supabase/functions/wikitcg-live-exchange/social.js';
 
 const {chromium}=createRequire(import.meta.url)('playwright');
 const game=fileURLToPath(new URL('../games/odd-atlas/',import.meta.url));
@@ -45,6 +44,13 @@ test('Names, private nicknames and collector previews respect the viewer’s acc
       if(req.postData()?.includes(nickname))errors.push('Private nickname sent to a market or social action');
       if(!action||action==='browse')return route.fulfill({json:market});
       if(action==='social'){
+        if(input.op==='identity'){
+          const {name,avatar,theme,about}=socialCommand(input).command;
+          Object.assign(me,{name,avatar,theme,about});
+          return route.fulfill({json:me});
+        }
+        if(input.op==='feature'){me.featured=input.serial;return route.fulfill({json:{ok:true}});}
+        if(input.op==='askName'){friend.nameRequested=input.id===friend.id;return route.fulfill({json:{ok:true}});}
         if(input.op==='status')return route.fulfill({json:{pinned:me.pins.some(c=>c.serial===input.serial)}});
         if(input.op==='home')return route.fulfill({json:{me,friends:[friend],incoming:[sender],outgoing:[],events:[]}});
         if(input.op==='summary')return route.fulfill({json:{incoming:1,unread:0}});
@@ -164,7 +170,7 @@ test('Names, private nicknames and collector previews respect the viewer’s acc
   await person.getByText(nickname,{exact:true}).waitFor();
   await fits();
   await page.waitForFunction(()=>OddAccount.phase==='saved');
-  const saved=OASaveCodec.decode(JSON.parse(account.snapshot));
+  const saved=JSON.parse(account.snapshot);
   assert.equal(saved.story.club.friendLabels[friend.id],nickname);
   assert.ok(!JSON.stringify(project(saved,account.revision)).includes(nickname),'Public social snapshot omits private labels');
   await page.reload();
@@ -177,5 +183,51 @@ test('Names, private nicknames and collector previews respect the viewer’s acc
   assert.deepEqual(writes[1],{action:'showcase',input:{copies:[pin]}});
   assert.equal(await main.locator('.wi-pin').count(),0);
   assert.equal(await main.getByRole('button',{name:/Moonlight/}).count(),1);
+  // After an upgrade a saved identity can customize its appearance without
+  // touching pins, private drafts or the seller's featured binders.
+  Object.assign(me,{pins:[pin,offered],featured:pin.serial,about:'',theme:'Pine'});
+  Object.assign(friend,{nameRequested:false,requestedByMe:false,connectedAt:'2026-12-20T00:00:00Z'});
+  await button('People').tap();
+  await person.getByText(/They added you/).waitFor();
+  await button('Ask for a name',person).tap();
+  await person.getByText(/Name requested/).waitFor();
+  assert.equal(friend.nameRequested,true);
+  await button('My profile').tap();
+  await button('Edit profile').tap();
+  const bg=()=>editor.locator('.wid-preview').evaluate(el=>getComputedStyle(el).backgroundImage);
+  const old=await bg();
+  await editor.getByLabel('What I collect (optional)').fill('Woodcuts and ice');
+  await button('Ocean',editor).tap();
+  assert.notEqual(await bg(),old);
+  await widths();
+  await button('Save profile',editor).tap();
+  await main.locator('.wf-profile[data-theme=Ocean]').getByText('Woodcuts and ice').waitFor();
+  await main.locator('.wi-pin').last().tap();
+  await button('Feature on profile').tap();
+  await page.locator('.wf-inspector').waitFor({state:'hidden'});
+  assert.equal(me.featured,offered.serial);
+  await main.locator('.wi-pin').first().tap();
+  assert.equal(await page.locator('.wf-serial').innerText(),'#'+offered.serial);
+  await button('Close',page.locator('.wf-inspector')).tap();
+  await page.evaluate(copies=>{
+    for(const {subject,grade,finish,serial} of copies){
+      OddEngine.state.collection[subject]={Standard:0,Holographic:0,'Full Art':0,[finish]:1,
+        prints:{[finish]:[grade]},serials:{[finish]:[serial]}};
+    }
+    OddEngine.save();
+  },[pin,offered]);
+  await button('Create from pins').tap();
+  await page.getByLabel('Exhibit name',{exact:true}).fill('Two treasures');
+  await button('Create private draft').tap();
+  await page.getByRole('heading',{name:'Two treasures'}).waitFor();
+  const draft=await page.evaluate(()=>OddEngine.state.story.club.books.at(-1));
+  assert.equal(draft.public,false);
+  assert.deepEqual(draft.items.map(c=>c.serial),[offered.serial,pin.serial]);
+  await page.getByRole('link',{name:'← My profile'}).tap();
+  await main.locator('.wf-drafts').getByText('Two treasures').waitFor();
+  await widths();
+  await button('Preview').tap();
+  await button('As a visitor').tap();
+  assert.equal(await main.getByText('Two treasures').count(),0);
   assert.deepEqual(errors,[]);
 });
