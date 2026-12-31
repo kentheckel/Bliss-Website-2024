@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readWikipedia} from './helpers/card-wikipedia.cjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
@@ -82,6 +83,7 @@ test('real catalog comparison uses exact prints, physical pockets, substitutes a
   assert.equal(await p.evaluate(()=>request),stats.wanted);
   await tap('Yours 0.000050');
   assert.ok(await p.evaluate(()=>mine===OddEngine.state.collection.cube.serials['Full Art'][0]));
+  await readWikipedia(p.locator('.wc-art .ob-card'));
   await p.locator('.wc-art').click();
   assert.equal(await p.locator('.wf-inspector .wf-serial').innerText(),'#'+stats.wanted);
   await tap('Close');

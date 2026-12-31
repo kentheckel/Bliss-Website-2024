@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Wikipedia on text-only cards
+
+When a picture is still loading or unavailable, tap **Wikipedia** in the heading, subtitle or footer to open the article in a new tab. The card stays face up.
+
 ## 2026-12-31 · Open a binder from the gallery
 
 Opening a binder through the Full Art gallery, Marketplace and Find packs now closes the gallery and shows the selected checklist.

@@ -3,7 +3,15 @@
   "private": true,
   "type": "module",
   "engines": {"node": "24.x"},
-  "scripts": {"test": "node --test tests/access.test.js", "test:paint": "node --test tests/paint.test.js", "dev": "node --env-file=.env.local scripts/dev-server.js", "build": "node scripts/check-release.js"},
+  "scripts": {
+    "test": "node --test tests/access.test.js tests/wikitcg-card-renderers.test.js",
+    "test:card-links": "node --test tests/wikitcg-card-renderers.test.js && npm run test:card-links:core && npm run test:card-links:related",
+    "test:card-links:core": "node --test --test-concurrency=2 --test-name-pattern=Wikipedia tests/odd-atlas-card-links.cjs tests/odd-atlas-binder-links.cjs tests/odd-atlas-wikipedia-*.cjs tests/odd-atlas-collector-desk.cjs tests/odd-atlas-purchases.cjs",
+    "test:card-links:related": "node --test --test-concurrency=2 tests/odd-atlas-display-case.cjs tests/odd-atlas-pack-celebration.cjs tests/wikitcg-compare.test.js tests/wikitcg-exhibit-editor.test.js tests/wikitcg-friend-trades-ui.test.js tests/wikitcg-friends-ui.test.js tests/wikitcg-share-print.test.js",
+    "test:paint": "node --test tests/paint.test.js",
+    "dev": "node --env-file=.env.local scripts/dev-server.js",
+    "build": "node scripts/check-release.js"
+  },
   "dependencies": {"@vercel/edge": "1.3.3"},
   "devDependencies": {"playwright": "1.63.0"}
 }

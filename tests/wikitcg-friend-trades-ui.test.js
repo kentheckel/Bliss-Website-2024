@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readWikipedia} from './helpers/card-wikipedia.cjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
@@ -49,15 +50,19 @@ test('private trade review, exact copies, protected prints, pickup and recovery 
   const tap=name=>page.getByRole('button',{name,exact:true}).click();
   const pick=id=>page.locator('.ft-choice[data-serial="testprint00000'+id+'"]').click();
   const fits=async()=>assert.ok(await page.locator('.ft-desk,.wf-content,.ft-foot,.ft-sides,.ft-side,.ft-row').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1)));
+  await readWikipedia(page.locator('.ft-choice .ob-card').first());
   await pick(55);await fits();
+  await readWikipedia(page.locator('.ft-target .ob-card'));
   assert.equal(await page.locator('.ft-choice').count(),4);
   assert.equal(await page.locator('.ft-choice').first().getAttribute('data-serial'),'testprint0000011');
   assert.equal(await page.locator('.ft-target b').count(),0);
   await pick(11);await page.getByRole('searchbox').fill('testprint0000010');await pick(10);
   await page.getByRole('searchbox').fill('');await pick(12);await fits();
   assert.equal(await page.locator('.ft-choice:disabled').count(),1);
+  await readWikipedia(page.locator('.ft-choice:disabled .ob-card'));
   await tap('Review offer');await fits();
   assert.deepEqual(await page.locator('.ft-sides .wf-serial').allTextContents(),['#testprint0000055','#testprint0000011','#testprint0000010','#testprint0000012']);
+  await readWikipedia(page.locator('.ft-sides .wi-trigger .ob-card').nth(1));
   await page.locator('.ft-sides .wi-trigger').nth(1).click();
   assert.equal(await page.locator('.wi-gallery .wi-serial').textContent(),'#testprint0000011');
   await page.locator('.wi-gallery .wi-next').click();
@@ -69,8 +74,10 @@ test('private trade review, exact copies, protected prints, pickup and recovery 
   assert.deepEqual(await page.evaluate(()=>calls[0]),await page.evaluate(()=>({action:'friendTrade',input:{verb:'send',seller:profile.id,wanted,give:[give[1],give[2]]}})));
   assert.deepEqual(await page.locator('.ft-row .ft-direction').allTextContents(),['You get','You give']);
   assert.deepEqual(await page.locator('.ft-row .ft-subjects').allTextContents(),['Luna Moth','Firefly · Amber']);
+  await readWikipedia(page.locator('.ft-row .ft-fan .ob-card').first());
   await page.locator('.ft-row').click();await tap('Withdraw offer');await fits();
   assert.equal(await page.locator('.ft-ready').count(),2);
+  await readWikipedia(page.locator('.ft-ready .ob-card').first());
   await page.locator('.ft-ready .wf-btn').first().click();await tap('Collect');
   assert.equal(await page.locator('.ft-ready').count(),0);
   await tap('Close');

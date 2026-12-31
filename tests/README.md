@@ -48,3 +48,35 @@ changing the public artwork. Coverage includes more than 1,000 saved pixels,
 refresh/close/reopen, immediate cross-tab strokes, failed-save recovery,
 successive colors on one cell, slow snapshot races, realtime updates, deletes,
 and reconnect catch-up.
+
+## WikiTCG Wikipedia links
+
+Run these checks from the repository root with Node 24. They use disposable
+collections and local responses for Wikipedia and the marketplace. No sign-in,
+production purchase, or running server is needed.
+
+```sh
+npm ci
+npx playwright install chromium webkit
+npm run test:card-links
+WEBKIT=1 npm run test:card-links:core
+```
+
+The Chromium run covers card interactions and related game flows. The WebKit
+run repeats the core link checks. GitHub Actions runs both on relevant pull
+requests and pushes to main. The workflow reports failures but does not set
+branch protection or change Vercel deployment rules.
+
+When adding a view, start from a known card in a browser fixture and call
+`readWikipedia(card)` from `tests/helpers/card-wikipedia.cjs`. Selecting only
+existing links would miss a removed footer. The helper taps the word, checks
+the new tab against the card catalog, and checks that the game stayed put.
+Assert view-specific state too, such as a selected print or sale draft. Use
+`{article: expectedURL}` to require an exact section. Only check printed
+credits that are actually shown. Story Archive cards use a separate detail
+link, and a torn-off footer has no label to tap.
+
+`npm test` includes the renderer inventory in `tests/wikitcg-card-renderers.test.js`.
+When a new call site changes that inventory, add the interaction to the browser
+suite before updating the count. The inventory catches known rendering APIs.
+New wrappers or rendering APIs need a corresponding inventory rule.

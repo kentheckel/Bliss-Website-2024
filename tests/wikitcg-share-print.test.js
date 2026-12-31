@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readWikipedia} from './helpers/card-wikipedia.cjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
@@ -76,6 +77,7 @@ test('sharing the selected physical card on a small phone',async t=>{
   await p.evaluate(t=>WikiShare.visit(t),token);
   assert.equal(await p.locator('.ws-visit code').innerText(),copy.serial);
   assert.equal(await p.locator('.ws-visit b').count(),0);
+  await readWikipedia(p.locator('.ws-visit .wi-model .ob-card'));
   await p.locator('.ws-dialog').getByRole('button',{name:'Flip'}).click();await click('Close');
   await click('Share or pin this copy');
   await click('Revoke link');
@@ -83,6 +85,9 @@ test('sharing the selected physical card on a small phone',async t=>{
   await click('Close');
   await p.evaluate(t=>WikiShare.visit(t),token);
   assert.match(await p.locator('.ws-visit').innerText(),/revoked/);
+  await click('Close');
+  await p.evaluate(()=>WikiShare.open(copy,null,{pin:true}));
+  await readWikipedia(p.locator('.ws-pin-preview .ob-card'));
   await click('Close');
   await p.evaluate(()=>{ODD_CARDS.find(c=>c.id===copy.subject).image='missing.webp';OddAccount.signedIn=false;});
   await click('Share or pin this copy');
