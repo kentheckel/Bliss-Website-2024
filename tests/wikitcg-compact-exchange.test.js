@@ -47,7 +47,7 @@ function cloud(t,state){
       return Response.json({revision:db.record.revision});
     }
     const req=JSON.parse(options.body);
-    if(url.endsWith('/wikitcg_social')){
+    if(url.endsWith('/wikitcg_social')||url.endsWith('/wikitcg_social_wire')){
       db.social.push(req.command.snapshot);
       if(req.operation==='profile'){
         db.lastProfileRequest=req.command;
@@ -81,7 +81,7 @@ test('old and compact cloud envelopes preserve exact client bytes, order and own
   }
 });
 
-test('a doubled collection is compact during account sync and expanded for the profile and registry',async t=>{
+test('a doubled collection stays compact during account and profile sync and reaches the registry intact',async t=>{
   const save=fixture(),books=save.story.binderFiles.books;
   const db=cloud(t,{...save,version:9});
   let total=3;
@@ -98,7 +98,8 @@ test('a doubled collection is compact during account sync and expanded for the p
   assert.ok(proposal.snapshot.length<3_000_000);
   assert.ok(Buffer.byteLength(saveBody(proposal))<4_400_000);
   assert.equal((await db.call({action:'write',data:proposal})).status,200);
-  assert.equal(db.social.at(-1).inventory.length,total);
+  assert.equal(db.social.at(-1).rowsV1.length,total);
+  assert.equal(db.social.at(-1).inventory,undefined);
   assert.equal(db.social.at(-1).totals.total,total);
   const read=await db.call({action:'read'});
   assert.equal(translateSnapshot(read.data,false).snapshot,snapshot);

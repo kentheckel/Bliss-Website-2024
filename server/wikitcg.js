@@ -1,8 +1,24 @@
 import {translateSnapshot} from '../supabase/functions/wikitcg-live-exchange/snapshots.js';
+import {gzip} from 'node:zlib';
+import {promisify} from 'node:util';
 export {translateSnapshot};
 
 const canonical = 'www.antisocialfriendsclub.com';
 const edgeRoot = 'https://aupolmxluoewdcpamqqm.supabase.co/functions/v1/wikitcg-';
+const compress=promisify(gzip);
+
+function acceptsGzip(header){
+  let any=false;
+  for(const entry of String(header||'').toLowerCase().split(',')){
+    const [name,...params]=entry.trim().split(/\s*;\s*/);
+    const allowed=!params.length || (params.length===1 &&
+      /^q\s*=\s*(?:1(?:\.0{0,3})?|0(?:\.\d{0,3})?)$/.test(params[0]) &&
+      Number(params[0].split('=')[1])>0);
+    if(name==='gzip')return allowed;
+    if(name==='*')any=allowed;
+  }
+  return any;
+}
 
 // Seller names are also public collector identities. Validate writes from
 // older game windows as well as the new profile editor.
@@ -75,6 +91,12 @@ export async function exchange(req, res, save, env) {
       method:'POST',headers,body:JSON.stringify(payload),signal
     });
     const op=message.action==='social'?message.input?.op:null;
+    // Older browsers can decode HTTP gzip transparently even when they lack
+    // DecompressionStream. Keep the existing JSON envelope for opted-in apps.
+    const legacy=op==='profile' && message.input.profileEncoding!=='gzip-v1';
+    if(legacy)res.setHeader('Vary','Accept-Encoding');
+    const httpGzip=legacy && acceptsGzip(req.headers['accept-encoding']);
+    if(httpGzip)message.input={...message.input,profileEncoding:'gzip-v1'};
     if(message.action==='profile'){
       const name=displayName(message.input?.name);
       if(!name)return res.status(400).json({error:'Choose a recognizable public name without links or contact details.'});
@@ -98,6 +120,21 @@ export async function exchange(req, res, save, env) {
     const result = await send(message);
     if (!result.headers.get('content-type')?.includes('application/json')) throw Error('Exchange unavailable');
     const data=await result.json();
+    if(httpGzip && result.ok && !data?.error){
+      let bytes;
+      if(typeof data?.profileGzip==='string')bytes=Buffer.from(data.profileGzip,'base64');
+      else {
+        // An older edge or runtime may still send an ordinary JSON profile.
+        const raw=JSON.stringify(data);
+        if(Buffer.byteLength(raw)>=1_000_000)bytes=await compress(raw);
+      }
+      if(bytes){
+        res.setHeader('Content-Type','application/json; charset=utf-8');
+        res.setHeader('Content-Encoding','gzip');
+        res.setHeader('Content-Length',bytes.length);
+        return res.status(result.status).end(bytes);
+      }
+    }
     if(result.ok && message.action==='browse')rememberDealers(url,data);
     if(result.ok && op==='search' && Array.isArray(data?.people)){
       const dealers=dealerIndex.get(url)?.ids;

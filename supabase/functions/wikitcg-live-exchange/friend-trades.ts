@@ -1,9 +1,10 @@
+import type {Fields, Validate} from './index.ts';
 // Keep transfers on the same signed market-hold path as listings. The only
 // inventory this request may remove is the caller's latest synced collection.
-export function prepareFriendTrade(save, input, validate) {
+export function prepareFriendTrade(save:Fields, input:Fields, validate:Validate) {
   const fail = (why = 'Review this private trade again.') => { throw new RangeError(why); };
-  const serial = value => typeof value === 'string' && /^[a-z0-9]{12,36}$/.test(value);
-  const copy = value => {
+  const serial = (value:unknown) => typeof value === 'string' && /^[a-z0-9]{12,36}$/.test(value);
+  const copy = (value:Fields) => {
     const {subject, finish, grade, serial: id} = value || {};
     if (!serial(id) || typeof subject !== 'string' || !/^[a-z0-9-]{1,100}$/.test(subject) ||
         !['Standard','Holographic','Illustrator','Full Art'].includes(finish) ||
