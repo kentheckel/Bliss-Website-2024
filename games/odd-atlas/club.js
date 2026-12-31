@@ -388,7 +388,12 @@ window.AtlasClub = (() => {
       const inspect = window.WikiInspectCard.trigger(preview,[copy],copy,'Foundry');
       board.append(node('small','One print per collection'),node('h2','The luthier’s locked cabinet'));
       if(receipt){
-        board.append(node('p','You already claimed the Guitar Silhouette Full Art.'),inspect,link('Return to the Archives',''));
+        const held=resolvePrint({id:card.id,finish:copy.finish,serial:receipt});
+        board.append(node('p','You already claimed the Guitar Silhouette Full Art.'+(held?'':' This print is no longer in your collection.')));
+        if(held)board.append(button('Inspect my Guitar Silhouette',()=>OddBinder.inspect(card.id,api,copy.finish,{serial:receipt})));
+        else board.append(button('Find this card',()=>OddCatalogBrowser.showCardRoutes(
+          {...card,editionKeys:[copy.previewEdition.key],editionLabel:copy.previewEdition.name},api)));
+        board.append(inspect,link('Return to the Archives',''));
         return;
       }
       const source=node('a','Read the original Guitar article ↗');source.href=card.url;source.target='_blank';source.rel='noopener noreferrer';
@@ -400,7 +405,9 @@ window.AtlasClub = (() => {
         try {
           if(!E.matchesFoundry(answer.value))return note('Check standard tuning. Start with the thickest string and enter six note letters.');
           const serial=await E.claimFoundry(answer.value);
-          if(serial){checkpoint.clear();api.toast('Guitar Silhouette filed in My cards');render(main,api);}
+          if(serial)checkpoint.clear();
+          if(!board.isConnected)return;
+          if(serial){api.toast('Guitar Silhouette filed in My cards');render(main,api);}
           else if(E.state.story.foundryGuitar)render(main,api);
           else note('The notes match, but the print could not be saved. Try again.');
         } catch {note('Could not save this print. Try again.');}
@@ -1245,6 +1252,26 @@ window.AtlasClub = (() => {
     });
   }
   let verificationPending;
+  // Public edits are private to this tab. Never put an unfinished edit into the
+  // save that syncs to the market. Keep navigation working without web storage.
+  const tabEdits = new Map();
+  function storeEdit(key, edit) {
+    const value = edit ? JSON.stringify(edit) : null;
+    try {
+      if (value) sessionStorage.setItem(key,value);
+      else sessionStorage.removeItem(key);
+      tabEdits.delete(key);
+      return true;
+    } catch {
+      tabEdits.set(key,value);
+      return false;
+    }
+  }
+  function readEdit(key) {
+    try {
+      return JSON.parse(tabEdits.has(key) ? tabEdits.get(key) : sessionStorage.getItem(key));
+    } catch { return null; }
+  }
   function gallery(board, api, period, claim, draft) {
     const page = board.closest('.club');
     page.classList.add('ex-room');
@@ -1253,7 +1280,28 @@ window.AtlasClub = (() => {
     (page.querySelector('.ar-subnav') || page).append(profileLink);
     const path = location.hash.split('/')[2];
     const books = state().books || [];
-    const index = Number(path), book = draft?.book || books[index];
+    const index = Number(path), ownerKey = OddAccount.storageKey;
+    const draftKey = ownerKey + '.exhibit-edit.' + index;
+    const source = JSON.stringify(books[index]);
+    let staleEdit = false;
+    if (draft && draft.key !== draftKey) draft = null;
+    if (!draft && Number.isInteger(index) && index >= 0 && index < 20) {
+      const edit = readEdit(draftKey);
+      if (edit) {
+        // An index can point to a different exhibit after sync or deletion.
+        const b = edit.book;
+        if (books[index]?.public && edit.source === source && b?.public && typeof b.name === 'string' &&
+            Array.isArray(b.items) && b.items.length <= 12 && b.items.every(c => c && cards.has(c.id) &&
+              typeof c.finish === 'string' && typeof c.serial === 'string')) {
+          draft = {key:draftKey,initial:JSON.stringify(books),source,book:b};
+          if (typeof edit.pendingName === 'string') draft.pendingName = edit.pendingName;
+        } else {
+          staleEdit = true;
+          storeEdit(draftKey,null);
+        }
+      }
+    }
+    const book = draft?.book || books[index];
     const editable = !book?.public || !!draft;
     const mode = period % 3, weekly = !done('weekly' + period);
     const values = exhibitValues(book, mode);
@@ -1275,6 +1323,7 @@ window.AtlasClub = (() => {
       notice.textContent = text;
       if (notice.getBoundingClientRect().top < 0) notice.scrollIntoView({block:'center'});
     }
+    if (staleEdit) message('This exhibit changed. Your earlier edits were not applied to the latest version.');
     function face(copy) {
       return OddBinder.cardFace(copy.id, copy.finish,
         {interactive:false, compact:true, condition:copy.grade, serial:copy.serial});
@@ -1283,6 +1332,7 @@ window.AtlasClub = (() => {
     // edit to a different book after a sync, deletion or cross-tab write.
     const initial = draft?.initial ?? JSON.stringify(books);
     function commit(edit) {
+      if (ownerKey !== OddAccount.storageKey) return false;
       const saved = E.campaignTransaction((s) => {
         const all = ((s.story.club ??= {}).books ??= []);
         if (JSON.stringify(all) !== initial) return false;
@@ -1301,6 +1351,10 @@ window.AtlasClub = (() => {
       title.required = true;
       title.placeholder = 'e.g. Rubik’s Cube';
       title.value = target?.name || '';
+      if (target && draft) {
+        title.value = draft.pendingName ?? title.value;
+        title.oninput = () => { draft.pendingName = title.value; keepEdit(); };
+      }
       const label = node('label', 'Exhibit name');
       label.append(title);
       const submit = button(target ? 'Save name' : 'Create exhibit');
@@ -1311,6 +1365,7 @@ window.AtlasClub = (() => {
         const name = title.value.trim();
         if (!name) { message('Give your exhibit a name.'); title.focus(); return; }
         if (target) {
+          if (draft) delete draft.pendingName;
           change((b) => b.name = name);
         } else if (books.length < 20 && commit((all) => all.push({name, cover:'Pine', items:[]}))) {
           location.hash = 'story/gallery/' + (state().books.length - 1);
@@ -1360,11 +1415,17 @@ window.AtlasClub = (() => {
     hero.append(node('small','Exhibit ' + String(index+1).padStart(2,'0') + '   /   ' + book.items.length + ' of 12 prints'), heading);
     const actions = node('div',null,'ex-actions');
     const info = node('p',draft
-      ? 'Your current exhibit stays public. Update it before leaving to save your changes.'
+      ? 'Your current exhibit stays public. Edits stay in this tab until you update, cancel or close the tab.'
       : book.public ? 'Anyone can see this exhibit. Edit it here or unpublish to make it private.'
       : 'You can claim the weekly reward privately. Publishing shows your title and prints to everyone on your profile and in the market.');
     board.append(header,hero,actions,info);
     const shelf = node('div',null,'ex-pieces');
+    const memoryNotice = 'Your current exhibit stays public. Update it before refreshing or closing this tab to keep your edits.';
+    if (draft && tabEdits.has(draft.key)) info.textContent = memoryNotice;
+    function keepEdit() {
+      const {source,book,pendingName} = draft;
+      if (!storeEdit(draft.key,{source,book,pendingName})) info.textContent = memoryNotice;
+    }
     function repaint(focus, nextDraft) {
       const main = board.closest('main');
       if (!main) return;
@@ -1376,11 +1437,16 @@ window.AtlasClub = (() => {
     }
     function change(edit, focus) {
       if (draft) {
-        if (edit(book) !== false) repaint(focus, draft);
+        if (edit(book) !== false) { keepEdit(); repaint(focus, draft); }
         else message('This print is no longer available. Check your collection.');
       } else if (!book.public && commit(all => edit(all[index]))) repaint(focus);
     }
     async function visibility(publish, retry = false) {
+      if (draft?.pendingName !== undefined && publish) {
+        message('Save the new name or cancel the rename before updating.');
+        hero.querySelector('input')?.focus();
+        return;
+      }
       if (!OddAccount.signedIn) { message('Sign in to change exhibit visibility.'); return; }
       if (board.inert) return;
       board.inert = true;
@@ -1406,6 +1472,7 @@ window.AtlasClub = (() => {
             b.public = publish;
             all[index] = b;
           })) return;
+          if (draft) storeEdit(draftKey,null);
           pending = true;
         }
         verificationPending = key;
@@ -1429,13 +1496,18 @@ window.AtlasClub = (() => {
       } finally { board.inert = false; }
     }
     if (editable) {
-      const rename = button('Rename', () => {
+      function renameForm(focus) {
         const form = editor(book);
-        form.append(button('Cancel', () => { form.replaceWith(heading); rename.hidden = false; }));
+        form.append(button('Cancel', () => {
+          if (draft) { delete draft.pendingName; keepEdit(); }
+          form.replaceWith(heading);
+          rename.hidden = false;
+        }));
         heading.replaceWith(form);
         rename.hidden = true;
-        form.querySelector('input').focus();
-      });
+        if (focus) form.querySelector('input').focus();
+      }
+      const rename = button('Rename', () => renameForm(true));
       const styles = node('div',null,'ex-actions');
       styles.setAttribute('role','group');
       styles.setAttribute('aria-label','Cover color');
@@ -1445,6 +1517,7 @@ window.AtlasClub = (() => {
         styles.append(b);
       }
       hero.append(rename, node('small','Cover color · Decoration only','ex-color-label'), styles);
+      if (draft?.pendingName !== undefined) renameForm(false);
       const add = button('Add a card', () => {
         const copies = [];
         for (const [subject, holding] of Object.entries(E.state.collection)) {
@@ -1456,6 +1529,7 @@ window.AtlasClub = (() => {
         const excluded = book.items.map(c => c.serial);
         if (!copies.some(c => !excluded.includes(c.serial))) {
           message('No other prints available. Open a pack to add more.');
+          notice.append(button('Go to Pack Room',api.openPacks));
           return;
         }
         const qualify = weekly && values.size < 3;
@@ -1482,9 +1556,12 @@ window.AtlasClub = (() => {
       const publish = button(draft ? 'Update public exhibit' : 'Publish on profile', () => visibility(true),'ex-share');
       publish.disabled = !printable.length || stale > 0;
       actions.append(publish);
-      if (draft) actions.append(button('Cancel edits', () => repaint('.ex-actions button')));
+      if (draft) actions.append(button('Cancel edits', () => {
+        storeEdit(draftKey,null);
+        repaint('.ex-actions button');
+      }));
     } else {
-      actions.append(button('Edit exhibit', () => repaint('.ex-add', {initial,book:structuredClone(book)})),
+      actions.append(button('Edit exhibit', () => repaint('.ex-add', {initial,key:draftKey,source,book:structuredClone(book)})),
         button('Unpublish', () => visibility(false),'ex-share'));
     }
     if (editable && book.items.length >= 12) board.append(node('p','Exhibit full. Remove a print to make room.'));

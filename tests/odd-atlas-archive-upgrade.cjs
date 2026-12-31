@@ -95,9 +95,13 @@ test('Saved Archives survive an update on device and from a cloud snapshot', asy
   cloud.snapshot=translateSnapshot({...cloud,snapshot:JSON.stringify(before)},true).snapshot;
   cloud.revision=1;
   const account=await open(true);
+  // This fixture has no unclaimed legacy goals. Older boards gain an empty
+  // carryover list during the first fieldwork check. Compare every other field.
+  const upgraded=structuredClone(before);
+  for(const key of ['daily','weekly','monthly'])upgraded.wallet[key].legacyRewards ??= [];
   for(const p of [device,account]){
     const snapshot=()=>p.evaluate(()=>JSON.parse(OddAccount.deviceSnapshot));
-    assert.deepEqual(await snapshot(),before);
+    assert.deepEqual(await snapshot(),upgraded);
     await p.locator('[data-solved][href="#story/4"]').waitFor();
     await p.getByText(/Daily complete.*4 clicks/).waitFor();
     await p.getByText(/Booster claimed/).waitFor();
@@ -113,14 +117,14 @@ test('Saved Archives survive an update on device and from a cloud snapshot', asy
     await p.reload();
     await p.locator('.evidence [data-id=cube][aria-pressed=true]').waitFor();
     if(p===account)await p.waitForFunction(()=>OddAccount.phase==='saved'&&!OddAccount.paused);
-    assert.deepEqual(await snapshot(),before);
+    assert.deepEqual(await snapshot(),upgraded);
     for(const id of ['slinky','lavalamp'])await p.locator('.evidence [data-id='+id+']').click();
     await p.getByText('Develop corrected print',{exact:true}).click();
     await p.getByText('Already collected',{exact:true}).waitFor();
     await p.reload();
     await p.locator('.evidence [data-id=cube][aria-pressed=false]').waitFor();
-    assert.deepEqual(await snapshot(),before);
+    assert.deepEqual(await snapshot(),upgraded);
   }
-  assert.deepEqual(JSON.parse(translateSnapshot(cloud,false).snapshot),before);
+  assert.deepEqual(JSON.parse(translateSnapshot(cloud,false).snapshot),upgraded);
   assert.deepEqual(errors,[]);
 });

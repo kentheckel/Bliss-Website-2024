@@ -51,6 +51,7 @@
 .guide-dlg .market p.market-samples{font:italic 16px/1.3 var(--serif);margin:6px 0}.market-mount{margin:12px 0 4px;padding-top:12px;display:flex;gap:10px;border-top:1px solid var(--border);align-items:center;justify-content:space-between}
 .market-mount span{display:grid;gap:3px;font-size:13px}.market-mount button{font-weight:650;white-space:nowrap}
 .market-checkout{margin-top:20px;padding-top:18px;border-top:1px solid var(--border)}
+.market-earn{display:flex;flex-wrap:wrap;gap:0 20px}
 .market-formats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
 .market-formats button{border:1px solid var(--border);border-radius:6px;padding:12px;display:grid;gap:3px;text-align:left;background:#faf6ea}
 .market-formats [aria-pressed=true]{background:#e3eadb;border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}

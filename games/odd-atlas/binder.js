@@ -903,10 +903,10 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     };
   }
 
-  function myCards(container,api) {
+  function myCards(container,api,initial) {
     // Trade and sync events call render again while the marketplace is still open.
     const refresh=galleryRefresh.get(container.firstElementChild);
-    if(refresh)return refresh();
+    if(refresh)return refresh(initial);
     const page=el('section','copy-page'),top=el('header','copy-head');
     const back=el('a','btn btn-line','My Binders');back.href='#binder';
     const sell=el('button','btn btn-line','Sell cards');sell.type='button';
@@ -1248,8 +1248,19 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       scroller.addEventListener('scroll',nearEnd,{passive:true});
       window.addEventListener('hashchange',()=>scroller.removeEventListener('scroll',nearEnd),{once:true});
     }
-    galleryRefresh.set(page,()=>{readCollection();update(true);});
-    page.append(top,empty,controls,bar,list);container.replaceChildren(page);readCollection();update();
+    function refreshGallery(filters,preserve=true){
+      readCollection();
+      if(filters){
+        search.value=filters.search||'';
+        scope.value=filters.scope||'';
+        finish.value=filters.finish||'';
+        // A shortcut can suggest a useful sort without replacing the saved preference.
+        if(filters.sort && printSorts.some(([key])=>key===filters.sort))sort.value=filters.sort;
+      }
+      update(preserve && !filters);
+    }
+    galleryRefresh.set(page,refreshGallery);
+    page.append(top,empty,controls,bar,list);container.replaceChildren(page);refreshGallery(initial,false);
     // Sorting by live values needs the same snapshot as the visible labels.
     function onMarket(){
       if(!page.isConnected){window.removeEventListener('atlas:market',onMarket);return;}
@@ -1422,7 +1433,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     function tool(name,action){
       const b=el('button','btn btn-line',name);b.type='button';b.onclick=action;sheet.append(b);
     }
-    tool('Full Art gallery',window.WikiDeckGallery.fullArtGallery);
+    tool('Full Art gallery',()=>window.WikiDeckGallery.fullArtGallery(api));
     tool('Reading lists',()=>window.OddDecks.open(api));
     tool('Article index',()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'index'));
     tool('Sell cards',()=>window.OddCounter.open('sale',()=>{
@@ -1473,8 +1484,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     else book.insertBefore(strip,book.lastElementChild);
   }
 
-  function render(container,api){
-    if(location.hash==='#binder/my-cards')return myCards(container,api);
+  function render(container,api,initial){
+    if(location.hash==='#binder/my-cards')return myCards(container,api,initial);
     const [,route='',item]=location.hash.split('/');
     const discover=route==='discover',completed=route==='completed';
     const id=discover?item:route;

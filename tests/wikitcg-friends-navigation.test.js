@@ -14,7 +14,7 @@ const friend={name:'Aster',id:'a'.repeat(32),code:'aaaaaaaa',relation:'friend',p
 const me={...friend,id:'b'.repeat(32),code:'bbbbbbbb',name:'Piper',relation:'self',pins:[]};
 
 // Run the whole game including the account loader, real hash router, bell and card renderer.
-async function fixture(t,{standalone=false,signedIn=true,failProfile=false}={}){
+async function fixture(t,{standalone=false,signedIn=true,failProfile=false,profile=friend}={}){
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,isMobile:true,
@@ -45,7 +45,7 @@ async function fixture(t,{standalone=false,signedIn=true,failProfile=false}={}){
       }
       const result={
         summary:{incoming:0,unread},home:{friends:[friend],me,incoming:[],outgoing:[],events},
-        profile:id===me.id?me:friend,seen:{ok:true}
+        profile:id===me.id?me:profile,seen:{ok:true}
       }[op];
       return result?route.fulfill({json:result}):route.abort();
     }
@@ -60,6 +60,58 @@ async function fixture(t,{standalone=false,signedIn=true,failProfile=false}={}){
   });
   return {page,signIn:()=>{signedIn=true;}};
 }
+
+test('Empty private trades return to marking or the same offer and recheck inventory',async t=>{
+  const {page}=await fixture(t);
+  await page.goto(origin+'#friends');
+  await page.locator('#main .wf-person').waitFor();
+  const desk=page.locator('dialog.ft-desk[open]');
+  const tap=name=>desk.getByRole('button',{name,exact:true}).tap();
+  const returnButton=page.locator('#main [data-visit-return]');
+  await page.evaluate(()=>{WikiPrivateTrades.open();});
+  await tap('Mark my cards');
+  for(const [name,hash] of [['My Cards','#binder/my-cards'],['Pack Room','#packs']]){
+    await tap(name);
+    await returnButton.waitFor();
+    assert.equal(new URL(page.url()).hash,hash);
+    assert.equal(await page.locator('dialog[open]').count(),0);
+    assert.match(await returnButton.textContent(),/Mark my cards/);
+    await returnButton.tap();
+    await desk.getByText('No loose prints yet').waitFor();
+    assert.equal(await returnButton.count(),0);
+  }
+  await tap('Close');
+  await page.evaluate(p=>{WikiPrivateTrades.open(p,p.forTrade[0]);},friend);
+  await tap('My Cards');
+  await returnButton.waitFor();
+  assert.match(await returnButton.textContent(),/Return to offer/);
+  // Simulate one loose print becoming available during the visit.
+  const serial='98765432109876543210';
+  await page.evaluate(serial=>{
+    const state=OddEngine.state;
+    state.collection.amber={Standard:1,prints:{Standard:[120000]},serials:{Standard:[serial]}};
+    state.story.binderFiles={books:{},loose:[serial]};
+  },serial);
+  await returnButton.tap();
+  await desk.locator('.ft-choice').waitFor();
+  assert.equal(await desk.locator('.ft-target .wf-serial').textContent(),'#'+copy.serial);
+  assert.equal(await desk.locator('.ft-choice').getAttribute('data-serial'),serial);
+  assert.equal(await desk.getByRole('button',{name:'Review offer'}).isDisabled(),true);
+});
+
+test('Returning to a trade never substitutes another serial of the same card',async t=>{
+  const replacement={...copy,serial:'77777777777777777777'};
+  const {page}=await fixture(t,{profile:{...friend,forTrade:[replacement]}});
+  await page.goto(origin+'#friends');
+  await page.locator('#main .wf-person').waitFor();
+  await page.evaluate(p=>{WikiPrivateTrades.open(p,p.forTrade[0]);},friend);
+  const desk=page.locator('dialog.ft-desk[open]');
+  await desk.getByRole('button',{name:'Pack Room'}).tap();
+  await page.locator('#main [data-visit-return]').tap();
+  await desk.getByText('That print is no longer marked for trade.').waitFor();
+  assert.equal(await desk.locator('.ft-target').count(),0);
+  assert.equal(await desk.locator('.ft-choice').getAttribute('data-serial'),replacement.serial);
+});
 
 test('Friends tab stays reachable alongside the other game controls and opens exact pins, profiles and activity',async t=>{
   const {page}=await fixture(t,{standalone:true});

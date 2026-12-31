@@ -132,10 +132,19 @@
       pocket.append(inspect);
     } else {
       pocket.classList.add('nb-reference');
-      if(!changeable){
+      if(api.visitor){
         const tag = node('span','nb-tag',card.editionLabel||'Reference');
         tag.setAttribute('aria-label',card.title+' · No copy filed in this binder');
         pocket.append(tag);
+      } else if(!changeable){
+        const find=button('nb-find','',()=>window.OddCatalogBrowser.showCardRoutes(
+          card,api,undefined,deck,null,pocket.closest('.nb-reader')));
+        const label=window.OddCatalogBrowser.earnedOnly(card)?'How to earn':'Find copy';
+        find.setAttribute('aria-label',[label,card.title,card.editionLabel,deck.title].filter(Boolean).join(' · '));
+        const tag=node('span','nb-tag',label+' ›');
+        if(card.editionLabel)tag.prepend(node('span','nb-required',card.editionLabel));
+        find.append(tag);
+        pocket.append(find);
       }
     }
     if(changeable){

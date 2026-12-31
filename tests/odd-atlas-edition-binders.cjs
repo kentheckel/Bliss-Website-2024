@@ -72,5 +72,80 @@ test('the edition shelf, exact finish finder and interactive samples work on tou
     await page.locator('.full-art-grid figure').last().scrollIntoViewIfNeeded();
     await check('gallery-'+group);
   }
+  // Igneous rock has two edition binders, but this sample fits only Fire & Glass.
+  await page.setViewportSize({width:375,height:812});
+  const gallery=page.locator('.full-art-gallery');
+  await gallery.locator('select').selectOption('Materials');
+  const sample=gallery.locator('figure').filter({hasText:'Obsidian Glass'}).first();
+  const links=sample.locator('.atlas-binder-links a');
+  assert.deepEqual(await links.allTextContents(),['Fire & Glass']);
+  await sample.getByRole('button',{name:/Find this edition/}).tap();
+  await page.locator('.card-finder .finder-routes').waitFor();
+  assert.match(await page.locator('.edition-need').innerText(),/Full Art · Obsidian Glass/);
+  assert.ok((await page.locator('[data-route-pack]').allTextContents()).every(s=>s.includes('Obsidian Glass')));
+  assert.ok(await page.locator('[data-route-pack]').count()>0);
+  await page.locator('.finder-close').tap();
+  await links.tap();
+  await page.locator('[data-set-pin="edition:kiln"]').waitFor();
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  await page.locator('.binder-tools summary').tap();
+  await page.getByRole('button',{name:'Article index'}).tap();
+  await page.locator('.atlas-controls input[type=search]').fill('Igneous rock');
+  await page.locator('.atlas-results button').first().tap();
+  const destinations=page.locator('.atlas-browser .atlas-binder-links a');
+  assert.ok(await destinations.count()>=2);
+  await destinations.filter({hasText:'Amethyst Geode'}).tap();
+  await page.locator('[data-set-pin="edition:gems"]').waitFor();
+  assert.equal(await page.locator('dialog[open]').count(),0);
+
+  // Market passes the raw engine to this same index. Its stale close handler
+  // must not reopen the market or replace the binder's save/toast actions.
+  const menu=page.locator('.collector-market-room .mx-more');
+  await page.evaluate(()=>{WikiMarket.open(()=>{window.marketReturned=true;});});
+  await menu.locator('summary').tap();
+  await menu.getByText('Find a specific card').tap();
+  await page.locator('.atlas-controls input[type=search]').fill('Igneous rock');
+  await page.locator('.atlas-results button').first().tap();
+  await destinations.filter({hasText:'Amethyst Geode'}).tap();
+  await page.locator('dialog.collector-market-room').waitFor({state:'detached'});
+  await page.locator('dialog.atlas-browser').waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>!!window.marketReturned),false);
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  await page.locator('[data-set-pin="edition:gems"]').tap();
+  await page.locator('[data-set-pin="edition:gems"][aria-pressed=true]').waitFor();
+  assert.deepEqual(errors,[]);
+
+  await page.locator('.binder-tools summary').tap();
+  await page.getByRole('button',{name:'Full Art gallery'}).tap();
+  await gallery.locator('select').selectOption('Die-cut curiosities');
+  await gallery.getByRole('button',{name:/Find this edition.*Guitar Silhouette/}).tap();
+  assert.equal(await page.locator('.card-finder [data-route-pack]').count(),0);
+  await page.getByRole('button',{name:'Open The Lost Guitar'}).tap();
+  await page.locator('.weekly-foundry-preview').waitFor();
+  assert.equal(new URL(page.url()).hash,'#story/foundry');
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  // A claimed and traded-away silhouette has only the matching market route.
+  await page.evaluate(()=>{
+    OddEngine.state.story.foundryGuitar='77777777777777777777zguitarcut';
+    location.hash='story';
+  });
+  await page.locator('.weekly-foundry-preview').waitFor({state:'detached'});
+  await page.evaluate(()=>{location.hash='story/foundry';});
+  await page.getByRole('button',{name:'Find this card',exact:true}).tap();
+  await page.locator('.card-finder .finder-market-link').waitFor();
+  assert.match(await page.locator('.edition-need').innerText(),/Guitar Silhouette/);
+  assert.match(await page.locator('.card-finder .finder-packs').innerText(),/already claimed/);
+  assert.equal(await page.locator('.card-finder :is(.finder-earn,[data-route-pack])').count(),0);
+  await page.locator('.finder-close').tap();
+  await page.evaluate(()=>{location.hash='binder';});
+  await page.locator('.binder-tools summary').tap();
+  await page.getByRole('button',{name:'Full Art gallery'}).tap();
+  await gallery.locator('select').selectOption('luna');
+  await gallery.getByRole('button',{name:/Find card · any finish/}).first().tap();
+  await page.locator('.finder-sealed').first().waitFor();
+  assert.equal(await page.locator('.edition-need').count(),0);
+  await page.locator('.finder-sealed').first().tap();
+  await page.locator('#pack-dialog[open]').waitFor();
+  assert.equal(await page.locator('dialog[open]').count(),1);
   assert.deepEqual(errors,[]);
 });

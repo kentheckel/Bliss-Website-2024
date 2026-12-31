@@ -235,5 +235,5 @@
     write(state,plan);
     return true;
   }
-  window.WikiFiling={subjects,accepts,index,write,change};
+  window.WikiFiling={subjects,targets,accepts,index,write,change};
 })();

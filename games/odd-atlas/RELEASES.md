@@ -1,5 +1,15 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Finding your way back
+
+Article hunt stays on an empty pack shelf. The Gazette links to Pack Room even if there’s no issue, and a shortfall in the shop lets you sell extras or check challenges before returning to the same booster.
+
+Use Card Finder from a missing notebook sleeve or a Full Art sample. Article pages and named samples link to matching binders. The Lost Guitar opens your claimed print, and the museum picker links to My Binders when you have no notebooks.
+
+Check My Cards from a private trade, Sell or Wanted, then return to the task you started. Seller profiles can take you back to the exact listing you were viewing.
+
+Exhibits link to Pack Room when every print is already in use. Public edits stay private in the current tab until you update or cancel. Closing the tab discards the draft. A locked chapter explains how to continue, and original stories keep their titles as you progress.
+
 ## 2026-12-31 · Find your next binder
 
 Discover and My Binders show only unfinished binders in every sort order, including **Most complete** and **Fewest left**. Find finished binders in **Completed**, even if you later move a card.

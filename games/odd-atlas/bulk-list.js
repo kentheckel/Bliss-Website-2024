@@ -9,7 +9,7 @@
   const percent=n=>(n>0?'+':'')+n+'%';
   function createDraft(){
     return {scope:'extras',adjustment:0,bonus:0,manual:new Map(),excluded:new Set(),seen:new Set(),
-      query:'',filter:'',sort:'variety',page:0};
+      query:'',filter:'',sort:'variety',page:0,rulesOpen:false,filtersOpen:false};
   }
   function includeNewCopies(draft,copies){
     // After hand-picking a batch, keep newly eligible prints out until selected.
@@ -57,7 +57,7 @@
     return copies;
   }
 
-  function draw({section,draft,cards,node,btn,face,unit,suggestedPrice,submit}){
+  function draw({section,draft,cards,node,btn,face,unit,suggestedPrice,submit,filedPrints}){
     const binder=window.OddBinder,protection=window.WikiBinderSales;
     const panel=node('div',null,'bl-layout'),settings=node('aside',null,'bl-settings');
     const main=node('div',null,'bl-main'),tools=node('div',null,'bl-tools'),grid=node('div',null,'bl-grid');
@@ -99,10 +99,11 @@
     }
     function rescan(){draft.page=0;collect();}
     const rules=node('div',null,'bl-rules'),scopeHint=node('small'),scopeSummary=btn('',()=>{
-      const open=rules.classList.toggle('bl-open');
-      scopeSummary.setAttribute('aria-expanded',String(open));
+      draft.rulesOpen=rules.classList.toggle('bl-open');
+      scopeSummary.setAttribute('aria-expanded',String(draft.rulesOpen));
     });
-    scopeSummary.className='bl-scope-toggle';scopeSummary.setAttribute('aria-expanded','false');
+    rules.classList.toggle('bl-open',draft.rulesOpen);
+    scopeSummary.className='bl-scope-toggle';scopeSummary.setAttribute('aria-expanded',String(draft.rulesOpen));
     const scope=dropdown('Copies to list',[['extras','Extras only'],['all','All loose prints']],draft.scope,value=>{
       draft.scope=value;rescan();
     });
@@ -110,6 +111,7 @@
     scopeLabel.append(scope,scopeHint);
     const notices=node('div',null,'bl-notices'),limit=node('div','This batch includes the first 5,000 eligible prints.','bl-limit');
     rules.append(scopeSummary,scopeLabel,window.WikiFavorites.control(rescan),protection.control(rescan),notices);
+    rules.append(btn('Manage filed prints in My Cards',filedPrints));
 
     const pricing=node('div',null,'bl-pricing');
     const reset=btn('Reset sliders',()=>{
@@ -147,9 +149,11 @@
     const sort=dropdown('Sort prints',[['variety','Variety first'],['high','Highest market'],['low','Lowest market'],['name','Card name']],
       draft.sort,value=>{draft.sort=value;resetPage();});
     const refine=btn('Filters',()=>{
-      refine.setAttribute('aria-expanded',String(tools.classList.toggle('bl-open')));
+      draft.filtersOpen=tools.classList.toggle('bl-open');
+      refine.setAttribute('aria-expanded',String(draft.filtersOpen));
     });
-    refine.setAttribute('aria-expanded','false');
+    tools.classList.toggle('bl-open',draft.filtersOpen);
+    refine.setAttribute('aria-expanded',String(draft.filtersOpen));
     const menus=node('div',null,'bl-refine');
     menus.append(filter,sort);
     tools.append(search,refine,menus);
@@ -219,6 +223,7 @@
         else if(!clear.hidden)empty.append(node('strong','No prints match these filters.'),node('span','Clear filters to see the full batch.'));
         else if(draft.scope==='extras')empty.append(node('strong','No extras to list.'),node('span','You’re keeping your best copy of every edition. Check your protections or choose all loose prints.'));
         else empty.append(node('strong','No loose prints to list.'),node('span','Check your protections or remove a print from a binder in My Cards.'));
+        if(!rows.length)empty.append(btn('View filed prints in My Cards',filedPrints));
         grid.append(empty);
       }
       update();
