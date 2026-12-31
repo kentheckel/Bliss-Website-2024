@@ -54,6 +54,46 @@
     return {allowed,skipped,assigned,affected};
   }
 
+  // Rank the entire holding before exclusions. A filed copy can already be
+  // the best of its edition, leaving a loose copy of the same grade to list.
+  function listingCopies(state,subject,finish,guard,extras){
+    const holding=state.collection[subject],copies=[],best=new Map();
+    const priority=id=>guard.filed.has(id)?3:guard.locked.has(id)?2:state.story.printStars?.[id]===true?1:0;
+    for(const [i,serial] of (holding?.serials?.[finish]||[]).entries()){
+      const grade=holding.prints?.[finish]?.[i];
+      if(!serial||!Number.isInteger(grade))continue;
+      const copy={subject,finish,serial,grade};
+      copies.push(copy);
+      if(!extras)continue;
+      const edition=window.WikiPrintTreatment(subject,finish,grade,serial)||finish;
+      const kept=best.get(edition);
+      // For an exact tie, buyback also keeps the last copy in inventory order.
+      if(!kept||grade<kept.grade||(grade===kept.grade&&priority(serial)>=priority(kept.serial)))best.set(edition,copy);
+    }
+    if(!extras)return copies;
+    const retained=new Set(best.values());
+    return copies.filter(copy=>!retained.has(copy));
+  }
+
+  function listingPlan(cards,scope='extras',state=window.OddEngine.state){
+    const guard=locks(state),candidates=[],redeemable=new Set(),exchange=window.OddExchange;
+    const favorite=id=>state.story.excludePrintStars!==false&&state.story.printStars?.[id]===true;
+    for(const [subject,holding] of Object.entries(state.collection)){
+      const card=cards.get(subject);
+      if(!card)continue;
+      for(const finish of exchange.finishes){
+        if(!holding.serials?.[finish]?.length||!exchange.price(card,finish))continue;
+        const copies=listingCopies(state,subject,finish,guard,scope!=='all');
+        for(const copy of copies)if(!favorite(copy.serial))candidates.push(copy);
+        // The shop buys earned extras by finish. Listings also allow purchases
+        // and can protect distinct print treatments within the same finish.
+        for(const copy of exchange.eligibleCopies(holding,finish,true,guard.locked,favorite))redeemable.add(copy.serial);
+      }
+    }
+    const result=plan(candidates,{guard,limit:5000});
+    return {...result,redeemable,truncated:candidates.length-result.skipped>result.allowed.length};
+  }
+
   // A sync can swap two copies without changing any counts or grades. Check
   // the exact serials against the revision the account is about to submit.
   function verify(action,input,reviewed,raw){
@@ -72,20 +112,24 @@
     const copies=action==='relist'?[reviewed?.lot]:input.copies;
     if(!copies?.length||copies.some(c=>!c?.serial))throw Error('Review your print again.');
     const state=JSON.parse(raw),guard=locks(state),holdings=new Map();
+    const extras=action==='batchList'&&reviewed?.scope==='extras';
     for(const {subject,serial,finish} of copies){
       if(guard.blocks(subject,serial,finish))throw Error('This print is protected. Check your binders in My Cards before selling.');
       if(!listed&&state.story.excludePrintStars!==false&&state.story.printStars?.[serial])
         throw Error('A favorite is protected. Review your sale again.');
       if(listed)continue;
       const ids=state.collection[subject]?.serials?.[finish];
-      if(!holdings.has(ids))holdings.set(ids,new Set(ids));
+      if(!holdings.has(ids)){
+        const eligible=extras?listingCopies(state,subject,finish,guard,true).map(c=>c.serial):ids;
+        holdings.set(ids,new Set(eligible));
+      }
       if(!holdings.get(ids).has(serial))throw Error('Your collection changed. Review your sale again.');
     }
   }
 
   function control(refresh){
     const label=document.createElement('label'),box=document.createElement('input');
-    label.className='favorite-policy';
+    label.className='favorite-policy binder-policy';
     box.type='checkbox';
     box.checked=policy()==='all';
     box.onchange=()=>{
@@ -95,14 +139,16 @@
       });
       if(!saved){
         box.checked=policy()==='all';
-        message.textContent='Could not save. Your previous protection still applies.';
+        message.replaceChildren(document.createElement('br'),'Could not save. Your previous protection still applies.');
         return;
       }
       refresh();
     };
-    const message=document.createElement('small');
+    const copy=document.createElement('span'),hint=document.createElement('small'),message=document.createElement('small');
+    hint.textContent='Filed prints always stay. This also keeps loose copies that fit completed binders.';
     message.setAttribute('role','status');
-    label.append(box,'Also exclude extras from completed binders',message);
+    copy.append('Keep spares for completed binders',document.createElement('br'),hint,message);
+    label.append(box,copy);
     return label;
   }
 
@@ -140,5 +186,5 @@
     }
     return box;
   }
-  window.WikiBinderSales={policy,locks,plan,verify,control,notice};
+  window.WikiBinderSales={policy,locks,plan,listingPlan,verify,control,notice};
 })();
