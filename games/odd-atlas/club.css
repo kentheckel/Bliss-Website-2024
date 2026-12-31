@@ -461,6 +461,7 @@
 .ex-room .ex-hero h2 {display:inline-block;margin:12px 0;font-size:clamp(26px,4vw,40px)}
 .ex-room .ex-hero>button {background:none;border:0;text-decoration:underline;text-underline-offset:3px;padding:7px}
 .ex-room .ex-hero button[hidden] {display:none}
+.ex-room .ex-hero .ex-color-label {margin:5px 0 9px;letter-spacing:.04em}
 .ex-room .ex-actions {gap:6px}
 .ex-room .ex-actions button {font-size:14px;padding-inline:10px}
 .ex-room button.ex-swatch {background:var(--cover);border:1px solid #ffffff70;border-radius:8px;padding-inline:10px}

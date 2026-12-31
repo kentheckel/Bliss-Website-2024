@@ -716,8 +716,14 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const stamped=finish==='Full Art'&&window.WikiSpecialPrints.edition(c.serial);
     return stamped?.name||(finish==='Full Art'&&c.card.featurePrint)||window.WikiPrintTreatment(c.card.id,finish,c.grade,c.serial);
   }
+  const styleFamily=style=>style.replace(/^Misprint № .+$/,'Misprint').replace(/^Archive plate .+$/,'Archive plate');
   function editionLabel(c){
-    const style=printStyle(c);
+    return formatEdition(c,printStyle(c));
+  }
+  function editionFamily(c){
+    return formatEdition(c,styleFamily(printStyle(c)||''));
+  }
+  function formatEdition(c,style){
     const finish=c.card.campaignFinish||c.kind;
     return [finishNames[finish]||finish,style].filter(Boolean).join(' · ');
   }
@@ -809,7 +815,7 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const {card,serial,kind}=row;
     const stamp=kind==='Full Art'&&window.WikiSpecialPrints.edition(serial);
     const style=printStyle(row)||'';
-    const family=style.replace(/^Misprint № .+$/,'Misprint').replace(/^Archive plate .+$/,'Archive plate');
+    const family=styleFamily(style);
     const special=!!style||['Illustrator','Archive'].includes(card.campaignFinish||kind);
     const animated=stamp?.group==='Animated';
     const terms=fold([card.title,card.id,card.article,kind,finishNames[card.campaignFinish||kind],style,stamp?.group,card.rarity,serial].filter(Boolean).join(' '));
@@ -1891,5 +1897,5 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if(!list.childElementCount)list.append(el('p','','Open a pocket to see where to find that card.'));
     routes.append(list);
   }
-  window.OddBinder = { applyWear, tearKind, wearLabel, render, inspect, cardFace, setProgress, completedBooks, editionLabel, printSearch };
+  window.OddBinder = { applyWear, tearKind, wearLabel, render, inspect, cardFace, setProgress, completedBooks, editionLabel, editionFamily, printSearch };
 })();
