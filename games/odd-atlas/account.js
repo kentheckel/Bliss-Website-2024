@@ -470,9 +470,10 @@
     const before=snapshot();
     window.WikiBinderSales.verify(action,input,reviewed,before);
     busy=true;timer=undefined;
-    // A non-deposit exchange changes the set of owned serials. Never let a
-    // refill or second action base its save on the pre-exchange inventory.
-    trading=action!=='claim';
+    // Deposits and read receipts can settle after the player leaves the inbox.
+    // Neither changes owned prints. Merge their stamp without replacing an open pack.
+    const background=action==='claim'||action==='seen';
+    trading=!background;
     let recheck=false;
     try{
       const response=await fetch('/api/odd-market',{method:'POST',credentials:'same-origin',cache:'no-store',
@@ -484,8 +485,8 @@
         throw Error('Checking the latest trade receipt. Do not submit again.');
       }
       if(result.remote?.owner===owner){
-        if(action==='claim'){
-          if(!compare(result.remote))throw Error('Sync your account to see the updated balance.');
+        if(background){
+          if(!compare(result.remote))throw Error('Sync your account to see the latest update.');
         }else if(before===snapshot()){
           // A rejected trade can also carry an updated account. Only a
           // successful buy may choose a pocket before rewards are calculated.

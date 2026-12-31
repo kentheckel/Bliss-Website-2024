@@ -15,6 +15,20 @@ function sellerReceipts(data){
 function auctionPickups(data){
   return window.OddAccount?.signedIn?(data.auctions||[]).filter(l=>l.collect&&l.closed):[];
 }
+// A relisted print or a change in price is a new match. Remember only live matches.
+const listingKey=l=>[l.serial,l.listed_at,l.ask].join('/');
+const huntKey=h=>h.deck.rewardKey+'/'+listingKey(h.offer);
+let noticeRead;
+function noticeThrough(profile){
+  return noticeRead&&noticeRead.profile===profile?noticeRead.until:0;
+}
+function listingAlerts(data){
+  const hunts=window.WikiFinalHunt?.alerts(data)||[];
+  const seen=new Set(hunts.map(h=>h.offer.serial));
+  const wanted=(window.AtlasClub?.alerts(data)||[]).filter(l=>!seen.has(l.serial));
+  const wishes=wanted.map(listingKey),targets=hunts.map(huntKey);
+  return {wanted,hunts,wishes,targets};
+}
 function inboxFor(data){
   const saved=e().state.story.club?.salesRead;
   const read=saved?.profile===data.profile ? saved : null;
@@ -27,13 +41,16 @@ function inboxFor(data){
     const lot=data.auctions?.find(a=>a.id===n.lot && a.mine && a.closed);
     return !lot || !sales.some(s=>s.serial===lot.serial && s.price===lot.price && Date.parse(s.sold_at)>=Date.parse(lot.ends));
   });
-  const unread=notices.filter(n=>!n.seen).length+fresh.length;
-  const wanted=window.AtlasClub?.alerts(data)||[];
-  const hunts=window.WikiFinalHunt?.alerts(data)||[];
-  const seen=new Set(hunts.map(h=>h.offer.serial));
-  return {sales,fresh,notices,unread,wanted:wanted.filter(l=>!seen.has(l.serial)),hunts};
+  const through=noticeThrough(data.profile);
+  const messages=notices.map(n=>!n.seen&&n.id<=through?{...n,seen:true}:n);
+  const unread=messages.filter(n=>!n.seen).length+fresh.length;
+  const {wanted,hunts,wishes,targets}=listingAlerts(data);
+  const known=new Set(read?.matches||[]);
+  const newWanted=wishes.filter(key=>!known.has(key)).length;
+  const newHunts=targets.filter(key=>!known.has(key)).length;
+  return {sales,fresh,notices:messages,unread,wanted,hunts,matches:[...wishes,...targets],newWanted,newHunts};
 }
-let socialCount=0, requests=0, latestSocialCheck=0, sender, needsName=false, later=false;
+let activity=0, requests=0, newRequests=0, latestSocialCheck=0, sender, needsName=false, later=false;
 function identityPrompt(){
   const target=document.querySelector('[data-collector-setup]');
   if(!target)return;
@@ -56,34 +73,71 @@ window.addEventListener('atlas:market',({detail})=>{
     identityPrompt();
   }
 });
-async function checkFriends(){
+async function checkFriends(readProfile){
   if(!window.WikiSocial||!window.OddAccount?.signedIn||document.hidden)return;
   const turn=++latestSocialCheck;
+  let hasUpdates=activity||newRequests;
   try{
     const data=await WikiSocial.call('summary');
+    const {incoming=0,unread=0}=data;
+    hasUpdates=incoming||unread;
     if(turn!==latestSocialCheck)return;
-    requests=data.incoming||0;socialCount=(data.unread||0)+requests;
-    sender=data.sender;
     if(typeof data.needsName==='boolean'){needsName=data.needsName;identityPrompt();}
+    const profile=readProfile||snapshot?.profile;
+    const key='wikitcg.requests.seen.'+OddAccount.storageKey;
+    let known=[];
+    try{
+      const stored=JSON.parse(localStorage.getItem(key));
+      if(Array.isArray(stored))known=stored;
+    }catch{}
+    let pending=incoming,updates=unread;
+    // Requests are actionable even after the bell has been cleared. Never accept or
+    // dismiss one here. Compare sender IDs so a replacement request still counts.
+    if((incoming&&(readProfile||known.length))||(readProfile&&unread)){
+      const home=await WikiSocial.call('home');
+      if(turn!==latestSocialCheck)return;
+      if(profile&&home.me?.id!==profile)throw Error('Profile changed.');
+      const ids=home.incoming.map(person=>person.id);
+      if(readProfile){
+        const through=Math.max(0,...home.events.map(event=>Number(event.id)));
+        if(unread&&through)await WikiSocial.call('seen',{through});
+        updates=0;
+        if(ids.length||known.length)localStorage.setItem(key,JSON.stringify(ids));
+        known=ids;
+      }
+      pending=ids.filter(id=>!known.includes(id)).length;
+    }else if(!incoming&&known.length)localStorage.removeItem(key);
+    if(turn!==latestSocialCheck)return;
+    requests=incoming;newRequests=pending;activity=updates;sender=data.sender;
     updateBell(snapshot||{sales:[],notices:[],listings:[]});
-    for(const b of document.querySelectorAll('[data-friend-alerts]'))b.textContent=friendLabel();
-  }catch{} // Sales and auction notices work independently.
+    for(const b of document.querySelectorAll('[data-friend-alerts]'))updateFriendButton(b);
+  }catch{
+    // An unavailable Friends service must not block market notifications.
+    if(readProfile&&hasUpdates)throw Error('Friend updates could not be marked read.');
+  }
 }
 function friendLabel(){
   if(requests&&sender?.code){
     const label=window.WikiIdentity?.label(sender)||'Collector';
     return 'Friend request from '+label+' · #'+sender.code.toUpperCase()+(requests>1?' and '+(requests-1)+' more':'');
   }
-  return 'Friends'+(socialCount?' · '+socialCount+' new':'');
+  if(requests)return 'Friends · '+requests+(requests===1?' request':' requests');
+  return 'Friends'+(activity?' · '+activity+' new':'');
 }
-window.addEventListener('wiki:friends',checkFriends);
+function updateFriendButton(button){
+  button.textContent=friendLabel();
+  button.classList.toggle('mx-request',requests>0);
+}
+const pollFriends=()=>checkFriends();
+window.addEventListener('wiki:friends',pollFriends);
 function updateBell(data){
   const bell=document.querySelector('#auction-bell');
   if(!bell)return;
-  const {unread,wanted,hunts}=inboxFor(data);
-  const count=unread+wanted.length+socialCount+hunts.length;
-  const trades=(data.notices||[]).filter(n=>!n.seen && /^Private /.test(n.message)).length;
-  window.WikiFriends?.badge({friends:requests,activity:socialCount-requests,trades});
+  const {unread,newWanted,newHunts,notices}=inboxFor(data);
+  const socialCount=activity+newRequests;
+  const count=unread+newWanted+socialCount+newHunts;
+  const trades=notices.filter(n=>!n.seen && /^Private /.test(n.message)).length;
+  window.WikiFriends?.badge({friends:requests,activity,trades});
   const pickups=auctionPickups(data).length;
   // A pickup is still actionable after its notice was read. Don't count it twice.
   bell.toggleAttribute('data-pickup',pickups>0);
@@ -91,21 +145,42 @@ function updateBell(data){
   bell.querySelector('span').textContent=count ? (count>115?'115+':String(count)) : '';
   bell.setAttribute('aria-label','Notifications'+(unread?', '+unread+' unread':'')+
     (pickups?', '+pickups+' auction '+(pickups===1?'card':'cards')+' ready':'')+
-    (hunts.length?', '+hunts.length+' final card alerts':'')+(wanted.length?', '+wanted.length+' wishlist listings':'')+(socialCount?', '+socialCount+' friend updates':''));
+    (newHunts?', '+newHunts+' final card alerts':'')+(newWanted?', '+newWanted+' wishlist listings':'')+(socialCount?', '+socialCount+' friend updates':''));
 }
-function markSalesRead(profile,id,single=false){
-  if(!profile||!id)return;
+function markSalesRead(profile,id,single=false,matches){
+  if(!profile||(!id&&!matches))return;
   const saved=e().campaignTransaction(state=>{
     const club=state.story.club??={};
     const previous=club.salesRead?.profile===profile ? club.salesRead : {};
     const through=Math.max(previous.through||0,single?0:id);
     const opened=new Set((previous.opened||[]).filter(n=>n>through));
     if(single && id>through)opened.add(id);
-    club.salesRead={profile,through,opened:[...opened]};
+    club.salesRead={profile,through,opened:[...opened],matches:matches??previous.matches??[]};
     return true;
   });
   if(!saved)throw Error('Could not save the read status. Please try again.');
   if(snapshot)updateBell(snapshot);
+}
+// The notice ID sequence is independent of sales. Hold the exact opening
+// watermark while saving, including across fast closes, reopens and stale polls.
+async function markNoticesRead(profile,until){
+  if(!until)return;
+  if(until<=noticeThrough(profile))return noticeRead.saving;
+  if(noticeRead?.saving){
+    await noticeRead.saving;
+    return markNoticesRead(profile,until);
+  }
+  const previous=noticeRead;
+  const cursor=noticeRead={profile,until};
+  if(snapshot)updateBell(snapshot);
+  try{
+    cursor.saving=window.OddAccount.trade('seen',{until});
+    await cursor.saving;
+  }catch(error){
+    noticeRead=previous;
+    if(snapshot)updateBell(snapshot);
+    throw error;
+  }finally{cursor.saving=null;}
 }
 for(const event of ['atlas:restored','wiki:hunt','atlas:filing'])window.addEventListener(event,()=>{if(snapshot)updateBell(snapshot);});
 let lastHuntAlerts='';
@@ -239,6 +314,10 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    };
  }
  let alertPane='sales',saleLimit=24,loadNext=null,salesBack='mine';
+ const inboxFilters={order:'new',q:'',recent:false};
+ let visitAlerts;
+ const readStatus=node('div',null,'mx-read-status');
+ readStatus.setAttribute('role','status');
  const report={group:'card',rank:'count',order:'new',days:'all',buyer:'all',q:'',limit:24,detail:null};
  function openSales(from){
    salesBack=from;
@@ -286,7 +365,12 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  for(const [id,label] of [['buy','Browse'],['auctions','Auctions'],['list','Sell'],['mine','My listings']]){
    const b=btn(label,()=>navigate(id));b.dataset.mode=id;tools.append(b);
  }
- const bounty=btn('Collector bounties',()=>navigate('bounties')),alerts=btn('Market alerts',()=>navigate('alerts'));
+ const bounty=btn('Collector bounties',()=>navigate('bounties')),alerts=btn('Market alerts',()=>{
+   if(working)return;
+   visitAlerts=null;
+   inboxFilters.recent=false;
+   navigate('alerts');
+ });
  const offersButton=btn('Standing offers',()=>navigate('offers')),tradesButton=btn('Trades',()=>navigate('trades'));
  offersButton.hidden=tradesButton.hidden=bounty.hidden=true;
  sheet.append(tradesButton,offersButton,bounty,alerts,btn('Bulk sell',()=>window.OddCounter.open('sale',()=>refresh())),
@@ -753,7 +837,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const notes=copy?detailLayout(copy,back):section;
    if(!copy)section.replaceChildren(btn('← Back',back));
    const review=node('div',null,'mx-offer');
-   review.append(node('h3',({postOffer:'Review funded offer',fillOffer:'Sell this print',withdrawOffer:'Withdraw your offer',collectOffer:'Collect your print',bounty:'Review bounty sale',bid:'Review maximum bid',relist:'Review relisting',auction:'Review auction',deliver:'Collect print',seen:'Mark alerts read',list:'Review listing',buy:'Review purchase',cancel:'Withdraw listing'})[op]),node('p',description));
+   review.append(node('h3',({postOffer:'Review funded offer',fillOffer:'Sell this print',withdrawOffer:'Withdraw your offer',collectOffer:'Collect your print',bounty:'Review bounty sale',bid:'Review maximum bid',relist:'Review relisting',auction:'Review auction',deliver:'Collect print',list:'Review listing',buy:'Review purchase',cancel:'Withdraw listing'})[op]),node('p',description));
    const wallet=e().state.wallet.cents;
    if(op==='buy'){
      review.classList.add('mx-buy');
@@ -769,11 +853,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      working=true;d.setAttribute('aria-busy','true');d.inert=true;
      try{
        if((op==='auction'||op==='list'||op==='bounty'||op==='fillOffer')&&window.WikiFavorites.protected(input.copies[0].serial))throw Error('This favorite is protected.');
-       if(op==='seen'){
-         // Only acknowledge the snapshot that was reviewed. Sales have a separate ID sequence.
-         if(input.until)await window.OddAccount.trade('seen',{until:input.until});
-         markSalesRead(input.profile,input.saleThrough);
-       }else if(op==='buy'){
+       if(op==='buy'){
          submit.textContent='Buying…';
          submit.disabled=true;
          const pocket=fitsFinder(origin?.card,copy) ? {key:origin.deck.rewardKey,id:origin.card.id} : null;
@@ -786,7 +866,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
          return;
        }else await window.OddAccount.trade(op,input,op==='relist'?{lot:copy}:undefined);
        if(!d.open)return;
-       const message={postOffer:'Standing offer funded.',fillOffer:'Print sold. Game cash added to your wallet.',withdrawOffer:'Offer withdrawn. Game cash returned.',collectOffer:'Print collected. Any unused funds returned.',bounty:'Sold to the collector. '+ex().cash(input.ask)+' added to your wallet.',relist:'Relisted for 24 hours.',auction:'Your 24-hour auction is open.',bid:'Bid recorded. Check the auction for the current leader.',deliver:'Print added to your collection.',seen:'Alerts marked read.',list:'Listed '+titleOf(copy||{})+' for '+ex().cash(input.ask)+'.',
+       const message={postOffer:'Standing offer funded.',fillOffer:'Print sold. Game cash added to your wallet.',withdrawOffer:'Offer withdrawn. Game cash returned.',collectOffer:'Print collected. Any unused funds returned.',bounty:'Sold to the collector. '+ex().cash(input.ask)+' added to your wallet.',relist:'Relisted for 24 hours.',auction:'Your 24-hour auction is open.',bid:'Bid recorded. Check the auction for the current leader.',deliver:'Print added to your collection.',list:'Listed '+titleOf(copy||{})+' for '+ex().cash(input.ask)+'.',
          cancel:'Listing withdrawn. Your print is back in your collection.'}[op];
        if(op==='list'||op==='auction'){
          if(onListed && copy===sourcePrint){
@@ -1120,12 +1200,8 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    return art;
  }
  const saleDates=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
- function buyerOf(sale){
-   const name=data.profiles?.[sale.buyer]?.name || data.listings.find(l=>l.dealer && l.seller===sale.buyer)?.dealer;
-   return sale.game_trade ? (name ? name+' · Dealer':'Game dealer') : (name||'Collector');
- }
- function saleRow(sale,unread=false){
-   const buyer=buyerOf(sale),time=Date.parse(sale.sold_at);
+ function saleRow({sale,name,printing,buyer},unread=false){
+   const time=Date.parse(sale.sold_at);
    const row=node('li',null,unread?'unread':'');
    const button=btn('',()=>{
      const scroll=d.scrollTop;
@@ -1144,11 +1220,31 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    button.dataset.saleId=sale.id;
    const info=node('span',null,'mx-sale-copy');
    if(unread)info.append(node('span','Unread sale · ','sr-only'));
-   info.append(node('strong',titleOf(sale)),node('small',listingEdition(sale)),node('small','Sold to '+buyer));
+   info.append(node('strong',name),node('small',printing),node('small','Sold to '+buyer));
    const value=node('span',null,'mx-sale-value');
    value.append(node('b',ex().cash(sale.price)),node('small',Number.isFinite(time)?saleDates.format(time):''));
    button.append(saleArt(sale),info,value);
    row.append(button);return row;
+ }
+ // Sort the full filtered result before rendering the first page, both here
+ // and in My sales. IDs keep prices and timestamps with ties deterministic.
+ const tradeSort={new:'Newest first',old:'Oldest first',high:'Highest price',low:'Lowest price',
+   name:'Card name A–Z',reverse:'Card name Z–A',buyer:'Buyer A–Z'};
+ function receiptRows(sales){
+   const dealers=new Map(data.listings.filter(l=>l.dealer).map(l=>[l.seller,l.dealer]));
+   return sales.map(s=>{
+     const name=titleOf(s),printing=listingEdition(s);
+     const person=data.profiles?.[s.buyer]?.name||dealers.get(s.buyer);
+     const buyer=s.game_trade?(person?person+' · Dealer':'Game dealer'):(person||'Collector');
+     return {sale:s,time:Date.parse(s.sold_at)||0,name,printing,buyer,
+       search:[name,printing,buyer,s.game_trade?'dealer':'player'].join(' ').toLowerCase()};
+   });
+ }
+ function sortReceipts(rows,order){
+   const compare={new:(a,b)=>b.time-a.time,old:(a,b)=>a.time-b.time,high:(a,b)=>b.sale.price-a.sale.price,
+     low:(a,b)=>a.sale.price-b.sale.price,name:(a,b)=>a.name.localeCompare(b.name),
+     reverse:(a,b)=>b.name.localeCompare(a.name),buyer:(a,b)=>a.buyer.localeCompare(b.buyer)}[order];
+   rows.sort((a,b)=>compare(a,b) || (order==='old'?a.sale.id-b.sale.id:b.time-a.time||b.sale.id-a.sale.id));
  }
  function saleReceipts({sales,fresh}){
    const panel=node('section',null,'mx-sales');
@@ -1157,13 +1253,55 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const amount=items=>ex().cash(items.reduce((sum,s)=>sum+s.price,0));
    copy.append(node('strong',sales.length.toLocaleString()+(sales.length===1?' card sold':' cards sold')),
      node('span',amount(sales)+' in total sales'));
-   if(fresh.length)copy.append(node('b',fresh.length+' new · '+amount(fresh)));
    const side=node('div',null,'mx-sale-side');
-   side.append(btn('My sales',()=>openSales('alerts')),depositLabel());
-   totals.append(copy,side);
-   const list=node('ul',null,'mx-notices mx-receipts'),unread=new Set(fresh);
-   panel.append(totals,list);section.append(panel);
-   continuousList(list,sales,sale=>saleRow(sale,unread.has(sale)),saleLimit,n=>saleLimit=n);
+   side.append(btn('My sales',()=>openSales('alerts')));
+   totals.append(copy,side,depositLabel());
+   panel.append(totals);
+   const unread=new Set(fresh);
+   for(const sale of fresh)visitAlerts.sales.add(sale.id);
+   const recent=sales.filter(s=>visitAlerts.sales.has(s.id));
+   if(recent.length){
+     const filter=node('label',null,'mx-since'),check=node('input');
+     check.type='checkbox';check.checked=inboxFilters.recent;
+     check.onchange=()=>{inboxFilters.recent=check.checked;resetList();};
+     filter.append(check,'Since last visit',node('strong',recent.length.toLocaleString()+' sold · '+amount(recent)));
+     panel.append(filter);
+   }
+   const tools=node('div',null,'mx-inbox-tools'),query=node('input');
+   query.type='search';query.value=inboxFilters.q;query.placeholder='Search sales';
+   query.setAttribute('aria-label','Search cards, editions or buyers');
+   query.oninput=()=>{inboxFilters.q=query.value;resetList();};
+   const sort=selectField('Sort sales',Object.entries(tradeSort),inboxFilters.order,value=>{
+     inboxFilters.order=value;
+     try{localStorage.setItem('wikitcg.sales.sort.'+data.profile,value);}catch{}
+     resetList();
+   });
+   tools.append(query,sort);
+   const results=node('div',null,'mx-inbox-results'),count=node('small',null,'mx-sale-count');
+   count.setAttribute('role','status');
+   panel.append(tools,count,results);section.append(panel);
+   const rows=receiptRows(sales);
+   function resetList(){saleLimit=24;draw();}
+   function draw(){
+     loadNext=null;results.replaceChildren();
+     const q=inboxFilters.q.trim().toLowerCase();
+     const selected=rows.filter(r=>r.search.includes(q)&&(!inboxFilters.recent||visitAlerts.sales.has(r.sale.id)));
+     count.textContent='';
+     if(!selected.length){
+       const empty=node('div',null,'mx-empty');
+       empty.append(node('p','No sales match these filters.'),btn('Clear filters',()=>{
+         inboxFilters.q='';inboxFilters.recent=false;saleLimit=24;
+         paint();section.querySelector('.mx-inbox-tools input').focus();
+       }));
+       results.append(empty);return;
+     }
+     if(q||inboxFilters.recent)count.textContent=selected.length.toLocaleString()+(selected.length===1?' sale':' sales')+' · '+amount(selected.map(r=>r.sale));
+     sortReceipts(selected,inboxFilters.order);
+     const list=node('ul',null,'mx-notices mx-receipts');
+     results.append(list);
+     continuousList(list,selected,r=>saleRow(r,unread.has(r.sale)),saleLimit,n=>saleLimit=n);
+   }
+   draw();
  }
  function salesReport(){
    const sales=sellerReceipts(data);
@@ -1194,7 +1332,6 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      tab.setAttribute('aria-pressed',String(key===report.group));tabs.append(tab);
    }
    const groupSort={count:'Most copies sold',total:'Most earned',average:'Highest average',high:'Highest sale',last:'Most recent'};
-   const tradeSort={new:'Newest first',old:'Oldest first',high:'Highest price',low:'Lowest price',name:'Card name A–Z'};
    const periods={all:'All time',day:'Last 24 hours',week:'Last 7 days',month:'Last 30 days'};
    const buyers={all:'All buyers',game:'Game dealers',player:'Players'};
    if(detail){
@@ -1216,9 +1353,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(!detail)tools.append(query);
    tools.append(select('Sort sales',sortKey,individual?tradeSort:groupSort));
    panel.append(tools,results);section.append(panel);
-   const dealers=new Map(data.listings.filter(l=>l.dealer).map(l=>[l.seller,l.dealer]));
-   const rows=sales.map(s=>({sale:s,time:Date.parse(s.sold_at)||0,name:titleOf(s),
-     search:[titleOf(s),listingEdition(s),data.profiles?.[s.buyer]?.name||dealers.get(s.buyer)||''].join(' ').toLowerCase()}));
+   const rows=receiptRows(sales);
    function resultsFocus(index){
      section.querySelector('[data-rank="'+index+'"]')?.focus({preventScroll:true});
    }
@@ -1235,13 +1370,10 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        node('small',game.toLocaleString()+' bought by dealers · '+(n-game).toLocaleString()+' by players'));
      if(!n){results.append(node('p','No sales match these filters.','mx-empty'));return;}
      if(individual){
-       const order=report.order;
-       const compare={new:(a,b)=>b.time-a.time,old:(a,b)=>a.time-b.time,high:(a,b)=>b.sale.price-a.sale.price,
-         low:(a,b)=>a.sale.price-b.sale.price,name:(a,b)=>a.name.localeCompare(b.name)}[order];
-       selected.sort((a,b)=>compare(a,b) || (order==='old'?a.sale.id-b.sale.id:b.sale.id-a.sale.id));
+       sortReceipts(selected,report.order);
        const list=node('ul',null,'mx-notices mx-receipts');
        results.append(list);
-       continuousList(list,selected,r=>saleRow(r.sale),report.limit,n=>report.limit=n);
+       continuousList(list,selected,r=>saleRow(r),report.limit,n=>report.limit=n);
        return;
      }
      const field=report.group==='card'?'subject':'finish',groups=new Map();
@@ -1282,12 +1414,62 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    query.oninput=()=>{report.q=query.value;report.limit=24;draw();};
    draw();
  }
+ // Only entering the inbox acknowledges a snapshot. Repainting it, changing
+ // tabs and returning from a receipt must never advance the read markers.
+ function beginVisit(feed){
+   const {profile,notices=[]}=data;
+   const {sales,fresh,matches,newWanted,newHunts}=feed;
+   visitAlerts={profile,sales:new Set(fresh.map(s=>s.id)),
+     notices:new Set(feed.notices.filter(n=>!n.seen).map(n=>n.id))};
+   alertPane=!fresh.length&&(visitAlerts.notices.size||newWanted||newHunts)?'other':'sales';
+   if(!profile)return;
+   try{
+     const saved=localStorage.getItem('wikitcg.sales.sort.'+profile);
+     if(Object.hasOwn(tradeSort,saved))inboxFilters.order=saved;
+   }catch{}
+   const until=Math.max(0,...notices.filter(n=>!n.seen).map(n=>n.id));
+   const through=sales[0]?.id||0;
+   const last=e().state.story.club?.salesRead;
+   const known=last?.profile===profile?last.matches||[]:[];
+   const saveMatches=fresh.length||newWanted||newHunts||known.length!==matches.length;
+   const visit=visitAlerts;
+   readStatus.replaceChildren();
+   function attempt(label,save){
+     save().catch(()=>{
+       if(!d.open||visit!==visitAlerts)return;
+       const warning=node('div',null,'mx-read-error');
+       const retry=btn('Retry',()=>{
+         warning.remove();attempt(label,save);paint();
+       });
+       warning.append('Couldn’t mark '+label+' as read.',retry);
+       readStatus.append(warning);
+       if(mode==='alerts'&&readStatus.isConnected)paint();
+     });
+   }
+   if(saveMatches)attempt('sales and matches',async()=>markSalesRead(profile,through,false,matches));
+   if(until)attempt('market alerts',()=>markNoticesRead(profile,until));
+   attempt('friend updates',()=>checkFriends(profile));
+ }
+ function matchButton(print,title,detail,open){
+   const button=btn('',open),copy=node('span',null,'mx-sale-copy');
+   button.classList.add('mx-match');
+   copy.append(node('strong',title),node('small',detail));
+   if(print.subject)button.append(saleArt(print));
+   button.append(copy);
+   if(print.ask)button.append(node('b',ex().cash(print.ask)));
+   return button;
+ }
  function auctionRows(alerts){
    const lots=data.auctions||[];
    if(alerts){
-     const feed=inboxFor(data);
-     const {sales,notices,unread,wanted,hunts}=feed;
+     let feed=inboxFor(data);
+     if(!visitAlerts||visitAlerts.profile!==data.profile){
+       beginVisit(feed);
+       feed=inboxFor(data);
+     }
+     const {sales,notices,wanted,hunts}=feed;
      const pickups=auctionPickups(data);
+     section.append(readStatus);
      if(pickups.length){
        const returns=pickups.filter(l=>l.mine).length,won=pickups.length-returns;
        const actions=[returns?returns+' unsold · Return or relist':'',won?won+' won · Collect':''].filter(Boolean);
@@ -1298,11 +1480,36 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        open.append(words,node('b','Review ›'));
        section.append(open);
      }
+     const social=btn('',()=>{
+       social.closest('dialog')?.close();
+       location.hash=requests?'friends':'friends/activity';
+     });
+     social.dataset.friendAlerts='';updateFriendButton(social);
+     const tabs=node('div',null,'mx-sale-tabs mx-inbox-tabs');
+     tabs.setAttribute('role','group');
+     tabs.setAttribute('aria-label','Notifications');
+     if(sales.length){
+       for(const [key,label] of [['sales','Sales'],['other','Other alerts']]){
+         const tab=btn(label,()=>{
+           alertPane=key;paint();d.scrollTop=0;
+           section.querySelector('.mx-inbox-tabs [aria-pressed=true]').focus({preventScroll:true});
+         });
+         tab.setAttribute('aria-pressed',String(alertPane===key));tabs.append(tab);
+       }
+     }
+     tabs.append(social);section.append(tabs);
+     if(sales.length&&alertPane==='sales'){saleReceipts(feed);return;}
+     if(!notices.length&&!wanted.length&&!hunts.length){
+       const empty=node('div',null,'mx-empty mx-inbox-empty');
+       empty.append(node('strong',sales.length||pickups.length?'No other alerts yet':'You’re all caught up'),
+         node('p',sales.length?'Auction updates, trades and wishlist matches will appear here.':'Sales, auction updates, trades and wishlist matches will appear here.'));
+       section.append(empty);return;
+     }
      if(hunts.length){
        const matches=node('ul',null,'mx-notices');
        for(const {deck,card,offer} of hunts){
          const row=node('li');
-         row.append(btn([card.title,card.editionLabel,ex().cash(offer.ask),deck.title].filter(Boolean).join(' · '),()=>{
+         row.append(matchButton(offer,card.title,[card.editionLabel,deck.title].filter(Boolean).join(' · '),()=>{
            d.close();
            window.dispatchEvent(new CustomEvent('wiki:open-hunt',{detail:{deck,card}}));
          }));
@@ -1310,56 +1517,30 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        }
        section.append(node('h3','Final Card Hunt'),matches);
      }
-     const social=btn(friendLabel(),()=>{
-       social.closest('dialog')?.close();
-       location.hash=requests?'friends':'friends/activity';
-     });
-     social.dataset.friendAlerts='';section.append(social);
-     if(!pickups.length&&!notices.length&&!wanted.length&&!sales.length&&!hunts.length)section.append(node('p','Outbids, wins, losses and sale receipts will appear here.'));
-     const actions=node('div',null,'mx-read-actions');
-     if(unread){
-       const input={profile:data.profile,saleThrough:sales[0]?.id,
-         until:Math.max(0,...(data.notices||[]).filter(n=>!n.seen).map(n=>n.id))};
-       const count=node('strong',unread+' unread');
-       if(wanted.length)count.append(node('small',wanted.length+' wishlist '+(wanted.length===1?'match':'matches')));
-       actions.append(count,btn('Mark all read',()=>confirmTrade('Mark alerts read','Clear the unread count.','seen',input)));
-     }
-     section.append(actions);
-     // Keep bids and wishlist matches reachable even with thousands of receipts.
-     if(sales.length){
-       const tabs=node('div',null,'mx-sale-tabs');
-       const others=notices.filter(n=>!n.seen).length+wanted.length;
-       for(const [key,label,count] of [['sales','Sales',feed.fresh.length],['other','Other alerts',others]]){
-         const tab=btn(label+(count?' · '+count.toLocaleString():''),()=>{
-           alertPane=key;paint();d.scrollTop=0;
-         });
-         tab.setAttribute('aria-pressed',String(alertPane===key));tabs.append(tab);
-       }
-       section.append(tabs);
-       if(alertPane==='sales'){saleReceipts(feed);return;}
-       if(!notices.length&&!wanted.length)section.append(node('p','No auction or wishlist alerts yet.'));
-     }
      const recent=node('ul',null,'mx-notices'),earlier=node('ul',null,'mx-notices');
      for(const n of notices){
        const lot=lots.find(x=>x.id===n.lot),row=node('li',null,n.seen?'':'unread');
        if(!n.seen)row.append(node('span','Unread: ','sr-only'));
-       row.append(n.message.startsWith('Private ')?btn(n.message,()=>window.WikiPrivateTrades.open()):n.message.startsWith('Trade ')?btn(n.message,()=>navigate('trades')):lot?btn(n.message+' · '+titleOf(lot),()=>lotPage(lot)):node('p',n.message));
-       (n.seen?earlier:recent).append(row);
+       if(lot)row.append(matchButton(lot,titleOf(lot),n.message,()=>lotPage(lot)));
+       else if(n.message.startsWith('Private '))row.append(btn(n.message,()=>window.WikiPrivateTrades.open()));
+       else if(n.message.startsWith('Trade '))row.append(btn(n.message,()=>navigate('trades')));
+       else row.append(node('p',n.message));
+       (n.seen&&!visitAlerts.notices.has(n.id)?earlier:recent).append(row);
      }
-     if(recent.childElementCount)section.append(recent);
+     if(recent.childElementCount)section.append(node('h3','Since last visit'),recent);
      if(wanted.length){
        section.append(node('h3','On your wishlist'));
        if(startMode==='alerts'){
          const matches=node('ul',null,'mx-notices');
          for(const item of wanted){
            const row=node('li');
-           row.append(btn([titleOf(item),listingEdition(item),ex().cash(item.ask)].join(' · '),()=>listing(item)));
+           row.append(matchButton(item,titleOf(item),listingEdition(item),()=>listing(item)));
            matches.append(row);
          }
          section.append(matches);
        }else section.append(shelf(wanted,listingTile,''));
      }
-     if(earlier.childElementCount)section.append(node('h3','Earlier'),earlier);
+     if(earlier.childElementCount)section.append(node('h3',recent.childElementCount?'Earlier':'Market updates'),earlier);
      return;
    }
    const now=Date.now(),active=lots.filter(l=>!l.closed&&Date.parse(l.ends)>now);
@@ -1536,15 +1717,26 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  const ticker=setInterval(()=>updateShelf?.(),60000);
  function onMarket({detail:next}){
    // Never replace an open receipt, a confirmation, or a different player's inbox.
-   if(working||mode!=='alerts'||!data||data.profile!==next.profile||!section.querySelector('.mx-read-actions'))return;
-   const latest=book=>book.sales?.find(s=>s.seller===book.profile)?.id;
+   if(working||mode!=='alerts'||!data||data.profile!==next.profile||!readStatus.isConnected)return;
+   const latest=book=>(book.sales||[]).reduce((id,s)=>s.seller===book.profile?Math.max(id,s.id):id,0);
    const ready=book=>auctionPickups(book).map(l=>l.id).sort().join(',');
-   if(latest(data)===latest(next)&&ready(data)===ready(next))return;
+   const updates=book=>{
+     const {wishes,targets}=listingAlerts(book);
+     return JSON.stringify([book.notices,wishes,targets]);
+   };
+   if(latest(data)===latest(next)&&ready(data)===ready(next)&&updates(data)===updates(next))return;
    const scroll=d.scrollTop;
+   const field=document.activeElement;
+   const focused=field.closest('.mx-inbox-tools')?field.localName:null;
    const anchor=scroll>0 && [...section.querySelectorAll('[data-sale-id]')].find(b=>b.getBoundingClientRect().bottom>head.getBoundingClientRect().bottom);
    const top=anchor && anchor.getBoundingClientRect().top;
    if(anchor)saleLimit+=Math.max(0,sellerReceipts(next).length-sellerReceipts(data).length);
    data=next;paint();d.scrollTop=scroll;
+   if(focused){
+     const nextField=section.querySelector('.mx-inbox-tools '+focused);
+     nextField?.focus({preventScroll:true});
+     if(focused==='input')nextField?.setSelectionRange(field.selectionStart,field.selectionEnd);
+   }
    const moved=anchor && section.querySelector('[data-sale-id="'+anchor.dataset.saleId+'"]');
    if(moved)d.scrollTop+=moved.getBoundingClientRect().top-top;
  }
@@ -1606,10 +1798,10 @@ async function cardLink(parent,card,origin){
 }
 const bell=document.querySelector('#auction-bell');
 if(bell){
-  bell.onclick=()=>{checkFriends();open(null,null,false,undefined,null,'alerts');};
+  bell.onclick=()=>open(null,null,false,undefined,null,'alerts');
   const check=()=>{if(!document.hidden&&window.OddAccount?.signedIn)book(true).catch(()=>{});};
-  setInterval(check,60000);setInterval(checkFriends,60000);
-  window.addEventListener('focus',checkFriends);window.addEventListener('wiki:ready',checkFriends,{once:true});
+  setInterval(check,60000);setInterval(pollFriends,60000);
+  window.addEventListener('focus',pollFriends);window.addEventListener('wiki:ready',pollFriends,{once:true});
   window.addEventListener('focus',check);
   document.addEventListener('visibilitychange',check);
   window.addEventListener('online',check);

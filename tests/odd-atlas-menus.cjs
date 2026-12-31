@@ -52,9 +52,14 @@ test('WikiTCG menus work with a local account and market', async t=>{
       await page.waitForSelector('.shop-header',{timeout:20000});
       await page.evaluate(()=>{
         Object.defineProperty(OddAccount,'signedIn',{value:true});
+        // The fixture has a guest save. Supply just the authenticated read endpoint.
+        OddAccount.trade=async(action,{until})=>{
+          if(action!=='seen'||until!==1)throw Error('Expected the outbid notice');
+          window.noticeRead=until;
+        };
         OddEngine.state.wallet.cents=151225;
         OddEngine.state.story.binderFiles={books:{},loose:['1'.repeat(20),'2'.repeat(20)]};
-        OddEngine.state.collection.cube={Standard:2,prints:{Standard:[234567,345678]},serials:{Standard:['1'.repeat(20),'2'.repeat(20)]}};
+        OddEngine.state.collection.cube={Standard:2,Holographic:0,Illustrator:0,Archive:0,'Full Art':0,prints:{Standard:[234567,345678]},serials:{Standard:['1'.repeat(20),'2'.repeat(20)]}};
       });
       if(width<=1024){
         await page.evaluate(async()=>{await WikiMarket.book();});
@@ -70,6 +75,8 @@ test('WikiTCG menus work with a local account and market', async t=>{
         for(const target of [await bell.locator('svg').boundingBox(),await bell.locator('span').boundingBox(),{x:rect.x,y:rect.y,width:4,height:rect.height}]){
           await page.touchscreen.tap(target.x+target.width/2,target.y+target.height/2);
           await inbox.getByText(/You were outbid/).waitFor();
+          assert.equal(await page.evaluate(()=>window.noticeRead),1);
+          assert.equal(await bell.locator('span').textContent(),'');
           assert.equal(await page.locator('#guide-dialog[open], .mx-rail:visible').count(),0);
           await checkWidth();
           await inbox.getByRole('button',{name:'Close'}).tap();
@@ -77,14 +84,14 @@ test('WikiTCG menus work with a local account and market', async t=>{
         await page.evaluate(()=>{(OddEngine.state.story.club??={}).wishes=['cube'];});
         await bell.tap();
         await inbox.getByText('On your wishlist').waitFor();
-        await inbox.getByText(/Rubik.*Standard/).tap();
+        await inbox.getByRole('button',{name:/Rubik.*Standard/}).tap();
         await inbox.getByText('Review purchase').waitFor();
         await inbox.getByText('← Back').tap();
         await inbox.getByText(/You were outbid/).tap();
         await inbox.getByText('Review maximum bid').waitFor();
         await inbox.getByText('← Back').tap();
-        await inbox.getByText('Mark all read').tap();
-        await inbox.getByText('Clear the unread count.').waitFor();
+        assert.equal(await inbox.getByText('Mark all read').count(),0);
+        assert.equal(await bell.locator('span').textContent(),'');
         await inbox.getByRole('button',{name:'Close'}).tap();
         await page.locator('.mast-shop').tap();
         await page.locator('#guide-dialog .store-close').tap();

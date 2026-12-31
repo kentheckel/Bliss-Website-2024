@@ -25,11 +25,23 @@ async function open(page,book,remote,trades,controls={}){
       }
       if(req.method()==='GET')return route.fulfill({json:book});
       const {action,input,revision}=req.postDataJSON();
+      if(action==='social'){
+        const social=controls.social||{events:[],incoming:[]};
+        if(input.op==='summary')return route.fulfill({json:{incoming:social.incoming.length,sender:social.incoming[0],unread:social.events.filter(e=>e.id>(social.through||0)).length}});
+        if(input.op==='home')return route.fulfill({json:{me:{id:book.profile},events:social.events,incoming:social.incoming}});
+        if(input.op==='seen'){social.through=input.through;return route.fulfill({json:{ok:true}});}
+      }
       if(action==='claim' && controls.race)await controls.race();
       if(revision!==remote.revision)return route.fulfill({status:409,json:{error:'Stale revision'}});
       trades.push({action,input});
       if(action==='seen'){
+        if(controls.failSeen)return route.fulfill({status:503,json:{error:'Offline'}});
+        if(controls.holdSeen)await controls.holdSeen;
         for(const n of book.notices)if(n.id<=input.until)n.seen=true;
+        const state=JSON.parse(remote.snapshot);
+        state.wallet.marketStamp='read-'+remote.revision;
+        remote.snapshot=JSON.stringify(state);
+        remote.revision++;
       }else if(action==='claim'){
         if(controls.fail)return route.fulfill({status:503,json:{error:'Offline'}});
         if(!book.proceeds)return route.fulfill({status:409,json:{error:'No proceeds'}});
@@ -86,6 +98,10 @@ test('Card sale receipts, read status and collection',async t=>{
       await bell.tap();
       await inbox.getByText('500 cards sold').waitFor();
       assert.equal(await rows.count(),24);
+      assert.equal(await badge.textContent(),'');
+      assert.equal(await button('Mark all read').count(),0);
+      assert.equal(await rows.locator('.sr-only').count(),0);
+      await inbox.getByText('500 sold · $125.00').waitFor();
       await inbox.getByText('$125.00 in total sales').waitFor();
       assert.equal(await button('Show more sales').count(),0);
       await inbox.evaluate(d=>{d.scrollTop=d.scrollHeight;});
@@ -94,7 +110,7 @@ test('Card sale receipts, read status and collection',async t=>{
       await inbox.getByText('Sold for').waitFor();
       await button('← Back').tap();
       assert.equal(await rows.nth(30).locator('.sr-only').count(),0);
-      assert.match(await bell.getAttribute('aria-label'),/499 unread/);
+      assert.equal(await bell.getAttribute('aria-label'),'Notifications');
       assert.ok(await inbox.evaluate(d=>d.scrollTop>500));
       // No click or 20-item cutoff, even in a large history.
       while(await rows.count()<500){
@@ -105,12 +121,9 @@ test('Card sale receipts, read status and collection',async t=>{
       assert.equal(await rows.count(),500);
       assert.equal(await rows.last().locator('button').getAttribute('data-sale-id'),'1');
       await inbox.evaluate(d=>{d.scrollTop=0;});
-      await button('Mark all read').tap();
-      // A sale during confirmation must remain unread, even with a different notice ID range.
+      // Only acknowledge the opening snapshot, even when the list updates live.
       book.sales.unshift(sale(503));
       await page.evaluate(async()=>{await WikiMarket.book();});
-      await button('Mark alerts read').tap();
-      await inbox.getByText('Alerts marked read.').waitFor();
       assert.deepEqual(trades.map(x=>x.action),['claim']);
       assert.equal(await badge.innerText(),'1');
       assert.equal(await rows.locator('.sr-only').count(),1);
@@ -130,34 +143,37 @@ test('Card sale receipts, read status and collection',async t=>{
       book.notices=[{id:22,lot:'lot',message:'Your card sold',seen:false},
         {id:20,lot:'different',message:'You were outbid',seen:false}];
       await bell.tap();
-      await inbox.getByText('2 new · $12.59').waitFor();
+      await inbox.getByText('2 sold · $12.59').waitFor();
       await checkWidth();
-      assert.equal(await badge.innerText(),'4');
+      assert.equal(await badge.textContent(),'');
       assert.equal(await inbox.getByText('Your card sold',{exact:true}).count(),0);
       assert.match(await rows.first().innerText(),/Holographic.*\nSold to Alex/);
       assert.match(await rows.nth(1).innerText(),/Coastal Cards · Dealer/);
       if(process.env.SALE_SCREEN_DIR)await page.screenshot({path:path.join(process.env.SALE_SCREEN_DIR,width+'.png')});
-      await button('Other alerts · 2').tap();
+      const recent=inbox.getByRole('checkbox',{name:/Since last visit/});
+      await recent.check();
+      assert.equal(await rows.count(),2);
+      await button('Other alerts').tap();
       await inbox.getByText('On your wishlist').waitFor();
       await inbox.getByText('You were outbid').waitFor();
       assert.equal(await inbox.getByText('Your card sold',{exact:true}).count(),0);
-      await button('Sales · 2').tap();
-      await button('Mark all read').tap();
-      await button('Mark alerts read').tap();
-      await inbox.getByText('Alerts marked read.').waitFor();
+      await button('Sales').tap();
+      assert.equal(await rows.count(),2);
+      await recent.uncheck();
+      await page.waitForFunction(()=>OddAccount.phase==='saved'&&!OddAccount.paused);
       assert.deepEqual(trades,[{action:'claim',input:{}},{action:'seen',input:{until:22}}]);
-      assert.equal(await badge.innerText(),'1');
+      assert.equal(await badge.textContent(),'');
       assert.equal(await button('Mark all read').count(),0);
       book.proceeds=25;
       book.sales.unshift(sale(505));
       await page.evaluate(async()=>{await WikiMarket.book();});
-      await inbox.getByText('1 new · $0.25').waitFor();
-      assert.equal(await badge.innerText(),'2');
+      await inbox.getByText('3 sold · $12.84').waitFor();
+      assert.equal(await badge.innerText(),'1');
       await page.waitForFunction(()=>OddEngine.state.wallet.cents===100);
       assert.deepEqual(trades.map(x=>x.action),['claim','seen','claim']);
       assert.equal(await inbox.getByRole('button',{name:/Collect /}).count(),0);
       await inbox.getByText('Sales and refunds deposit automatically').waitFor();
-      assert.equal(await badge.innerText(),'2');
+      assert.equal(await badge.innerText(),'1');
       await button('Close').tap();
       await page.evaluate(()=>WikiMarket.open(null,null,false,undefined,null,'mine'));
       const mine=page.getByRole('dialog',{name:'Card marketplace'});
@@ -344,4 +360,179 @@ test('Seller rankings use completed sales only and link to their receipts',async
       assert.deepEqual(errors,[]);
     });
   }
+});
+
+test('Inbox sorts every receipt, remembers the selection and keeps search in place during updates',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:670},hasTouch:true,serviceWorkers:'block'});
+  page.setDefaultTimeout(6000);
+  const remote={owner:'test',revision:0,snapshot:null},trades=[];
+  const book={profile:'me',profiles:{bot:{name:'Coastal Cards'},other:{name:'Alex'}},listings:[],
+    sales:Array.from({length:65},(_,i)=>sale(65-i)),notices:[],auctions:[]};
+  // The highest and lowest prices are both outside the initial window.
+  book.sales.push({...sale(76),seller:'other',buyer:'me',price:200000});
+  Object.assign(book.sales[64],{subject:'opal',price:15555,game_trade:false,buyer:'other',finish:'Full Art'});
+  Object.assign(book.sales[63],{subject:'luna',price:3,sold_at:'2026-12-01T12:00:00Z'});
+  Object.assign(book.sales[62],{price:15555,sold_at:'2026-12-02T12:00:00Z'});
+  await open(page,book,remote,trades);
+  const inbox=page.locator('.mx-inbox'),bell=page.locator('#auction-bell'),rows=inbox.locator('[data-sale-id]');
+  const query=inbox.getByRole('searchbox'),sort=inbox.getByLabel('Sort sales');
+  const first=()=>rows.first().getAttribute('data-sale-id');
+  await bell.tap();
+  assert.equal(await first(),'65');
+  for(const [key,id] of [['high','1'],['low','2'],['old','2'],['new','65'],['name','2'],['reverse','65'],['buyer','1'],['high','1']]){
+    await sort.selectOption(key);
+    assert.equal(await first(),id,key);
+    assert.ok(await inbox.evaluate(d=>d.scrollWidth<=d.clientWidth));
+  }
+  await rows.first().tap();
+  await inbox.getByText('Sold for').waitFor();
+  await inbox.getByRole('button',{name:'← Back'}).tap();
+  assert.equal(await sort.inputValue(),'high');
+  assert.equal(await first(),'1');
+  for(const term of ['alex','opal','full art']){
+    await query.fill(term);
+    assert.equal(await rows.count(),1);
+  }
+  await query.fill('nothing matches this');
+  await inbox.getByRole('button',{name:'Clear filters'}).tap();
+  assert.equal(await first(),'1');
+  await query.fill('opal');
+  book.sales.unshift({...sale(80),subject:'opal',price:20000});
+  await page.evaluate(()=>WikiMarket.book());
+  assert.equal(await first(),'80');
+  assert.equal(await rows.count(),2);
+  assert.equal(await query.evaluate(el=>document.activeElement===el&&el.selectionStart===4),true);
+  assert.equal(await bell.locator('span').textContent(),'1');
+  await inbox.getByRole('button',{name:'Close'}).tap();
+  await bell.tap();
+  await inbox.getByText('1 sold · $200.00').waitFor();
+  assert.equal(await sort.inputValue(),'high');
+  assert.equal(await query.inputValue(),'');
+  assert.equal(await bell.locator('span').textContent(),'');
+  assert.deepEqual(trades,[]);
+});
+
+test('Reading mixed alerts keeps requests and matches actionable, with a retry bounded to the original notices',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({serviceWorkers:'block'});
+  page.setDefaultTimeout(6500);
+  const remote={owner:'test',revision:0,snapshot:null},trades=[];
+  const controls={failSeen:true,social:{events:[{id:41}],incoming:[{id:'sam'}]}};
+  const book={profile:'me',profiles:{},listings:[{...sale(5),seller:'other',ask:500,listed_at:'2026-12-01'}],
+    sales:[sale(1)],notices:[{id:22,message:'You were outbid',seen:false}],auctions:[]};
+  await open(page,book,remote,trades,controls);
+  await page.evaluate(async()=>{
+    (OddEngine.state.story.club??={}).wishes=['cube'];
+    OddEngine.save();
+    window.WikiFinalHunt.alerts=()=>[{deck:{rewardKey:'key',title:'My binder'},card:{title:'Opal'},offer:{serial:'abc',ask:125}}];
+    await WikiMarket.book();
+    window.dispatchEvent(new Event('wiki:friends'));
+  });
+  const bell=page.locator('#auction-bell'),inbox=page.locator('.mx-inbox');
+  const badge=n=>page.waitForFunction(text=>document.querySelector('#auction-bell span').textContent===text,n,{timeout:5000});
+  await badge('6');
+  await bell.click();
+  await inbox.getByRole('button',{name:'Retry'}).waitFor();
+  await badge('1');
+  assert.equal(controls.social.through,41);
+  assert.deepEqual(controls.social.incoming,[{id:'sam'}]);
+  await inbox.getByRole('button',{name:'Other alerts'}).click();
+  await inbox.getByText('Final Card Hunt').waitFor();
+  await inbox.getByText('On your wishlist').waitFor();
+  await inbox.getByText('You were outbid').waitFor();
+  await inbox.getByText('Friends · 1 request').waitFor();
+  controls.failSeen=false;
+  book.notices.unshift({id:30,message:'Trade offer received',seen:false});
+  await page.evaluate(()=>WikiMarket.book());
+  await badge('2');
+  const retried=page.waitForResponse(r=>r.request().method()==='POST'&&r.request().postDataJSON().action==='seen');
+  await inbox.getByRole('button',{name:'Retry'}).click();
+  assert.ok((await retried).ok());
+  await badge('1');
+  await page.waitForFunction(()=>OddAccount.phase==='saved'&&!OddAccount.paused);
+  assert.deepEqual(trades.map(t=>t.input),[{until:22},{until:22}]);
+  assert.equal(book.notices[0].seen,false);
+  assert.equal(book.notices[1].seen,true);
+  await inbox.getByRole('button',{name:'Close'}).click();
+  book.listings[0].ask=350;
+  controls.social.incoming=[{id:'jules',name:'Jules',code:'a1b2c3d4'}];
+  await page.evaluate(async()=>{await WikiMarket.book();window.dispatchEvent(new Event('wiki:friends'));});
+  await badge('3');
+  await bell.click();
+  await inbox.getByText('Trade offer received').waitFor();
+  await badge('');
+  assert.equal(await inbox.locator('.unread').count(),0);
+  await inbox.getByText('Friend request from Jules · #A1B2C3D4').waitFor();
+  assert.equal(controls.social.incoming[0].id,'jules');
+});
+
+test('A delayed notice acknowledgement survives closing, reopening, and starting a pack',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({serviceWorkers:'block'});
+  page.setDefaultTimeout(6000);
+  const remote={owner:'test',revision:0,snapshot:null},trades=[];
+  const book={profile:'me',profiles:{},listings:[],sales:[sale(8)],notices:[{id:33,message:'Outbid',seen:false}]};
+  let release;
+  const holdSeen=new Promise(resolve=>release=resolve);
+  await open(page,book,remote,trades,{holdSeen});
+  const bell=page.locator('#auction-bell'),inbox=page.locator('.mx-inbox');
+  const sent=page.waitForRequest(r=>r.method()==='POST'&&r.postDataJSON().action==='seen');
+  await bell.click();
+  await sent;
+  assert.equal(await bell.locator('span').textContent(),'');
+  await inbox.getByRole('button',{name:'Close'}).click();
+  await bell.click();
+  await inbox.getByText('1 card sold',{exact:true}).waitFor();
+  assert.equal(await bell.locator('span').textContent(),'');
+  book.notices.unshift({id:34,message:'Trade accepted',seen:false});
+  book.sales.unshift(sale(9));
+  await page.evaluate(()=>WikiMarket.book());
+  assert.equal(await bell.locator('span').textContent(),'2');
+  await inbox.getByRole('button',{name:'Close'}).click();
+  const ticket=await page.evaluate(async()=>{
+    const pack=await OddEngine.deal(Object.keys(OddEngine.stock().stock).find(id=>OddEngine.stock().stock[id]));
+    return pack.ticket;
+  });
+  release();
+  await page.waitForFunction(()=>OddAccount.phase==='saved'&&OddEngine.state.wallet.marketStamp?.startsWith('read-'));
+  assert.equal(await page.evaluate(()=>OddEngine.opening?.ticket),ticket);
+  assert.equal(await bell.locator('span').textContent(),'2');
+  assert.deepEqual(trades,[{action:'seen',input:{until:33}}]);
+  assert.equal(JSON.parse(remote.snapshot).story.club.salesRead.through,8);
+  assert.equal(book.notices[0].seen,false);
+});
+
+test('Only a loaded inbox marks alerts, including More → Market alerts',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({serviceWorkers:'block'});
+  page.setDefaultTimeout(6000);
+  const remote={owner:'test',revision:0,snapshot:null},trades=[];
+  const book={profile:'me',profiles:{},listings:[],sales:[sale(4)],notices:[]};
+  await open(page,book,remote,trades);
+  const bell=page.locator('#auction-bell'),badge=bell.locator('span');
+  const market=page.locator('.collector-market-room');
+  await page.route('**/api/odd-market',route=>route.fulfill({status:503,json:{}}),{times:1});
+  await bell.click();
+  await market.getByText('Could not load notifications.').waitFor();
+  assert.equal(await badge.textContent(),'1');
+  await market.getByRole('button',{name:'Close'}).click();
+  await page.evaluate(()=>WikiMarket.open(null,null,false,undefined,null,'mine'));
+  await market.getByText('My listings',{exact:true}).first().waitFor();
+  assert.equal(await badge.textContent(),'1');
+  await market.locator('.mx-more summary').click();
+  await market.getByRole('button',{name:'Market alerts'}).click();
+  await market.getByText('1 card sold',{exact:true}).waitFor();
+  assert.equal(await badge.textContent(),'');
+  book.sales.unshift(sale(5));
+  await page.evaluate(()=>WikiMarket.book());
+  await market.getByRole('button',{name:'My sales'}).click();
+  await market.getByRole('button',{name:'← Notifications'}).click();
+  assert.equal(await badge.textContent(),'1');
+  assert.equal(await market.locator('[data-sale-id="5"] .sr-only').count(),1);
+  assert.deepEqual(trades,[]);
 });

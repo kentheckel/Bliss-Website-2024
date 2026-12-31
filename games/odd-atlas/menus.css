@@ -109,21 +109,37 @@ body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
 }
 .mx-wallet {font:500 11px/1.1 system-ui;color:#e7decb}
 .mx-wallet strong {font:550 17px/1.24 system-ui;color:#ffebb9}
-.mx-read-actions {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;font:14px system-ui}
-.mx-read-actions .btn {min-height:44px}
-.mx-read-actions:empty {margin:0}
-.mx-read-actions small {display:block;font-weight:500;color:var(--mx-muted);margin-top:3px}
-.mx-sales {margin:0 0 18px}
+.mx-read-error {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;margin-bottom:12px;background:#fae5cc;color:#6d3519;font:550 14px/1.4 system-ui;border-radius:8px}
+.mx-inbox .guide-inner:not(:has(.mx-detail)) {padding:16px var(--pad) max(22px,env(safe-area-inset-bottom))}
+.mx-inbox .guide-inner>h3 {margin:22px 0 10px;font:500 23px/1.12 var(--serif);letter-spacing:-.02em}
+.mx-inbox-tabs {flex-wrap:wrap}
+.collector-market-room .mx-inbox-tabs .mx-request {flex-basis:100%;overflow-wrap:anywhere}
+.mx-inbox-tabs [data-friend-alerts]::after {content:' ↗' / '';color:var(--mx-muted)}
+.mx-inbox-tabs [data-friend-alerts]:only-child {text-align:left;padding-inline:12px}
+.mx-inbox-tabs [data-friend-alerts]:only-child::after {float:right}
+.mx-inbox-empty {padding:32px 18px;text-align:center}
+.mx-inbox-empty strong {display:block;font:500 25px/1.15 var(--serif);color:var(--pine)}
+.mx-inbox-empty p {margin:8px auto 0;max-width:36ch;font:500 14px/1.5 system-ui}
+.mx-sales {margin:0}
 .mx-sale-totals {
-  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-  padding:16px 18px;border-radius:10px 10px 0 0;background:var(--pine);color:#fff8e9;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:11px;
+  padding:16px 18px;border-radius:10px;background:var(--pine);color:#fff8e9;
 }
 .mx-sale-totals>div {display:grid;gap:4px;font:500 14px/1.35 system-ui}
-.mx-sale-totals strong {font:500 26px/1.1 var(--serif);letter-spacing:-.03em}
-.mx-sale-totals b {color:var(--gilt)}
-.mx-sale-totals small {color:#d2e1d6;font-size:12px}
+.mx-sale-totals strong {font:500 28px/1.1 var(--serif);letter-spacing:-.03em}
+.mx-sale-totals span {font-variant-numeric:tabular-nums;color:var(--gilt)}
 .mx-deposit {display:block;color:var(--mx-muted);font:500 13px/1.35 system-ui;margin-top:10px}
-.mx-sale-totals .mx-deposit {max-width:19ch;margin:0;color:#f1d49a}
+.mx-sale-totals .mx-deposit {grid-column:1/-1;margin:0;color:#d2e1d6;font-size:12px;border-top:1px solid #ffffff38;padding-top:9px}
+.mx-sale-totals:has(+.mx-since) {border-radius:10px 10px 0 0}
+.mx-since {display:flex;gap:8px;align-items:center;min-height:46px;padding:6px 14px;border-radius:0 0 10px 10px;background:#e1e8d8;cursor:pointer;color:var(--pine);font:550 14px/1.3 system-ui}
+.mx-since input {color-scheme:light;flex:none;width:17px;height:17px;margin:0;accent-color:var(--pine)}
+.mx-since strong {margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+.mx-inbox-tools {display:grid;grid-template-columns:minmax(0,1fr) minmax(162px,39%);gap:8px;margin:14px 0}
+.mx-inbox-tools label {font-size:0;min-width:0}
+.collector-market-room .mx-inbox-tools :is(input[type=search],select) {border-radius:8px;font-size:16px}
+.mx-sale-count:not(:empty) {display:block;margin:0 0 10px;color:var(--mx-muted);font:600 13px/1.3 system-ui}
+.mx-inbox-results .mx-empty {text-align:center}
+.mx-inbox-results .mx-empty p {margin:0 0 12px}
 .mx-notices {list-style:none;padding:0;margin:0;border-top:1px solid var(--mx-line)}
 .mx-notices li {position:relative;border-bottom:1px solid var(--mx-line)}
 .mx-notices .unread:before {
@@ -135,7 +151,7 @@ body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
   margin:0;border:0;text-align:left;font:500 15px/1.4 system-ui;color:var(--mx-ink);overflow-wrap:anywhere;
 }
 .mx-notices .btn:after {content:'›';margin-left:auto;padding-left:12px;font-size:20px;color:var(--pine)}
-.collector-market-room .mx-receipts .btn {
+.collector-market-room .mx-receipts .btn,.collector-market-room .mx-notices .mx-match {
   gap:8px;white-space:normal;background:transparent;border-radius:0;letter-spacing:normal;
 }
 .mx-sale-summary {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0;padding:12px 16px;border-radius:10px;background:var(--pine);color:var(--vellum);font:500 19px var(--serif)}
@@ -144,9 +160,7 @@ body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
 .mx-sale-tabs {display:flex;gap:4px;padding:4px;margin-bottom:14px;border-radius:10px;background:#e8e6d9}
 .collector-market-room .mx-sale-tabs .btn {border:0;flex:1;min-width:0;padding:6px 4px;min-height:42px;font:600 14px/1.25 system-ui;border-radius:7px}
 .collector-market-room .mx-sale-tabs .btn[aria-pressed=true] {background:var(--pine);color:#fff9ed}
-.mx-sale-totals .mx-sale-side {max-width:125px;gap:7px}
-.mx-sale-side .mx-deposit {font-size:11px}
-.mx-receipts .btn>span.mx-sale-copy,.mx-rankings .mx-sale-copy {min-width:0;flex:1;display:grid;gap:3px}
+.mx-notices .mx-sale-copy,.mx-rankings .mx-sale-copy {min-width:0;flex:1;display:grid;gap:3px}
 .mx-sale-copy strong {font:600 18px/1.12 var(--serif);overflow-wrap:anywhere}
 .mx-sale-copy small,.mx-sale-value small {font:500 12px/1.35 system-ui;color:var(--mx-muted)}
 .mx-sale-value {display:grid;gap:4px;flex:none;text-align:right;max-width:32%}
@@ -161,10 +175,13 @@ body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
 .mx-sale-art[data-finish="Holographic"] {border-color:#84bbbe}
 .mx-sale-art img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .mx-sale-art img:not([src]) {opacity:0}
-.mx-receipts .mx-sale-art img[data-cutout] {object-fit:contain;background:#fffaf0}
-.mx-receipts .btn:after {padding-left:0}
+.mx-notices .mx-sale-art img[data-cutout] {object-fit:contain;background:#fffaf0}
+.mx-receipts .btn:after,.mx-notices .mx-match:after {padding-left:0}
 .mx-receipts .unread {background:#e4ebdc}
-.collector-market-room .mx-receipts .btn:hover {background:#dae3d3}
+.collector-market-room .mx-notices .btn:hover {background:#dae3d3}
+.mx-notices .mx-match b {flex:none;color:var(--pine);font:650 15px/1.2 system-ui;font-variant-numeric:tabular-nums}
+.mx-inbox .mx-notices:not(.mx-receipts) :is(.btn,p) {padding-left:4px}
+.mx-inbox .mx-notices:not(.mx-receipts) .unread :is(.btn,p) {padding-left:20px}
 .mx-report,.mx-report-title {max-width:875px;margin:auto}
 .mx-report-title {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
 .mx-report-title h2 {margin:0;font:500 clamp(28px,3vw,38px)/1.08 var(--serif);letter-spacing:-.035em;overflow-wrap:anywhere}
@@ -192,14 +209,26 @@ body>#mobile-nav {background:var(--nav-surface);border-color:var(--edge)}
   .collector-market-room .mx-receipts .btn {padding:12px 5px 12px 16px}
   .mx-notices .unread:before {left:1px;width:7px;height:7px}
   .mx-sale-art {width:34px}
-  .mx-receipts .btn:after,.mx-rankings .btn:after {display:none}
+  .mx-receipts .btn:after,.mx-rankings .btn:after,.mx-notices .mx-match:after {display:none}
   .collector-market-room .mx-rankings .btn {padding-inline:1px;gap:9px}
   .mx-sale-copy strong {font-size:16px}
-  .mx-sale-value small {font-size:11px;line-height:1.3}
+  .mx-sale-value small {font-size:11px;line-height:1.3;text-wrap:balance}
+  .mx-sale-value b {overflow-wrap:anywhere}
   .mx-sale-totals {padding:14px;gap:8px}
   .mx-sale-totals strong {font-size:22px}
-  .mx-sale-totals .mx-sale-side {max-width:117px}
+  .mx-sale-totals>div {font-size:13px}
+  .collector-market-room .mx-sale-side .btn {padding-inline:12px}
+  .mx-since {padding-inline:10px;font-size:13px}
+  .collector-market-room .mx-inbox-tabs .btn {font-size:13px}
+  .mx-inbox-tools {grid-template-columns:minmax(0,1fr) 51%}
+  .collector-market-room .mx-inbox-tools :is(input[type=search],select) {padding-inline:6px}
   .mx-report-totals {padding:14px 12px}
+}
+@media(max-width:355px) {
+  .mx-inbox-tools {grid-template-columns:minmax(0,1fr) 55%}
+  .mx-sale-value {max-width:36%}
+  .mx-since {font-size:12px;gap:5px}
+  .collector-market-room .mx-inbox-tabs .btn {font-size:12px}
 }
 @media(min-width:561px) {
   dialog.collector-market-room.mx-inbox[open]:not(:has(.mx-detail)) {
