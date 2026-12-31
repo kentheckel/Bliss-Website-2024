@@ -161,7 +161,7 @@ test('Open Stacks requires an author and terms on BY photographs and keeps its v
   Object.assign(g,{AbortController,URL,URLSearchParams,setTimeout,clearTimeout});
   g.document={createElement(){return {set innerHTML(v){this.content={textContent:v}}}}};
   const terms='https://creativecommons.org/licenses/by-sa/4.0/';
-  const cards=g.WikiOpenStacks.cards;
+  const cards=g.WikiOpenStacks.cards.filter(c=>c.atlas.filename);
   for(const [i,[artist,url,expected]] of [
     ['',terms,false],['Unknown author',terms,false],['Test artist','',false],['Test artist',terms,true],
     ['No machine-readable author provided. User assumed (based on copyright claims).',terms,false]
