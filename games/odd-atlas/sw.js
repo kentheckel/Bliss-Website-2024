@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "wikitcg-archive-challenges-1";
+const edition = "wikitcg-fourth-card-1";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition + ':art-mats';
@@ -172,6 +172,7 @@ const files = ["lost-found.js","lost-found.css","race-pass.js","challenges.js","
 files.push('data/cabinet-editions.js', ...["finger-tricks","blue-line-supply","night-shift","circuit-surplus","upload-studio","dial-up-folklore","the-feed","porcelain-borough","statehouse-colors","port-of-colors","form-function","afterglow-atelier"].map(slug => 'assets/packs/press/cabinet-' + slug + '.webp'));
 files.push('data/weird-desk.js', ...["swear-jar","spare-parts","incident-report","animals-on-payroll","questionable-buffet","beaded-curtain-video"].map(slug => 'assets/packs/press/weird-' + slug + '.svg'));
 files.push('data/deck-checklists.js');
+files.push('night-fourth.js','night-fourth.css');
 files.push('assets/cards/social-media.webp','atlas-illustrations.js','data/art-supplements.js',
   'assets/atlas/q355.webp','assets/atlas/q183337.jpg',
   ...['q11660','q18756','q24871','q290','q9448','q1215884','q19020','q8216','q79037','q8398'].map(id=>'assets/atlas/'+id+'.svg'));

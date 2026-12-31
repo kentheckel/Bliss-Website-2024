@@ -381,7 +381,7 @@
     const available=[0,1,2].filter(i=>!(r.buys?.[lotAt(today(),i)[1]]>=today())).length;
     const count=Object.keys(r.books||{}).length;
     const hints={
-      singles:available?available+' left today':'Sold out today',
+      singles:window.WikiNightFourth?.hint(r)||(available?available+' left today':'Sold out today'),
       bounties:'Trade loose spares',
       packs:level?'Three weekly lots':'Unlock at 1 trust',
       books:count?count+' of 5 owned':'Preview five books',
@@ -549,6 +549,7 @@
         el('p','nr-scribble','“'+c.note+'”'),el('small','nr-copycount',count?count+' of this edition owned':engine.owned(c.subject)?'New edition for you':'Missing from My Cards'),buy);
       grid.append(n);
     }
+    window.WikiNightFourth?.render(ctx);
     if(ctx.rank>=3){
       const preview=el('details','nr-muted nr-advance');
       const days=ctx.rank>=5?3:1;

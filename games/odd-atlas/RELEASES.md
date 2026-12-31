@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · The fourth card
+
+Reach Regular and look for a face-down card above the three shared prints. The owl remembers Wanted trades, your collection and cards you’re hunting. A free reveal holds that exact copy for 24 hours. He brings a new offer every four to six days while he has something new for you.
+
 ## 2026-12-31 · Odd jobs in the Archives
 
 Open **Challenges** in the Pack room or the Archives. Each task takes you to the right game, case or binder. Open the listed articles in order to earn a booster. Empty slots count. You can still claim rewards earned on the previous board until their normal reset.
