@@ -1,6 +1,8 @@
 // Read the compiled Open Stacks selection, including art overrides.
-// node scripts/atlas-source/verify-art.mjs <cache> [--fetch] [--retry] [--fallbacks]
-// Offline by default. Only --fetch accesses public Commons. The cache contains
+// node scripts/atlas-source/verify-art.mjs <cache> [--metadata] [--fetch] [--retry] [--fallbacks]
+// Offline by default. --metadata fetches public credits only. --fetch includes
+// metadata and image checks. To retry failed thumbnails add --retry. --fallbacks
+// checks article text layouts in an offline gstack browser. The cache contains
 // public metadata and decode results, never a player save or image binaries.
 import {appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -10,7 +12,7 @@ import {withBrowser} from '../art-browser.mjs';
 import {loadAtlas, read} from '../atlas-fixture.mjs';
 
 const {positionals, values}=parseArgs({allowPositionals:true,options:{
-  fetch:{type:'boolean'},retry:{type:'boolean'},fallbacks:{type:'boolean'}
+  metadata:{type:'boolean'},fetch:{type:'boolean'},retry:{type:'boolean'},fallbacks:{type:'boolean'}
 }});
 if(positionals.length!==1 || (values.retry&&!values.fetch))throw Error('Supply a cache directory. --retry requires --fetch.');
 const root=resolve(positionals[0]),out=resolve(root,'art-qa');
@@ -25,11 +27,17 @@ const norm=s=>String(s||'').replaceAll('_',' ').trim();
 const pathOf=s=>s?new URL(s).pathname:'';
 const isBy=license=>/^CC[ -]BY/i.test(license);
 const uncertain=/no machine-readable author|assumed \(based|unknown author|author unknown|anonymous|attributed to|author not given/i;
-const excluded=filename=>/^(?:Relaxed and contracted male scrotum\.jpg|Human anus ver 1\.jpeg)$/i.test(filename);
 const game=loadAtlas(),world=game.OddWorldAtlas;
 const cards=game.ODD_CARDS.filter(c=>c.folio);
 if(!cards.length)throw Error('No Open Stacks cards in the compiled game.');
-const files=[...new Set(cards.map(c=>norm(c.atlas.filename)).filter(f=>f&&!excluded(f)))];
+// Guard against a stale build before making a request. Empty choices mean
+// the card deliberately shows the article instead of its original filename.
+const choices=JSON.parse(readFileSync(new URL('art-choices.json',import.meta.url)));
+for(const {atlas:{qid,filename}} of cards){
+  if(Object.hasOwn(choices,qid)&&norm(choices[qid])!==norm(filename))
+    throw Error('Rebuild the game before auditing. Art choice differs for '+qid);
+}
+const files=[...new Set(cards.map(c=>norm(c.atlas.filename)).filter(Boolean))];
 
 // Import original image-selection evidence when available. Fresh captures
 // also work with an empty folder. Choose a new folder for a new snapshot.
@@ -43,11 +51,12 @@ for(const prefix of ['','alternative-']){
 }
 for(const [key,meta] of lines('art-qa/metadata.jsonl'))metadata.set(key,meta);
 for(const row of lines('art-qa/images.jsonl'))images.set(row.filename,row);
-const missing=name=>!metadata.has(name)||(isBy(metadata.get(name).license)&&!Object.hasOwn(metadata.get(name),'artist'));
+const missing=name=>!metadata.has(name)||(!metadata.get(name).error&&!Object.hasOwn(metadata.get(name),'artist'));
 const imageFor=name=>images.get(name)?.path===pathOf(metadata.get(name)?.src)?images.get(name):undefined;
 
 async function queryMetadata(browse){
   const pending=files.filter(missing);
+  console.log('Checking',pending.length,'remaining Commons metadata records');
   const url=names=>'https://commons.wikimedia.org/w/api.php?'+new URLSearchParams({
     action:'query',format:'json',formatversion:2,origin:'*',redirects:1,maxlag:5,
     titles:names.map(n=>'File:'+n).join('|'),prop:'imageinfo',iiprop:'url|extmetadata|mime',
@@ -80,6 +89,7 @@ async function queryMetadata(browse){
       append('metadata.jsonl',[key,meta]);metadata.set(key,meta);
     }
     pending.splice(0,batch.length);
+    if(pending.length%500<batch.length)console.log(pending.length,'metadata records left');
     await pause(1250);
   }
 }
@@ -130,50 +140,76 @@ async function decodeThumbnails(browse){
   }
 }
 
-async function decodeFallbacks(browse){
-  const source=read('atlas-illustrations.js');
+// Render the actual Standard card face in an isolated, offline gstack tab.
+// The network-backed almanac starts empty, as it would on an offline device.
+async function checkFallbacks(browse){
+  const css=read('binder.css')+'\n'+read('article-prints.css');
+  const worldSource=read('world-atlas.js'),binderSource=read('binder.js');
   game.navigator.onLine=false;
   const errors=[];
-  for(let i=0;i<cards.length;i+=160){
-    const rows=[];
-    for(const card of cards.slice(i,i+160)){
-      const result=await world.art(card);
-      if(!result.fallback||result.license!=='Category illustration'||
-          result.src!==game.OddAtlasIllustrations.draw(card))throw Error('Unexpected fallback '+card.id);
-      rows.push([card.id,card.article,card.desc,card.atlas.qid,card.atlas.category,card.atlas.shelf]);
+  let checked=0;
+  for(let i=0;i<cards.length;i+=120){
+    const batch=cards.slice(i,i+120);
+    for(const card of batch){
+      if(await world.art(card)!==null)throw Error('Unexpected offline image for '+card.id);
     }
-    errors.push(...JSON.parse(browse('js',`
-      // A gstack tab can be recycled between batches.
-      ${source}
-      const queue=${JSON.stringify(rows)},errors=[];
-      async function worker(){
-        while(queue.length){
-          const [id,article,desc,qid,category,shelf]=queue.shift();
-          const image=new Image();
-          try{
-            image.src=OddAtlasIllustrations.draw({id,article,desc,atlas:{qid,category,shelf}});
-            await image.decode();
-            if(image.naturalWidth!==900||image.naturalHeight!==600)throw Error('Unexpected illustration dimensions');
-          }catch(e){errors.push([id,e.message])}
-          finally{image.removeAttribute('src')}
-        }
+    const data=batch.map(({id,title,article,number,desc,source,atlas,rarity,url,folio,readershipRank})=>
+      ({id,title,article,number,desc,source,atlas,rarity,url,folio:!!folio,readershipRank}));
+    // Each batch is independent, even if the browser recycled its previous tab.
+    const check=JSON.parse(browse('js',`
+      Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
+      const testCards=${JSON.stringify(data)};
+      Object.assign(window,{
+        ODD_CARDS:testCards,ODD_SETS:[],ODD_PACKS:[],OddCatalogCategories:[],
+        OddCatalogChunks:[],OddDeckIndex:[],OddPackIndex:[],
+        WikiEditions:{authoredFull:[],full:[],illustrators:[]},OddCatalogBrowser:{collectingDecks:()=>[]},
+        WikiAlmanac:{current:()=>null,attach:()=>{}}
+      });
+      ${worldSource}
+      ${binderSource}
+      const style=document.createElement('style');
+      style.textContent=${JSON.stringify(css)};
+      document.head.replaceChildren(style);
+      document.body.style.width='210px';
+      const faces=testCards.map(c=>OddBinder.cardFace(c.id,'Standard',{interactive:false}));
+      document.body.replaceChildren(...faces);
+      await new Promise(r=>setTimeout(r,0));
+      const errors=[];
+      for(const [i,face] of faces.entries()){
+        const card=testCards[i],entry=face.querySelector('.ob-entry');
+        const image=face.querySelector('.ob-illustration');
+        const title=entry?.querySelector('.entry-title'),lead=entry?.querySelector('.entry-lead');
+        const facts=entry?.querySelector('.entry-facts');
+        const visible=node=>node&&node.clientWidth&&node.clientHeight&&getComputedStyle(node).visibility==='visible'&&
+          node.getBoundingClientRect().top<entry.getBoundingClientRect().bottom;
+        const error=!image||image.dataset.fallback!=='true'||image.hasAttribute('src')?'Missing text mode':
+          !visible(entry)||!visible(title)||title.textContent!==card.title?'Missing title':
+          !visible(lead)||!lead.textContent.trim()?'Missing description':
+          !visible(facts)||!facts.textContent.includes(card.atlas.qid)||!facts.textContent.includes(card.rarity)?'Missing article facts':
+          face.querySelector('.ob-card-source')?.getAttribute('href')!==card.url?'Missing article link':'';
+        if(error)errors.push([card.id,error]);
       }
-      await Promise.all(Array.from({length:4},worker));return errors;
-    `)));
+      return {checked:faces.length,errors};
+    `));
+    errors.push(...check.errors);
+    checked+=check.checked;
+    if(i===0&&errors.length===batch.length)throw Error('Every text fallback failed: '+JSON.stringify(errors[0]));
   }
   game.navigator.onLine=true;
-  write('fallbacks.json',{total:cards.length,decoded:cards.length-errors.length,errors});
-  if(errors.length)throw Error('Local illustration failures: '+errors.length);
+  write('fallbacks.json',{total:cards.length,checked,rendered:checked-errors.length,errors});
+  if(checked!==cards.length||errors.length)throw Error('Article text failures: '+errors.length);
 }
 
-if(values.fetch||values.fallbacks)await withBrowser(out,async browse=>{
+if(values.fetch||values.metadata||values.fallbacks)await withBrowser(out,async browse=>{
   browse('useragent','WikiTCG-art-audit/1.0 (https://wikitcg.com/; catalog QA) Chromium');
-  if(values.fallbacks)await decodeFallbacks(browse);
-  if(values.fetch){await queryMetadata(browse);await decodeThumbnails(browse)}
+  if(values.fallbacks)await checkFallbacks(browse);
+  if(values.fetch||values.metadata)await queryMetadata(browse);
+  if(values.fetch)await decodeThumbnails(browse);
 });
 
 // Replay the same artist, license and thumbnail checks the browser performs.
 // Credits here are already plain text, extracted with an inert HTML template.
+let requests=0;
 Object.assign(game,{
   URL,URLSearchParams,AbortController,setTimeout,clearTimeout,
   document:{createElement(tag){
@@ -181,6 +217,7 @@ Object.assign(game,{
     return {content:{},set innerHTML(s){this.content.textContent=String(s)}};
   }},
   fetch:async url=>{
+    requests++;
     if(url.hostname!=='commons.wikimedia.org')throw Error('Unexpected metadata host');
     const name=norm(url.searchParams.get('titles').slice(5)),meta=metadata.get(name);
     if(!meta)return {ok:false};
@@ -195,8 +232,10 @@ for(const card of cards){
   const {qid}=card.atlas,file=norm(card.atlas.filename);
   const row={qid,id:card.id,title:card.article,file};
   const meta=metadata.get(file),image=imageFor(file);
-  if(!file||excluded(file)){
-    rows.push({...row,status:file?'Excluded from remote checks':'Local artwork'});
+  if(!file){
+    const before=requests,result=await world.art(card);
+    if(requests!==before||result!==null)throw Error('Expected article text for '+card.id);
+    rows.push({...row,status:'Article text'});
     continue;
   }
   if(missing(file)){
@@ -205,22 +244,29 @@ for(const card of cards){
   }
   const result=await world.art(card);
   const generic=/^(?:unknown|anonymous|uncredited|own work|wikimedia commons|see (?:page|file)|not specified)\b/i.test(meta.artist||'');
-  const review=isBy(meta.license)&&!generic&&uncertain.test(meta.artist||'');
+  const artist=meta.artist||'';
+  const review=isBy(meta.license)&&!generic&&(uncertain.test(artist)||
+    /^(?:unknownunknown|self|myself|未知|public domain|https?:\/\/[^/ ]+\/?)$/i.test(artist)||
+    /unidentified author|unattributable art|\(assumed\)|^this video, screenshot or audio|\.mw-parser-output|[\w.-]+@[\w.-]+\.\w+/i.test(artist));
   const reason=!world.acceptsArt(meta)?'License, source or availability':
     isBy(meta.license)&&!meta.artist?'No artist':
     isBy(meta.license)&&generic?'Generic artist':
     isBy(meta.license)&&!meta.licenseUrl?.replace(/^http:/,'https:').startsWith('https://creativecommons.org/licenses/')?'Missing license link':
-    review?'Review author wording':result.fallback?'Runtime fallback':'';
-  const status=result.fallback?'Local artwork':!image?'Pending decode':image.width?'Decoded':'Decode failed';
+    review?'Review author wording':!result?'Runtime fallback':'';
+  const decoded=!!(image?.width&&image.height&&!image.error);
+  const status=!result?'Article text':!image?'Pending decode':decoded?'Decoded':'Decode failed';
   rows.push({...row,license:meta.license,status,reason,review,
-    decoded:!!(image?.width&&image.height),width:image?.width,height:image?.height,error:image?.error,
-    filePage:result.url,licenseLink:result.licenseUrl,credit:result.credit});
+    decoded,width:image?.width,height:image?.height,error:image?.error,bytes:image?.bytes,checked:image?.checked,
+    filePage:result?.url,licenseLink:result?.licenseUrl,credit:result?.credit});
 }
-const unique=[...new Map(rows.filter(r=>r.file&&!excluded(r.file)).map(r=>[r.file,r])).values()];
+const unique=[...new Map(rows.filter(r=>r.file).map(r=>[r.file,r])).values()];
 const counts=(list,key)=>Object.fromEntries(Object.entries(Object.groupBy(list,key)).map(([k,v])=>[k,v.length]));
 const issues=rows.filter(r=>r.reason).map(({id,qid,title,file,license,reason})=>({id,qid,title,file,license,reason}));
 const summary={cards:rows.length,distinctFiles:unique.length,decodedFiles:unique.filter(r=>r.decoded).length,
-  failedFiles:unique.filter(r=>r.error).length,byCard:counts(rows,r=>r.status),byFile:counts(unique,r=>r.status),
+  failedFiles:unique.filter(r=>r.status==='Decode failed').length,byCard:counts(rows,r=>r.status),byFile:counts(unique,r=>r.status),
+  byLicense:counts(unique,r=>isBy(r.license)?'CC BY or CC BY-SA':r.license||'Unknown'),
+  decodedBytes:unique.reduce((sum,r)=>sum+(r.decoded?r.bytes:0),0),
+  smallFiles:unique.filter(r=>r.decoded&&Math.max(r.width,r.height)<128).length,
   reviewByCard:counts(issues,r=>r.reason),missingCreditLinks:rows.filter(r=>r.status==='Decoded'&&
     isBy(r.license)&&(!r.credit||!r.filePage||!r.licenseLink)).length};
 write('by-card.json',rows);
@@ -228,4 +274,4 @@ write('credit-issues.json',issues);
 write('ambiguous-qids.json',rows.filter(r=>r.review).map(r=>r.qid).sort());
 write('summary.json',summary);
 console.log(summary);
-if(unique.some(r=>r.status.startsWith('Pending')||r.error)||summary.missingCreditLinks)process.exitCode=1;
+if(rows.some(r=>r.file&&r.status!=='Decoded')||issues.length||summary.missingCreditLinks)process.exitCode=1;

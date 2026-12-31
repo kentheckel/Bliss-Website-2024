@@ -23,6 +23,7 @@ function server(snapshot=null,revision=snapshot?42:0){
         if(this.full || Buffer.byteLength(body)>4_400_000)return response(413);
         if(data.owner!==owner || data.revision!==revision)return response(409);
         this.replace(data.snapshot);
+        if(this.loseReply){this.loseReply=false;throw Error('Interrupted after commit');}
         return response(200,{revision});
       }
       if(method==='POST' && data.action==='buy' && data.revision===revision && this.purchase){
@@ -355,4 +356,28 @@ test('an intervening device write prevents a draft-only restore from overwriting
   assert.match(account.message,/Another tab/);
   assert.equal(account.deviceSnapshot,JSON.stringify(local));
   assert.equal(cloud.snapshot,JSON.stringify(incoming));
+});
+
+test('an interrupted draft acknowledgement recovers the exact compact save and a later buffered reset',async()=>{
+  const cloud=server(),d=await launch(cloud);
+  assert.ok(populate(d.engine,4));
+  await until(()=>d.account.phase==='saved');
+  const original=JSON.parse(cloud.snapshot);
+  const board=d.ctx.WikiArchives.checkpoint('4','false');
+  board.write({selected:['cube']});
+  cloud.loseReply=true;
+  assert.equal(await d.account.syncNow(),false);
+  assert.equal(d.account.phase,'offline');
+  assert.equal(d.account.deviceSnapshot,cloud.snapshot);
+  assert.ok(d.disk.has(key+'.inflight'));
+  const revision=cloud.revision;
+  board.clear();
+  const fresh=await launch(cloud,d.disk);
+  assert.equal(fresh.account.phase,'saved');
+  assert.equal(cloud.revision,revision+1);
+  assert.equal(fresh.account.deviceSnapshot,cloud.snapshot);
+  const after=JSON.parse(cloud.snapshot);
+  assert.equal(after.story.archiveDrafts[4].cleared,true);
+  delete after.story.archiveDrafts;
+  assert.deepEqual(after,original);
 });
