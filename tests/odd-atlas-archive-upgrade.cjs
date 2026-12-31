@@ -96,7 +96,11 @@ test('Saved Archives survive an update on device and from a cloud snapshot', asy
   cloud.revision=1;
   const account=await open(true);
   for(const p of [device,account]){
-    const snapshot=()=>p.evaluate(()=>JSON.parse(OddAccount.deviceSnapshot));
+    const snapshot=()=>p.evaluate(()=>{
+      const state=JSON.parse(OddAccount.deviceSnapshot);
+      delete state.story.archiveDrafts;
+      return state;
+    });
     assert.deepEqual(await snapshot(),before);
     await p.locator('[data-solved][href="#story/4"]').waitFor();
     await p.getByText(/Daily complete.*4 clicks/).waitFor();
@@ -121,6 +125,9 @@ test('Saved Archives survive an update on device and from a cloud snapshot', asy
     await p.locator('.evidence [data-id=cube][aria-pressed=false]').waitFor();
     assert.deepEqual(await snapshot(),before);
   }
-  assert.deepEqual(JSON.parse(translateSnapshot(cloud,false).snapshot),before);
+  const synced=JSON.parse(translateSnapshot(cloud,false).snapshot);
+  assert.equal(synced.story.archiveDrafts[4].cleared,true);
+  delete synced.story.archiveDrafts;
+  assert.deepEqual(synced,before);
   assert.deepEqual(errors,[]);
 });

@@ -50,27 +50,88 @@ window.WikiArchives = (() => {
     return a;
   }
 
-  // Small, synchronous device saves. A dial can fire dozens of input events
-  // per second, and the app may be suspended without a final pagehide.
-  function checkpoint(slot, scope, warn) {
-    const owner = window.OddAccount?.storageKey || 'odd-atlas.collection.v1';
-    const key = 'odd-atlas.puzzle.v1.' + slot + ':' + owner;
-    let saved;
+  // The keys used before account sync double as a durable buffer for rapid
+  // edits. Read only this player's known puzzles. Guest data stays separate.
+  const slots = ['1','2','3','4','5','6','7','8','race','duel','invite','tour-weekly','tour-monthly',
+    'mystery','foundry','lost-found','trail-post','trail-shadow','trail-loom','trail-film','trail-orbit'];
+  const draftKey = (slot, owner) => 'odd-atlas.puzzle.v1.'+slot+':'+owner;
+  const validRow = row => Number.isSafeInteger(row?.time) && row.time > 0 &&
+    (row.cleared === true || (row.data && typeof row.data === 'object' && !Array.isArray(row.data)));
+  function readRow(key) {
     try {
       const row = JSON.parse(localStorage.getItem(key));
-      if (row && (scope === undefined || row.scope === scope) && Number.isFinite(row.time) && row.data &&
-          typeof row.data === 'object' && !Array.isArray(row.data)) saved = row;
-    } catch { /* A damaged draft must never block the puzzle. */ }
+      if (validRow(row)) return row;
+    } catch { /* A damaged draft must never block play. */ }
+  }
+  // A reset or completion leaves a dated marker so an old phone cannot
+  // resurrect the previous attempt. Never combine moves from two boards.
+  function latest(a,b) {
+    if (!validRow(a)) return validRow(b) ? b : undefined;
+    if (!validRow(b)) return a;
+    return a.time > b.time || (a.time === b.time && a.cleared) ? a : b;
+  }
+  function mergeDrafts(device,cloud) {
+    const result = {};
+    for (const slot of slots) {
+      const row = latest(device?.[slot],cloud?.[slot]);
+      if (row) result[slot] = row;
+    }
+    return result;
+  }
+  function flushDrafts(owner) {
+    const pending = {};
+    for (const slot of slots) {
+      const row = readRow(draftKey(slot,owner));
+      if (row) pending[slot] = row;
+    }
+    if (!Object.keys(pending).length) return true;
+    const merged = mergeDrafts(pending,OddEngine.state.story.archiveDrafts);
+    if (!OddEngine.storeDrafts(merged)) return false;
+    for (const [slot,row] of Object.entries(pending)) {
+      const key = draftKey(slot,owner);
+      try {
+        if (localStorage.getItem(key) === JSON.stringify(row)) localStorage.removeItem(key);
+      } catch { /* The next sync can safely process it again. */ }
+    }
+    return true;
+  }
+  function checkpoint(slot, scope, warn) {
+    const account = window.OddAccount;
+    const owner = account?.storageKey || 'odd-atlas.collection.v1';
+    const key = draftKey(slot,owner);
+    const signed = account?.signedIn;
+    function current() {
+      return latest(readRow(key),signed ? OddEngine.state.story.archiveDrafts?.[slot] : null);
+    }
+    const row = current();
+    let saved = row && !row.cleared && (scope === undefined || row.scope === scope) ? row : null;
     function write(data) {
       try {
-        if (data == null) { localStorage.removeItem(key); saved = null; }
-        else localStorage.setItem(key, JSON.stringify({scope, time:Date.now(), data}));
+        if (data == null && !signed) localStorage.removeItem(key);
+        else {
+          const time = Math.max(Date.now(), (current()?.time || 0)+1);
+          const value = data == null ? {time,cleared:true} : {scope,time,data};
+          localStorage.setItem(key, JSON.stringify(value));
+          if (signed) account.draftChanged();
+        }
+        if (data == null) saved = null;
       } catch {
         warn?.('Could not save this puzzle on this device. Check browser storage before leaving.');
       }
     }
     return {get data(){ return saved?.data || {}; }, time:saved?.time, scope:saved?.scope, write, clear:()=>write(null)};
   }
+
+  function syncLabel() {
+    const account = window.OddAccount;
+    if (!account?.signedIn) return 'Saved on this device';
+    if (account.phase === 'saved' && !account.draftsPending) return 'Saved to account';
+    return account.phase === 'saving' ? 'Saving to account…' : 'On this device · sync pending';
+  }
+  document.addEventListener('atlas:account',()=>{
+    const label = document.querySelector('.ar-continue span');
+    if (label) label.textContent = syncLabel();
+  });
 
   function race(story, day, finished, range, resume) {
     const panel = el('section','ar-race');
@@ -213,7 +274,7 @@ window.WikiArchives = (() => {
     const latest = active.filter(item=>item.time).sort((a,b)=>b.time-a.time)[0];
     if (latest) {
       const resume = link(latest.path,null,'ar-continue');
-      resume.append(el('strong','','Resume · '+latest.title+' →'),el('span','','Saved on this device'));
+      resume.append(el('strong','','Resume · '+latest.title+' →'),el('span','',syncLabel()));
       page.append(resume);
     }
     page.append(board);
@@ -326,5 +387,5 @@ window.WikiArchives = (() => {
     }
     page.prepend(nav);
   }
-  return {render,decorate,checkpoint};
+  return {render,decorate,checkpoint,mergeDrafts,flushDrafts};
 })();

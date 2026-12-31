@@ -1081,7 +1081,7 @@
     syncNotice.hidden=!a.paused || !['conflict','offline','switched','guest','error'].includes(a.phase);
     syncNotice.textContent=a.expired?'Sign in again to continue your collection':a.phase==='conflict'?'Play paused · Compare saves':a.phase==='offline'?'Play paused · Reconnecting…':'Play paused · Check save';
     balance.disabled=a.paused;
-    pill.querySelector('span').textContent=a.phase==='checking'?'Checking…':['conflict','switched','error'].includes(a.phase)?'Check save':a.phase==='guest'?'Sign in':a.phase==='ready'?'Account connected':a.phase==='saved'?'Saved to account':a.phase==='offline'?'On device':'Saving…';
+    pill.querySelector('span').textContent=a.phase==='checking'?'Checking…':['conflict','switched','error'].includes(a.phase)?'Check save':a.phase==='guest'?'Sign in':a.phase==='ready'?'Account connected':a.phase==='saved'?'Saved to account':['offline','draft-local'].includes(a.phase)?'On device':'Saving…';
     pill.setAttribute('aria-label',a.phase==='guest'?'Sign in':'Account and saves · '+pill.querySelector('span').textContent);
     if(!target) return;
     $('#restore-code').disabled=a.paused;
@@ -1153,7 +1153,7 @@
     } else if(a.phase==='offline') {const p=document.createElement('p');p.textContent='Your device keeps any unsynced progress. Stay on this page until it says Saved to account.';target.append(p);}
     else if(a.phase==='switched') button('Reload account',()=>location.reload());
     else if(a.phase==='error') button('Reload and retry',()=>location.reload());
-    else if(a.signedIn && ['ready','saved'].includes(a.phase)){
+    else if(a.signedIn && ['ready','saved','draft-local'].includes(a.phase)){
       button('My collector profile',()=>{guideDialog.close();location.hash='friends/me';});
       button('Profile settings',()=>window.WikiMarket.settings());
       if(a.hasPassword===false){
@@ -1211,6 +1211,13 @@
       window.OddCelebration.showRewards(api,{overMarket:true,after:()=>render()});
     }
     render();
+  });
+  window.addEventListener('atlas:drafts',({detail:slots})=>{
+    // An incoming puzzle alone must never close a pack or another screen.
+    const [,room,part]=location.hash.split('/');
+    if(active!=='story' || !main.querySelector('.ar-index,.ar-room'))return;
+    const slot=room==='tour'?'tour-'+part:room==='duel'&&part?'invite':room;
+    if(!room || slots.includes(slot) || (room==='trails' && slots.some(s=>s.startsWith('trail-'))))render();
   });
   window.addEventListener('atlas:restored',()=>{hidePack();if(guideDialog.open)guideDialog.close();render();});
   $('#settings').onclick=()=>openGuide();
