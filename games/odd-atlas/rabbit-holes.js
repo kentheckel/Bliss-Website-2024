@@ -176,8 +176,14 @@
       body.append(list,search,results);
     }
     const update=()=>{if(dialog.open)draw();};
+    const resume=event=>{if(event.detail.includes('trail-'+t.id))update();};
+    window.addEventListener('atlas:drafts',resume);
     window.addEventListener('atlas:trade',update);
-    dialog.addEventListener('close',()=>{window.removeEventListener('atlas:trade',update);dialog.remove();refresh();},{once:true});
+    dialog.addEventListener('close',()=>{
+      window.removeEventListener('atlas:drafts',resume);
+      window.removeEventListener('atlas:trade',update);
+      dialog.remove();refresh();
+    },{once:true});
     draw();dialog.showModal();return dialog;
   }
   function attach(parent,id,api) {
