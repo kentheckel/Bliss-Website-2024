@@ -177,10 +177,10 @@ window.WikiArchives = (() => {
     const opened = wallet.daily?.day === day ? Math.min(wallet.daily.packs,3) : 0;
     const prompt = ['rarities','finishes','topics'][week%3];
     const best = Math.max(0, ...(club.books || []).map(book => exhibitValues(book,week%3).size));
-    const weekly = best >= 3 ? 'Ready to file · $12' : best ? best+'/3 '+prompt+' · $12' : 'Show three '+prompt+' · $12';
+    const weekly = best >= 3 ? 'Claim $12 · 3/3 '+prompt : best ? best+'/3 '+prompt+' · $12' : '3 different '+prompt+' in one exhibit · $12';
     opportunities.append(row('mystery','Mystery card',done('mystery'+day) ? 'Solved today ✓' : 'Guess the article · $'+(6-2*clueLevel)),
       row('press','The Atlas Gazette',story.pressDay === day ? 'Booster claimed ✓' : opened >= 3 ? 'Check today’s featured booster' : opened+'/3 packs for a featured booster'),
-      row('weekly','Weekly exhibit',done('weekly'+week) ? 'Filed this week ✓' : weekly));
+      row('weekly','Weekly exhibit',done('weekly'+week) ? '$12 claimed this week ✓' : weekly));
     const games = el('div','ar-games');
     games.append(race(story,day,done('race'+day)),opportunities);
     daily.append(games);

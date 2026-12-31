@@ -35,9 +35,14 @@ test('Two private exhibits, weekly progress, exact-copy validation and one payou
   await p.goto(url+'#story/weekly');
   await p.locator('.case-weekly').waitFor();
   const before = await p.evaluate(() => {
-    for (const [id,finish] of [['luna','Standard'],['cube','Holographic'],['ammonite','Full Art'],['opal','Standard']]) {
-      if (!OddEngine.grant(id,finish)) throw Error('Missing test print');
-    }
+    // Luna and Opal are both plain Standard. A random treatment could make Opal eligible.
+    OddEngine.campaignTransaction((s,credit) => {
+      credit('luna','Standard',110001);
+      credit('opal','Standard',110003);
+      credit('cube','Holographic');
+      credit('ammonite','Full Art');
+      return true;
+    });
     return OddEngine.state.wallet.cents;
   });
   await p.getByText('Create your first exhibit →').click();
@@ -67,8 +72,8 @@ test('Two private exhibits, weekly progress, exact-copy validation and one payou
   assert.deepEqual(await p.evaluate(() => OddEngine.state.story.club.books.map(b=>[b.items.length,!!b.public])),[[0,false],[3,false]]);
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth),0);
   if(process.env.ARCHIVE_SHOTS) await p.screenshot({path:path.join(process.env.ARCHIVE_SHOTS,'gallery.png'),fullPage:true});
-  await text('Submit exhibit →').click();
-  const claim = text('Claim $12');
+  await text('Weekly exhibit').click();
+  const claim = p.locator('.case-weekly').getByText('Claim $12',{exact:true});
   await claim.waitFor();
   await p.evaluate(() => {
     const item = OddEngine.state.story.club.books[1].items[1];
@@ -85,6 +90,139 @@ test('Two private exhibits, weekly progress, exact-copy validation and one payou
   await p.locator('.case-weekly').waitFor();
   assert.equal(await p.locator('.case-weekly button:enabled').count(),0);
   assert.equal(await p.evaluate(() => OddEngine.state.wallet.cents),before+1200);
+});
+
+async function cubeExhibit(t, published = false) {
+  const p = await fixture(t,320);
+  await p.clock.setFixedTime(new Date('2026-12-31T12:00:00Z'));
+  await p.goto(url+'#story/weekly');
+  await p.locator('.case-weekly').waitFor();
+  await p.evaluate(isPublic => {
+    if (!OddEngine.campaignTransaction((s,credit) => {
+      const copies = [110014,110028,110002,110004,110010].map((grade,i) => {
+        const serial = String(i+1).repeat(20) + (i===4?'zice':'');
+        credit('cube','Full Art',grade,false,serial);
+        return {id:'cube',finish:'Full Art',serial,grade};
+      });
+      // A stale stored grade must not change the label of a held print.
+      copies[0].grade=110002;
+      (s.story.club??={}).books=[{name:'Rubik’s Cube',cover:'Pine',public:isPublic,items:copies.slice(0,1)}];
+      return true;
+    })) throw Error('Could not save Cube fixture');
+    location.hash='story/gallery/0';
+  },published);
+  await p.locator('.ex-hero').waitFor();
+  return p;
+}
+
+test('One Cube in plain, Newspaper and Ice Full Art qualifies privately and pays once', async t => {
+  const p = await cubeExhibit(t);
+  const text = value => p.getByText(value,{exact:true});
+  const counted = p.locator('.ar-counted li');
+  const cash = () => p.evaluate(() => OddEngine.state.wallet.cents);
+  const before = await cash();
+  assert.deepEqual(await counted.allTextContents(),['Full Art']);
+  await text('Claret').click();
+  assert.deepEqual(await counted.allTextContents(),['Full Art']);
+  await text('Add a card').click();
+  const only = p.getByRole('checkbox',{name:'Only show new finishes'});
+  await only.check();
+  assert.equal(await p.locator('.wf-card').count(),3);
+  await p.locator('.wf-card').filter({hasText:'Newspaper'}).first().click();
+  await text('Add a card').click();
+  assert.equal(await only.isChecked(),true);
+  assert.equal(await p.locator('.wf-card').count(),1);
+  await p.locator('.wf-card').filter({hasText:'Ice'}).click();
+  const expected = ['Full Art','Full Art · Newspaper','Full Art · Ice'];
+  await text('Claim $12').waitFor();
+  assert.deepEqual(await counted.allTextContents(),expected);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  await text('Weekly exhibit').click();
+  await text('Private · 3/3 finishes').waitFor();
+  assert.deepEqual(await counted.allTextContents(),expected);
+  await p.locator('.ar-entry a').first().click();
+  await text('Claim $12').click();
+  await text('$12 claimed this week ✓').waitFor();
+  assert.equal(await cash(),before+1200);
+  await text('Weekly exhibit').click();
+  await p.reload();
+  await p.locator('.case-weekly').waitFor();
+  assert.equal(await text('Claim $12').count(),0);
+  assert.equal(await cash(),before+1200);
+});
+
+test('An existing public Cube exhibit is eligible on load without edits or unpublishing', async t => {
+  const p = await cubeExhibit(t,true);
+  const saved = await p.evaluate(() => {
+    OddEngine.campaignTransaction(s=>{
+      const book=s.story.club.books[0];
+      const held=s.collection.cube;
+      for (const i of [2,4]) book.items.push({id:'cube',finish:'Full Art',
+        serial:held.serials['Full Art'][i],grade:held.prints['Full Art'][i]});
+      return true;
+    });
+    return OddEngine.state.story.club.books;
+  });
+  await p.goto(url+'#story/weekly');
+  await p.reload();
+  await p.getByText('Public · 3/3 finishes').waitFor();
+  assert.deepEqual(await p.locator('.ar-counted li').allTextContents(),
+    ['Full Art','Full Art · Newspaper','Full Art · Ice']);
+  await p.getByText('Claim $12',{exact:true}).click();
+  await p.getByText('$12.00 earned').waitFor();
+  assert.deepEqual(await p.evaluate(()=>OddEngine.state.story.club.books),saved);
+});
+
+test('Repeating a finish adds no progress and other weeks still count topics and rarities', async t => {
+  const p = await cubeExhibit(t);
+  await p.evaluate(()=>{
+    OddEngine.campaignTransaction(s=>{
+      const book=s.story.club.books[0];
+      const serials=s.collection.cube.serials['Full Art'];
+      for (const i of [1,2]) book.items.push({id:'cube',finish:'Full Art',serial:serials[i]});
+      return true;
+    });
+    location.hash='story/weekly';
+  });
+  await p.getByText('Private · 2/3 finishes').waitFor();
+  assert.equal(await p.locator('.case-weekly button').count(),0);
+  for (const [day,theme] of [['07','topics'],['14','rarities']]) {
+    await p.clock.setFixedTime(new Date('2027-01-'+day+'T12:00:00Z'));
+    await p.reload();
+    await p.getByText('Private · 1/3 '+theme).waitFor();
+  }
+});
+
+test('Editing a public exhibit stages changes until update and supports cancellation', async t => {
+  const p = await cubeExhibit(t,true);
+  const text = value => p.getByText(value,{exact:true});
+  await p.evaluate(() => {
+    Object.defineProperty(OddAccount,'signedIn',{value:true});
+    WikiMarket.book=async()=>({profile:'me',profiles:{me:{name:'Local Player'}}});
+    window.updates=[];
+    OddAccount.syncNow=async()=>{
+      updates.push(structuredClone(OddEngine.state.story.club.books));
+      return true;
+    };
+    OddAccount.trade=async()=>({profile:'me',profiles:{me:{stats:{exhibits:updates.at(-1).filter(b=>b.public)}}}});
+  });
+  const saved = () => p.evaluate(()=>OddEngine.state.story.club.books.map(b=>[b.cover,b.public,b.items.length]));
+  await text('Edit exhibit').click();
+  await text('Ochre').click();
+  await text('Cancel edits').click();
+  assert.deepEqual(await saved(),[['Pine',true,1]]);
+  await text('Edit exhibit').click();
+  await text('Claret').click();
+  await text('Add a card').click();
+  await p.locator('.wf-card').filter({hasText:'Ice'}).click();
+  assert.deepEqual(await saved(),[['Pine',true,1]]);
+  await text('Update public exhibit').click();
+  await text('Edit exhibit').waitFor();
+  assert.deepEqual(await saved(),[['Claret',true,2]]);
+  assert.equal(await p.evaluate(()=>updates.length),1);
+  await text('Unpublish').click();
+  await text('Private exhibit').waitFor();
+  assert.deepEqual(await saved(),[['Claret',false,2]]);
 });
 
 test('Article hunt uses the card finder, separates buying from previewing and rolls back failed saves', async t => {

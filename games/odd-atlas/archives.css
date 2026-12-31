@@ -258,6 +258,15 @@
 .ar-room .ar-entry {border-bottom:1px solid var(--ar-rule)}
 .ar-room .ar-entry div {flex:1 1 130px}
 .ar-room .ar-entry a {display:flex;align-items:center;padding:0;margin:0;font:600 22px/1.15 var(--serif)}
+.ar-room .ar-entry > a {font:600 14px/1.3 system-ui}
+.ar-room .ar-counted {
+  display:flex;gap:6px;flex-wrap:wrap;list-style:none;padding:0;margin:6px 0;
+  font:600 13px/1.4 system-ui;
+}
+.ar-room .ar-counted li {padding:4px 9px;border-radius:5px;background:#dce6da;color:var(--ar-ink)}
+.ar-room .ar-goal :is(.ar-counted,.ar-hint) {flex-basis:100%}
+.ar-room .ar-goal .ar-hint {font-size:14px}
+.ar-room .ar-goal button {background:#ffdf93;color:var(--ar-ink);border:none}
 .ar-room .ar-entry h2 {margin:0;flex:1 1 160px}
 .ar-room .ar-goal {background:var(--ar-ink);color:#fff8e4;border-radius:8px;padding:14px}
 .ar-room .ar-goal strong {font:600 21px/1.1 var(--serif)}

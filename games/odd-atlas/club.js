@@ -58,11 +58,28 @@ window.AtlasClub = (() => {
     .replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const prompts = ['rarities', 'finishes', 'topics'];
   const topics = new Map((window.ODD_SETS || []).map(set => [set.id, set.title]));
-  const trait = ({ id, finish }, mode) => [cards.get(id)?.rarity, finish, cards.get(id)?.set][mode];
+  const weeklyHint = [
+    'Check the rarity under each card. Two cards with the same rarity count once.',
+    'You can use the same card in Full Art, Full Art · Newspaper and Full Art · Ice. Each finish counts once.',
+    'Check the topic under each card. Two cards from the same set count once.',
+  ];
+  function trait({ id, finish, grade, serial }, mode) {
+    const card = cards.get(id);
+    if (!card) return;
+    if (mode === 1) return OddBinder.editionFamily({card, kind:finish, grade, serial});
+    return mode === 0 ? card.rarity : card.set;
+  }
   const label = (key, mode) => mode === 2 ? topics.get(key) || key : key;
   function exhibitValues(book, mode) {
-    const held = (book?.items || []).filter(item => cards.has(item.id) && resolvePrint(item));
+    // Older exhibits may have stale grades. Match the exact print in the collection.
+    const held = (book?.items || []).map(resolvePrint).filter(Boolean);
     return new Set(held.map(item => trait(item, mode)).filter(Boolean));
+  }
+  function countedTraits(values, mode) {
+    const list = node('ul', null, 'ar-counted');
+    list.setAttribute('aria-label', 'Counted ' + prompts[mode]);
+    for (const value of values) list.append(node('li', label(value, mode)));
+    return list;
   }
   function searchOwned(parent, api) {
     const search = input('Search my cards', 'search'), matches = node('div', null, 'pick-list');
@@ -87,7 +104,7 @@ window.AtlasClub = (() => {
     search.oninput = show;
     parent.append(search, matches);
   }
-  function render(main, api) {
+  function render(main, api, draft) {
     const key = location.hash.split('/')[1] || '',
       id = Number(key) - 1,
       entry = cases[id];
@@ -120,11 +137,13 @@ window.AtlasClub = (() => {
     status.setAttribute('role', 'status');
     page.append(status);
     const note = (text) => (status.textContent = text);
-    const period = key === 'weekly' ? week() : day();
-    const token = entry ? 'case' + key : key + period;
+    const weeklyChallenge = key === 'weekly' || key === 'gallery';
+    const period = weeklyChallenge ? week() : day();
+    const token = entry ? 'case' + key : (weeklyChallenge ? 'weekly' : key) + period;
     let mystery;
     function win(cents = 500, raceSummary = null, bookIndex) {
-      if (!entry && period !== (key === 'weekly' ? week() : day())) {
+      if (!entry && period !== (weeklyChallenge ? week() : day())) {
+        if (key === 'gallery') return render(main, api);
         board.replaceChildren(node('h2', 'The challenge has changed.'),
           node('p', 'The previous reward period ended during this round.'),
           button('Start the new challenge', () => render(main, api)), link('Back to the Archives', ''));
@@ -134,7 +153,7 @@ window.AtlasClub = (() => {
       const ok = save((a, s, credit) => {
         const wins = (a.wins ??= {});
         if (wins[token]) return false;
-        if (key === 'weekly' && exhibitValues(a.books?.[bookIndex], period % 3).size < 3) {
+        if (weeklyChallenge && exhibitValues(a.books?.[bookIndex], period % 3).size < 3) {
           reason = 'This exhibit changed. Check your current prints and try again.';
           return false;
         }
@@ -151,6 +170,11 @@ window.AtlasClub = (() => {
         s.wallet.cents += cents;
       });
       if (!ok && !done(token)) { note(reason || 'Could not save. Try again.'); return false; }
+      if (key === 'gallery') {
+        render(main, api);
+        api.toast(ok ? '$12 earned for your weekly exhibit.' : 'Already collected');
+        return;
+      }
       board.replaceChildren(
         node('small', entry ? 'CASE CLOSED' : 'CHALLENGE COMPLETE'),
         node('h2', ok ? money(cents) + ' earned' : 'Already collected'),
@@ -178,7 +202,7 @@ window.AtlasClub = (() => {
         source.rel = 'noopener noreferrer';
         board.append(source, button('Find this card', () => OddCatalogBrowser.showCardRoutes(mystery, api)));
       }
-      if (key === 'weekly') board.append(link('View exhibit', 'gallery/' + bookIndex));
+      if (weeklyChallenge) board.append(link('View exhibit', 'gallery/' + bookIndex));
       board.append(link('Back to the Archives', ''));
       board.scrollIntoView({block:'nearest'});
       note('');
@@ -218,7 +242,9 @@ window.AtlasClub = (() => {
     if (key === 'press') return window.WikiPress.draw(board,api);
     if (key === 'museum') return window.WikiMuseum.draw(board,api);
     if (key === 'trails') return window.WikiTrails.library(board,api);
-    if (key === 'gallery') return gallery(board, api);
+    if (key === 'gallery') return gallery(board, api, period, i => {
+      if (win(1200, null, i) === false) status.scrollIntoView({block:'nearest'});
+    }, draft);
     if (key === 'watch') return watch(board, api);
     if (done(token) && key !== 'weekly') board.append(node('small', 'Already earned · replay for fun'));
     else if (entry) board.append(node('small', entry[2] + '   /   ' + money(500) + ' + exclusive foil'));
@@ -264,18 +290,19 @@ window.AtlasClub = (() => {
     if (key === 'weekly') {
       const mode = period % 3;
       const books = state().books || [];
-      p('Choose three different ' + prompts[mode] + ' for one exhibit. ' +
-        (done(token) ? 'You earned this week’s $12.' : 'Earn $12 once this week, even with a private exhibit.'));
+      p(done(token) ? 'You claimed this week’s $12. A new theme starts Monday.' :
+        'Show three different ' + prompts[mode] + ' in one exhibit to earn $12 once this week. Private exhibits count.');
+      if (!done(token)) p(weeklyHint[mode]);
       const rows = books.map((book, i) => ({ book, i, values: exhibitValues(book, mode) }))
         .sort((a,b) => b.values.size - a.values.size);
       for (const {book, i, values} of rows) {
         const item = node('article', null, 'ar-entry');
         const info = node('div');
-        info.append(link(book.name, 'gallery/' + i), node('span', Array.from(values, key => label(key, mode)).join(' · ') || 'No held prints'));
-        const submit = button(done(token) ? 'Filed this week' : values.size >= 3 ? 'Claim $12' : values.size + ' / 3',
-          () => win(1200, null, i));
-        submit.disabled = done(token) || values.size < 3;
-        item.append(info, submit);
+        info.append(link(book.name, 'gallery/' + i), node('span', (book.public ? 'Public' : 'Private') +
+          ' · ' + Math.min(values.size,3) + '/3 ' + prompts[mode]), countedTraits(values, mode));
+        item.append(info);
+        if (!done(token)) item.append(values.size >= 3 ? button('Claim $12', () => win(1200, null, i)) :
+          link(book.public ? 'View exhibit →' : 'Edit exhibit →', 'gallery/' + i));
         stage.append(item);
       }
       if (!rows.length) {
@@ -866,7 +893,7 @@ window.AtlasClub = (() => {
     });
   }
   let verificationPending;
-  function gallery(board, api) {
+  function gallery(board, api, period, claim, draft) {
     const page = board.closest('.club');
     page.classList.add('ex-room');
     const profileLink = node('a', '← My profile');
@@ -874,14 +901,21 @@ window.AtlasClub = (() => {
     (page.querySelector('.ar-subnav') || page).append(profileLink);
     const path = location.hash.split('/')[2];
     const books = state().books || [];
-    const index = Number(path), book = books[index];
-    const period = week(), mode = period % 3, weekly = !done('weekly' + period);
+    const index = Number(path), book = draft?.book || books[index];
+    const editable = !book?.public || !!draft;
+    const mode = period % 3, weekly = !done('weekly' + period);
     const values = exhibitValues(book, mode);
     const count = book ? values.size : Math.max(0,...books.map(b=>exhibitValues(b,mode).size));
     const goal = node('section',null,'ar-goal');
-    goal.append(node('strong', weekly ? 'Three different ' + prompts[mode] : 'Weekly exhibit filed ✓'),
-      node('span', weekly ? (count >= 3 ? 'Ready to submit' : count + ' / 3 collected') + ' · $12' : 'New theme next week'));
-    if (weekly && count >= 3) goal.append(link('Submit exhibit →','weekly'));
+    goal.append(node('strong', weekly ? 'Three different ' + prompts[mode] : '$12 claimed this week ✓'),
+      node('span', weekly ? (!book && books.length ? 'Best exhibit · ' : '') + Math.min(count,3) + '/3 · $12' : 'New theme Monday'));
+    if (weekly) {
+      if (book && count) goal.append(countedTraits(values, mode));
+      if (count < 3) goal.append(node('span', weeklyHint[mode], 'ar-hint'));
+      else if (draft) goal.append(node('span','Update the exhibit to claim your reward.', 'ar-hint'));
+      else if (book) goal.append(button('Claim $12', () => claim(index)));
+      else goal.append(link('Choose an exhibit to claim $12 →','weekly'));
+    }
     const notice = node('div', null, 'ex-note');
     notice.setAttribute('role', 'status');
     board.append(notice,goal);
@@ -905,7 +939,7 @@ window.AtlasClub = (() => {
     }
     // Indexes in old bookmarks are positional. Never apply an older screen's
     // edit to a different book after a sync, deletion or cross-tab write.
-    const initial = JSON.stringify(books);
+    const initial = draft?.initial ?? JSON.stringify(books);
     function commit(edit) {
       const saved = E.campaignTransaction((s) => {
         const all = ((s.story.club ??= {}).books ??= []);
@@ -923,7 +957,7 @@ window.AtlasClub = (() => {
       const title = input('Exhibit name');
       title.maxLength = 42;
       title.required = true;
-      title.placeholder = 'e.g. Wooden wonders';
+      title.placeholder = 'e.g. Rubik’s Cube';
       title.value = target?.name || '';
       const label = node('label', 'Exhibit name');
       label.append(title);
@@ -954,7 +988,7 @@ window.AtlasClub = (() => {
     if (!book) {
       if (path) board.append(link('← All exhibits', 'gallery'));
       if (path && path !== 'new') message('That exhibit is no longer here.');
-      board.append(node('p','Arrange up to 12 prints around a theme. They stay in your collection and their binders. Each exhibit starts private.'));
+      board.append(node('p','Pick up to 12 prints for one exhibit. They stay in your binders. Exhibits start private and can earn the weekly reward without publishing.'));
       if (books.length < 20) board.append(editor());
       else board.append(node('p','All 20 exhibit spaces are in use.'));
       if (books.length) {
@@ -979,27 +1013,31 @@ window.AtlasClub = (() => {
     const header = node('div',null,'ex-toolbar');
     header.append(link('← All exhibits','gallery'));
     if (books.length < 20) header.append(link('New exhibit','gallery/new'));
-    header.append(node('small',book.public ? 'Public exhibit' : 'Private draft'));
+    header.append(node('small',draft ? 'Editing public exhibit' : book.public ? 'Public exhibit' : 'Private exhibit'));
     const hero = node('div', null, 'ex-cover ex-hero ' + coverOf(book));
     const heading = node('h2', book.name);
     hero.append(node('small','Exhibit ' + String(index+1).padStart(2,'0') + '   /   ' + book.items.length + ' of 12 prints'), heading);
     const actions = node('div',null,'ex-actions');
-    const info = node('p',book.public
-      ? 'Anyone can see this exhibit. Unpublish to edit it privately.'
-      : 'The title and prints will be public on your profile and in the market, including for guests.');
+    const info = node('p',draft
+      ? 'Your current exhibit stays public. Update it before leaving to save your changes.'
+      : book.public ? 'Anyone can see this exhibit. Edit it here or unpublish to make it private.'
+      : 'You can claim the weekly reward privately. Publishing shows your title and prints to everyone on your profile and in the market.');
     board.append(header,hero,actions,info);
     const shelf = node('div',null,'ex-pieces');
-    function repaint(focus) {
+    function repaint(focus, nextDraft) {
       const main = board.closest('main');
       if (!main) return;
       const scroll = getComputedStyle(main).overflowY === 'auto' ? main : document.scrollingElement;
       const top = scroll.scrollTop;
-      render(main, api);
+      render(main, api, nextDraft);
       scroll.scrollTop = top;
       if (focus) main.querySelector(focus)?.focus({preventScroll:true});
     }
     function change(edit, focus) {
-      if (!book.public && commit(all => edit(all[index]))) repaint(focus);
+      if (draft) {
+        if (edit(book) !== false) repaint(focus, draft);
+        else message('This print is no longer available. Check your collection.');
+      } else if (!book.public && commit(all => edit(all[index]))) repaint(focus);
     }
     async function visibility(publish, retry = false) {
       if (!OddAccount.signedIn) { message('Sign in to change exhibit visibility.'); return; }
@@ -1022,9 +1060,10 @@ window.AtlasClub = (() => {
             }
           }
           if (!commit(all => {
-            const b = all[index];
+            const b = draft ? structuredClone(draft.book) : all[index];
             if (publish && (!b.items.length || b.items.some(c => !resolvePrint(c)))) return false;
             b.public = publish;
+            all[index] = b;
           })) return;
           pending = true;
         }
@@ -1037,18 +1076,18 @@ window.AtlasClub = (() => {
         try { localStorage.removeItem(key); } catch {}
         window.dispatchEvent(new Event('wiki:friends'));
         if (board.isConnected) {
-          repaint();
-          api.toast(retry ? 'Public exhibits verified.' : publish ? 'Published on your profile.' : 'Exhibit unpublished.');
+          repaint(null, retry ? draft : undefined);
+          api.toast(retry ? 'Public exhibits verified.' : draft ? 'Public exhibit updated.' : publish ? 'Published on your profile.' : 'Exhibit unpublished.');
         }
       } catch {
         if (!pending) { message('Could not check your profile. Reconnect and try again.'); return; }
         // A lost response may follow a successful update. A retry verifies
         // the current intent and never inverts the saved flag again.
-        if (board.isConnected) repaint('.ex-note button');
+        if (board.isConnected) repaint('.ex-note button', retry ? draft : undefined);
         api.toast('Could not verify your public exhibits. Retry sync in My exhibits.');
       } finally { board.inert = false; }
     }
-    if (!book.public) {
+    if (editable) {
       const rename = button('Rename', () => {
         const form = editor(book);
         form.append(button('Cancel', () => { form.replaceWith(heading); rename.hidden = false; }));
@@ -1057,12 +1096,14 @@ window.AtlasClub = (() => {
         form.querySelector('input').focus();
       });
       const styles = node('div',null,'ex-actions');
+      styles.setAttribute('role','group');
+      styles.setAttribute('aria-label','Cover color');
       for (const color of covers) {
         const b = button(color, () => change(target => target.cover = color),'ex-swatch ' + color);
         b.setAttribute('aria-pressed',String(coverOf(book) === color));
         styles.append(b);
       }
-      hero.append(rename, styles);
+      hero.append(rename, node('small','Cover color · Decoration only','ex-color-label'), styles);
       const add = button('Add a card', () => {
         const copies = [];
         for (const [subject, holding] of Object.entries(E.state.collection)) {
@@ -1078,8 +1119,8 @@ window.AtlasClub = (() => {
         }
         const qualify = weekly && values.size < 3;
         WikiFriends.pickForExhibit({copies,excluded,
-          filter: qualify ? ({subject:id,finish}) => {
-            const value = trait({id,finish}, mode);
+          filter: qualify ? ({subject:id,finish,grade,serial}) => {
+            const value = trait({id,finish,grade,serial}, mode);
             return !!value && !values.has(value);
           } : undefined,
           filterLabel: qualify ? 'Only show new ' + prompts[mode] : '',
@@ -1096,12 +1137,18 @@ window.AtlasClub = (() => {
       add.disabled = book.items.length >= 12;
       actions.append(add);
     }
-    const publish = button(book.public ? 'Unpublish' : 'Publish on profile', () => visibility(!book.public),'ex-share');
-    publish.disabled = !book.public && (!printable.length || stale > 0);
-    actions.append(publish);
-    if (!book.public && book.items.length >= 12) board.append(node('p','Exhibit full. Remove a print to make room.'));
-    if (!book.public && !Object.keys(E.state.collection).length) board.append(button('Open a pack to add prints',api.openPacks));
-    if (stale) board.append(node('p',book.public ? 'Prints you no longer own are omitted after a profile refresh.' : 'Remove prints you no longer own before publishing.'));
+    if (editable) {
+      const publish = button(draft ? 'Update public exhibit' : 'Publish on profile', () => visibility(true),'ex-share');
+      publish.disabled = !printable.length || stale > 0;
+      actions.append(publish);
+      if (draft) actions.append(button('Cancel edits', () => repaint('.ex-actions button')));
+    } else {
+      actions.append(button('Edit exhibit', () => repaint('.ex-add', {initial,book:structuredClone(book)})),
+        button('Unpublish', () => visibility(false),'ex-share'));
+    }
+    if (editable && book.items.length >= 12) board.append(node('p','Exhibit full. Remove a print to make room.'));
+    if (editable && !Object.keys(E.state.collection).length) board.append(button('Open a pack to add prints',api.openPacks));
+    if (stale) board.append(node('p',editable ? 'Remove prints you no longer own before publishing.' : 'Prints you no longer own are omitted after a profile refresh.'));
     if (!book.items.length) shelf.append(node('p','Choose your first print with Add a card.','ex-empty'));
     book.items.forEach((c,i)=>{
       const item = node('div',null,'ex-piece');
@@ -1116,7 +1163,7 @@ window.AtlasClub = (() => {
         if (weekly && mode !== 1) view.append(node('span',label(trait(c,mode),mode),'ex-trait'));
         item.append(view);
       } else item.append(node('strong',title),node('p','No longer held'));
-      if (!book.public) {
+      if (editable) {
         const moves = node('div',null,'ex-moves');
         for (const n of [-1,1]) {
           const to = i+n;

@@ -1,5 +1,11 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Weekly exhibits
+
+Full Art, Full Art · Newspaper and Full Art · Ice count as three finishes, even on the same subject. See which finishes count and claim $12 once per week from a private or public exhibit. Pine, Claret and Ochre only change the cover color.
+
+Choose **Edit exhibit** to work on a public exhibit while the original stays visible. Choose **Update public exhibit** before leaving to save the changes, or **Cancel edits** to discard them.
+
 ## 2026-12-31 · Wanted trade slots and The Redacted Files
 
 Wanted shows what you give and what you get. In Cold storage, three different Ice editions fill the first three slots. The fourth needs a spare Standard Hockey puck with a float of 0.800000 or higher. Tap a slot to inspect a match or find out what’s missing. The receipt shows the exact copies leaving My Cards and what stays in each binder.

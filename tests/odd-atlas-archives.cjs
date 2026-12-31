@@ -216,7 +216,8 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await page.waitForSelector('.ex-view');
       assert.equal(await page.locator('.ex-view').count(), 1);
       await go('weekly');
-      assert.ok(await page.locator('.case-weekly button').first().isDisabled());
+      assert.equal(await page.locator('.case-weekly button:enabled').count(),0);
+      await page.locator('.case-weekly').getByText('Edit exhibit →').waitFor();
       await go('race');
       await page.waitForSelector('.race-article a');
       await checkWidth();
