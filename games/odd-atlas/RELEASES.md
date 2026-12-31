@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Wikipedia links on 3D cards
+
+Tap **Wikipedia ↗** at the bottom left of a 3D card to open its article in a new tab. The card stays face up, even when enlarged. Tap elsewhere on the card to flip it.
+
 ## 2026-12-31 · Price cards in bulk
 
 Open **Sell cards → Bulk list cards** to see each print and edit its asking price. **Extras only** keeps your best copy of each edition. Filed prints always stay in their binders. Turn on **Keep spares for completed binders** to protect loose copies that fit them, too.

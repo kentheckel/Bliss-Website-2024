@@ -169,7 +169,6 @@
       current=i;
       const c=prints[i];
       const face=render(c,info);
-      face.inert=true;
       model=window.WikiInspectCard.create(face,{serial:c.serial,grade:c.grade,title:c.card.title,finish:c.card.campaignFinish||c.kind});
       frame.replaceChildren(model.element);
       counter.textContent='Copy '+(i+1)+' / '+n;
@@ -195,7 +194,7 @@
         // Move the new model, not its frame, so flips remain independent.
         const timing={duration:270,easing:'cubic-bezier(.2,.76,.25,1)'};
         old.classList.add('mc-exiting');
-        old.setAttribute('aria-hidden','true');
+        old.inert=true;
         frame.append(old);
         old.animate([{transform:offset||'none'},{transform:'translateX('+(-dir*95)+'%) rotate('+(-dir*9)+'deg)',opacity:0}],timing)
           .onfinish=()=>old.remove();

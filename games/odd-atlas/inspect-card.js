@@ -142,6 +142,8 @@
     }
     element.addEventListener('pointermove', event => {
       if (grip || frame || event.buttons || event.pointerType !== 'mouse' || reduced.matches) return;
+      // Don't tilt the link away from the pointer just before a click.
+      if (event.target.closest('a[href]')) return;
       const box = element.getBoundingClientRect();
       if (!box.width || !box.height) return;
       const x = (event.clientX - box.left) / box.width, y = (event.clientY - box.top) / box.height;
@@ -168,7 +170,7 @@
     // Decide after a few pixels so a gentle wiggle lights the foil. A held
     // drag or a vertical start locks rotation until the pointer is released.
     surface.onpointerdown=e=>{
-      if(!e.isPrimary||e.button!==0||gesture)return;
+      if(!e.isPrimary||e.button!==0||gesture||e.target.closest('a[href]'))return;
       gesture={id:e.pointerId,wing:wings.find(w=>w.contains(e.target)),x:e.clientX,y:e.clientY,time:e.timeStamp,mode:''};
       surface.setPointerCapture(e.pointerId);
     };
@@ -204,7 +206,7 @@
       }
     }
     surface.onpointerup=surface.onpointercancel=surface.onlostpointercapture=end;
-    surface.oncontextmenu=e=>e.preventDefault();
+    surface.oncontextmenu=e=>{if(!e.target.closest('a[href]'))e.preventDefault();};
     return function cancelGesture(){
       gesture=null;
       surface.style.removeProperty('transform');
@@ -238,7 +240,8 @@
     });
     // Samples can use a seed to select an edition, but have no physical float.
     if(copy.preview)face.querySelector('.ob-float')?.remove();
-    face.inert=true;
+    // Only thumbnails are decorative. The current print has live article links.
+    if(compact)face.inert=true;
     return face;
   }
 
@@ -353,7 +356,7 @@
       surface.append(...wings);
       windowBox.append(prev,next);
     }
-    surface.setAttribute('role','img');
+    surface.setAttribute('role','group');
     surface.append(frame);windowBox.append(surface);
     root.append(windowBox,tools,hint);
     const cancel=bind(surface,()=>model,{browse:()=>n>1&&!root.closest('.wi-focus'),step,wings});
@@ -385,6 +388,7 @@
       }
       if(old&&!reduced()){
         const timing={duration:260,easing:'cubic-bezier(.2,.76,.25,1)'};
+        old.inert=true;
         old.classList.add('wi-out');
         frame.append(old);
         old.animate([{transform:offset||'none'},{transform:'translateX('+(-direction*100)+'%) rotate('+(-direction*12)+'deg)',opacity:0}],timing)
