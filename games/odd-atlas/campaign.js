@@ -71,9 +71,10 @@
     const rooms = Array.from({length:36}, (_,i)=>i+1);
     const completed = rooms.filter(cleared).length;
     const next = rooms.find(n=>!cleared(n));
-    const label = !next ? 'View story rewards' : completed || getRoom(next).started
+    const startedChapter = next && (getRoom(next).started || getRoom(next).hint > 0) ? next : null;
+    const label = !next ? 'View story rewards' : completed || startedChapter
       ? 'Continue chapter '+next : 'Start chapter 1';
-    return {completed, label, href:next ? rootRoute+'/'+next : collectionRoute};
+    return {completed, label, startedChapter, href:next ? rootRoute+'/'+next : collectionRoute};
   }
   function originalArchive() {
     const box=el('details','cw-originals');

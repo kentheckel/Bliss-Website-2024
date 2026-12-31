@@ -133,7 +133,7 @@ window.WikiArchives = (() => {
     return account.phase === 'saving' ? 'Saving to account…' : 'On this device · sync pending';
   }
   document.addEventListener('atlas:account',()=>{
-    const label = document.querySelector('.ar-continue span');
+    const label = document.querySelector('.ar-sync');
     if (label) label.textContent = syncLabel();
   });
 
@@ -228,15 +228,80 @@ window.WikiArchives = (() => {
     section.append(pair);
   }
 
+  function unfinished({story,wallet,cases,day,done,drafts,clueLevel},openSorting) {
+    const items = WikiDuel.unfinished();
+    const add = (path,title,detail,time=0) => items.push({path,title,detail,time});
+    cases.forEach(([title],i)=>{
+      const n = i+1;
+      if (drafts[n]) add(String(n),title,'File '+String(n).padStart(2,'0')+(done('case'+n)?' · Replay':''),drafts[n]);
+    });
+    if (drafts.race) add('race','Daily Wiki Race',done('race'+day)?'Practice':WikiDuel.daily().join(' → '),drafts.race);
+    if (drafts['lost-found']) add('lost-found','Lost & Found',wallet.daily.lostFound?.length?'Daily · Replay':'Daily riddles',drafts['lost-found']);
+    if (drafts.mystery || (clueLevel && !done('mystery'+day))) {
+      add('mystery','Mystery card',(done('mystery'+day)?'Practice':'Daily')+' · Clue '+(clueLevel+1)+'/3',drafts.mystery);
+    }
+    if (drafts.foundry && !story.foundryGuitar) add('foundry','The Lost Guitar','Foundry',drafts.foundry);
+
+    // Some older saves track progress without a move timestamp. Keep those
+    // after dated drafts, using the same next step as each puzzle's own page.
+    for (const scope of ['weekly','monthly']) {
+      const record = wallet[scope];
+      const goal = WikiChallenges.goals(scope,record.day).find(g=>g.key==='tour');
+      const path = WikiChallenges.next(record,goal)?.path;
+      if (!path) continue;
+      const time = checkpoint('tour-'+scope,path).time;
+      const leg = (record.tour?.length || 0)+1;
+      if (time || leg>1) add(path,goal.title,(scope==='weekly'?'Weekly':'Monthly')+' tour · Route '+leg+'/'+goal.n,time);
+    }
+    const sorted = wallet.monthly.sorting?.length;
+    if (sorted) {
+      const goal = WikiSortingRoom.goal('monthly',wallet.monthly.day);
+      if (sorted < goal.n) add(null,'Sorting Room','Monthly · '+sorted+'/'+goal.n+' filed');
+    }
+    for (const t of WikiTrails.trails) {
+      const record = story.trails?.[t.id];
+      if (record?.solved) continue;
+      const time = WikiTrails.draft(t).time;
+      if (time || record?.found?.length) add('trails/'+t.id,t.title,'Rabbit Hole',time);
+    }
+    OddStory.originals.forEach((title,i)=>{
+      const status = OddStory.status(story,i+1);
+      if (status.started && !status.complete) add('original/'+(i+1),title,'Original story');
+    });
+    const {startedChapter,href} = OACampaign.progress();
+    if (startedChapter) add(href.slice('#story/'.length),'Night Inventory','Chapter '+startedChapter);
+    if (!items.length) return;
+
+    const section = el('section','ar-unfinished');
+    section.setAttribute('aria-labelledby','ar-unfinished-title');
+    const head = el('div','ar-unfinished-head');
+    const title = el('h2','','Unfinished puzzles ('+items.length+')');
+    title.id = 'ar-unfinished-title';
+    head.append(title,el('span','ar-sync',syncLabel()));
+    const list = el('ul','ar-saves');
+    for (const item of items.sort((a,b)=>b.time-a.time)) {
+      const li = el('li');
+      const resume = item.path ? link(item.path,null,'ar-continue') : button('ar-continue','',openSorting);
+      const words = el('span','ar-label');
+      words.append(el('strong','',item.title),el('span','',item.detail));
+      resume.append(words,el('span','ar-action','Resume ›'));
+      li.append(resume);
+      list.append(li);
+    }
+    section.append(head,list);
+    return section;
+  }
+
   let returnTo;
   window.addEventListener('hashchange',()=>{
     if (!/^#story(?:\/|$)/.test(location.hash)) returnTo = null;
   });
   function render(main, api, {cases, day, week, done, save, exhibitValues, mysteryPrize, raceRange, drafts}) {
-    const {story, wallet} = api.state;
     OddEngine.fieldwork();
+    const {story, wallet} = api.state;
     const club = story.club || {};
     const page = el('section','club ar-index');
+    page.dataset.day = day;
     const header = el('header','ar-title');
     const today = new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',weekday:'short'});
     header.append(el('h1','','The Archives'),el('time','',today));
@@ -260,32 +325,19 @@ window.WikiArchives = (() => {
     }
 
     page.append(header, nav);
-    const titles = {'lost-found':'Lost & Found',race:'Daily Wiki Race',mystery:'Mystery card',foundry:'The Lost Guitar'};
-    const active = Object.entries(drafts).map(([path,time])=>({
-      path,time,title:cases[Number(path)-1]?.[0] || titles[path],
-    }));
-    for (const scope of ['weekly','monthly']) {
-      const record = OddEngine.fieldwork(scope);
-      const goal = WikiChallenges.goals(scope,record.day).find(g=>g.key==='tour');
-      const path = WikiChallenges.next(record,goal)?.path;
-      if (path) active.push({path,title:goal.title,time:checkpoint('tour-'+scope,path).time});
-    }
-    const friend = WikiDuel.resume();
-    if (friend) active.push(friend);
-    for (const t of WikiTrails.trails) {
-      if (!story.trails?.[t.id]?.solved) active.push({path:'trails/'+t.id,title:t.title,time:WikiTrails.draft(t).time});
-    }
-    const latest = active.filter(item=>item.time).sort((a,b)=>b.time-a.time)[0];
-    if (latest) {
-      const resume = link(latest.path,null,'ar-continue');
-      resume.append(el('strong','','Resume · '+latest.title+' →'),el('span','',syncLabel()));
-      page.append(resume);
+    const clueLevel = club.clue?.day === day ? club.clue.level : 0;
+    function refreshUnfinished() {
+      const old = page.querySelector('.ar-unfinished');
+      const restore = old?.contains(document.activeElement);
+      const section = unfinished({story,wallet,cases,day,done,drafts,clueLevel},()=>openJobs('monthly','sorting'));
+      old?.remove();
+      if (section) nav.after(section);
+      if (restore) (section?.querySelector('button') || jobs).focus({preventScroll:true});
     }
     page.append(board);
     const reset = new Date((day+1)*86400000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
     const daily = shelf('Today','Today','Daily reset · '+reset);
     const opportunities = el('div','ar-rows');
-    const clueLevel = club.clue?.day === day ? club.clue.level : 0;
     const opened = wallet.daily?.day === day ? Math.min(wallet.daily.packs,3) : 0;
     const prompt = ['rarities','finishes','topics'][week%3];
     const best = Math.max(0, ...(club.books || []).map(book => exhibitValues(book,week%3).size));
@@ -296,9 +348,14 @@ window.WikiArchives = (() => {
       row('weekly','Weekly exhibit',done('weekly'+week) ? '$12 claimed this week ✓' : weekly));
     const games = el('div','ar-games');
     games.append(race(story,day,done('race'+day),raceRange,drafts.race),opportunities);
-    const jobs = button('ar-jobs','',()=>OddCounter.open(jobs.dataset.scope,()=>{
-      if (page.isConnected) refreshJobs();
-    }));
+    const jobs = button('ar-jobs','',()=>openJobs(jobs.dataset.scope));
+    function openJobs(scope,goal) {
+      OddCounter.open(scope,()=>{
+        if (!page.isConnected) return;
+        refreshJobs();
+        refreshUnfinished();
+      },goal);
+    }
     function refreshJobs() {
       const ready = [];
       for (const scope of OddExchange.cadences) {
@@ -315,6 +372,7 @@ window.WikiArchives = (() => {
         el('b','','View all ›'));
     }
     refreshJobs();
+    refreshUnfinished();
     daily.append(games,jobs);
     if (story.goldTickets > 0) {
       const redeem = button('ar-gold','Redeem 1 of '+story.goldTickets+' golden ticket'+(story.goldTickets===1?'':'s')+' · Random $5–$20',()=>{
@@ -357,14 +415,15 @@ window.WikiArchives = (() => {
     returnTo = null;
     if (anchor) requestAnimationFrame(()=>{
       if (!page.isConnected) return;
-      const tile = Array.from(board.querySelectorAll('a')).find(a=>a.getAttribute('href')===anchor);
+      const source = anchor.unfinished ? page.querySelector('.ar-unfinished') : board;
+      const tile = source && Array.from(source.querySelectorAll('a')).find(a=>a.getAttribute('href')===anchor.href);
       if (!tile) return;
       tile.focus({preventScroll:true});
       tile.scrollIntoView({block:'center',behavior:'instant'});
     });
     page.addEventListener('click',event=>{
       const a = event.target.closest('a');
-      if (a && !event.metaKey && !event.ctrlKey) returnTo = a.getAttribute('href');
+      if (a && !event.metaKey && !event.ctrlKey) returnTo = {href:a.getAttribute('href'),unfinished:a.classList.contains('ar-continue')};
     });
   }
 

@@ -76,6 +76,20 @@ test('Archive directory, private collection progress and navigation',async t=>{
       assert(credit>=500&&credit<=2000);
       assert.equal(await page.locator('.ar-gold').count(),0);
       await fits();
+      await page.goto(url+'#story/2');
+      await page.getByLabel('Frequency').fill('17');
+      await page.goto(url+'#story/4');
+      await page.locator('.evidence [data-id=cube]').click();
+      await page.goto(url+'#story/foundry');
+      await page.getByLabel(/Six notes/).fill('E A D');
+      await page.goto(url+'#story');
+      const saves=page.getByRole('region',{name:'Unfinished puzzles (3)'});
+      await saves.waitFor();
+      await fits();
+      assert.equal(await saves.getByRole('link',{name:/Resume/}).count(),3);
+      if (process.env.ARCHIVE_SHOTS) await saves.screenshot({path:path.join(process.env.ARCHIVE_SHOTS,'unfinished-'+width+'.png')});
+      await saves.getByRole('link',{name:/The Numbers Station/}).click();
+      assert.equal(await page.getByLabel('Frequency').inputValue(),'17');
       assert.deepEqual(errors,[]);
     });
   }

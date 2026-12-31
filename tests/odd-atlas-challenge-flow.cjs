@@ -251,14 +251,57 @@ test('Sorting Room teaches on misses, saves each drawer, resumes and pays only o
     await solve('monthly');
     assert.equal(await p.evaluate(()=>OddEngine.state.wallet.monthly.sorting.length),i+1);
     if(i===5){
+      await p.locator('.dialog-top button').click();
+      await p.locator('.ar-unfinished').getByText('Monthly · 6/24 filed').waitFor();
       await p.reload();
-      await open(true);
+      await p.locator('.ar-continue').filter({hasText:'Sorting Room'}).click();
       assert.match(await p.locator('.sort-meta').innerText(),/Drawer 2 of 4/i);
     }else await next();
   }
   await p.locator('[data-goal=sorting][data-state=ready] button').click();
   await p.waitForSelector('[data-goal=sorting][data-state=claimed]');
   assert.equal(await p.evaluate(()=>OddEngine.state.wallet.cents),1220);
+  await p.locator('.dialog-top button').click();
+  await p.locator('.counter-dlg').waitFor({state:'detached'});
+  assert.equal(await p.locator('.ar-unfinished').count(),0);
+});
+
+test('A friend challenge and a custom race can both be resumed independently',async t=>{
+  const p=await start(t);
+  await p.goto(url+'#story/duel');
+  await p.getByText('Start my run').click();
+  await p.locator('a[data-wiki-article="House of the Sun"]').click();
+  await p.waitForSelector('.race-clicks:text("1 click")');
+  const custom=await p.locator('.race-trail').textContent();
+  const invite='#story/duel/'+Buffer.from(JSON.stringify([['0:17','Apple','Orange']])).toString('base64url');
+  await p.goto(url+invite);
+  await p.getByText('Race my friend').click();
+  await p.waitForSelector('.race-article a');
+  await p.goto(url+'#story');
+  await p.locator('.ar-unfinished').waitFor();
+  assert.deepEqual(await p.locator('.ar-continue').evaluateAll(rows=>rows.map(a=>a.hash).sort()),['#story/duel',invite]);
+  await p.locator('.ar-continue').filter({hasText:'Your race'}).click();
+  await p.waitForSelector('.race-article a');
+  assert.equal(await p.locator('.race-trail').textContent(),custom);
+  await p.getByText('Change cards').click();
+  await p.goto(url+'#story');
+  await p.locator('.ar-continue').getByText('Friend race').click();
+  await p.waitForSelector('.race-article a');
+  assert.equal(await p.locator('.race-trail').textContent(),'Apple');
+});
+
+test('An open directory drops expired daily puzzles while keeping permanent saves',async t=>{
+  const p=await start(t);
+  await p.goto(url+'#story/4');
+  await p.locator('.evidence [data-id=cube]').click();
+  await p.goto(url+'#story/mystery');
+  await p.getByLabel('Article title').fill('guess');
+  await p.goto(url+'#story');
+  await p.locator('.ar-continue[href="#story/mystery"]').waitFor();
+  await p.evaluate(()=>window.advance());
+  await p.locator('.ar-continue[href="#story/mystery"]').waitFor({state:'detached'});
+  await p.locator('.ar-continue').click();
+  await p.locator('.evidence [data-id=cube][aria-pressed=true]').waitFor();
 });
 
 test('monthly preview, earned card, new month and past proofs fit the phone',async t=>{

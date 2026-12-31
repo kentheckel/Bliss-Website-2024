@@ -2,7 +2,7 @@
   'use strict';
   const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
   const action=(label,fn,cls='btn btn-line')=>{const b=el('button',label,cls);b.type='button';b.onclick=fn;return b;};
-  function open(mode,onClose) {
+  function open(mode,onClose,initialGoal) {
     const e=window.OddEngine, ex=window.OddExchange;
     const art={openPacks:'discoball',packStyles:'origami',foilSubjects:'opal',sorting:'curiositycabinet',quick:'paperclip',stunt:'labyrinth',lostFound:'cardcatalog',doubleBill:'camera',readingList:'letterlocking',
       tour:'hotair',caseChain:'pneumatictube',returns:'deadletter',remixRun:'pennyblack',nightShift:'luna'};
@@ -380,6 +380,7 @@
       dialog.remove();onClose?.();
     },{once:true});
     paint();dialog.showModal();
+    if(initialGoal==='sorting')sortingRoom(mode,displayedPeriod);
   }
   window.OddCounter={open};
 })();

@@ -298,14 +298,20 @@ window.WikiDuel = (() => {
     }
   }
 
-  function resume() {
+  function unfinished() {
+    const races = [];
     const custom = WikiArchives.checkpoint('duel','#story/duel');
-    const invite = WikiArchives.checkpoint('invite');
-    if (invite.time && typeof invite.scope === 'string' && invite.scope.startsWith(prefix) &&
-        readTicket(invite.scope.slice(prefix.length)) && (!custom.time || invite.time > custom.time)) {
-      return {path:invite.scope.slice('#story/'.length),title:'Friend race',time:invite.time};
+    const {start,goal} = custom.data;
+    if (custom.time && titleOK(start) && titleOK(goal) && start !== goal) {
+      races.push({path:'duel',title:'Your race',detail:start+' → '+goal,time:custom.time});
     }
-    if (custom.time) return {path:'duel',title:'Your race',time:custom.time};
+    const invite = WikiArchives.checkpoint('invite');
+    if (invite.time && typeof invite.scope === 'string' && invite.scope.startsWith(prefix)) {
+      const runs = readTicket(invite.scope.slice(prefix.length));
+      if (runs && invite.data.trail) races.push({path:invite.scope.slice('#story/'.length),
+        title:'Friend race',detail:edge(runs.at(-1)).join(' → '),time:invite.time});
+    }
+    return races;
   }
 
   function open(board, play, warn) {
@@ -363,5 +369,5 @@ window.WikiDuel = (() => {
       button('Race my friend', () => replay(rival), 'wd-primary'));
     board.append(invite);
   }
-  return {daily, open, resume, challenge: (board, run) => share(board, [run], true)};
+  return {daily, open, unfinished, challenge: (board, run) => share(board, [run], true)};
 })();

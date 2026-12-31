@@ -1074,7 +1074,7 @@
     <details ${tab==='save'?'open':''}><summary>Save or transfer your collection</summary><div data-account-panel></div>
       <p><strong>${engine.storageAvailable?'Device saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
       <p>Every print you pull goes to My Cards. Each can fill one binder slot. Pin a binder in Discover to auto-file available copies. Your account keeps your binders, sealed packs and story together. Open this address with the same account on another device.</p>
-      <p>Signed-in progress syncs automatically. To continue a puzzle on another device, wait for <strong>Saved to account</strong>, then open <strong>Archives → Resume</strong> there. Guest puzzles follow your collection if you create a new account.</p>
+      <p>Signed-in progress syncs automatically. To continue a puzzle on another device, wait for <strong>Saved to account</strong>, then open <strong>Archives → Unfinished puzzles</strong> there and choose the puzzle you want to resume. Guest puzzles follow your collection if you create a new account.</p>
       <details><summary>Optional backups and restore</summary><div data-backup-actions></div><label for="save-file">Choose a WikiTCG backup (.txt)</label><input type="file" id="save-file" accept=".txt,text/plain">
       <label for="save-code">Save code</label><textarea id="save-code" class="save-area" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Create a code or paste a saved one"></textarea>
       <div class="small-btns"><button class="btn btn-line" id="export-code">Copy device save</button><button class="btn btn-line" id="download-code">Download device save</button><button class="btn btn-line" id="restore-code">Restore a save</button></div>
@@ -1279,6 +1279,9 @@
     try {
       await engine.gear.refill();
       if(active==='packs')room.tick(main,selectedPack,home);
+      // Expire daily entries even when the directory stays open across reset.
+      const archives=active==='story' && main.querySelector('.ar-index');
+      if(archives && Number(archives.dataset.day)!==Math.floor(Date.now()/86400000) && !document.querySelector('dialog[open]'))render();
       const left=packDialog.open && packBody.querySelector('[data-sealed-left]');
       if(left){
         const label=engine.stock().total+' sealed';

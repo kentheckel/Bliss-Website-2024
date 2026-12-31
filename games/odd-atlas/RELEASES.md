@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Unfinished puzzles in the Archives
+
+Open **Archives → Unfinished puzzles** to pick up a puzzle you’ve started. Your most recent saves come first. Choose **Resume** beside a title to return to that puzzle. Finished puzzles and expired daily boards leave the list automatically.
+
 ## 2026-12-31 · The Archivist’s Almanac
 
 Preview **Aurora · Polar Crown** in **Challenges → Monthly**. Complete all five January goals before February 1 UTC and the first dated Full Art print goes straight into My Cards. The card stays with you after reset. Each month has its own edition, exclusive to that board. Cash and boosters still have their own claim buttons.
@@ -30,7 +34,7 @@ Catalog cards show a Wikipedia image when one is available for reuse. When the i
 
 ## 2026-12-31 · Resume Archives puzzles across devices
 
-Start a puzzle on your phone and finish on your computer. Wait for **Saved to account**, then open **Archives → Resume** on the other device with the same account. For an older puzzle, open the game once on the device where you started it so it can sync. Guest drafts stay in that browser unless you transfer your guest collection to a new account. Each puzzle saves separately. If you play the same puzzle on two devices, the latest move or reset wins.
+Start a puzzle on your phone and finish on your computer. Wait for **Saved to account**, then open **Archives → Unfinished puzzles** on the other device with the same account. For an older puzzle, open the game once on the device where you started it so it can sync. Guest drafts stay in that browser unless you transfer your guest collection to a new account. Each puzzle saves separately. If you play the same puzzle on two devices, the latest move or reset wins.
 
 ## 2026-12-31 · Finding your way back
 

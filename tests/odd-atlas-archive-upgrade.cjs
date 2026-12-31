@@ -145,7 +145,12 @@ test('Saved Archives survive an update on device and from a cloud snapshot', asy
   await original.reload();
   await original.waitForFunction(()=>OddAccount.phase==='saved'&&!OddAccount.paused);
   const desktop=await open(true);
-  await desktop.locator('.ar-continue').click();
+  const saves=desktop.locator('.ar-continue');
+  assert.deepEqual(await saves.evaluateAll(links=>links.map(a=>a.hash.replace(/(tour\/\w+)\/.+/, '$1')).sort()),[
+    '#story/2','#story/campaign/2','#story/mystery','#story/original/1','#story/original/2','#story/original/3',
+    '#story/tour/monthly','#story/tour/weekly','#story/trails/shadow'
+  ]);
+  await desktop.locator('.ar-continue[href="#story/2"]').click();
   assert.equal(await desktop.getByLabel('Frequency').inputValue(),'49');
   assert.equal(await desktop.getByLabel('Three digits').inputValue(),'4');
   const afterSync=JSON.parse(translateSnapshot(cloud,false).snapshot);

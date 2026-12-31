@@ -479,6 +479,13 @@ test('Drafts survive closing a tab, stay separate, expire with daily targets and
   await p.getByLabel('Article title').fill('part');
   await p.goto(url+'#story/foundry');
   await p.getByLabel(/Six notes/).fill('E A D');
+  await p.goto(url+'#story');
+  await p.locator('.ar-unfinished').getByText('Saved on this device').waitFor();
+  assert.deepEqual(await p.locator('.ar-continue').evaluateAll(rows=>rows.map(a=>a.hash).sort()),
+    ['#story/4','#story/foundry','#story/mystery']);
+  assert.equal(await p.locator('.ar-continue').evaluateAll(rows=>rows.every(r=>r.scrollWidth<=r.clientWidth && r.getBoundingClientRect().right<=innerWidth)),true);
+  await p.locator('.ar-continue[href="#story/mystery"]').click();
+  assert.equal(await p.getByLabel('Article title').inputValue(),'part');
   // Reopen from the device store, without session history or live DOM.
   const copy=await p.context().storageState();
   const browser=p.context().browser();
@@ -487,7 +494,11 @@ test('Drafts survive closing a tab, stay separate, expire with daily targets and
   fresh.setDefaultTimeout(10000);
   await fresh.route('**/*',localRoute);
   await fresh.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'));
-  await fresh.goto(url+'#story/foundry');
+  await fresh.goto(url+'#story');
+  await fresh.locator('.ar-unfinished').waitFor();
+  assert.deepEqual(await fresh.locator('.ar-continue').evaluateAll(rows=>rows.map(a=>a.hash).sort()),
+    ['#story/4','#story/foundry']);
+  await fresh.locator('.ar-continue[href="#story/foundry"]').click();
   assert.equal(await fresh.getByLabel(/Six notes/).inputValue(),'E A D');
   await fresh.goto(url+'#story/mystery');
   assert.equal(await fresh.getByLabel('Article title').inputValue(),'');
