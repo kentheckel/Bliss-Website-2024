@@ -1105,9 +1105,11 @@ window.AtlasClub = (() => {
       if (result.error) throw new Error('Wikipedia article unavailable');
       return result;
     }
+    let lastScroll = 0;
     function remember() {
       if (stage.isConnected && !finished && trail.length) {
-        checkpoint?.write({start,goal,trail,started,scroll:panel.scrollTop});
+        lastScroll = panel.scrollTop;
+        checkpoint?.write({start,goal,trail,started,scroll:lastScroll});
       }
     }
     function complete() {
@@ -1169,11 +1171,12 @@ window.AtlasClub = (() => {
         address.textContent = wikiUrl(canonical);
         sourceLink.href = wikiUrl(canonical);
         panel.scrollTop = resuming && Number.isFinite(checkpoint.data.scroll) ? checkpoint.data.scroll : 0;
+        lastScroll = panel.scrollTop;
         feedback.replaceChildren();
         paint(reached);
         note('');
         if (reached) complete();
-        else if (!initializing || duel) remember();
+        else if (!initializing || (duel && !resuming)) remember();
       } catch (error) {
         if (id === turn && stage.isConnected) {
           const why = error.message === 'rate-limit' ? 'Wikipedia is busy. Wait a moment and retry.' : 'Could not open ' + title + '.';
@@ -1210,7 +1213,7 @@ window.AtlasClub = (() => {
       } else if (link.dataset.wikiArticle) visit(link.dataset.wikiArticle);
     });
     panel.addEventListener('auxclick', event => { if (event.target.closest('a')) event.preventDefault(); });
-    panel.addEventListener('scroll', () => { if (!busy) remember(); });
+    panel.addEventListener('scroll', () => { if (!busy && panel.scrollTop !== lastScroll) remember(); });
     const saved = checkpoint?.data;
     if (saved?.start === start && saved.goal === goal && Array.isArray(saved.trail) &&
         saved.trail.length && saved.trail.every(t=>typeof t === 'string' && t.length && t.length <= 255) &&

@@ -483,6 +483,24 @@
     }
   }
 
+  // The account sync loop already owns the revision check. Patch just the
+  // private drafts on the last durable save, without settling the wallet,
+  // dismissing an open pack or committing unrelated in-memory story edits.
+  function storeDrafts(drafts) {
+    if (protectedSave || !lastRaw || !isObject(drafts) || !safeStoryValue(drafts,1)) return false;
+    try {
+      const record = JSON.parse(lastRaw);
+      record.story.archiveDrafts = drafts;
+      const raw = JSON.stringify(record);
+      if (raw.length > 3_000_000 || window.localStorage.getItem(storageKey) !== lastRaw) return false;
+      if (raw !== lastRaw) window.localStorage.setItem(storageKey, raw);
+      lastRaw = raw;
+      state.story.archiveDrafts = drafts;
+      savedStory = JSON.stringify(record.story);
+      return true;
+    } catch { return false; }
+  }
+
   function campaignTransaction(update, strict = false) {
     sync();
     if (protectedSave) return false;
@@ -1287,7 +1305,7 @@
   window.addEventListener('storage', event => {
     if (event.key === storageKey || event.key === null) sync();
   });
-  window.OddEngine = { state, save, campaignTransaction, filePrint, grant, owned, finish, deal, revealNight, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, readBackup, importSave,
+  window.OddEngine = { state, save, storeDrafts, campaignTransaction, filePrint, grant, owned, finish, deal, revealNight, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, readBackup, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckDifficulty, deckRewardParts, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, editionChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave,
     honorValue:key=>collectingDecks.has(key)?deckPrize(collectingDecks.get(key)):undefined,
     claimPress,pressStatus,matchesFoundry,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };

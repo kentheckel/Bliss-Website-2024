@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Resume Archives puzzles across devices
+
+Start a puzzle on your phone and finish on your computer. Wait for **Saved to account**, then open **Archives → Resume** on the other device with the same account. For an older puzzle, open the game once on the device where you started it so it can sync. Guest drafts stay in that browser unless you transfer your guest collection to a new account. Each puzzle saves separately. If you play the same puzzle on two devices, the latest move or reset wins.
+
 ## 2026-12-31 · Finding your way back
 
 Article hunt stays on an empty pack shelf. The Gazette links to Pack Room even if there’s no issue, and a shortfall in the shop lets you sell extras or check challenges before returning to the same booster.
