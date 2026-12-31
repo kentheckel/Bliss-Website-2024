@@ -9,3 +9,5 @@ for(const file of ['index.html','access/index.html','admin/index.html','agency/i
 mkdirSync('public/i-have-a-crazy-idea', {recursive:true});
 cpSync('public/crazy-idea/index.html', 'public/i-have-a-crazy-idea/index.html');
 console.log('Static release built; server code and secrets excluded.');
+
+await import('./atlas-release.mjs');
