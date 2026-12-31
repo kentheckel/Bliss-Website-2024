@@ -50,7 +50,29 @@ window.WikiArchives = (() => {
     return a;
   }
 
-  function race(story, day, finished, range) {
+  // Small, synchronous device saves. A dial can fire dozens of input events
+  // per second, and the app may be suspended without a final pagehide.
+  function checkpoint(slot, scope, warn) {
+    const owner = window.OddAccount?.storageKey || 'odd-atlas.collection.v1';
+    const key = 'odd-atlas.puzzle.v1.' + slot + ':' + owner;
+    let saved;
+    try {
+      const row = JSON.parse(localStorage.getItem(key));
+      if (row && (scope === undefined || row.scope === scope) && Number.isFinite(row.time) && row.data &&
+          typeof row.data === 'object' && !Array.isArray(row.data)) saved = row;
+    } catch { /* A damaged draft must never block the puzzle. */ }
+    function write(data) {
+      try {
+        if (data == null) { localStorage.removeItem(key); saved = null; }
+        else localStorage.setItem(key, JSON.stringify({scope, time:Date.now(), data}));
+      } catch {
+        warn?.('Could not save this puzzle on this device. Check browser storage before leaving.');
+      }
+    }
+    return {get data(){ return saved?.data || {}; }, time:saved?.time, scope:saved?.scope, write, clear:()=>write(null)};
+  }
+
+  function race(story, day, finished, range, resume) {
     const panel = el('section','ar-race');
     panel.setAttribute('aria-label','Wiki Race');
     const last = story.club?.lastDailyRace;
@@ -77,13 +99,13 @@ window.WikiArchives = (() => {
     lead.append(el('small','',finished ? 'Daily complete ✓' + score : 'Daily race · '+range),
       el('h2','','Wiki Race'), el('p','ar-route',route ? route.join(' → ') : 'Follow Wikipedia links to the finish.'));
     const actions = el('div','ar-play');
-    actions.append(link('race', finished ? 'Race again' : 'Start daily race','ar-start'),
+    actions.append(link('race', resume ? 'Resume daily race' : finished ? 'Race again' : 'Start daily race','ar-start'),
       link('duel','Challenge a friend','ar-duel'));
     panel.append(art, lead, actions);
     return panel;
   }
 
-  function files(section, cases, done) {
+  function files(section, cases, done, drafts) {
     const solved = cases.map((_,i)=>done('case'+(i+1)));
     const count = solved.filter(Boolean).length;
     const folder = el('div','cases');
@@ -105,9 +127,9 @@ window.WikiArchives = (() => {
       preview.append(image(art));
       const label = el('span','ar-file-name');
       label.append(el('strong','',name),el('span','',place));
-      if (solved[i]) {
-        tile.dataset.solved = '';
-        preview.append(el('span','ar-ink','Solved'));
+      if (solved[i]) tile.dataset.solved = '';
+      if (drafts[i+1] || solved[i]) {
+        preview.append(el('span','ar-ink',drafts[i+1] ? 'Resume' : 'Solved'));
       }
       tile.append(el('small','','File '+String(i+1).padStart(2,'0')), preview, label);
       folder.append(tile);
@@ -145,7 +167,7 @@ window.WikiArchives = (() => {
   window.addEventListener('hashchange',()=>{
     if (!/^#story(?:\/|$)/.test(location.hash)) returnTo = null;
   });
-  function render(main, api, {cases, day, week, done, save, exhibitValues, mysteryPrize, raceRange}) {
+  function render(main, api, {cases, day, week, done, save, exhibitValues, mysteryPrize, raceRange, drafts}) {
     const {story, wallet} = api.state;
     const club = story.club || {};
     const page = el('section','club ar-index');
@@ -171,7 +193,23 @@ window.WikiArchives = (() => {
       return section;
     }
 
-    page.append(header, nav, board);
+    page.append(header, nav);
+    const titles = {race:'Daily Wiki Race',mystery:'Mystery card',foundry:'The Lost Guitar'};
+    const active = Object.entries(drafts).map(([path,time])=>({
+      path,time,title:cases[Number(path)-1]?.[0] || titles[path],
+    }));
+    const friend = WikiDuel.resume();
+    if (friend) active.push(friend);
+    for (const t of WikiTrails.trails) {
+      if (!story.trails?.[t.id]?.solved) active.push({path:'trails/'+t.id,title:t.title,time:WikiTrails.draft(t).time});
+    }
+    const latest = active.filter(item=>item.time).sort((a,b)=>b.time-a.time)[0];
+    if (latest) {
+      const resume = link(latest.path,null,'ar-continue');
+      resume.append(el('strong','','Resume · '+latest.title+' →'),el('span','','Saved on this device'));
+      page.append(resume);
+    }
+    page.append(board);
     const reset = new Date((day+1)*86400000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
     const daily = shelf('Today','Today','Daily reset · '+reset);
     const opportunities = el('div','ar-rows');
@@ -184,7 +222,7 @@ window.WikiArchives = (() => {
       row('press','The Atlas Gazette',story.pressDay === day ? 'Booster claimed ✓' : opened >= 3 ? '3/3 opened · Check this issue’s booster' : opened+'/3 packs opened · Check this issue’s booster'),
       row('weekly','Weekly exhibit',done('weekly'+week) ? '$12 claimed this week ✓' : weekly));
     const games = el('div','ar-games');
-    games.append(race(story,day,done('race'+day),raceRange),opportunities);
+    games.append(race(story,day,done('race'+day),raceRange,drafts.race),opportunities);
     daily.append(games);
     if (story.goldTickets > 0) {
       const redeem = button('ar-gold','Redeem 1 of '+story.goldTickets+' golden ticket'+(story.goldTickets===1?'':'s')+' · Random $5–$20',()=>{
@@ -200,7 +238,7 @@ window.WikiArchives = (() => {
       daily.append(redeem);
     }
     const solved = cases.filter((_,i)=>done('case'+(i+1))).length;
-    files(shelf('Cases','Case files',solved+' / '+cases.length+' solved'),cases,done);
+    files(shelf('Cases','Case files',solved+' / '+cases.length+' solved'),cases,done,drafts);
 
     const trails = WikiTrails.trails;
     const found = trails.filter(t=>story.trails?.[t.id]?.solved).length;
@@ -261,5 +299,5 @@ window.WikiArchives = (() => {
     }
     page.prepend(nav);
   }
-  return {render,decorate};
+  return {render,decorate,checkpoint};
 })();

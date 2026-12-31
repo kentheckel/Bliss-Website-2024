@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Resume Archives puzzles
+
+Reopen a case file to pick up where you left off. The Archives shows a Resume shortcut for your latest unfinished puzzle. Moves, radio stations, partial answers and race routes save automatically in this browser. You can leave several puzzles unfinished at once. Daily challenges still reset on schedule, and replaying a solved case keeps the original reward.
+
 ## 2026-12-31 · Archives challenge instructions
 
 Case files preview the task and show progress during the puzzles. Mystery Card previews the next clue’s cost, Wiki Race explains how clicks affect the prize, and the Gazette separates packs opened from booster eligibility. Rabbit Holes shows which clues you’ve matched and which cards you still need to own. Story pages explain first-time rewards, free hints and finishing steps. Existing saves and reward amounts carry over.

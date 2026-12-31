@@ -103,6 +103,10 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
         await page.waitForTimeout(80);
       };
       const win = () => page.waitForSelector('.cabinet>small:text("CASE CLOSED")');
+      const reload = async selector => {
+        await page.reload();
+        await page.locator(selector).first().waitFor();
+      };
       await go('');
       await go(1);
       assert.equal(await page.locator('.case-1 .ar-progress').innerText(),'0/9 in place');
@@ -111,20 +115,35 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
         if (tiles[i] !== i) {
           const j = tiles.indexOf(i);
           await click('.mosaic button:nth-child(' + (i + 1) + ')');
+          if (i === 0) {
+            await reload('.mosaic');
+            assert.equal(await page.locator('.mosaic [aria-pressed=true]').getAttribute('aria-label'),'Tile 1');
+          }
           await click('.mosaic button:nth-child(' + (j + 1) + ')');
           [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
         }
+      await reload('.case-1');
       await byText('Lift the frame');
       await page.locator('[aria-label="Angle of light"]').fill('67');
       assert.equal(await page.getByText('Remove hidden seal').isDisabled(),true);
       await page.locator('[aria-label="Angle of light"]').fill('71');
+      await reload('.plate');
+      assert.equal(await page.getByLabel('Angle of light').inputValue(),'71');
       await byText('Remove hidden seal');
       await win();
       await go(2);
       await page.locator('[aria-label="Three digits"]').fill('416');
       await byText('Transmit');
       await page.locator('.dispatch').getByText(/Tune each station/).waitFor();
-      for (const n of [17, 49, 83]) await page.locator('.case-2 input[type=range]').fill(String(n));
+      await page.locator('.case-2 input[type=range]').fill('17');
+      await page.getByLabel('Three digits').fill('4');
+      await go('');
+      await checkWidth();
+      await click('.ar-continue');
+      await page.getByText(/1\/3 tuned/).waitFor();
+      assert.equal(await page.getByLabel('Frequency').inputValue(),'17');
+      assert.equal(await page.getByLabel('Three digits').inputValue(),'4');
+      for (const n of [49, 83]) await page.locator('.case-2 input[type=range]').fill(String(n));
       assert.match(await page.locator('.case-2 .ar-progress').innerText(),/3\/3 tuned.*91.4 MHz.*97.8 MHz.*104.6 MHz/);
       await page.locator('[aria-label="Three digits"]').fill('416');
       await byText('Transmit');
@@ -136,11 +155,19 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
           .filter({ hasText: new RegExp('^' + topic + '$') })
           .first()
           .click();
+        if (topic === 'Fruit') {
+          await page.getByText('1 click',{exact:true}).waitFor();
+          await reload('.race-article a');
+          assert.equal(await page.locator('.race-trail').textContent(),'Banana → Fruit');
+          assert.equal(await page.locator('.race-clicks').textContent(),'1 click');
+        }
       }
       await win();
       await go(4);
       assert.ok(await page.getByText('Develop corrected print').isDisabled());
       for (const id of ['cube', 'slinky', 'lavalamp']) await click('[data-id=' + id + ']');
+      await reload('.evidence');
+      assert.equal(await page.locator('.evidence [aria-pressed=true]').count(),3);
       await click('[data-id=origami]');
       assert.equal(await page.locator('.evidence [aria-pressed=true]').count(),3);
       assert.match(await page.locator('.case-4 .ar-progress').innerText(),/Deselect/);
@@ -156,12 +183,22 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await byText('Trash');
       await byText('Restore guestbook.zip');
       await byText('My Files');
-      await page.locator('[aria-label="Archive key"]').fill('Bubble Club');
+      await page.getByLabel('Archive key').fill('Bubble');
+      await reload('.desktop');
+      assert.equal(await page.getByLabel('Archive key').inputValue(),'Bubble');
+      await page.getByLabel('Archive key').fill('Bubble Club');
       await byText('Unzip');
       await win();
       await go(6);
       assert.equal(await page.locator('.case-6 > button:disabled').count(),2);
       assert.match(await page.locator('.case-6 > small').textContent(),/blocked/);
+      await click('.vault button:nth-child(4)');
+      await byText('Down ↓');
+      await reload('.vault');
+      await page.getByText(/Bar 3.*1 move/).waitFor();
+      await byText('Reset');
+      await reload('.vault');
+      await page.getByText(/Red card.*0 moves/).waitFor();
       for (const [i, d] of [
         [3, 1],
         [4, -1],
@@ -179,11 +216,17 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       ]) {
         await click('.vault button:nth-child(' + (i + 1) + ')');
         await click('.case-6>button:nth-of-type(' + (d === 1 ? 2 : 1) + ')');
+        if (i===5 && d===-1) await reload('.vault');
       }
       await win();
       await go(7);
       assert.ok(await page.getByText('Seal the estate').isDisabled());
-      for (const i of [3, 4, 2, 5, 1, 6]) await click('.drawers button:nth-child(' + i + ')');
+      await byText('A receipt');
+      for (const i of [3, 4, 2]) await click('.drawers button:nth-child(' + i + ')');
+      await reload('.drawers');
+      await page.getByText(/One parcel to the eldest/).waitFor();
+      await page.getByText(/1\/3 placed.*Astrolabe/).waitFor();
+      for (const i of [5, 1, 6]) await click('.drawers button:nth-child(' + i + ')');
       await byText('Seal the estate');
       await win();
       await go('gallery');
@@ -211,6 +254,9 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await page.keyboard.press('Escape');
       assert.equal(new URL(page.url()).hash, '#story/8');
       await page.locator('[aria-label="Corrected mint mark"]').fill(code);
+      await reload('.case-8');
+      assert.equal(await page.getByLabel('Corrected mint mark').inputValue(),code);
+      assert.equal(await page.getByLabel('Search my cards').inputValue(),target);
       await byText('Reconcile');
       await win();
       assert.equal(await page.evaluate(() => AtlasClub.progress().completed), 8);
@@ -227,6 +273,8 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       });
       assert.notEqual(await page.locator('.case-mystery img').getAttribute('alt'), answer);
       await page.locator('.case-mystery input').fill(answer);
+      await reload('.case-mystery');
+      assert.equal(await page.locator('.case-mystery input').inputValue(),answer);
       await byText('Identify');
       await byText('$6.00 earned');
       assert.equal(await page.evaluate(() => OddEngine.state.wallet.cents), 4600);
@@ -246,10 +294,29 @@ test('All eight Archive cases pay once and preserve collectible prints', async (
       await page.getByText('Finish on the next click for $12.50').waitFor();
       await click('.race-article a');
       await page.getByText('Finish on the next click for $11.00').waitFor();
+      await reload('.race-article a');
+      await page.getByText('Finish on the next click for $11.00').waitFor();
       await click('.race-article a');
       await page.getByText('$11.00 earned').waitFor();
       await byText('Race again');
       await page.getByText(/Practice round/).waitFor();
+      await go('duel');
+      await byText('Start my run');
+      await click('.race-article a');
+      await page.getByText('1 click',{exact:true}).waitFor();
+      const trail=await page.locator('.race-trail').textContent();
+      await go('');
+      await click('.ar-continue');
+      await page.locator('.case-duel .race-article a').waitFor();
+      assert.equal(await page.locator('.race-trail').textContent(),trail);
+      await click('.race-article a');
+      await byText('ROUTE COMPLETE');
+      await byText('Try again');
+      await page.locator('.case-duel .race-article a').waitFor();
+      assert.equal(await page.locator('.race-clicks').textContent(),'0 clicks');
+      await byText('Change cards');
+      await go('');
+      assert.equal(await page.locator('.ar-continue').count(),0);
       await checkWidth();
       assert.deepEqual(errors, []);
     });
