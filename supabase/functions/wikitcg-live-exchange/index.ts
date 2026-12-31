@@ -1,4 +1,4 @@
-import {ledgerQuery,registeredCopies,nightSerials} from './owl.js';
+import {impressions,pressRequest,ledgerQuery,registeredCopies,nightSerials} from './owl.js';
 import {prepareFriendTrade} from './friend-trades.ts';
 import {project,socialCommand} from './social.js';
 import {publicMuseum} from './museum.js';
@@ -20,7 +20,8 @@ async function sign(s){return toHex(await crypto.subtle.sign('HMAC',await signin
 const collectorEnabled=(action:string)=>Deno.env.get('WIKITCG_STANDING_OFFERS')==='true'&&collectorActions.has(action);
 async function sql(actor,operation,token,command){
  const packs=isPackAction(operation);
- const rpc=operation==='owlLedger'?'wikitcg_owl_ledger':['friendTrade','friendOffers'].includes(operation)?'wikitcg_friend_trades':packs?'wikitcg_pack_exchange':['register','population'].includes(operation)?'wikitcg_live_registry':collectorEnabled(operation)&&(operation!=='showcase'||command.caseSize!=null)?'wikitcg_live_collector':'wikitcg_live_exchange';
+ const rpc=['twelveStatus','twelveEnter','twelveBuy'].includes(operation)?'wikitcg_twelve':
+   operation==='owlLedger'?'wikitcg_owl_ledger':['friendTrade','friendOffers'].includes(operation)?'wikitcg_friend_trades':packs?'wikitcg_pack_exchange':['register','population'].includes(operation)?'wikitcg_live_registry':collectorEnabled(operation)&&(operation!=='showcase'||command.caseSize!=null)?'wikitcg_live_collector':'wikitcg_live_exchange';
  const payload=packs?{realm:'live',actor,operation,token,command}:{actor,operation,token,command};
  const r=await fetch(db+'/rest/v1/rpc/'+rpc,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(payload)});
  if(!r.ok)throw Error('Exchange ledger unavailable');return r.json();
@@ -41,6 +42,7 @@ function reject(msg){throw new RangeError(msg);}
 function validate(save,action,input){
  const cash=save.wallet?.cents;
  if(!Number.isSafeInteger(cash)||cash<0)reject('Check your binder and game balance.');
+ if(action==='twelveBuy')return pressRequest(action,input,cash);
  if(action==='friendTrade')return prepareFriendTrade(save,input,validate);
  if(action==='swap')return prepareSwap(input);
  if(action==='bounty'){
@@ -152,6 +154,10 @@ Deno.serve(async req=>{
   const gatewayKey=req.headers.get('x-wiki-gateway')||'';
   if(toHex(await crypto.subtle.digest('SHA-256',encoder.encode(gatewayKey)))!=='998d6d6d89bd0ff2a062ccd7f63bc4fe7146888e344babfcdcdca2bb6e1c9599')return json({error:'Open WikiTCG to use this exchange.'},403);
   const packet=await req.json(),action=packet.action,session=req.headers.get('x-wiki-session')||'';
+  if(action==='twelveStatus'&&!session){
+    const status=await sql(null,action,null,pressRequest(action,packet.input));
+    return json(status,status.error?400:200);
+  }
   if(action==='owlLedger'){
     const query=ledgerQuery(packet.input);
     if(!query)return json({error:'Choose a Night edition.'},400);
@@ -179,6 +185,11 @@ Deno.serve(async req=>{
    return effect;
   }
   if(save?.wallet?.marketHold)await resolveHold();
+  if(action==='twelveStatus'||action==='twelveEnter'){
+    if(action==='twelveEnter'&&!save?.story?.redLink?.found)return json({error:'Sync your visit to the counter first.'},409);
+    const status=await sql(actor,action,null,pressRequest(action,packet.input));
+    return json(status,status.error?409:200);
+  }
   if(action==='friendOffers')return json(await sql(actor,action,null,{}));
   if(action==='social'){
    const {operation,command}=socialCommand(packet.input,save,remote.revision||0);
@@ -201,6 +212,7 @@ Deno.serve(async req=>{
    const proposed=packet.data;
    if(proposed?.owner!==remote.owner||proposed.revision!==remote.revision||typeof proposed.snapshot!=='string')return json({error:'This binder has changed.'},409);
    const next=JSON.parse(proposed.snapshot);
+   if(impressions(next)!==impressions(save))return json({error:'A numbered print changed. Restore the current account copy.'},409);
    if(next.wallet?.marketHold||(next.wallet?.marketStamp||null)!==(save?.wallet?.marketStamp||null))return json({error:'Restore the current traded binder.'},409);
    const r=await fetch(upstream,{method:'PUT',headers,body:JSON.stringify(proposed)});
    const saved=await r.json();
@@ -232,7 +244,7 @@ Deno.serve(async req=>{
  }
   if(!save||packet.revision!==remote.revision)return json({error:'Sync your binder and review the trade again.'},409);
   const command=collectorEnabled(action)?collectorCommand(save,action,packet.input||{},base,validate):validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
-  if((action==='collectOffer'||action==='buy'||action==='cancel'||action==='deliver'||['swap','friendTrade'].includes(action)&&command.verb==='collect')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
+  if((action==='twelveBuy'||action==='collectOffer'||action==='buy'||action==='cancel'||action==='deliver'||['swap','friendTrade'].includes(action)&&command.verb==='collect')&&remote.snapshot.length>2950000)return json({error:'This binder is too large to receive another print.'},409);
   save.wallet.marketHold={body,mac:await sign(actor+body)};
   const settle=async()=>{
     remote.revision=await put(remote.owner,remote.revision,save);

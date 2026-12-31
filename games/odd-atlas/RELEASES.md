@@ -1,5 +1,9 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Last twelve off the press
+
+Each week, the owl offers one Full Art edition with just 12 numbers worldwide. Enter free for 48 hours. If the owl holds a number for you, decide whether to buy it for $12 in game cash. Expired holds pass to the waitlist. Check the press for local deadlines and the exact number issued. Unclaimed numbers retire at the end of the week.
+
 ## 2026-12-31 · The Sorting Room
 
 Open **Archives → Challenges** to try a free daily puzzle. Spot a misplaced card, match a caption, restore missing vowels or guess which article drew more readers. Misses give hints. The answer reveals the card’s description and a link to its article. The monthly set has four drawers of six puzzles, and saves after each correct answer.

@@ -601,6 +601,14 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if(night){
       const key=special.key;
       face.dataset.night=key;
+      if(key==='twelve'){
+        const ticket=/^t(\d{6})[a-f0-9]{11}(0[1-9]|1[012])ztwelve$/.exec(opts.serial);
+        const proof=!ticket;
+        face.dataset.numbered=proof?'PROOF':ticket[2]+'/12';
+        const seal=el('span','nt-serial',proof?'PRESS':'ISSUE '+Number(ticket[1]));
+        seal.append(el('b','',face.dataset.numbered));
+        print.append(seal);
+      }
       if(key==='splinter')splinterInlay(print);
       if(key==='struck'){
         const echo=img.cloneNode();echo.alt='';echo.className='nr-echo';art.append(echo);
