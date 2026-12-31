@@ -1,5 +1,11 @@
 # Odd Atlas release log
 
+## 2026-12-31 · 801 new article prints for 500 more cards
+
+The [third collection](../../docs/article-photo-collection-3.csv) adds 236 singles, 227 pairs and 37 trios. Watch the construction of Hoover Dam, the filling of Lake Mead and a test of the outlet works. Look for George Stephenson’s cottage, his safety lamp and Locomotion No. 1. Search **My Binders → Tools → Full Art gallery → From the article → New prints** for the latest collection. The gallery now holds 2,049 prints for 1,411 subjects.
+
+Catalog cards reserve their picture area during lookup and decoding, including on binder shelves. The full article appears when an image is missing, offline and unavailable, or fails to load. A late download cannot switch a timed-out card back to a photo while you read.
+
 ## 2026-12-31 · A harder monthly board
 
 Starting January 1 UTC, finish all five monthly challenges to earn that month’s dated Full Art card automatically. The monthly board still pays $76 in game cash and a themed booster through the individual claim buttons. December keeps its existing goals.

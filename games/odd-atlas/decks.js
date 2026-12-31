@@ -155,7 +155,7 @@
     else if(studio.has(card?.id))img.src='assets/illustrator/'+card.id+'.webp';
     else if(card?.id==='q171344'||card?.id==='q130777')img.src='assets/portraits/'+card.id+'.webp';
     else if(card && card.source!=='catalog')img.src=card.image;
-    else if(shelf)img.src='assets/cards/'+(images[shelf]||'cardcatalog')+'.webp';
+    else if(shelf&&!card)img.src='assets/cards/'+(images[shelf]||'cardcatalog')+'.webp';
     img.addEventListener('load',()=>{frame.classList.add('has-image');});
     frame.append(img);
     if(!portrait&&card?.source==='catalog'&&!studio.has(card.id)&&!['q171344','q130777'].includes(card.id))window.OddWorldAtlas.attachImage(img,card);
@@ -228,9 +228,11 @@
     count.setAttribute('role','status');
     const fold=text=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[’']/g,'');
     const photoIndex=new Map(),viewCounts=new Map();
+    let latestCollection=1;
     for(const [,rows] of groups)if(rows[0].edition.photo){
       for(const row of rows){
         const card=subjectCard(row.subject);
+        latestCollection=Math.max(latestCollection,row.edition.collection);
         viewCounts.set(row.subject,(viewCounts.get(row.subject)||0)+1);
         photoIndex.set(row,fold([card.title,card.article,row.edition.name,row.edition.photo.caption].join(' ')));
       }
@@ -297,7 +299,7 @@
       const subjects=size?new Set(rows.filter(matches).map(row=>row.subject)):null;
       const found=rows.filter(row=>size
         ? viewCounts.get(row.subject)===size&&subjects.has(row.subject)
-        : (photoFilter!=='new'||row.edition.collection===2)&&matches(row));
+        : (photoFilter!=='new'||row.edition.collection===latestCollection)&&matches(row));
       const pages=Math.ceil(found.length/pageSize);
       topPager.update(pages);
       bottomPager.update(pages);

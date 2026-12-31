@@ -858,7 +858,12 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-31-monthly-circuits',title:'A harder monthly board',date:'December 31, 2026',
+  const releases=[{id:'2026-12-31-article-collection-3',title:'801 new article prints',date:'December 31, 2026',
+    action:'Browse the new prints',visit:()=>window.WikiDeckGallery.fullArtGallery(api,'new'),notes:[
+    ['500 more cards','See Hoover Dam take shape, watch Lake Mead fill and catch the gates opening. Every new print uses a different image from the subject’s Wikipedia page.'],
+    ['227 pairs and 37 trios','Try Vera Rubin with her instruments and the observatory named for her. Or find Larry, the Downing Street cat, greeting visitors, napping and reporting for duty.'],
+    ['Steadier cards','The picture frame stays in place while a photo loads. If there’s no picture to show, the article fills the card.']
+  ]},{id:'2026-12-31-monthly-circuits',title:'A harder monthly board',date:'December 31, 2026',
     action:'View the monthly board',visit:()=>window.OddCounter.open('monthly',()=>{if(active==='packs')home();}),notes:[
     ['Starting January 1 UTC','Earn January’s Polar Crown by completing all five challenges. The board changes on the first of each month. December’s goals and progress stay the same.'],
     ['Four fast routes','Complete all 12 detours in order. Finish four different routes in six clicks or fewer. After the tour, choose which slower routes to retry.'],
