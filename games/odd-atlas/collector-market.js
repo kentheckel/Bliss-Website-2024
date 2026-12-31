@@ -596,12 +596,27 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    item.querySelector('.mx-cover').setAttribute('aria-label','View listing · '+titleOf(l)+' · '+listingEdition(l)+' · '+ex().cash(l.ask));
    return item;
  }
+ // A trip to the counter or to Sell may refresh the book while a listing is
+ // open. Rebuild its previous comparison from the current book in the same order.
+ function currentListing(target){
+   return data.listings.find(l=>l.serial===target.serial&&l.seller===target.seller&&l.subject===target.subject&&
+     l.finish===target.finish&&!!l.mine===!!target.mine&&(!l.expires_at||Date.parse(l.expires_at)>Date.now()));
+ }
+ function restoreComparison(parent,position){
+   resultPosition=parent.outer;
+   const live=new Map(data.listings.map(c=>[c.serial,c]));
+   const copies=parent.serials.map(id=>live.get(id)).filter(Boolean);
+   if(!copies.length){returnToResults();return;}
+   compareCopies(copies,parent.pages);
+   restoreResults(position);
+ }
  // A comparison or a seller's shelf has its own page and scroll position.
  // Leave the outer result (including its carousel position) intact.
  function nestedListings(items,redraw,pages,comparing=false){
    const outer=resultPosition;
    function back(){
      const here=resultPosition;
+     if(comparing)return restoreComparison(back.context(),here);
      resultPosition=outer;
      redraw(pages);
      restoreResults(here);
@@ -611,7 +626,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  }
  function compareCopies(copies,pages=1){
    section.replaceChildren(btn('← Back to results',returnToResults),node('h2',titleOf(copies[0])),
-     nestedListings(copies,n=>compareCopies(copies,n),pages,true));
+     nestedListings(copies,null,pages,true));
    focusPanel();
  }
  function comparison(c){
@@ -671,8 +686,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      data=fresh;
      if(!window.OddAccount.signedIn||fresh.profile!==owner){d.close();return;}
      const match=auction?(fresh.auctions||[]).find(l=>l.id===copy.id&&l.serial===copy.serial):
-       fresh.listings.find(l=>l.serial===copy.serial&&l.seller===copy.seller&&!l.mine&&
-         (!l.expires_at||Date.parse(l.expires_at)>Date.now()));
+       currentListing(copy);
      if(!match||match.subject!==copy.subject||match.finish!==copy.finish){
        resultPosition=back.context?.()?.outer||resultPosition;
        returnToResults();
@@ -721,7 +735,13 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      const seller=btn((l.dealer?'Game dealer · ':'Seller · ')+sellerName(l.seller),()=>{
        const top=d.scrollTop;
        profile(l.seller,false,()=>{
-         listing(l,back);
+         const current=currentListing(l);
+         if(!current){
+           back();
+           status.textContent='This listing is no longer available.';
+           return;
+         }
+         listing(current,back);
          d.scrollTop=top;
          section.querySelector('[data-listing-seller]').focus({preventScroll:true});
        });
@@ -1825,8 +1845,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(!d.open||!button.isConnected||tradeOffer!==offer)return;
    data=fresh;status.textContent='';
    if(!window.OddAccount?.signedIn||data.profile!==offer.profile){navigate('buy');return;}
-   const copy=data.listings.find(c=>c.serial===target.serial&&c.seller===target.seller&&
-     c.subject===target.subject&&c.finish===target.finish&&!c.mine&&(!c.expires_at||Date.parse(c.expires_at)>Date.now()));
+   const copy=currentListing(target);
    if(!toListing&&copy&&Array.isArray(data.swaps)&&!window.WikiMonthly?.isSerial(copy.serial)){
      tradeDesk(copy);return;
    }
@@ -1836,15 +1855,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      ({mode,initialCard,search,order,finish,onlyMissing,affordable,sellerType,marketPages,filtersOpen}=route);
      const parent=route.parent;
      if(copy&&parent?.serials){
-       // Recreate a comparison in this dialog using current prices and availability.
-       back=()=>{
-         resultPosition=parent.outer;
-         const live=new Map(data.listings.map(c=>[c.serial,c]));
-         const copies=parent.serials.map(id=>live.get(id)).filter(Boolean);
-         if(!copies.length){returnToResults();return;}
-         compareCopies(copies,parent.pages);
-         restoreResults(route.position);
-       };
+       back=()=>restoreComparison(parent,route.position);
        back.context=()=>parent;
      }
      resultPosition=parent&&(!back||!copy)?parent.outer:route.position;
