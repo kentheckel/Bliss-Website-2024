@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="680" viewBox="0 0 960 680">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#15123d"/><stop offset=".3" stop-color="#512076"/><stop offset=".6" stop-color="#c12e74"/><stop offset=".8" stop-color="#ff6b58"/><stop offset="1" stop-color="#ffdd8b"/>
+    </linearGradient>
+    <radialGradient id="glare">
+      <stop stop-color="#ffffde"/><stop offset=".22" stop-color="#fef8a8" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#de7246" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam" x1=".4" x2=".62" y2="1">
+      <stop stop-color="#fffbc7" stop-opacity=".5"/><stop offset="1" stop-color="#ffeecc" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="field" x2=".16" y2="1">
+      <stop stop-color="#cfff78"/><stop offset=".53" stop-color="#4fde98"/><stop offset="1" stop-color="#067074"/>
+    </linearGradient>
+    <linearGradient id="ball" x1=".2" x2=".6" y2="1">
+      <stop stop-color="#fffcdd"/><stop offset=".56" stop-color="#fff4b5"/><stop offset="1" stop-color="#d77f97"/>
+    </linearGradient>
+    <radialGradient id="shade" cx=".4" cy=".29" r=".76">
+      <stop offset=".52" stop-color="#170c43" stop-opacity="0"/><stop offset=".93" stop-color="#310649" stop-opacity=".42"/><stop offset="1" stop-color="#b34260" stop-opacity=".3"/>
+    </radialGradient>
+    <pattern id="fans" width="56" height="34" patternUnits="userSpaceOnUse">
+      <path fill="#5b2772" d="M1 3h4v5H1zM9 17h6v6H9zM31 19h4v4h-4zM26 29h4v5h-4zM48 20h6v5h-6zM40 8h5v5h-5zM15 2h6v5h-6z"/>
+      <path fill="#e3537d" d="M2 27h6v4H2zM25 5h4v5h-4zM18 20h5v5h-5zM37 27h5v5h-5zM46 0h5v5h-5z"/>
+      <path fill="#edb89b" d="M7 11h4v4H7zM28 16h4v4h-4zM50 26h4v4h-4z"/>
+    </pattern>
+    <pattern id="net" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M5 0H0V5" fill="none" stroke="#fff" stroke-width="1.3"/></pattern>
+    <pattern id="bulbs" width="18" height="19" patternUnits="userSpaceOnUse">
+      <circle cx="9" cy="9.5" r="8" fill="#ffffcd"/><circle cx="9" cy="9.5" r="5" fill="#fff"/>
+    </pattern>
+    <g id="floodlights">
+      <path stroke="#16143c" stroke-width="7" fill="none" d="M133 138v187m43-187v187m-43-187 43 42-43 42 43 42-43 42m43-168-43 42 43 42-43 42 43 42"/>
+      <rect width="144" height="76" x="81" y="71" fill="#1b1940" stroke="#18143f" stroke-width="12" transform="rotate(12 153 109)"/>
+      <path d="m78 93 149 31 383 415H286Z" fill="url(#beam)"/>
+      <circle cx="153" cy="109" r="187" fill="url(#glare)"/>
+      <rect width="144" height="76" fill="url(#bulbs)" transform="translate(153 109) rotate(12) translate(-72 -38)"/>
+      <path d="m28 82 114 15 16-55-3 57 139 39-143-26-18 63 6-67Z" fill="#fffbe1"/>
+    </g>
+    <g id="terrace">
+      <path fill="#120e31" d="M0 153 322 343v118L0 541Z"/>
+      <path fill="url(#fans)" d="m0 223 321 141v97L0 541Z"/>
+      <path fill="#130c34" d="m0 290 316 106v14L0 363Z"/>
+      <path fill="#84205e" d="m0 290 316 106v6L0 318Z"/>
+      <path fill="#ff9483" d="m0 290 316 106L0 298Z"/>
+      <path fill="#35154f" d="M0 144 322 343 0 201Z"/>
+      <path fill="#f05267" d="m0 139 322 201v5L0 156Z"/>
+      <path fill="none" stroke="#160d39" stroke-width="5" d="m0 201 42-20 4 41 37-15v31l33-8 5 25 26-7 7 21 21-4 8 19 16-4 8 16 14-2 7 13 11-2 6 10 9-1 5 8 8-1"/>
+      <path fill="#fff9c9" d="m0 201 298 134L0 214Z"/>
+      <path fill="#251342" d="M0 482 322 437v23L0 552Z"/>
+      <path fill="#5ff1cb" d="m0 487 322-48v9L0 525Z"/>
+    </g>
+    <g id="panel">
+      <path fill="#160e34" d="M0-105 45-123 32-145H-32l-13 22Z"/>
+      <path stroke="#261439" fill="none" stroke-width="4" stroke-linejoin="round" d="M0-46v-59l45-18 44 37 11 53-56 19"/>
+      <path stroke="#a23868" fill="none" stroke-width="1.5" d="M8-51v-48l34-15 40 33 10 42-44 16Z" stroke-dasharray="4 5"/>
+    </g>
+    <clipPath id="crop"><circle r="140"/></clipPath>
+    <g id="flare" fill="#fffac2"><path d="M0-12 2-2 11 0 2 2 0 12-2 2-11 0-2-2Z"/></g>
+  </defs>
+  <rect width="960" height="680" fill="#0e153a"/>
+  <rect width="960" height="395" fill="url(#sky)"/>
+  <path fill="#ff9281" opacity=".45" d="m88 214 301 49-217-21 122 29-121-18Zm480-30 392-101v30l-135 22 49 4Zm19 97 330-84-83 43Z"/>
+  <g fill="#ffe6ad">
+    <circle cx="222" cy="40" r="2"/><circle cx="732" cy="42" r="3"/><circle cx="266" cy="154" r="3"/><circle cx="854" cy="204" r="3"/>
+    <circle cx="383" cy="52" r="3"/><circle cx="69" cy="55" r="2"/><circle cx="602" cy="48" r="2"/><circle cx="678" cy="78" r="3"/>
+  </g>
+  <use xlink:href="#flare" x="312" y="84"/><use xlink:href="#flare" x="681" y="223"/>
+  <path d="M0 365v-90h44l31 14v16h23v-61h10v59h42v-42h16v27h18v-13l26-12 26 12v32h21v-21h25v-28h12v30h15v-19h12v31h293v-17h15v-60h8v60h20v-20h13v-29h11l11-44 12 44h10v39h16v-25h11v35h32v-40h20v33h21v-15h74v103Z" fill="#522057"/>
+  <use xlink:href="#floodlights"/><use xlink:href="#floodlights" transform="translate(960 0) scale(-1 1)"/>
+  <rect x="232" y="319" width="498" height="130" fill="#140e33"/>
+  <rect x="232" y="335" width="498" height="111" fill="url(#fans)"/>
+  <path d="M226 321h508m-508 64h508m-508 57h508" stroke="#e74472" stroke-width="11"/>
+  <path d="M226 316h508m-508 64h508m-508 57h508" stroke="#ffe1a9" stroke-width="3"/>
+  <path stroke="#211034" stroke-width="6" d="M300 321v126m60-126v126m60-126v126m120-126v126m60-126v126m60-126v126"/>
+  <use xlink:href="#terrace"/><use xlink:href="#terrace" transform="translate(960 0) scale(-1 1)"/>
+  <path fill="url(#field)" d="M0 531 316 447h328l316 84v149H0Z"/>
+  <path fill="#046e61" opacity=".38" d="m0 597 327-150h22L0 680Zm127 83 243-233h25L242 680Zm209 0 85-233h23l-35 233Zm216 0-36-233h23l85 233Zm166 0L565 447h25l243 233Zm242 0L611 447h22l327 150Z"/>
+  <g fill="none" stroke="#eeffca" stroke-width="4">
+    <path d="M-15 618 326 456h308l341 162M0 543h960M393 456l-45 21h264l-45-21m-126 0-6 5h90l-6-5m-81 21q42 13 84 0"/>
+    <ellipse cx="480" cy="546" rx="113" ry="24"/>
+  </g>
+  <circle cx="480" cy="546" r="4" fill="#fff"/>
+  <rect x="451" y="434" width="58" height="20" fill="url(#net)" stroke="#fff" stroke-width="3"/>
+  <!-- A stitched football, lit from the two corner towers -->
+  <g transform="translate(480 215) rotate(-15)">
+    <circle r="216" fill="url(#glare)"/>
+    <circle r="154" fill="none" stroke="#ffa472" stroke-width="2"/>
+    <g clip-path="url(#crop)">
+      <circle r="140" fill="url(#ball)"/>
+      <use xlink:href="#panel"/><use xlink:href="#panel" transform="rotate(72)"/><use xlink:href="#panel" transform="rotate(144)"/>
+      <use xlink:href="#panel" transform="rotate(216)"/><use xlink:href="#panel" transform="rotate(288)"/>
+      <path fill="#130c30" d="M0-52 49-16 31 42H-31l-18-58Z"/>
+      <path fill="none" stroke="#76477c" stroke-width="2" d="M0-42 39-13 24 34H-24l-15-47Z"/>
+      <circle r="140" fill="url(#shade)"/>
+      <path d="M-122-38Q-82-145 43-119Q-65-132-122-38" fill="#fff"/>
+    </g>
+    <circle r="140" fill="none" stroke="#ffeca9" stroke-width="5"/>
+  </g>
+  <use xlink:href="#flare" x="189" y="415"/><use xlink:href="#flare" x="871" y="387"/><use xlink:href="#flare" x="716" y="423"/>
+  <path d="M0 527 367 680H0Zm960 0L593 680h367Z" fill="#130b30"/>
+  <path d="M0 566 315 680H0Zm960 0L645 680h315Z" fill="url(#fans)"/>
+  <path d="M0 521 393 680h-34L0 541Zm960 0L567 680h34l359-139Z" fill="#d22865"/>
+  <path d="M0 521 393 680h-13L0 528Zm960 0L567 680h13l380-152Z" fill="#ffc284"/>
+</svg>

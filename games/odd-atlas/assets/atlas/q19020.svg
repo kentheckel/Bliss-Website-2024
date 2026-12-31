@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="680" viewBox="0 0 960 680">
+  <defs>
+    <linearGradient id="dusk" x2=".25" y2="1">
+      <stop stop-color="#090f36"/><stop offset=".45" stop-color="#3e2762"/><stop offset=".78" stop-color="#bc465d"/><stop offset="1" stop-color="#ffa24e"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="1" y2=".13">
+      <stop stop-color="#a34e29"/><stop offset=".19" stop-color="#ffb744"/><stop offset=".36" stop-color="#fff5bc"/>
+      <stop offset=".65" stop-color="#f39529"/><stop offset=".86" stop-color="#a1381b"/><stop offset="1" stop-color="#ffbc58"/>
+    </linearGradient>
+    <linearGradient id="velvet" x2=".08" y2="1">
+      <stop stop-color="#ff7639"/><stop offset=".55" stop-color="#d71c2d"/><stop offset="1" stop-color="#760d28"/>
+    </linearGradient>
+    <linearGradient id="beam" x2=".16" y2="1">
+      <stop stop-color="#fff4c9" stop-opacity="0"/><stop offset=".95" stop-color="#fff3c9" stop-opacity=".89"/>
+    </linearGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#fffed1"/><stop offset=".24" stop-color="#ffb533" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#ff7333" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="bulbs" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="9" cy="9" r="5" fill="#fff4a9"/><circle cx="9" cy="9" r="3" fill="#fff"/>
+    </pattern>
+    <pattern id="glass" width="40" height="122" patternUnits="userSpaceOnUse" x="0" y="366">
+      <rect width="40" height="122" fill="#290f23"/>
+      <rect x="5" y="3" width="30" height="114" fill="#ffb24e"/>
+      <path fill="#fff4a9" d="M6 81V36L34 4V49ZM6 100V90L34 58V68Z"/>
+      <path d="M3 70H37" stroke="#28122c" stroke-width="6"/>
+      <path d="M28 55v31" stroke="#c45326" stroke-width="4"/>
+    </pattern>
+    <path id="flash" fill="#fffeda" d="M0-46 5-5 41 0 5 5 0 46-5 5-41 0-5-5Z"/>
+    <g id="post">
+      <ellipse rx="38" ry="8" cy="106" fill="#210a22"/>
+      <path d="M-35 103Q-5 97-5 84V10H5v74Q5 97 35 103V108H-35Z" stroke="#f4a841" stroke-width="2" fill="url(#gold)"/>
+      <circle r="16" fill="url(#gold)" stroke="#ffe480" stroke-width="2"/>
+      <circle cx="-6" cy="-7" r="4" fill="#fffde7"/>
+      <path d="M-10 18H10M-9 82H9" stroke="#ffcf56" stroke-width="6"/>
+    </g>
+    <g id="wing">
+      <path d="M211 353 12-66H166ZM216 353 582-52H782ZM233 351 864 22 900 91Z" fill="url(#beam)"/>
+      <path d="M0 330H41V196H58V174H87V209H110V302H128V246H171V221H198V274H289V488H0Z" fill="#251731"/>
+      <path d="M0 339H171V487H0ZM171 273H256V488H171ZM256 232H345V488H256ZM345 168H415V488H345Z" fill="#15102a" stroke="#ffa44b" stroke-width="6"/>
+      <path d="M12 357H153M12 379H153M12 401H153M12 423H153M184 288H242M184 303H242M184 319H242" stroke="#c55743" stroke-width="6"/>
+      <path d="M281 486V247H320V486M363 298V184H397V278" fill="none" stroke="#ed8250" stroke-width="6"/>
+      <path d="M294 486V260H308V486M377 298V195H384V278" fill="none" stroke="#ffe283" stroke-width="4"/>
+      <path d="M98 497Q125 360 67 161Q143 346 124 497Z" fill="#0e0c21"/>
+      <path fill="#0e0c21" d="M72 161Q-15 140-26 246Q2 193 53 181L39 210Q53 180 75 171Q28 210 61 283Q53 225 79 186Q121 220 114 270Q140 218 84 163Q169 173 194 230Q181 154 93 148Q130 114 196 144Q134 85 80 138Q62 67 11 72Q50 94 64 141Q-2 91-30 154Q-4 131 72 161Z"/>
+    </g>
+    <g id="aisle">
+      <path d="M310 471Q280 549 223 519Q126 622 62 552L-22 634" stroke="#3f0923" stroke-width="18" fill="none"/>
+      <path d="M310 467Q280 540 223 515Q126 611 62 545L-22 628" stroke="#ed2e27" stroke-width="9" fill="none"/>
+      <use xlink:href="#post" transform="translate(310 463) scale(.62)"/>
+      <use xlink:href="#post" transform="translate(223 501) scale(.9)"/>
+      <use xlink:href="#post" transform="translate(62 527) scale(1.35)"/>
+      <use xlink:href="#flash" transform="translate(58 512) scale(.65)"/>
+    </g>
+  </defs>
+  <rect width="960" height="490" fill="url(#dusk)"/>
+  <rect y="487" width="960" height="193" fill="#1e1028"/>
+  <use xlink:href="#wing"/><use xlink:href="#wing" transform="translate(960) scale(-1 1)"/>
+  <g fill="#101129" stroke="#fec356" stroke-width="7">
+    <path d="M404 317V125H433V93H454V66H506V93H527V125H556V317Z"/>
+    <path d="M459 109V77L480 23 501 77V109" fill="url(#gold)"/>
+    <path d="M426 278V132H534V278" stroke-width="4"/>
+  </g>
+  <circle cx="480" cy="191" r="134" fill="url(#aura)"/>
+  <circle cx="480" cy="191" r="89" fill="#210e26" stroke="#fbad4e" stroke-width="8"/>
+  <circle cx="480" cy="191" r="76" fill="none" stroke="#fff092" stroke-width="7" stroke-dasharray="1 11" stroke-linecap="round"/>
+  <path fill="url(#gold)" stroke="#fff2a1" stroke-width="3" d="M480 123 499 169 550 172 510 204 523 254 480 225 437 254 450 204 410 172 461 169Z"/>
+  <path fill="#fff2b2" d="M480 123V190L461 169ZM410 172 480 190 450 204ZM480 190 480 225 523 254ZM480 190 550 172 499 169Z"/>
+  <rect x="344" y="356" width="272" height="134" fill="#ffe092"/>
+  <rect x="360" y="366" width="240" height="122" fill="url(#glass)"/>
+  <path d="M148 309 480 264 812 309V347L624 379H336L148 347Z" fill="#43132e" stroke="#f99234" stroke-width="9"/>
+  <path d="M155 314 480 273 805 314V342L480 302 155 342Z" fill="url(#bulbs)"/>
+  <path d="M160 348 480 306 800 348 622 372H338Z" fill="#ffad33"/>
+  <path d="M160 348 480 306 800 348 622 372H338Z" fill="url(#bulbs)"/>
+  <path d="M148 306 480 261 812 306M153 348 480 306 807 348" stroke="#fff29f" stroke-width="6" fill="none"/>
+  <path d="M124 680 366 482H594L836 680Z" fill="url(#velvet)"/>
+  <path d="M124 680 366 482H594L836 680M152 680 371 488H589L808 680" stroke="#ffc754" stroke-width="7" fill="none"/>
+  <path d="M365 482 124 680H0V670L276 482ZM595 482 836 680H960V670L684 482Z" fill="#ff9731" opacity=".16"/>
+  <path d="M351 499H609M332 514H628M311 531H649M286 551H674" stroke="#68112a" stroke-width="8"/>
+  <path d="M351 495H609M332 510H628M311 527H649M286 547H674" stroke="#ffaa50" stroke-width="3"/>
+  <use xlink:href="#aisle"/><use xlink:href="#aisle" transform="translate(960) scale(-1 1)"/>
+  <use xlink:href="#flash" x="483" y="25"/>
+  <use xlink:href="#flash" transform="translate(258 291) scale(.87)"/>
+  <use xlink:href="#flash" transform="translate(605 322) scale(.6)"/>
+  <use xlink:href="#flash" transform="translate(212 83) scale(.4)"/>
+  <use xlink:href="#flash" transform="translate(685 151) scale(.37)"/>
+  <use xlink:href="#flash" transform="translate(568 427) scale(.32)"/>
+</svg>

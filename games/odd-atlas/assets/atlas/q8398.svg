@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="680" viewBox="0 0 960 680">
+  <defs>
+    <radialGradient id="jade">
+      <stop stop-color="#259673"/><stop offset=".5" stop-color="#0d5948"/><stop offset=".81" stop-color="#0a332e"/><stop offset="1" stop-color="#061f24"/>
+    </radialGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#d6fda4" stop-opacity=".64"/><stop offset=".53" stop-color="#49e398" stop-opacity=".27"/><stop offset="1" stop-color="#49e398" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold">
+      <stop stop-color="#e5b157"/><stop offset=".21" stop-color="#fff5b1"/><stop offset=".53" stop-color="#e1a658"/>
+      <stop offset=".84" stop-color="#9e5b2c"/><stop offset="1" stop-color="#ffdd7c"/>
+    </linearGradient>
+    <linearGradient id="ivory" x1=".13" x2=".82" y2="1">
+      <stop stop-color="#ffffff"/><stop offset=".38" stop-color="#edffd6"/><stop offset=".63" stop-color="#8ed9b7"/><stop offset=".73" stop-color="#ffffff"/><stop offset="1" stop-color="#acd7b5"/>
+    </linearGradient>
+    <linearGradient id="olive" x1="0" y1="0" x2=".6" y2="1">
+      <stop stop-color="#ffe48c"/><stop offset=".4" stop-color="#98be65"/><stop offset="1" stop-color="#08644a"/>
+    </linearGradient>
+    <radialGradient id="stone" cx=".3" cy=".25">
+      <stop stop-color="#ffffed"/><stop offset=".25" stop-color="#fff3b5"/><stop offset="1" stop-color="#bf7b36"/>
+    </radialGradient>
+    <g id="star" fill="#fff4b6">
+      <path d="M0-25 4-4 18 0 4 4 0 25-4 4-18 0-4-4Z"/>
+    </g>
+    <g id="leaf">
+      <path d="M0 0Q-42-32 5-111C19-76 44-53 0 0Z" fill="url(#olive)" stroke="#b5cc77" stroke-width="2"/>
+      <path d="M0 0Q13-74 5-111Q43-46 0 0Z" fill="#195942"/>
+      <path d="M0 0Q9-48 5-111M3-26l-12-22M6-50l-13-18M6-47l11-21" fill="none" stroke="#ece583" stroke-width="2"/>
+    </g>
+    <g id="sprig">
+      <path d="M504 608C257 576 198 301 343 154" stroke="#132d20" stroke-width="16" fill="none"/>
+      <path d="M504 608C257 576 198 301 343 154" stroke="#edc875" stroke-width="7" fill="none"/>
+      <use xlink:href="#leaf" transform="translate(343 154) rotate(43) scale(.95)"/>
+      <use xlink:href="#leaf" transform="translate(307 201) rotate(-13) scale(.92 1.18)"/>
+      <use xlink:href="#leaf" transform="translate(292 230) rotate(50) scale(.95)"/>
+      <use xlink:href="#leaf" transform="translate(271 285) rotate(-31) scale(1.17)"/>
+      <use xlink:href="#leaf" transform="translate(263 316) rotate(41) scale(.94 1.12)"/>
+      <use xlink:href="#leaf" transform="translate(264 373) rotate(-51) scale(1.24)"/>
+      <use xlink:href="#leaf" transform="translate(270 400) rotate(31) scale(1.14)"/>
+      <use xlink:href="#leaf" transform="translate(290 460) rotate(-66) scale(1.38)"/>
+      <use xlink:href="#leaf" transform="translate(301 476) rotate(13) scale(1.18)"/>
+      <use xlink:href="#leaf" transform="translate(348 534) rotate(-82) scale(1.28)"/>
+      <use xlink:href="#leaf" transform="translate(363 546) rotate(2) scale(1.13)"/>
+      <use xlink:href="#leaf" transform="translate(424 585) rotate(-99) scale(1.12)"/>
+      <use xlink:href="#leaf" transform="translate(431 586) rotate(-13) scale(.79)"/>
+      <g fill="url(#stone)" stroke="#ffea85" stroke-width="1.5">
+        <circle cx="276" cy="205" r="9"/><circle cx="239" cy="287" r="11"/><circle cx="232" cy="373" r="8"/>
+        <circle cx="353" cy="277" r="8"/><circle cx="263" cy="485" r="9"/><circle cx="329" cy="567" r="10"/>
+      </g>
+    </g>
+    <g id="edge" stroke="#b7a65d" opacity=".7" fill="none">
+      <path d="M0 21H230L0 251M0 32H206L0 238M0 44H174L0 218M0 60H135L0 195" stroke-width="2"/>
+      <path d="M0 319H69L173 215M0 332H88L176 244M0 345H109L154 300" stroke-width="3"/>
+      <circle cx="49" cy="104" r="21" stroke-width="2"/>
+    </g>
+    <path id="coil" d="M518 165C493 179 502 203 530 202C582 202 619 176 622 152C629 111 529 99 462 121C383 146 374 200 427 228C481 257 559 248 563 292C566 334 485 337 445 347C392 361 383 399 420 419C456 438 513 438 527 462C542 488 443 482 449 537Q461 510 487 507C565 500 574 469 551 444C532 424 488 422 445 397C411 377 461 375 503 369C593 356 635 293 568 245C534 221 431 211 438 186C447 157 531 145 559 155C568 158 536 154 518 165Z"/>
+    <path id="rod" d="M460 110 469 547Q480 584 491 547L500 110Z" fill="url(#gold)" stroke="#473920" stroke-width="4"/>
+    <clipPath id="behind">
+      <path d="M446 295H515V397H446ZM456 463H504V563H456Z"/>
+    </clipPath>
+  </defs>
+  <rect width="960" height="680" fill="url(#jade)"/>
+  <use xlink:href="#edge"/><use xlink:href="#edge" transform="translate(960) scale(-1 1)"/>
+  <use xlink:href="#edge" transform="translate(0 680) scale(1 -1)"/><use xlink:href="#edge" transform="translate(960 680) scale(-1)"/>
+  <g fill="none" stroke="#dcc57b" transform="translate(480 340)">
+    <circle r="319" stroke-width="3"/><circle r="310" stroke-width="2"/>
+    <circle r="298" stroke-width="11" stroke-dasharray="2 9"/>
+    <circle r="259" stroke-width="2" stroke-opacity=".68"/>
+    <circle r="231" stroke-width="1.5" stroke-dasharray="2 6"/>
+    <circle r="172" stroke-width="1.5"/>
+    <circle r="164" stroke-width="9" stroke-dasharray="2 9"/>
+    <path d="M0-253V259M-259 0H259M-185-185 185 185M-185 185 185-185" opacity=".5"/>
+  </g>
+  <use xlink:href="#star" x="49" y="104"/><use xlink:href="#star" x="911" y="104"/>
+  <use xlink:href="#star" x="49" y="576"/><use xlink:href="#star" x="911" y="576"/>
+  <use xlink:href="#sprig"/><use xlink:href="#sprig" transform="translate(960) scale(-1 1)"/>
+  <ellipse cx="480" cy="313" rx="211" ry="283" fill="url(#halo)"/>
+  <!-- The staff passes behind each forward coil -->
+  <use xlink:href="#rod"/>
+  <circle fill="url(#stone)" stroke="#ffe9a3" stroke-width="3" cx="480" cy="93" r="26"/>
+  <rect x="452" y="111" width="56" height="17" rx="6" fill="url(#gold)" stroke="#624722" stroke-width="3"/>
+  <path d="M470 131 476 541" stroke="#fff5ac" stroke-width="3"/>
+  <use xlink:href="#coil" fill="url(#ivory)" stroke="#0b4535" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M414 210C460 250 562 228 584 286M400 384C406 415 503 433 518 438" stroke="#fffbe6" stroke-width="5" fill="none"/>
+  <g clip-path="url(#behind)">
+    <use xlink:href="#rod"/>
+    <path d="M470 131 476 541" stroke="#fff5ac" stroke-width="3"/>
+  </g>
+  <path d="M408 192C383 140 524 104 600 132" fill="none" stroke="#fff" stroke-width="5"/>
+  <circle cx="540" cy="177" r="6" fill="#0b372c"/><circle cx="542" cy="175" r="2" fill="#fff"/>
+  <path d="M526 190q17 4 26-3" stroke="#386c54" fill="none" stroke-width="3"/>
+  <use xlink:href="#star" x="462" y="76"/><use xlink:href="#star" x="378" y="320"/>
+  <use xlink:href="#star" x="591" y="397"/>
+  <circle cx="480" cy="603" r="15" fill="url(#stone)" stroke="#fff5b1" stroke-width="2"/>
+</svg>

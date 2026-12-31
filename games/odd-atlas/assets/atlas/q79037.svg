@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="680" viewBox="0 0 960 680">
+  <defs>
+    <linearGradient id="sunset" x2="0" y2="1">
+      <stop stop-color="#462770"/><stop offset=".24" stop-color="#cc477b"/><stop offset=".48" stop-color="#ff9655"/>
+      <stop offset=".66" stop-color="#ffcb7b"/><stop offset="1" stop-color="#752963"/>
+    </linearGradient>
+    <radialGradient id="rays">
+      <stop offset=".32" stop-color="#fff59b"/><stop offset=".51" stop-color="#ffb559" stop-opacity=".88"/><stop offset="1" stop-color="#ffa242" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="district" x2=".13" y2="1">
+      <stop stop-color="#64255f"/><stop offset="1" stop-color="#231a52"/>
+    </linearGradient>
+    <linearGradient id="stone" x1="0" y1="0" x2=".4" y2="1">
+      <stop stop-color="#cc486a"/><stop offset="1" stop-color="#30144a"/>
+    </linearGradient>
+    <pattern id="lights" width="22" height="43" patternUnits="userSpaceOnUse" patternTransform="rotate(-1)">
+      <path d="M2 2h4v10H2zm11 15h5v9h-5zM2 31h5v8H2z" fill="#f68d58"/>
+      <path d="M13 2h5v10h-5zM2 17h4v9H2zm11 14h5v8h-5z" fill="#5a2a66"/>
+    </pattern>
+    <pattern id="masonry" width="19" height="50" patternUnits="userSpaceOnUse">
+      <path d="M0 0h15v43H0z" fill="#221539"/>
+      <path d="M3 4h2v18H3zm0 21h2v15H3z" fill="#f2775b"/>
+    </pattern>
+    <linearGradient id="water" x1=".33" y1=".95" x2=".76" y2=".07">
+      <stop stop-color="#ffffcd"/><stop offset=".3" stop-color="#95e9f0" stop-opacity=".86"/>
+      <stop offset=".6" stop-color="#6b3263" stop-opacity=".85"/><stop offset="1" stop-color="#df555e" stop-opacity=".65"/>
+    </linearGradient>
+    <g id="dew">
+      <circle r="12" fill="url(#water)" stroke="#ffe498" stroke-width="1.5"/>
+      <ellipse cx="3" cy="-5" rx="5" ry="3" fill="#fffde9" transform="rotate(20)"/>
+      <path d="M-10-1Q-7 10 3 10Q-8 13-10-1" fill="#fff"/>
+    </g>
+    <g id="glint" fill="#fffeda"><path d="M0-25 3-3 19 0 3 3 0 25-3 3-19 0-3-3Z"/></g>
+    <g id="silk" fill="none" stroke="currentColor" stroke-width="2.1">
+      <path d="M0 0 11-619M6.8-382Q69-331 152.5-350.3M5.7-319Q62-276 127.3-292.5M4.7-262Q43-225 104.6-240.3M3.9-217Q43-187 86.6-199.0M3.1-175Q31-150 69.8-160.5M2.4-135Q26-116 53.9-123.8M1.9-105Q20-90 41.9-96.3M1.4-79Q14-70 31.5-72.4M1.0-55Q10-48 22.0-50.4M0.6-36Q8-31 14.4-33.0M0.4-20Q3-17 8.0-18.3"/>
+    </g>
+    <g id="quarter">
+      <use xlink:href="#silk"/><use xlink:href="#silk" transform="rotate(22.5)"/>
+      <use xlink:href="#silk" transform="rotate(45)"/><use xlink:href="#silk" transform="rotate(67.5)"/>
+    </g>
+    <g id="web">
+      <use xlink:href="#quarter"/><use xlink:href="#quarter" transform="rotate(90)"/>
+      <use xlink:href="#quarter" transform="rotate(180)"/><use xlink:href="#quarter" transform="rotate(270)"/>
+    </g>
+    <g id="pearls">
+      <use xlink:href="#dew" x="4" y="-217"/>
+      <use xlink:href="#dew" transform="translate(4 -262) scale(.64)"/>
+      <use xlink:href="#dew" transform="translate(3 -175) scale(.46)"/>
+      <use xlink:href="#dew" transform="translate(2 -105) scale(.55)"/>
+      <use xlink:href="#dew" transform="translate(70 -163) scale(.89)"/>
+      <use xlink:href="#dew" transform="translate(84 -199) scale(.36)"/>
+      <use xlink:href="#dew" transform="translate(54 -125) scale(.44)"/>
+      <use xlink:href="#dew" transform="translate(152 -358) scale(.95)"/>
+      <use xlink:href="#dew" transform="translate(122 -296) scale(.36)"/>
+      <use xlink:href="#dew" transform="translate(191 -182) scale(.92)"/>
+      <use xlink:href="#dew" transform="translate(157 -151) scale(.64)"/>
+      <use xlink:href="#dew" transform="translate(76 -74) scale(.46)"/>
+      <use xlink:href="#dew" transform="translate(128 -50) scale(.68)"/>
+      <use xlink:href="#dew" transform="translate(204 -80) scale(.35)"/>
+      <use xlink:href="#dew" transform="translate(243 -96) scale(.56)"/>
+      <use xlink:href="#dew" transform="translate(298 -116) scale(.42)"/>
+    </g>
+  </defs>
+  <rect width="960" height="680" fill="url(#sunset)"/>
+  <circle cx="666" cy="228" r="266" fill="url(#rays)"/>
+  <circle cx="666" cy="228" r="123" fill="#fff5b2"/>
+  <path d="M72 176 491 111 371 142 521 129 240 189ZM535 259 872 203 808 232 902 225 689 259ZM340 307 622 272 463 303 507 300 360 321Z" fill="#f88479" opacity=".65"/>
+  <path d="M0 521V433H111V340H130V322H143V330H162V411H176V327H213V427H252V375H285V389H311V373H334V358H349V365H369V426H400V395H412V365H429V392H447V420H464V354H485V377H504V385H530V417H562V367H598V401H608V390H685V331H717V367H762V352H831V320H960V521Z" fill="#c04762"/>
+  <path d="M0 680V300H246V486H318V423H347V410H352V362H365V401H393V431H421V458H443V408H463V420H485V430H497V395H527V422H568V418H610V447H643V389H709V408H721V339H742V313H782V288H960V680Z" fill="url(#district)"/>
+  <!-- A stepped skyscraper catches the evening light -->
+  <g transform="translate(626 0)">
+    <path d="M-5 235 0 125 5 235 12 245V263H23V278H33V301H44V343H53V460H-57V343H-45V301H-34V278H-23V263H-12V245Z" fill="#512057"/>
+    <path d="M-5 235 0 125V448H-57V343H-45V301H-34V278H-23V263H-12V245Z" fill="url(#stone)"/>
+    <path d="M-39 308V440M-29 298V417M-17 272V405M-8 251V383" fill="none" stroke="#ffb35d" stroke-width="3"/>
+    <path d="M7 249v170m10-148v131m11-111v134m10-102v91" stroke="#201741" stroke-width="4"/>
+    <circle cy="126" r="4" fill="#fffef3"/>
+  </g>
+  <path d="M0 680V327L225 233 239 267 263 279 282 484 357 479V512L484 531 530 516 551 486 617 476 662 492 662 394 723 382 735 251 825 194 960 214V680Z" fill="#1c1437"/>
+  <path d="M74 649V331L188 280V450L243 440V654ZM370 649V534L455 552V660ZM577 655V509L630 495V655ZM690 405L719 399V672H690ZM747 627V272L818 233V627Z" fill="url(#lights)"/>
+  <path d="M0 680V0H67L149 62 130 680ZM960 680V0H893L810 63 842 680Z" fill="#140e30"/>
+  <path d="M18 680V160L138 67 113 680ZM856 680 824 68 957 115V680Z" fill="url(#masonry)"/>
+  <path d="M132 679 149 60 158 69 139 677ZM820 57 833 43 850 680 841 680Z" fill="#ffb264"/>
+  <g transform="translate(407 307) rotate(13) skewX(-7) scale(1.12 .96)">
+    <use xlink:href="#web" color="#481043" transform="translate(.7 2)" opacity=".56"/>
+    <use xlink:href="#web" color="#fff3c3"/>
+    <use xlink:href="#pearls"/><use xlink:href="#pearls" transform="rotate(67.5)"/>
+    <use xlink:href="#pearls" transform="rotate(180)"/><use xlink:href="#pearls" transform="rotate(292.5)"/>
+    <use xlink:href="#dew" transform="translate(-124 -122) rotate(-20) scale(1.27)"/>
+    <use xlink:href="#dew" transform="translate(-294 -112) scale(1.49)"/>
+    <use xlink:href="#dew" transform="translate(155 150) rotate(-27) scale(1.73)"/>
+    <use xlink:href="#dew" transform="translate(315 -6) rotate(13) scale(1.18)"/>
+    <use xlink:href="#glint" x="-131" y="-129"/>
+    <use xlink:href="#glint" x="163" y="142"/>
+    <use xlink:href="#glint" x="70" y="-163"/>
+    <use xlink:href="#glint" x="-204" y="80"/>
+    <use xlink:href="#glint" x="-4" y="262"/>
+    <use xlink:href="#glint" x="191" y="-182"/>
+    <use xlink:href="#glint" transform="translate(54 125) scale(.64)"/>
+    <use xlink:href="#dew" transform="translate(0 0) scale(1.25)"/>
+  </g>
+</svg>

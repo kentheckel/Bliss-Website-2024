@@ -436,8 +436,8 @@
     view.addEventListener('atlas:art-loaded',event=>{
       if(!event.target.closest('.wi-model:not(.wi-out)'))return;
       const {credit,url,license,licenseUrl}=event.detail;
-      const author=text('a','author',credit),terms=text(licenseUrl?'a':'span','terms',license);
-      author.href=url;author.target='_blank';author.rel='noopener noreferrer';
+      const author=text(url?'a':'span','author',credit),terms=text(licenseUrl?'a':'span','terms',license);
+      if(url){author.href=url;author.target='_blank';author.rel='noopener noreferrer';}
       if(licenseUrl){terms.href=licenseUrl;terms.target='_blank';terms.rel='noopener noreferrer';}
       source.replaceChildren(author,' · ',terms);
     });

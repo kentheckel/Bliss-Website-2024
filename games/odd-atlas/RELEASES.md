@@ -1,5 +1,11 @@
 # Odd Atlas release log
 
+## 2026-12-31 · Artwork for missing pictures
+
+Facebook and six other Tier 10 cards now have artwork stored with the game. If an article has no usable picture, a topic illustration takes its place. The same design follows the card into the binder and shared PNG. When a slow photo arrives it replaces the temporary illustration and updates the credit.
+
+See [the catalog audit](../../docs/card-art.md) for coverage, sources and verification. No cards, prices, tiers, finishes, pack odds or player saves changed.
+
 ## 2026-12-31 · Faster marketplace, safer reconnects
 
 Card Marketplace keeps its existing card, edition, pack and seller search results, sort order and prices. Seller names are indexed once for the current listing snapshot; a refresh or sale replaces the index. In a local WebKit fixture containing 5,000 listings and 1,000 sellers, one no-match search went from 4,995 full listing-array scans to zero. Ten trials gave a 13.5 ms baseline median and an 8 ms patched median; these are synthetic browser measurements, not production latency.
