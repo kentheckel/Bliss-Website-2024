@@ -129,7 +129,40 @@
   // Only the persisted bytes belong in a receipt or a PUT. A missing device
   // slot must never be reconstructed from an uncommitted in-memory edit.
   function snapshot() {return read(key);}
+  // Writes to individual boards are synchronous on disk. Batch them into
+  // the next revision, including when a tab goes into the background.
+  let draftsPending = false, draftTimer, transferredGuest;
+  function draftChanged() {
+    if (!enabled || !owner || conflict) return;
+    draftsPending = true;
+    if (paused() || draftTimer) return;
+    if (phase !== 'saving') display('Saving…','saving');
+    draftTimer = setTimeout(()=>{draftTimer=undefined;void cycle(false);},450);
+  }
+  function flushDrafts() {
+    if (!draftsPending) return;
+    clearTimeout(draftTimer);
+    draftTimer=undefined;
+    draftsPending=window.WikiArchives?.flushDrafts(key,transferredGuest)===false;
+    if (!draftsPending) transferredGuest=undefined;
+  }
   function install(raw,expectedRaw,eventName='atlas:restored',action,purchase) {
+    if (initialized && eventName==='atlas:restored' && window.OddEngine.storeDrafts) {
+      const incoming=parse(raw), local=parse(expectedRaw);
+      const drafts=incoming?.story?.archiveDrafts;
+      if (drafts && local?.story) {
+        const previous=local.story.archiveDrafts || {};
+        local.story.archiveDrafts=drafts;
+        // Compare wire records here. Only the drafts may change during an
+        // active reveal. The engine checks the same device bytes at commit.
+        if (JSON.stringify(local)===raw) {
+          if (!window.OddEngine.storeDrafts(drafts,expectedRaw)) throw Error('Could not store puzzle progress.');
+          const changed=Object.keys(drafts).filter(slot=>JSON.stringify(previous[slot])!==JSON.stringify(drafts[slot]));
+          window.dispatchEvent(new CustomEvent('atlas:drafts',{detail:changed}));
+          return;
+        }
+      }
+    }
     applying=true;
     try{
       if (!window.OddEngine.applySnapshot(raw,purchase,expectedRaw)) throw Error('Could not store the account copy. Check device storage and other open tabs.');
@@ -228,10 +261,17 @@
        cloud.wallet?.marketHold || device.wallet?.marketStamp!==base.wallet?.marketStamp)return false;
     const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
     function replay(light,game){
-      // Only the ancestor's wallet and rack are mutated by the checks below.
+      // Copy only the parts of the ancestor that replay can change.
       // Avoid duplicating the entire print ledger for each replay attempt.
-      const original={...base,wallet:parse(JSON.stringify(base.wallet)),pocket:parse(JSON.stringify(base.pocket))};
-      const out={...game};
+      const original={...base,story:{...base.story},wallet:parse(JSON.stringify(base.wallet)),pocket:parse(JSON.stringify(base.pocket))};
+      const out={...game,story:{...game.story}};
+      // Drafts are independent of receipts, purchases and pack clocks.
+      // Ignore only this field when proving that the light branch is safe.
+      if (window.WikiArchives && (device.story.archiveDrafts || cloud.story.archiveDrafts)) {
+        out.story.archiveDrafts=WikiArchives.mergeDrafts(device.story.archiveDrafts,cloud.story.archiveDrafts);
+        if (light.story.archiveDrafts) original.story.archiveDrafts=light.story.archiveDrafts;
+        else delete original.story.archiveDrafts;
+      }
       for(const name of ['sound','hunt','pinnedSets']){
         if(same(light[name],base[name]))continue;
         if(!same(game[name],base[name]) && !same(game[name],light[name]))return null;
@@ -367,6 +407,7 @@
       }
       // Never send a memory-only or unrecognized device save to the cloud.
       if(!window.OddEngine.storageAvailable){enabled=false;display('Device save needs attention. Download your backup.','error');return;}
+      flushDrafts();
       const raw=snapshot();
       if (initialWrite || raw!==accepted.snapshot) {
         if(!window.OddEngine.parseSave(raw)){enabled=false;display('This device save could not be verified. Download your backup.','error');return;}
@@ -394,7 +435,12 @@
         if(!Number.isSafeInteger(result.revision)||result.revision<=accepted.revision)throw Error('Save acknowledgement missing');
         remember(result.revision,raw);
       }
-      if(!queuedRead && snapshot()===accepted.snapshot){clearRetry();checking=false;display(accepted.revision?'Saved to account':'Account connected',accepted.revision?'saved':'ready');}else repeat=true;
+      if(!queuedRead && snapshot()===accepted.snapshot){
+        clearRetry();checking=false;
+        if (draftsPending && draftTimer) display('Saving…','saving');
+        else if (draftsPending) display('Puzzle saved locally. Check device and account save space.','draft-local');
+        else display(accepted.revision?'Saved to account':'Account connected',accepted.revision?'saved':'ready');
+      }else repeat=true;
     } catch {onlineIdentity=false;display('On this device · sync pending','offline');retryLater();}
     finally {
       busy=false;
@@ -559,7 +605,12 @@
       before=value;
     }
     migrate(legacy,legacyOwner);
-    if(!migrationBlocked&&onlineIdentity)migrate(guest,guestOwner);
+    if(!migrationBlocked&&onlineIdentity){
+      migrate(guest,guestOwner);
+      // Follow the same verified transfer as the guest collection. Signing
+      // into an unrelated existing binder never claims this browser's drafts.
+      if(!migrationBlocked && before && read(guestOwner)===key && read(guest))transferredGuest=guest;
+    }
     metaKey=key+'.sync';
     if(!migrationBlocked)await loadAccepted(remote);
     if(remote?.owner && Number.isInteger(remote.revision))noteCloud(remote.revision,remote.snapshot);
@@ -578,6 +629,9 @@
       display('Your original collection is safe. Free up device storage, then reload to finish copying it.','error');
     }else if (window.OddEngine.storageAvailable) {
       enabled=Boolean(owner);
+      // Import only the authenticated player's previous device-only puzzles,
+      // after comparing the binder with the account's latest revision.
+      draftsPending=enabled;
       if(enabled && accepted.snapshot && !remote?.guest)void checkpoint(accepted);
       // Engine initialization may normalize an already-synced local snapshot.
       // That is not a new player edit and must not manufacture a conflict.
@@ -607,8 +661,8 @@
     window.addEventListener('online',()=>owner?resume():location.reload());
     window.addEventListener('pageshow',resume);
     window.addEventListener('focus',resume);
-    window.addEventListener('pagehide',()=>{if(enabled && !busy && snapshot()!==accepted.snapshot)cycle(false);});
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')resume();else if(enabled && !busy && snapshot()!==accepted.snapshot)cycle(false);});
+    window.addEventListener('pagehide',()=>{if(enabled && !busy && (draftsPending || snapshot()!==accepted.snapshot))cycle(false);});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')resume();else if(enabled && !busy && (draftsPending || snapshot()!==accepted.snapshot))cycle(false);});
     if(owner)setInterval(()=>{
       if(!document.hidden && !busy && navigator.onLine!==false && Date.now()-(checkedAt||0)>=9000)void cycle(true);
     },10000);
@@ -629,7 +683,7 @@
     const mark=parse(accepted.snapshot)?.wallet?.deckHonors?.[key];
     return Boolean(mark && mark.cents>=cents);
   }
-  window.OddAccount={trade,cloudBackup,syncNow,binderRewardSaved,get paused(){return paused();},get expired(){return expired;},get checkedAt(){return checkedAt;},get cloudMounts(){return cloudMounts?.slice()||null;},get cloudRevision(){return cloudRevision;},get deviceSnapshot(){return read(key);},get storageKey(){return key;},get phase(){return phase;}, get message(){return message;},
+  window.OddAccount={trade,cloudBackup,syncNow,draftChanged,get draftsPending(){return draftsPending;},binderRewardSaved,get paused(){return paused();},get expired(){return expired;},get checkedAt(){return checkedAt;},get cloudMounts(){return cloudMounts?.slice()||null;},get cloudRevision(){return cloudRevision;},get deviceSnapshot(){return read(key);},get storageKey(){return key;},get phase(){return phase;}, get message(){return message;},
     get conflict(){return conflict;}, get recovery(){return read(key+'.recovery');}, changed:schedule,choice, retry:syncNow, signingOut(){enabled=false;timer=undefined;clearRetry();remove(lastOwner);}, get hasPassword(){return hasPassword;}, get signedIn(){return Boolean(owner);}};
   start().catch(()=>{const target=document.querySelector('#main');target.replaceChildren();const p=document.createElement('p');
     p.textContent='The game could not finish opening.'; const b=document.createElement('button'); b.type='button'; b.className='btn btn-light'; b.textContent='Try again'; b.onclick=()=>location.reload();target.append(p,b);});

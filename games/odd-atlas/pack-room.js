@@ -35,6 +35,7 @@
   function shelf(current, icon) {
     const group = base(current);
     const activeHunt = cardById.get(engine.state.hunt);
+    const hunt=`<button type="button" class="shop-find" data-hunt>${icon('search',17)} <span>${activeHunt?esc((engine.owned(activeHunt.id)?'Found · ':'Hunting · ')+activeHunt.title):'Find a card to hunt'}</span></button>`;
     const bag=engine.state.pocket, stock=engine.stock();
     const fan=packFan(stock.stock);
     const tiles=Object.entries(stock.stock).filter(([,quantity])=>quantity>0).map(([id,quantity])=>{
@@ -48,7 +49,7 @@
     if(!stock.total){
       return header+`<div class="hero-scene shop-scene shelf-rest"><div class="chart" aria-hidden="true"></div>
         <div class="refill-exhibit">${window.WikiWorkshop.slotArt(0)}<div><span class="overline">Workshop · Tray 1</span><h3>${esc(window.WikiWorkshop.label(0))}</h3><span class="refill-clock" data-w-clock="0"></span></div></div>
-        </div><div class="shelf-rest-actions"><span>Your shelf is empty.</span><button type="button" class="btn btn-light" data-empty-shop>Browse boosters</button></div></section>`;
+        </div><div class="shelf-rest-actions"><span>Your shelf is empty.</span><button type="button" class="btn btn-light" data-empty-shop>Browse boosters</button></div>${hunt}</section>`;
     }
     return header+`
       <div class="hero-scene shop-scene theme-${group.id}"><div class="chart" aria-hidden="true"></div>
@@ -58,7 +59,7 @@
       <div class="hero-details shop-details"><div data-pack-description>${description(current)}</div>
       <button type="button" data-pool class="shop-pool">View pool <b>${engine.poolFor(current.id).length}</b></button></div>
       <div class="shop-order"><p data-pocket-line></p><div class="pocket-actions"><button type="button" class="btn btn-light" data-open="${current.id}">${icon('pack',17)} Open packs</button></div></div>
-      <button type="button" class="shop-find" data-hunt>${icon('search',17)} <span>${activeHunt?esc((engine.owned(activeHunt.id)?'Found · ':'Hunting · ')+activeHunt.title):'Find a card to hunt'}</span></button>
+      ${hunt}
     </section>`;
   }
   function bindShelfFan(main,current,onSelect,entering){

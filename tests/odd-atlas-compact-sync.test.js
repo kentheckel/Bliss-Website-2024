@@ -8,6 +8,7 @@ import {read} from '../scripts/atlas-fixture.mjs';
 const owner='synthetic-sync',key='odd-atlas.account.'+owner;
 const scripts=[...read('index.html').matchAll(/data-game="([^"]+)"/g)].map(match=>match[1]);
 scripts.length=scripts.indexOf('binder-sales.js')+1;
+scripts.push('archives.js');
 const response=(status,data={})=>({status,ok:status===200,headers:{get:()=> 'application/json'},json:async()=>data});
 function server(snapshot=null,revision=snapshot?42:0){
   return {
@@ -46,7 +47,7 @@ async function launch(cloud,disk=new Map(),beforeScript){
   let loaded=false,failKey=null;
   const ctx=vm.createContext({
     console,crypto,structuredClone,TextEncoder,TextDecoder,atob,btoa,Event,CustomEvent,AbortController,AbortSignal,
-    navigator:{onLine:true},addEventListener(){},dispatchEvent(){},
+    navigator:{onLine:true,locks:{request:async(_name,fn)=>fn()}},addEventListener(){},dispatchEvent(){},
     setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),clearTimeout,setInterval(){},
     document:{
       querySelectorAll:q=>q==='script[data-game]'?scripts.map(game=>({dataset:{game}})):[],
@@ -258,4 +259,100 @@ test('A verified remote collection that cannot fit locally leaves both backups e
   assert.equal(engine.state.wallet.cents,remote.wallet.cents-425);
   assert.equal((await account.cloudBackup()).snapshot,cloud.snapshot);
   assert.equal(engine.parseSave(cloud.snapshot).wallet.cents,remote.wallet.cents);
+});
+
+test('a draft-only restore leaves the current pack open and keeps uncommitted story edits off the wire',async()=>{
+  const cloud=server(),{ctx,engine,account}=await launch(cloud);
+  const pack=await engine.deal('midnight');
+  assert.ok(pack);
+  await until(()=>account.phase==='saved');
+  const prior=cloud.snapshot;
+  const remote=JSON.parse(prior);
+  assert.equal(remote.version,10);
+  remote.story.archiveDrafts={4:{time:1,data:{selected:['cube']}}};
+  cloud.replace(JSON.stringify(remote));
+  engine.state.story.unsaved='private';
+  const changes=[];
+  ctx.dispatchEvent=event=>{if(event.type==='atlas:drafts')changes.push(...event.detail);};
+  assert.ok(await account.syncNow());
+  assert.equal(engine.opening,pack);
+  assert.deepEqual(changes,['4']);
+  assert.equal(engine.state.story.unsaved,'private');
+  assert.equal(account.deviceSnapshot,cloud.snapshot);
+  const revision=cloud.revision;
+  const checkpoint=ctx.WikiArchives.checkpoint('4','false');
+  checkpoint.write({selected:['luna']});
+  checkpoint.write({selected:['luna','cube']});
+  assert.ok(await account.syncNow());
+  assert.equal(cloud.revision,revision+1);
+  assert.equal(engine.opening,pack);
+  assert.equal(engine.state.story.unsaved,'private');
+  const after=JSON.parse(cloud.snapshot);
+  assert.deepEqual(after.story.archiveDrafts[4].data.selected,['luna','cube']);
+  delete after.story.archiveDrafts;
+  assert.equal(JSON.stringify(after),prior);
+});
+
+test('draft replay from a v9 ancestor preserves compact serial references, cloud purchases and resets',async()=>{
+  const initial=server(),first=await launch(initial);
+  assert.ok(populate(first.engine,4));
+  await until(()=>first.account.phase==='saved');
+  const base=first.engine.parseSave(initial.snapshot);
+  base.story.archiveDrafts={4:{time:1,data:{selected:['cube']}}};
+  const legacy=JSON.stringify(base);
+  const cloudSide=JSON.parse(legacy),local=JSON.parse(legacy);
+  cloudSide.story.archiveDrafts[4]={time:3,cleared:true};
+  cloudSide.wallet.cents+=100;
+  cloudSide.wallet.marketStamp='receipt';
+  local.story.archiveDrafts[2]={time:2,data:{answer:'41'}};
+  const cloud=server(first.engine.serializeSave(cloudSide),43);
+  const disk=new Map([[key,JSON.stringify(local)],[key+'.sync',JSON.stringify({snapshot:legacy,revision:42})]]);
+  const next=await launch(cloud,disk);
+  await until(()=>next.account.phase==='saved'||next.account.phase==='conflict');
+  assert.equal(next.account.phase,'saved');
+  assert.equal(disk.get(key),cloud.snapshot);
+  const copy=next.engine.parseSave(cloud.snapshot);
+  assert.equal(JSON.parse(cloud.snapshot).version,10);
+  assert.equal(copy.wallet.marketStamp,'receipt');
+  assert.equal(copy.wallet.cents,cloudSide.wallet.cents);
+  assert.equal(copy.story.archiveDrafts[2].data.answer,'41');
+  assert.equal(copy.story.archiveDrafts[4].cleared,true);
+  assert.equal(copy.story.binderFiles.books['set:after-dark'].luna,serial(1));
+  assert.equal(copy.collection.luna.purchased.Standard,1);
+  assert.equal(copy.collection.luna.serials.Standard[1],serial(0));
+});
+
+test('quota and backup limits retain authenticated puzzle buffers, and a later launch imports only this player’s moves',async()=>{
+  const cloud=server(),d=await launch(cloud);
+  const original=cloud.snapshot,ownerSlot='odd-atlas.puzzle.v1.4:'+key;
+  assert.equal(d.engine.storeDrafts({4:{time:1,data:{answer:'雪'.repeat(1_050_000)}}}),false);
+  assert.equal(d.account.deviceSnapshot,original);
+  d.failWritesTo(key);
+  d.ctx.WikiArchives.checkpoint('4','false').write({selected:['cube']});
+  assert.equal(await d.account.syncNow(),false);
+  assert.equal(d.account.phase,'draft-local');
+  assert.equal(d.account.deviceSnapshot,original);
+  assert.equal(cloud.snapshot,original);
+  assert.ok(d.disk.has(ownerSlot));
+  const foreign='odd-atlas.puzzle.v1.6:odd-atlas.account.unrelated';
+  d.disk.set(foreign,d.disk.get(ownerSlot));
+  const fresh=await launch(cloud,d.disk);
+  assert.equal(fresh.account.phase,'saved');
+  assert.deepEqual(Object.keys(JSON.parse(cloud.snapshot).story.archiveDrafts),['4']);
+  assert.ok(!d.disk.has(ownerSlot)&&d.disk.has(foreign));
+});
+
+test('an intervening device write prevents a draft-only restore from overwriting another tab',async()=>{
+  const cloud=server(),{disk,account,engine}=await launch(cloud);
+  const incoming=JSON.parse(cloud.snapshot),local=JSON.parse(cloud.snapshot);
+  incoming.story.archiveDrafts={4:{time:1,data:{selected:['cube']}}};
+  local.wallet.cents+=100;
+  cloud.replace(JSON.stringify(incoming));
+  const store=engine.storeDrafts;
+  engine.storeDrafts=(...args)=>{disk.set(key,JSON.stringify(local));return store(...args);};
+  assert.equal(await account.syncNow(),false);
+  assert.equal(account.phase,'error');
+  assert.match(account.message,/Another tab/);
+  assert.equal(account.deviceSnapshot,JSON.stringify(local));
+  assert.equal(cloud.snapshot,JSON.stringify(incoming));
 });

@@ -494,6 +494,32 @@
     }
   }
 
+  // The account sync loop already owns the revision check. Patch just the
+  // private drafts on the last durable save, without settling the wallet,
+  // dismissing an open pack or committing unrelated in-memory story edits.
+  function storeDrafts(drafts,expectedRaw=lastRaw) {
+    if (protectedSave || !lastRaw || expectedRaw!==lastRaw || !isObject(drafts)) return false;
+    try {
+      if (!safeStoryValue(drafts,1)) return false;
+      // Keep compact field order and print references byte-for-byte. Parsing
+      // then serializing an entire save can reorder fields and change its
+      // sync digest. savedStory, by contrast, must contain expanded serials.
+      const wire = JSON.parse(lastRaw);
+      wire.story.archiveDrafts = drafts;
+      let raw = JSON.stringify(wire);
+      const record = parseSave(raw);
+      if (!record) return false;
+      if (wire.version!==version) raw=serializeSave(record);
+      else if (!codec.fits(raw)) return false;
+      if (window.localStorage.getItem(storageKey) !== expectedRaw) return false;
+      if (raw !== lastRaw) window.localStorage.setItem(storageKey, raw);
+      lastRaw = raw;
+      state.story.archiveDrafts = drafts;
+      savedStory = JSON.stringify(record.story);
+      return true;
+    } catch { return false; }
+  }
+
   function campaignTransaction(update, strict = false) {
     sync();
     if (protectedSave) return false;
@@ -851,7 +877,7 @@
     if(stamp){
       const choices=window.WikiSpecialPrints.pool(card);
       const preferred=choices.filter(item=>source.style==='motion'?item.group==='Animated':
-        source.style==='material'?item.group==='Materials'||['ice','wood','metal','stone','glass'].includes(item.key):false);
+        source.style==='material'?item.group==='Materials'||item.group==='Handcrafted'||['ice','wood','metal','stone','glass'].includes(item.key):false);
       const list=preferred.length?preferred:choices;
       print.serial=print.serial.slice(0,20)+'z'+list[Math.floor(Math.random()*list.length)].key;
     }
@@ -1308,7 +1334,7 @@
   window.addEventListener('storage', event => {
     if (event.key === storageKey || event.key === null) sync();
   });
-  window.OddEngine = { saveVersion:version, state, save, campaignTransaction, filePrint, grant, owned, finish, deal, revealNight, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, readBackup, importSave,
+  window.OddEngine = { saveVersion:version, state, save, storeDrafts, campaignTransaction, filePrint, grant, owned, finish, deal, revealNight, dismissOpening, get opening() { return opening; }, tear, extract, flip, next, file, exportSave, readBackup, importSave,
     earnReward, peekReward, dismissReward, deckPrize, deckDifficulty, deckRewardParts, deckRewardLabel, stock, equip, upgrade, fieldwork, inspected, collectGoal, claimChallenge, claimFoundry, challengePack, pullChance, editionChance, buy, sell, poolFor, featuredFor:id=>packPools.get(id)||[], setHunt, applySnapshot, parseSave, serializeSave,
     honorValue:key=>collectingDecks.has(key)?deckPrize(collectingDecks.get(key)):undefined,
     claimPress,pressStatus,matchesFoundry,gear,origin,drawable:id=>drawableIds.has(id),setPinned, get storageAvailable() { return storageAvailable; } };

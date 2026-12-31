@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "wikitcg-open-stacks-1";
+const edition = "wikitcg-open-stacks-2";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition + ':art-mats';
@@ -177,12 +177,18 @@ files.push('night-ledger.js','night-ledger.css');
 files.push('night-fourth.js','night-fourth.css');
 files.push('data/deck-checklists.js','data/open-stacks.js','open-stacks.js');
 files.push(...["mammals","birds","reptiles","fishes","insects","amphibians","fur-and-feathers","cold-blooded","shell-collectors","jointed-legs","breeds-and-hybrids","in-bloom","beyond-flowers","fungi-and-lichens","under-the-microscope","fields-and-farms","applied-biology","medical-instruments","anatomy-lab","inside-a-cell","the-inheritance-file","life-processes","webs-of-life","celestial-objects","beyond-the-milky-way","planetary-orbits","the-observers-chart","stellar-life","units-and-scales","scientific-principles","research-methods","carbon-compounds","salts-and-ions","chemical-principles","the-separation-lab","elements-and-molecules","rock-record","weather-station","the-water-cycle","shaping-the-land","earth-systems","mechanical-laws","electric-fields","subatomic-world","light-and-waves","matter-and-energy","cities-of-asia","cities-of-africa","europe-and-russia","across-the-americas","pacific-cities","urban-planning","island-maps","world-waters","peaks-and-volcanoes","protected-landscapes","regions-of-africa","regions-of-asia","european-regions","north-american-regions","south-american-regions","oceania-and-antarctica","energy-supply","factory-floor","the-tool-wall","public-works","roads-and-rails","transit-networks","flight-log","ships-at-sea","electronics-lab","telecom-and-print","the-software-library","hardware-and-memory","networks-and-computing","newsroom","language-families","cultural-traditions","how-we-communicate","school-days","social-life","inside-the-mind","the-sociologist","the-kitchen-table","the-wardrobe","family-ties","around-the-house","company-directory","case-law","in-government","the-economy","organizations","military-history","abrahamic-religions","eastern-religions","myths-and-legends","the-philosophy-shelf","spiritual-traditions","listening-booth","the-visual-arts","built-forms","cultural-landmarks","on-the-stage","sculptors-and-painters","designers-and-architects","the-image-makers","concert-hall","recording-artists","dancers-and-actors","on-television","comedy-and-variety","the-directors-chair","production-credits","poets-and-lyricists","prose-and-comics","playwrights","broadcast-and-sports","the-editorial-desk","ancient-leaders","postclassical-rulers","early-modern-leaders","modern-statespeople","contemporary-leaders","christian-lives","figures-in-islam","jewish-lives","dharmic-teachers","physicists-and-chemists","biologists-and-physicians","early-scientists","minds-in-mathematics","engineers-and-astronomers","teams-and-leagues","behind-the-sidelines","skates-clubs-and-engines","individual-champions","on-the-field","games-people-play","clubs-and-competitions","leisure-time","antiquity-and-prehistory","medieval-worlds","early-modern-world","the-industrial-age","since-1945","historic-sites","medical-practice","health-and-fitness","medical-reference","the-pharmacy","lives-in-philosophy","writing-history","mapping-humanity","public-thinkers","scholars-and-critics","lines-and-shapes","numbers-and-variables","rates-of-change","the-building-blocks","applied-problems"].map(slug=>'assets/packs/press/folio-'+slug+'.svg')); // Open Stacks
-files.push('assets/cards/social-media.webp','atlas-illustrations.js','data/art-supplements.js',
-  'assets/atlas/q355.webp','assets/atlas/q183337.jpg',
-  ...['q11660','q18756','q24871','q290','q9448','q1215884','q19020','q8216','q79037','q8398'].map(id=>'assets/atlas/'+id+'.svg'));
+for (const series of ['paper','textile','wild','sky']) {
+  files.push('press-'+series+'.js', 'press-'+series+'.css');
+}
+files.push('assets/cards/social-media.webp','data/art-supplements.js','data/article-leads.js','data/article-photos.js','article-prints.css',
+  'assets/atlas/q355-article.png',
+  ...['q11471','q23054','q2513','q5604','q5604-home','q5604-gale'].map(id=>'assets/atlas/'+id+'.jpg'),
+  ...['q8216','q11660','q9448','q183337','q18756','q19020','q1215884'].map(id=>'assets/atlas/'+id+'-article.jpg'),
+  ...['q405','q111','q193','q2','q118841','q351','q33609','q33741','q26685','q7343'].map(id=>'assets/atlas/'+id+'-view.jpg'));
 const urls = files.map(path => new URL(path, scope).href);
 const optionalTags = new URL("data/article-search-tags.js", scope).href;
 const allowed = new Set([...urls, optionalTags]);
+const photoRoot = new URL("assets/atlas/prints/", scope).href;
 const indexUrl = new URL("index.html", scope).href;
 
 async function validate(url, response) {
@@ -250,14 +256,23 @@ self.addEventListener("fetch", event => {
   if (url.origin !== scope.origin || url.search) return;
   url.hash = "";
   const key = url.href === indexUrl ? scope.href : url.href;
-  if (!allowed.has(key)) return;
+  // Store the large collection of second views only when a collector opens one.
+  const photo = key.startsWith(photoRoot) && /^q\d{1,11}\.jpg$/.test(key.slice(photoRoot.length));
+  if (!photo && !allowed.has(key)) return;
   if (request.mode === "navigate" && key !== scope.href) return;
 
   event.respondWith((async () => {
     try {
       // Online access always goes through the owner's normal sign-in flow.
       // HTTP denials, sign-in redirects, and server errors pass through intact.
-      return await fetch(request, { cache: "no-cache" });
+      const response = await fetch(request, { cache: "no-cache" });
+      if (photo && await validate(key, response)) {
+        try {
+          const cache = await caches.open(cacheName);
+          await cache.put(key, response.clone());
+        } catch { /* Full storage must not hide the online photo. */ }
+      }
+      return response;
     } catch (networkError) {
       const saved = await (await caches.open(cacheName)).match(key);
       if (saved) return saved;

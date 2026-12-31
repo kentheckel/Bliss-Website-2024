@@ -1,5 +1,4 @@
-import vm from 'node:vm';
-import {read} from './atlas-fixture.mjs';
+import {draw} from './folio-bookplates.mjs';
 
 // Natural History. Six original cut-paper plates on a common foil wrapper.
 // The drawings use a 240 × 210 print area and no fonts or images fetched from the web.
@@ -232,14 +231,8 @@ const symbols={
   'Optical, navigation and astronomical':'Basics and measurement', 'Transportation':'Steam and Steel',
   'Weapons':'Technology', 'Miscellaneous':'People'
 };
-let illustrations;
 function plateArt({slug,title,topic,category}){
-  if(!illustrations){
-    const window={};
-    vm.runInNewContext(read('atlas-illustrations.js'),{window},{filename:'atlas-illustrations.js'});
-    illustrations=window.OddAtlasIllustrations;
-  }
-  const data=illustrations.draw({id:slug,title,atlas:{category:symbols[topic]||category}});
+  const data=draw({id:slug,title,atlas:{category:symbols[topic]||category}});
   const svg=decodeURIComponent(data.slice(data.indexOf(',')+1));
   const colors=[...svg.matchAll(/stop-color="(#[a-f0-9]{6})"/gi)].map(m=>m[1]);
   if(colors.length<2 || !svg.startsWith('<svg '))throw Error('Missing bookplate art for '+slug);

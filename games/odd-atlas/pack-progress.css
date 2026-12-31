@@ -164,10 +164,41 @@
 .wp-cover.wp-art {--cloth:#984939;}
 .wp-cover.wp-book {--cloth:#583f5b;}
 .wp-error {font-size:13px; color:#ffccad;}
+/* The card above still opens the print inspector. Its filing control has
+   its own tap target, with room for the sticky actions below the list. */
+.oc-receipt .summary-row:has(+ .wp-summary-choice) {border-bottom:0;}
+.wp-summary-choice {min-width:0; padding-bottom:9px; border-bottom:1px solid #41423e; text-align:left;}
+.wp-summary-choice .wp-choose:not([hidden]) {
+  min-height:44px; padding:4px 9px; gap:8px; justify-content:space-between;
+  background:#f4ce810b; border:1px solid #d5b57742; border-radius:9px;
+}
+.wp-summary-choice .wp-choose:hover {background:#eabd6619;}
+.wp-summary-choice .wp-filed {gap:5px; font-size:13px;}
+.wp-summary-choice .wp-filed::after {bottom:0;}
+.wp-summary-choice .wp-filed b,.wp-summary-choice .wp-more {font-size:12px;}
+.wp-summary-choice .wp-more {padding-left:8px;}
+.wp-summary-choice svg {flex-shrink:0;}
+.wp-summary-choice .wp-more svg {transform:rotate(180deg);}
+.wp-summary-choice .wp-choices {scroll-margin:75px 0 90px;}
+.wp-summary-choice .wp-options {max-height:min(45dvh,310px);}
+.wp-summary-choice :is(.wp-filed,.wp-more) {animation:none;}
+@media(min-height:550px){
+  .oc-receipt .desk-receipt-tools:has(select) {
+    position:sticky; top:0; z-index:1; padding-block:6px; flex-wrap:nowrap;
+    background:#1b1c1e; box-shadow:0 0 0 4px #1b1c1e;
+  }
+  .oc-receipt .desk-receipt-tools button {flex:none;}
+  .oc-receipt .desk-receipt-tools select {text-overflow:ellipsis;}
+  .desk-receipt-tools:has(select) + .summary-list .wp-choices {scroll-margin-top:135px;}
+  .summary-list :is(.summary-row,.wp-choose) {scroll-margin:64px 0 85px;}
+}
 @media(max-width:500px){
   .wp-opening.os-reading {height:min(735px,calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));}
 }
 @media(max-width:380px){
+  .oc-receipt .desk-receipt-tools :is(select,button) {padding-inline:5px;}
+  .oc-receipt .desk-receipt-tools button {font-size:12px;}
+  .oc-receipt .reveal-actions:not(.desk-first-actions) .btn {min-width:0; padding-inline:5px; font-size:14px;}
   .wp-opening.os-reading .os-actions button {padding-inline:5px; font-size:14px;}
   .wp-opening.os-reading .os-title {font-size:23px;}
   .wp-choose:not([hidden]) {gap:5px; padding:0;}
@@ -185,7 +216,7 @@
   .wp-opening.os-reading .os-hint {margin-bottom:6px;}
 }
 @media(prefers-reduced-motion:no-preference){
-  .wp-choose .wp-filed::after {animation:wp-fill .46s ease-out;}
+  .wp-opening .wp-choose .wp-filed::after,.wp-summary-choice.wp-refiled .wp-filed::after {animation:wp-fill .46s ease-out;}
   .wp-more {animation:wp-appear .23s .38s both;}
   .wp-choices {animation:wp-appear .22s ease-out both;}
 }

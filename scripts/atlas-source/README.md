@@ -15,7 +15,7 @@ The short descriptions from English Wikipedia and the adapted list groupings are
 
 The Wikimedia [Action API](https://en.wikipedia.org/w/api.php) supplied the daily `pageviews` and `pageprops`, `description`, `info` and free `pageimages` metadata. The pinned release sums 30 complete UTC dates, November 1–30, 2026. Rows with missing days, redirects, disambiguations or missing identifiers and descriptions are ineligible.
 
-A filename is a lookup hint. The game checks the current Commons file license and host before display, links the file’s credit and license, and has a local illustration fallback. The five replacements in `pilot-art.json` are selected from the corresponding articles’ image lists, except for the stag beetle, which uses the [second Wikidata P18 image](https://www.wikidata.org/wiki/Q208786#P18). The release contains no downloaded Commons binaries from this acquisition.
+A filename is a lookup hint. The game checks the current Commons file license and host before display, links the file’s credit and license, and has an offline article text fallback. The five replacements in `pilot-art.json` are selected from the corresponding articles’ image lists, except for the stag beetle, which uses the [second Wikidata P18 image](https://www.wikidata.org/wiki/Q208786#P18). The release contains no downloaded Commons binaries from this acquisition.
 
 ## Gathering candidates
 
@@ -43,6 +43,6 @@ Run `node scripts/atlas-source/licenses.mjs ../atlas-sources --fetch` to look up
 
 ## Display review
 
-`art-choices.json` maps a reviewed Wikidata ID to a replacement filename or an empty string for local illustration only. This override affects presentation after the release has been selected. Keep the pinned selection and the initial pilot hints unchanged.
+`art-choices.json` maps a reviewed Wikidata ID to a replacement filename or an empty string for article text only. This override affects presentation after the release has been selected. Keep the pinned selection and the initial pilot hints unchanged.
 
 Use `node scripts/atlas-source/verify-art.mjs ../atlas-sources --fetch --fallbacks` to check current file metadata and image decodes in gstack. Use `--fetch --retry` to retry temporary failures. Without either flag the verifier reads cached metadata and results. Check `art-qa/summary.json` for missing or pending files and credit links. Inspect any ambiguous credits before publishing.

@@ -77,7 +77,7 @@
   }
   function originalArchive() {
     const box=el('details','cw-originals');
-    const rows=window.OddStory.originals.map((title,i)=>({title, ...window.OddStory.status(story(),i+1)}));
+    const rows=window.OddStory.originals.map((title,i)=>({...window.OddStory.status(story(),i+1), title}));
     const summary=el('summary','');
     summary.append(el('strong','','Original stories'),el('span','cw-count',rows.filter(r=>r.complete).length+' of 3 complete'));
     box.append(summary);
@@ -89,13 +89,13 @@
     box.open=location.hash==='#story/chapters';
     return box;
   }
-  function index(host) {
+  function index(host, notice) {
     const page = draw(host);
     const {completed,label,href} = progress();
     const head = el('header','cw-head');
-    head.append(el('span','cw-kicker','Story campaign · 3 acts'),el('h1','', 'Night Inventory'),
-      el('p','',completed===36?'All 36 chapters complete.':'Finish each chapter to unlock the next. Your first clear earns a story print and $0.10, or $1 and an act pack at each finale. Hints are free.'),
-      link(label,href,'cw-primary'));
+    const intro=el('p','',notice || (completed===36?'All 36 chapters complete.':'Finish each chapter to unlock the next. Your first clear earns a story print and $0.10, or $1 and an act pack at each finale. Hints are free.'));
+    if(notice)intro.setAttribute('role','status');
+    head.append(el('span','cw-kicker','Story campaign · 3 acts'),el('h1','','Night Inventory'),intro,link(label,href,'cw-primary'));
     page.append(head);
     const meter = el('progress','cw-meter');
     meter.max=36; meter.value=completed; meter.setAttribute('aria-label',completed+' of 36 campaign chapters complete');
@@ -273,7 +273,15 @@
     const token=++renderToken;
     const requested=location.hash.match(/^#story\/campaign\/(\d+)$/)?.[1];
     const n=Number(requested);
-    if(!Number.isInteger(n)||n<1||n>36||!available(n)){index(host);return;}
+    if(!location.hash.startsWith(rootRoute+'/')){index(host);return;}
+    const valid=Number.isInteger(n)&&n>=1&&n<=36;
+    if(!valid||!available(n)){
+      history.replaceState(history.state,'',rootRoute);
+      index(host,valid ? 'Chapter '+n+' is locked. Complete chapter '+(n-1)+' to unlock it.'
+        : 'That chapter is unavailable. Night Inventory has 36 chapters.');
+      return;
+    }
+    if(location.hash!==rootRoute+'/'+n)history.replaceState(history.state,'',rootRoute+'/'+n);
     if(!chapter(n)){
       const page=draw(host,n);page.append(el('p','cw-status','Opening the room…'));
       try{await loadAct(Math.ceil(n/12));}

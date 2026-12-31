@@ -551,6 +551,11 @@
 .full-art-gallery select { max-width: 70%; background: #29272a; border: 1px solid #776f63; border-radius: .35rem; padding: .4rem .65rem; color: inherit; }
 .full-art-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(.8rem,2vw,1.6rem); }
 .full-art-grid figure { margin: 0; }
+.full-art-grid figure > .btn { margin-top:.65rem; width:100%; white-space:normal; }
+.atlas-binder-links { display:flex; flex-wrap:wrap; gap:.45rem; margin:.5rem 0; }
+.atlas-binder-links a.btn { margin:0; min-width:0; max-width:100%; height:auto; white-space:normal; overflow-wrap:anywhere; flex-direction:column; gap:.22rem; }
+.atlas-binder-links a small { font-weight:400; }
+.full-art-grid .atlas-binder-links a { width:100%; }
 .full-art-grid figcaption { margin-top: .6rem; font: 500 .8rem/1.2 var(--ob-sans,system-ui); color: #ddd1ba; }
 @media (min-width:571px) and (max-width:740px) { .full-art-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width:570px) { .full-art-grid { grid-template-columns: minmax(0,330px); justify-content: center; row-gap: 1.6rem; } }

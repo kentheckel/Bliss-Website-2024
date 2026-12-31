@@ -160,7 +160,7 @@ function fitsFinder(card,copy){
  return card?.id===copy.subject && (!card.editionKeys||
    window.WikiFiling.accepts({edition:true},card,copy));
 }
-function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenShop(id),initialPrint=null,startMode=null,{onListed,origin,visit={}}={}){
+function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenShop(id),initialPrint=null,startMode=null,{onListed,origin,visit={},resumeSell}={}){
  // Finder, seller, and notification dialogs keep their own return paths.
  const storefront=window.OddStore;
  const shopping=storefront&&!origin&&!startMode&&!initialCard&&!initialPrint&&!settings&&!onClose;
@@ -179,7 +179,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  const rail=node('div',null,'mx-rail'),tools=node('nav',null,'exchange-stations');
  tools.setAttribute('aria-label','Trading');
  let purchased=false;
- let mode=startMode|| (initialPrint?'list':settings?'settings':'buy'), data=null, generation=0, working=false;
+ let mode=resumeSell?.mode||startMode|| (initialPrint?'list':settings?'settings':'buy'), data=null, generation=0, working=false;
  // The bell opens an inbox. Keep marketplace navigation for alerts reached via More.
  function updateHeader(){
    const inbox=startMode==='alerts'&&mode==='alerts';
@@ -191,7 +191,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  }
  let {search=initialCard?.title||'',order='price',finish='',onlyMissing=false,affordable=false,sellerType='',
    marketPages=1,filtersOpen=false}=saved||{};
- let binderQuery='',binderPages=1,mineSection='active',updateShelf,lastPick;
+ let binderQuery='',binderPages=1,draft,mineSection='active',updateShelf,lastPick;
  if(shopping){
    head.classList.add('shop-mast');
    brand.insertAdjacentHTML('afterend',storefront.switcher(true));
@@ -225,13 +225,13 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    paint();
    restoreResults();
  }
- function restoreResults(){
-   if(!resultPosition){focusPanel();return;}
+ function restoreResults(position=resultPosition){
+   if(!position){focusPanel();return;}
    const carousel=section.querySelector('.mx-cabinet-rail');
-   if(carousel)carousel.scrollLeft=resultPosition.x;
-   const {y,index,top}=resultPosition;
+   if(carousel)carousel.scrollLeft=position.x;
+   const {y,index,top}=position;
    const items=section.querySelectorAll('.mx-cover,.mx-cabinet-print,.mx-featured-lot');
-   const target=resultPosition.lucky?section.querySelector('[data-lucky]'):items[Math.min(index,items.length-1)];
+   const target=position.lucky?section.querySelector('[data-lucky]'):items[Math.min(index,items.length-1)];
    function align(){
      // A new sale confirmation above the grid can change the row's absolute offset.
      if(mode==='list' && target)d.scrollTop+=target.getBoundingClientRect().top-top;
@@ -285,7 +285,16 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      if(avatar){const img=node('img');img.src=avatar;img.alt='';profileButton.append(img);}
      profileButton.append('My seller profile');
    }catch(err){if(turn!==generation||!d.open)return;data=null;status.textContent=[message,mode==='alerts'?'Could not load notifications.':err.message].filter(Boolean).join(' ');}
+   // Check the live seller before bringing back any in-progress asks.
+   const resume=data&&resumeSell?.mode===mode&&resumeSell.profile===data.profile?resumeSell:null;
+   if(data)resumeSell=null;
+   if(resume)({binderQuery,binderPages,draft}=resume);
    paint();
+   if(resume){
+     if(resume.keepOpen)section.querySelector('.mx-sell-keep')?.setAttribute('open','');
+     d.scrollTop=resume.scroll;
+     section.querySelector('input[type=search]')?.focus({preventScroll:true});
+   }
  }
  // The first listing for each seller supplies the same fallback as Array.find.
  // Rebuild only when the listing snapshot changes (refresh, sale, new book).
@@ -300,9 +309,9 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    }
    return firstDealerBySeller.get(id)||'Collector '+id.slice(0,6);
  }
- function profile(id,editing=false){
+ function profile(id,editing=false,back,pages=1){
    const info=data.profiles?.[id]||{}, own=id===data.profile;
-   section.replaceChildren(btn('Back to listings',()=>navigate('buy')),node('h2',sellerName(id)));
+   section.replaceChildren(back?btn('Back to listing',back):btn('Back to listings',()=>navigate('buy')),node('h2',sellerName(id)));
    const badge=node('span',null,'mx-badge');
    if(info.avatar){const img=node('img');img.src=info.avatar;img.alt='Seller profile picture';badge.append(img);}
    else badge.append(node('span',sellerName(id).split(/\s+/).slice(0,2).map(w=>w[0]).join('')));
@@ -383,7 +392,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      }else display.append(node('p','No showcased prints yet.','mx-empty'));
    }
    renderCase(pins);
-   section.append(node('h3','For sale'),shelf(data.listings.filter(l=>l.seller===id),listingTile,'No active listings.'));
+   section.append(node('h3','For sale'),nestedListings(data.listings.filter(l=>l.seller===id),n=>profile(id,editing,back,n),pages));
 
  }
  function edition(copy){return window.WikiPrintTreatment(copy.subject,copy.finish,copy.grade,copy.serial)||copy.finish;}
@@ -462,6 +471,18 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    item.querySelector('.mx-cover').setAttribute('aria-label','View listing · '+titleOf(l)+' · '+listingEdition(l)+' · '+ex().cash(l.ask));
    return item;
  }
+ // A comparison or a seller's shelf has its own page and scroll position.
+ // Leave the outer result (including its carousel position) intact.
+ function nestedListings(items,redraw,pages){
+   const outer=resultPosition;
+   function back(){
+     const here=resultPosition;
+     resultPosition=outer;
+     redraw(pages);
+     restoreResults(here);
+   }
+   return shelf(items,l=>listingTile(l,back),'No active listings.',pages,()=>pages++);
+ }
  function comparison(c){
    const same=x=>x.subject===c.subject&&x.finish===c.finish&&edition(x)===edition(c);
    const asks=data.listings.filter(x=>same(x)&&x.serial!==c.serial&&!x.mine).map(x=>x.ask);
@@ -476,7 +497,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const cmp=comparison(l);
    if(cmp.last)box.append(node('span','Last recorded sale of this edition · '+ex().cash(cmp.last.price)));
    if(l.expires_at)box.append(node('span','Available until '+new Date(l.expires_at).toLocaleString()));
-   if(l.mine)box.append(btn('Cancel listing',()=>confirmTrade('Cancel listing','Return this exact print to your collection.','cancel',{serial:l.serial,ask:l.ask},l,()=>listing(l))));
+   if(l.mine)box.append(btn('Cancel listing',()=>confirmTrade('Cancel listing','Return this exact print to your collection.','cancel',{serial:l.serial,ask:l.ask},l,()=>listing(l,back))));
    else if(!window.OddAccount?.signedIn)box.append(signIn());
    else {
      const enough=e().state.wallet.cents>=l.ask;
@@ -502,10 +523,32 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    }
    const peers=data.listings.filter(p=>p.subject===l.subject&&p.finish===l.finish&&edition(p)===edition(l));
    notes.querySelector('.mx-edition').after(box);
-   if(l.seller)notes.append(btn((l.dealer?'Game dealer · ':'Seller · ')+sellerName(l.seller),()=>{profile(l.seller);focusPanel();}));
+   if(l.seller){
+     const seller=btn((l.dealer?'Game dealer · ':'Seller · ')+sellerName(l.seller),()=>{
+       const top=d.scrollTop;
+       profile(l.seller,false,()=>{
+         listing(l,back);
+         d.scrollTop=top;
+         section.querySelector('[data-listing-seller]').focus({preventScroll:true});
+       });
+       focusPanel();
+     });
+     seller.dataset.listingSeller='';
+     notes.append(seller);
+   }
    notes.append(node('small','Float rank '+(1+peers.filter(p=>p.grade<l.grade).length)+' of '+peers.length+' listed in this edition. Lower is better.'));
  }
- let draft;
+ function filedPrints(){
+   const bulk=mode==='bulkList';
+   const resumeSell={mode,profile:data.profile,binderQuery,binderPages,draft,scroll:d.scrollTop,
+     keepOpen:!!section.querySelector('.mx-sell-keep[open]')};
+   d.close('navigate');
+   // The old finder or counter is gone. Reopen only the sell screen, with
+   // current holdings and prices, never a confirmation from the previous visit.
+   window.OddBinder.openCards({scope:'filed',search:bulk?draft.query:binderQuery,
+     returnLabel:bulk?'Back to Bulk list cards':'Back to Sell',
+     onReturn:()=>open(null,null,false,undefined,null,shopping?null:mode,{visit,resumeSell})});
+ }
  function sellHeader(){
    const header=node('div',null,'mx-sell-heading'),switcher=node('div',null,'mx-sell-switch');
    for(const [id,label] of [['list','One card'],['bulkList','Bulk list cards']]){
@@ -518,7 +561,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  function bulkList(){
    sellHeader();
    draft??=window.WikiBulkList.createDraft();
-   window.WikiBulkList.draw({section,draft,cards,node,btn,face,unit,suggestedPrice,submit:submitBatch});
+   window.WikiBulkList.draw({section,draft,cards,node,btn,face,unit,suggestedPrice,submit:submitBatch,filedPrints});
  }
  async function submitBatch(copies){
    if(working||!copies.length)return;
@@ -542,7 +585,9 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    keep.append(node('summary','Selling protections'),window.WikiFavorites.control(draw),protection.control(draw));
    const filter=node('input'),results=node('div');filter.type='search';filter.placeholder='Search loose prints';filter.setAttribute('aria-label',filter.placeholder);filter.value=binderQuery;
    const bar=node('div',null,'mx-toolbar mx-sell-search');bar.append(filter,keep);
-   section.append(bar,node('p','Choose a loose print to set a Buy Now price or start an auction. Filed prints stay in your binders.','mx-sell-hint'),results);
+   const hint=node('p','Choose a loose print to set a Buy Now price or start an auction. ','mx-sell-hint');
+   hint.append(btn('Manage filed prints in My Cards',filedPrints));
+   section.append(bar,hint,results);
    function draw(){
      const groups=[],guard=protection.locks();
      for(const [subject,owned] of Object.entries(e().state.collection)){
@@ -892,9 +937,9 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        draw=copies=>{
          if(copies.length===1)return listingTile(copies[0]);
          const cheapest=copies.reduce((a,b)=>a.ask<=b.ask?a:b);
-         function compare(){
+         function compare(pages=1){
            section.replaceChildren(btn('← Back to results',returnToResults),node('h2',titleOf(cheapest)),
-             shelf(copies,c=>listingTile(c,compare),'No copies available.'));
+             nestedListings(copies,compare,pages));
            focusPanel();
          }
          const stack=tile(copies[0],copies.length+' copies','Compare copies',compare);
@@ -1033,7 +1078,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(card){
      const img=node('img');img.alt='';img.loading='lazy';img.decoding='async';
      art.append(img);
-     if(card.source==='catalog')window.OddWorldAtlas.attachImage(img,card);
+     if(card.source==='catalog')window.OddWorldAtlas.attachImage(img,card,window.WikiSpecialPrints.edition(sale.serial));
      else if(card.image){img.src=card.image;img.onerror=()=>img.remove();}
    }
    return art;
@@ -1470,6 +1515,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  window.addEventListener('atlas:market',onMarket);
  d.addEventListener('close',()=>{
    clearInterval(ticker);window.removeEventListener('atlas:market',onMarket);generation++;d.remove();
+   if(d.returnValue==='navigate')return;
    if(purchased && origin)origin.returnToBinder();
    else onClose?.();
  },{once:true});

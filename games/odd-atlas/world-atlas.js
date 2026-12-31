@@ -4,6 +4,13 @@
   const categories = window.OddCatalogCategories;
   const oldArticles = new Map(window.ODD_CARDS.map(card => [card.article.toLowerCase(), card]));
   const topicId = index => 'atlas-topic-' + index;
+  // These old titles now land on disambiguation pages. Keep their catalog
+  // names for existing sets and saves, and use the QID's page for art and text.
+  const articleMoves = new Map([
+    ['q290','Biological sex'],
+    ['q146481','Domain (taxonomy)'],
+    ['q152727','Frederick William, the Great Elector']
+  ]);
   const rows = window.OddCatalogChunks.flat();
   const topicSets = new Map();
   let nextNumber = window.ODD_CARDS.length+1;
@@ -26,6 +33,11 @@
       window.ODD_CARDS.push(card);
     }
     card.atlas = {qid, tier, saleValue, filename, origin, category:categories[category]};
+    const moved=articleMoves.get(card.id);
+    if(moved){
+      card.atlas.sourceArticle=moved;
+      card.url='https://en.wikipedia.org/wiki/'+encodeURIComponent(moved.replaceAll(' ','_'));
+    }
     return card;
   });
   const sourceShelves={"Health, medicine, and disease":"Science","Technology":"Technology","History":"History","Politics and economics":"Society","Arts":"Arts & Music","Animals":"Living World","Physical geography":"World Atlas","Social studies":"Society","Mathematics":"Mathematics","Sports, games and recreation":"Everyday Life","Philosophy and religion":"Faith & Ideas","Earth science":"Science","Culture":"Society","Countries and subdivisions":"World Atlas","Plants, fungi, and other organisms":"Living World","Physics":"Science","Astronomy":"Science","Everyday life":"Everyday Life","Chemistry":"Science","Cities":"World Atlas","Biology, biochemistry, anatomy, and physiology":"Living World","Miscellaneous":"General reference","Basics and measurement":"Science","Top 25 Report":"Chart issue","Entertainers, directors, producers, and screenwriters":"People","Sports figures":"People","Military personnel, revolutionaries, and activists":"People","Artists, musicians, and composers":"People","Politicians and leaders":"People","Writers and journalists":"People","Religious figures":"People","Philosophers, historians, and social scientists":"People","Scientists, inventors, and mathematicians":"People","Impossible Machines":"Odd Atlas","Captured in Time":"Odd Atlas","Midnight archive":"Odd Atlas","Midnight Ocean":"Odd Atlas","Off the Map":"Odd Atlas","Messages Across Time":"Odd Atlas"};
@@ -89,7 +101,7 @@
     const licenseUrl = meta.LicenseUrl?.value?.replace(/^http:/,'https:');
     const artist=plain(meta.Artist?.value);
     // A generic source credit cannot identify the author of a BY image.
-    // Open Stacks uses a local illustration when these details are absent.
+    // Open Stacks keeps the article text when these details are absent.
     if(requireArtist && /^CC[ -]BY/i.test(license) &&
       (!artist || /no machine-readable author|assumed \(based|unknown author|author unknown|anonymous|attributed to|author not given/i.test(artist) ||
        /^(?:unknown|anonymous|uncredited|own work|wikimedia commons|see (?:page|file)|not specified)\b/i.test(artist) ||
@@ -98,56 +110,61 @@
       license,licenseUrl:licenseUrl?.startsWith('https://creativecommons.org/') ? licenseUrl : '',
       url:'https://commons.wikimedia.org/wiki/'+encodeURIComponent(title.replaceAll(' ','_'))};
   }
-  const originals = new Set([
-    'q11660','q18756','q24871','q290','q9448', // Tier 10
-    'q1215884','q19020','q8216','q79037','q8398' // Tier 9
-  ]);
-  const photos = {
-    q355:['atlas/q355.webp','Facebook_icon.svg','ALFAA','Public domain','publicdomain/mark/1.0/'],
-    q183337:['atlas/q183337.jpg','David_Attenborough_2019.jpg','Nick.Thirteen','CC BY-SA 4.0','licenses/by-sa/4.0/'],
-    q202833:['cards/social-media.webp','Social_media_platter.svg','Gemdation','CC0','publicdomain/zero/1.0/'],
-    q171344:['portraits/q171344.webp','The_Painter_and_His_Pug_by_William_Hogarth.jpg','William Hogarth, 1745 · Tate Britain'],
-    q130777:['portraits/q130777.webp','Casimir_Malevich_photo.jpg','Unknown photographer, c. 1925']
-  };
-  function localArt(card) {
-    if (originals.has(card.id)) return {
-      src:'assets/atlas/'+card.id+'.svg',credit:'WikiTCG',license:'Original illustration'
-    };
-    if (!Object.hasOwn(photos,card.id)) return null;
-    const [path,file,credit,license='Public domain',terms='publicdomain/mark/1.0/'] = photos[card.id];
-    return {src:'assets/'+path,credit,license,licenseUrl:'https://creativecommons.org/'+terms,
-      url:'https://commons.wikimedia.org/wiki/File:'+file};
+  const photos=new Map((window.WikiArticlePhotos||[]).filter(p=>!p.key).map(p=>[p.id,p]));
+  function localArt(card,edition) {
+    const view=edition?.photo;
+    const photo=view?.id===card.id ? view : photos.get(card.id);
+    if(!photo)return null;
+    const {asset,file,credit,license='Public domain',terms='publicdomain/mark/1.0/',caption}=photo;
+    const url='https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(file.replaceAll(' ','_'));
+    return {src:'assets/'+(photo.path||'atlas/'+asset),credit,license,caption,url,
+      licenseUrl:terms==='#Licensing'?url+terms:'https://creativecommons.org/'+terms};
   }
-  function illustration(card) {
-    return {src:window.OddAtlasIllustrations.draw(card),credit:'WikiTCG',license:'Category illustration',fallback:true};
-  }
+
   async function findArt(card) {
-    // Filenames are hints only. The same current license and host checks apply
-    // to supplemental images as to the original catalog and Wikipedia results.
-    if(card.folio && !card.atlas.filename)return null;
-    const hints = card.folio ? [card.atlas.filename] : new Set([window.OddArtSupplements[card.id],card.atlas.filename].filter(Boolean));
-    for (const hint of hints) {
-      const known = await commonsImage(hint,card.folio);
-      if (known) return known;
+    // Open Stacks pins the article image reviewed at import. Only that file
+    // can be shown. If unavailable, keep the text layout from the article.
+    if(card.folio)return card.atlas.filename ? commonsImage(card.atlas.filename,true) : null;
+    // Ask Wikipedia for the article's lead file. A historical hint or a
+    // Wikidata match is only a candidate if this article actually embeds it.
+    const normalize=name=>name.replace(/^File:/i,'').replaceAll('_',' ').trim();
+    const hints=[...new Set([card.atlas.filename,window.OddArtSupplements?.[card.id]].filter(Boolean).map(normalize))];
+    const page=await query('en.wikipedia.org',{
+      titles:card.atlas.sourceArticle||card.article,redirects:'1',prop:'pageimages|pageprops'+(hints.length?'|images':''),
+      ppprop:'disambiguation',piprop:'name',pilicense:'free',
+      ...(hints.length?{imimages:hints.map(name=>'File:'+name).join('|')}:{})
+    });
+    if(!page||page.missing||page.pageprops?.disambiguation!==undefined)return null;
+    const checked=new Set();
+    async function firstUsable(files) {
+      for(const filename of files){
+        if(!filename)continue;
+        const file=normalize(filename);
+        if(checked.has(file))continue;
+        checked.add(file);
+        const asset=await commonsImage(file);
+        if(asset)return asset;
+      }
+      return null;
     }
-    // Keep the pinned image selection. Do not substitute an unreviewed
-    // lead image if a file has been removed or its license has changed.
-    if(card.folio)return null;
-    const page = await query('en.wikipedia.org',{titles:card.article,redirects:'1',prop:'pageimages',piprop:'name',pilicense:'free'});
-    const file = page?.pageimage;
-    if (!file || hints.has(file)) return null;
-    return commonsImage(file);
+    const lead=await firstUsable([page.pageimage,...(page.images||[]).map(im=>im.title)]);
+    if(lead)return lead;
+    // The page-image API may omit a photograph in the infobox or a figure
+    // when the first file is non-free. Skip icons, flags in tables and badges.
+    const intro=await window.WikiAlmanac?.introduction(card);
+    if(!intro && window.WikiAlmanac)throw Error('Article introduction unavailable');
+    return await firstUsable(intro?.files||[]) || firstUsable(await window.WikiAlmanac?.figures?.(card)||[]);
   }
-  async function art(card) {
-    const local=localArt(card);
-    if (local) return local;
-    if (typeof navigator!=='undefined' && navigator.onLine===false) return illustration(card);
-    if (artCache.has(card.id)) return artCache.get(card.id) || illustration(card);
-    if (!requests.has(card.id)) requests.set(card.id,findArt(card).then(result=>{
-      // Cache definitive misses, never a transient error or a large SVG data URL.
-      artCache.set(card.id,result);return result;
+  async function art(card,edition) {
+    const local=localArt(card,edition);
+    if(local)return local;
+    if(typeof navigator!=='undefined' && navigator.onLine===false)return null;
+    if(artCache.has(card.id))return artCache.get(card.id);
+    if(!requests.has(card.id))requests.set(card.id,findArt(card).then(result=>{
+      artCache.set(card.id,result);
+      return result;
     }).catch(()=>null).finally(()=>requests.delete(card.id)));
-    return await requests.get(card.id) || illustration(card);
+    return requests.get(card.id);
   }
   const artworkLayouts = new Map();
   function inspectArtwork(image) {
@@ -199,8 +216,7 @@
     if (image.matches?.('img.ob-illustration:not([data-atlas-art-id]), .summary-row img:not([data-atlas-art-id])')) fitArtwork(image);
   }, true);
 
-  // Let a slow or broken thumbnail finish offscreen. Keep the illustration
-  // visible until a replacement has decoded, even if the metadata was fast.
+  // Decode offscreen before switching away from the article layout.
   async function preload(result) {
     const probe=new Image();
     probe.referrerPolicy='no-referrer';
@@ -218,77 +234,74 @@
     return probe;
   }
 
-  const attachments = new WeakMap();
-  function attachImage(image, card) {
+  const attachments=new WeakMap();
+  function attachImage(image,card,edition) {
     if(card.source!=='catalog')return;
-    if(image.dataset.atlasArtId!==card.id){
+    const local=localArt(card,edition);
+    const current=()=>image.isConnected&&attachments.get(image)===show;
+    function useText(){
+      image.onload=image.onerror=null;
+      image.removeAttribute('src');
+      image.removeAttribute('title');
       image.alt='';
-      delete image.dataset.fallback;
       delete image.dataset.ready;
+      delete image.dataset.mat;
+      delete image.dataset.cutout;
+      delete image.dataset.portrait;
+      image.dataset.fallback='true';
+      image.style.removeProperty('--art-crop');
     }
     image.dataset.atlasArtId=card.id;
     image.referrerPolicy='no-referrer';
-    const current=()=>image.isConnected && attachments.get(image)===show;
-    function display(result,probe) {
-      if(!current())return;
-      if(result.fallback && image.dataset.fallback==='true' && image.dataset.ready)return;
-      image.onload = () => {
+    // An entry is readable from its first frame, including while a file
+    // downloads. Only a decoded image can replace the article and its credit.
+    useText();
+    async function show(){
+      try{
+        const result=await art(card,edition);
+        if(!result||!current())return;
+        const probe=await preload(result);
         if(!current())return;
-        if(result.fallback){
-          delete image.dataset.cutout;
-          image.style.removeProperty('--art-crop');
-          image.dataset.fallback='true';
-        }else{
-          delete image.dataset.fallback;
+        image.onload=()=>{
+          if(!current())return;
           fitArtwork(image);
-        }
-        if(image.naturalHeight>image.naturalWidth)image.dataset.portrait='true';
-        else delete image.dataset.portrait;
-        image.dataset.ready='true';
-        image.alt=card.title;
-        image.title=result.credit+' · '+result.license;
-        image.dispatchEvent(new CustomEvent('atlas:art-loaded',{bubbles:true,detail:result}));
-      };
-      image.onerror = () => {
-        if(!current())return;
-        image.onload=null;image.onerror=null;
-        delete image.dataset.ready;
-        if(!result.fallback){
+          if(image.naturalHeight>image.naturalWidth)image.dataset.portrait='true';
+          delete image.dataset.fallback;
+          const ratio=image.naturalWidth/image.naturalHeight;
+          if(edition?.photo&&(ratio<.83||ratio>1.52))image.dataset.mat='true';
+          image.dataset.ready='true';
+          image.alt=result.caption||card.title;
+          image.title=result.credit+' · '+result.license;
+          image.dispatchEvent(new CustomEvent('atlas:art-loaded',{bubbles:true,detail:result}));
+        };
+        image.onerror=()=>{
+          if(!current())return;
           artCache.delete(card.id);
-          display(illustration(card));
-        }else image.removeAttribute('src');
-      };
-      if(probe?.crossOrigin==='anonymous')image.crossOrigin='anonymous';
-      else image.removeAttribute('crossorigin');
-      image.src=result.src;
-    }
-    async function show() {
-      const timer=setTimeout(()=>{if(current()&&!image.dataset.ready)display(illustration(card));},650);
-      try {
-        const result=await art(card);
+          useText();
+        };
+        if(probe.crossOrigin==='anonymous')image.crossOrigin='anonymous';
+        else image.removeAttribute('crossorigin');
+        image.src=result.src;
+      }catch{
         if(!current())return;
-        const probe=result.fallback ? null : await preload(result);
-        display(result,probe);
-      } catch {
         artCache.delete(card.id);
-        if(current())display(illustration(card));
-      } finally {clearTimeout(timer);}
+        useText();
+      }
     }
     attachments.set(image,show);
-    if (!window.IntersectionObserver) {queueMicrotask(show);return;}
+    if (local || !window.IntersectionObserver){queueMicrotask(show);return;}
     const observer=new IntersectionObserver(entries=>{
       if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();show();}
-      else if (!image.isConnected) observer.disconnect();
+      else if(!image.isConnected)observer.disconnect();
     },{rootMargin:'60px'});
     observer.observe(image);
   }
   window.addEventListener('online',()=>{
-    for(const image of document.querySelectorAll('img[data-atlas-art-id][data-fallback]')) {
-      const card=byId.get(image.dataset.atlasArtId);
-      if(card) attachImage(image,card);
+    for(const image of document.querySelectorAll('img[data-atlas-art-id][data-fallback]')){
+      attachments.get(image)?.();
     }
   });
-  window.OddWorldAtlas = {cards,byId,decks,shelves,sources,decksById,art,attachImage,artCache,acceptsArt,localArt,illustration};
+  window.OddWorldAtlas={cards,byId,decks,shelves,sources,decksById,art,attachImage,artCache,acceptsArt,localArt};
   delete window.OddCatalogChunks;delete window.OddCatalogCategories;delete window.OddPackIndex;delete window.OddDeckIndex;
 })();
 

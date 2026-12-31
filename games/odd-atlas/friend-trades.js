@@ -77,7 +77,7 @@
     }
     return last;
   }
-  function open(profile,copy){
+  function open(profile,copy,resume){
     const d=node('dialog','wf-room ft-desk'),bar=node('header','wf-head'),titleBar=node('h2','');
     const back=button('← Back',null,'wf-plain'),close=button('×',()=>d.close(),'wf-close');
     close.setAttribute('aria-label','Close');bar.append(back,titleBar,close);
@@ -225,13 +225,48 @@
         body.append(button('Try again',pickFriend));
       }
     }
+    function findLoosePrints(target){
+      const actions=box('wf-actions');
+      const next=target?{id:profile.id,target}:{};
+      const visit={returnLabel:target?'Return to offer':'Mark my cards',onReturn:()=>open(null,null,next)};
+      actions.append(button('My Cards',()=>OddBinder.openCards(visit),'wf-key'),
+        button('Pack Room',()=>OddPackRoom.open(visit)));
+      body.append(note('Open a pack or review your favorites and binder placements in My Cards.'),actions);
+    }
+    async function resumeOffer(){
+      page('Make an offer',()=>inbox());
+      const current=turn;
+      status.textContent='Checking the trade list…';
+      try{
+        // Never assume a copy is still marked or substitute a similar print.
+        const fresh=await WikiSocial.call('profile',{id:resume.id});
+        if(!d.open||turn!==current)return;
+        if(fresh.id!==resume.id||fresh.relation!=='friend'){
+          status.textContent='This collector is no longer in your friends list.';
+          body.append(button('Choose another friend',pickFriend));
+          return;
+        }
+        profile=fresh;
+        name=fresh.name||'your friend';
+        const wanted=fresh.forTrade?.find(p=>same(p,resume.target));
+        if(wanted)compose(wanted);
+        else{
+          browse();
+          status.textContent='That print is no longer marked for trade.';
+        }
+      }catch(err){
+        if(!d.open||turn!==current)return;
+        status.textContent=err.message||'Unable to check this trade.';
+        body.append(button('Try again',resumeOffer));
+      }
+    }
     function markCards(){
       selecting=false;
       page('Mark my cards',()=>inbox());
       body.append(note('Choose a loose print, then tap For trade. Only friends can request it. Filed and protected copies cannot be traded.'));
       const list=owned();
       if(list.length)choose(list,p=>WikiShare.open(p,()=>window.dispatchEvent(new CustomEvent('wiki:friends'))));
-      else body.append(heading('No loose prints yet'),note('Open packs or review your binder placements and favorites in My Cards.'));
+      else {body.append(heading('No loose prints yet'));findLoosePrints();}
     }
     function choose(copies,select,wishes=new Set()){
       const search=node('input','wf-input'),results=box('ft-results'),count=note('');
@@ -288,7 +323,7 @@
         note('Only loose, unprotected prints. Wishlist matches come first.'));
       const ready=owned().filter(p=>p.serial!==target.serial);
       for(const [serial,p] of chosen)if(!ready.some(item=>same(item,p)))chosen.delete(serial);
-      if(!ready.length){body.append(note('No eligible prints right now. Open My Cards to review your favorites and binder placements.'));return;}
+      if(!ready.length){body.append(heading('No eligible prints right now'));findLoosePrints(target);return;}
       const tray=box('ft-tray'),counter=node('span','ft-count');
       counter.setAttribute('role','status');
       const review=button('Review offer',()=>confirmSend(target),'wf-key');
@@ -347,6 +382,8 @@
       }
     }
     if(!OddAccount.signedIn){page('Private trades');body.append(note('Sign in and sync to trade with friends.'));}
+    else if(resume?.target)resumeOffer();
+    else if(resume)markCards();
     else if(!profile)inbox();
     else if(profile.relation!=='friend'){page('Private trades');body.append(note('Add this collector as a friend to trade.'));}
     else if(copy&&profile.forTrade?.some(c=>same(c,copy)))compose(copy);

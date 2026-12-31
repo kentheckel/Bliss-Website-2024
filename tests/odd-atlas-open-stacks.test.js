@@ -37,7 +37,7 @@ test('legacy subjects, edition checklists, shop odds and the reserved counter ca
   }
 });
 
-test('each article has a unique identity, measured rarity, source, illustration, checklist, route and positive odds',()=>{
+test('each article has a unique identity, measured rarity, source, text fallback, checklist, route and positive odds',()=>{
   assert.equal(source.length,11379);
   assert.equal(packs.length,160);
   assert.equal(decks.length,199);
@@ -83,7 +83,7 @@ test('each article has a unique identity, measured rarity, source, illustration,
     assert.equal(c.url,'https://en.wikipedia.org/?curid='+r.pageId);
     assert.equal(after.OddWorldAtlas.byId.get(c.id),c);
     assert.ok(available.has(c.id));
-    assert.match(after.OddWorldAtlas.illustration(c).src,/^data:image\/svg\+xml,/);
+    assert.ok(c.desc.trim());
   }
 });
 

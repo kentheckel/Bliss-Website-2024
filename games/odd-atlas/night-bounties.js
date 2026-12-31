@@ -181,7 +181,22 @@
       const hint=job.id==='stack'?'Your largest eligible stack fills automatically, most worn first. You need a 48th copy of the subject to keep.':
         job.id==='dots'?'Look for three titles in My Cards with more than one copy each.':
         'Check the float in My Cards. Lower numbers mean less wear. The most worn qualifying spares fill these slots first.';
-      sources.append(el('p',hint,'nr-muted'));
+      const browse=button('View loose Standards in My Cards',()=>{
+        const sort=job.id==='creases'?'high':job.id==='photos'?'low':'copies';
+        const search=job.id==='stack'&&matched.length?title(matched[0]):'';
+        body.closest('dialog').close('navigate');
+        OddBinder.openCards({scope:'loose',finish:'Standard',sort,search,returnLabel:'Back to Wanted',onReturn:()=>{
+          // Recompute matches after filing or starring. Only reopen a requirement,
+          // never a matched print or a review. An expired job stays on the board.
+          WikiNight.open('bounties');
+          const offer=document.querySelector('.nr-room[open] [data-job="'+job.id+'"]');
+          if(!offer)return;
+          offer.scrollIntoView({block:'center'});
+          const why=explain&&offer.querySelector('[data-protected]');
+          (why||offer.querySelector('.nw-pile,button.nw-slot[data-state=empty]'))?.click();
+        }});
+      });
+      sources.append(el('p',hint,'nr-muted'),browse);
     }
     if(!explain)body.append(sources);
     body.closest('dialog').scrollTop=0;

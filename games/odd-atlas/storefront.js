@@ -593,7 +593,8 @@
       const blockers=[];
       if(locked)blockers.push('Collect '+row.level+' different subjects to unlock this wrapper.');
       else if(needsMount)blockers.push('Mount this original wrapper once to unlock purchases.');
-      if(engine.state.wallet.cents<price)blockers.push('You need '+cash(price-engine.state.wallet.cents)+' more in game cash.');
+      const shortfall=price-engine.state.wallet.cents;
+      if(shortfall>0)blockers.push('You need '+cash(shortfall)+' more in game cash.');
       body.innerHTML=mast()+`<section class="market market-product">
         <button type="button" class="market-back" data-back>← Browse boosters</button>
         <div class="market-detail"><div class="market-showcase ${format===20?'is-box':''}" style="${ink(pack)}">${format===20?displayBox(pack,'eager'):wrap(pack,'eager')}</div>
@@ -611,7 +612,8 @@
         <button type="button" data-qty="1" aria-pressed="${format===1}"><strong>Single booster</strong><span>7 cards</span><b>${cash(unit)}</b></button>
         <button type="button" data-qty="20" aria-pressed="${format===20}"><strong>Booster box</strong><span>20 packs · 15% off</span><b><s>${cash(unit*20)}</s> ${cash(box)}</b></button></div>
         <div class="market-buy"><span>${v.total} on shelf · Purchases can exceed your refill limit</span><button type="button" data-buy="${pack.id}" ${blockers.length?'disabled':''}>Buy ${format===20?'box':'booster'} · ${cash(price)}</button></div>
-        <p class="market-help">${esc(blockers.join(' ')||'Purchased packs go straight to your shelf.')}</p></div>
+        <p class="market-help">${esc(blockers.join(' ')||'Purchased packs go straight to your shelf.')}</p>
+        ${shortfall>0?'<div class="market-earn"><button type="button" class="market-text" data-earn="sale">Sell extra cards</button><button type="button" class="market-text" data-earn="daily">View challenges</button></div>':''}</div>
         <div class="market-purchase-result"><p class="market-receipt" role="status">${esc(receipt)}</p>${justBought?'<button type="button" class="btn btn-light" data-open-purchase>'+esc('Open '+pack.title)+'</button>':''}</div></section>`;
       launchDialog();
       const openPurchase=body.querySelector('[data-open-purchase]');
@@ -621,6 +623,17 @@
         openPurchase.scrollIntoView({block:'nearest'});
       }
       body.querySelector('[data-back]').onclick=()=>browse(pack.id);
+      body.querySelectorAll('[data-earn]').forEach(button=>button.onclick=()=>{
+        const top=dialog.scrollTop;
+        window.OddCounter.open(button.dataset.earn,()=>{
+          if(!dialog.open||!body.contains(button))return;
+          refresh();inventory();product(pack.id,receipt,true,justBought);
+          dialog.scrollTop=top;
+          const target=body.querySelector('[data-earn="'+button.dataset.earn+'"]')||
+            body.querySelector('[data-buy]:enabled')||body.querySelector('[data-qty][aria-pressed=true]');
+          target.focus({preventScroll:true});
+        });
+      });
       if(justBought&&!window.WikiNight?.entered()){
         const clue=document.createElement('small');
         clue.className='nr-receipt';clue.textContent='Clerk’s copy · For unlisted stock, search 404.';

@@ -48,7 +48,7 @@ export function deduplicate(g,records){
 }
 
 // Keep the source selection independent of display-time review. An empty
-// choice is an explicit instruction to render only the local illustration.
+// choice is an explicit instruction to render only the article text.
 const art={...input('pilot-art.json'),...input('art-choices.json')};
 const specimens=[
   ['mammals','Night Tracks','Follow the thylacine, the red fox and the giant otter.'],

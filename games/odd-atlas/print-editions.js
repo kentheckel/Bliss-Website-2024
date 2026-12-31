@@ -60,7 +60,7 @@ window.WikiSpecialPrints = (() => {
   function pool(card, date = new Date()) {
     const options = card.id === 'cube' ? [...editions.values()] :
       [...new Set([...(matches.get(card.id)||[]), ...(matches.get(card.article?.toLowerCase())||[])])];
-    return options.filter(edition => !edition.challengeOnly && (!edition.group || !card.campaignFinish) &&
+    return options.filter(edition => !edition.challengeOnly && (!edition.photo || edition.photo.id === card.id) && (!edition.group || !card.campaignFinish) &&
       (!edition.month || date.getMonth()+1 === edition.month));
   }
   const full = new Set(window.WikiEditions.full);
@@ -78,10 +78,13 @@ window.WikiSpecialPrints = (() => {
   // card IDs qualify, so namesakes (e.g. Jade Goody or Hugo Weaving) stay out.
   const series = new Map();
   function collection(group, rows) {
-    const specimens = rows.map(([key, name, detail, subjects]) => {
-      const edition = register(key, name, subjects);
+    const specimens = rows.map(([key, name, detail, subjects, plate]) => {
+      // New plates use the seed word as a permanent serial suffix, independent
+      // of the display name. Older prints retain their original (unprefixed) keys.
+      const edition = register(plate ? 'wp'+key : key, name, subjects);
       edition.group = group;
-      return {edition, detail, subject: subjects[0]};
+      if (plate) Object.assign(edition, {word:key, plate});
+      return {edition, detail, subject:subjects[0], subjects:plate ? subjects : undefined};
     });
     series.set(group, [...(series.get(group) || []), ...specimens]);
   }
@@ -161,6 +164,27 @@ window.WikiSpecialPrints = (() => {
     ['fireflies', 'Firefly Jar', 'Two swarms of tiny golden lights drift and blink inside a glass jar.', ['firefly', 'Bioluminescence', 'Beetle', 'Swamp', 'Summer', 'Night']]
   ]);
   includeMatchedCards();
+  // Append after the original plate run to preserve every issued FA number.
+  for (const [group, rows] of [
+    ['Paper Trail', window.WikiPaperPrints],
+    ['Handcrafted', window.WikiTextilePrints],
+    ['Into the Wild', window.WikiWildPrints],
+    ['After Hours', window.WikiSkyPrints]
+  ]) {
+    if (rows) collection(group, rows);
+  }
+  includeMatchedCards();
+  // Photographs are prints of their article subject, never Cube wildcards.
+  const views=(window.WikiArticlePhotos||[]).filter(photo=>photo.key);
+  if (views.length) {
+    const group='From the article';
+    series.set(group,views.map(photo=>{
+      const edition=register(photo.key,photo.name,[photo.id]);
+      Object.assign(edition,{group,photo});
+      return {edition,subject:photo.id,detail:photo.caption};
+    }));
+    includeMatchedCards();
+  }
   window.WikiEditions.full = [...full];
   window.WikiEditions.illustrators.push('cube');
 

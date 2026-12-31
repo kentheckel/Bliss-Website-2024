@@ -10,6 +10,27 @@
   }
   function labeled(text,input){const label=make('label',text);input.setAttribute('aria-label',text);label.append(input);return label;}
   function action(text,click){const el=make('button',text,'btn btn-line');el.type='button';el.onclick=click;return el;}
+  // Use the same checklist and pocket keys as filing. Several binders can
+  // share a title and a single subject can qualify for different finishes.
+  function binderLinks(card,api,edition){
+    const links=make('div',undefined,'atlas-binder-links');
+    for(const {deck,card:pocket} of window.WikiFiling.targets(card.id)){
+      if(deck.campaign || (edition && !pocket.editionKeys?.includes(edition.key)))continue;
+      const key=window.WikiDeckGallery.keyOf(deck);
+      const link=make('a',deck.title,'btn btn-line');
+      const path=api.state.pinnedSets.includes(key)?'#binder/':'#binder/discover/';
+      link.href=path+encodeURIComponent(key);
+      if(pocket.editionLabel&&!edition)link.append(make('small',pocket.editionLabel));
+      link.onclick=event=>{
+        if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+        // Also dismiss Challenges, the marketplace or a nested profile.
+        event.preventDefault();
+        window.OddBinder.openBook(link.hash);
+      };
+      links.append(link);
+    }
+    return links;
+  }
   function inspectAction(card,api,print){
     if(print)return action('Inspect filed copy',()=>window.OddBinder.inspect(print.subject,api,print.finish,{serial:print.serial,condition:print.grade}));
     if(card.editionKeys){
@@ -38,8 +59,10 @@
   }
   const originals={magiclantern:1,deadletter:2,tideclock:2,pneumatictube:2,palimpsest:3};
   const protectedReward=card=>card.source==='story'||card.source==='mastery';
-  const earnedOnly=card=>protectedReward(card)||!!card.campaignCompanion;
+  const foundryPrint=card=>card.editionKeys?.length===1&&card.editionKeys[0]==='guitarcut';
+  const earnedOnly=card=>protectedReward(card)||!!card.campaignCompanion||foundryPrint(card);
   function earnedHow(card){
+    if(foundryPrint(card))return 'Solve The Lost Guitar in the Archives. You can claim the silhouette once per collection.';
     if(card.campaignFinish)return (card.campaignTrigger==='discovery'?'Find the discovery in':'Complete')+' story chapter '+card.campaignChapter+'.';
     if(card.campaignCompanion)return 'Finish chapter '+(12*card.campaignAct)+' to earn the Act '+card.campaignAct+' pack.';
     if(card.source==='mastery'){
@@ -58,8 +81,8 @@
     section.append(make('h3','How to earn'),note);
     function go(label,destination){
       const link=action(label,()=>{
-        // The card finder can be opened on top of the binder index.
-        document.querySelectorAll('dialog.atlas-browser[open],dialog.collector-market-room[open]').forEach(d=>d.close());
+        // The finder can sit on the index, a notebook or the Full Art gallery.
+        for(const d of [...document.querySelectorAll('dialog[open]')].reverse())d.close('navigate');
         if(typeof destination==='function')destination();
         else location.hash=destination;
       });
@@ -72,6 +95,18 @@
       return section;
     }
     note.textContent=earnedHow(card);
+    if(foundryPrint(card)){
+      const serial=api.state.story.foundryGuitar;
+      if(!serial)go('Open The Lost Guitar','#story/foundry');
+      else{
+        section.firstChild.textContent='One-time reward';
+        if(api.state.collection[card.id]?.serials?.['Full Art']?.includes(serial)){
+          note.textContent='You already claimed this silhouette.';
+          section.append(action('Inspect my Guitar Silhouette',()=>window.OddBinder.inspect(card.id,api,'Full Art',{serial})));
+        }else note.textContent='You already claimed this silhouette. Check the marketplace above for another copy.';
+      }
+      return section;
+    }
     if(card.campaignCompanion){
       const pack=window.OACampaignCollection.getPack(card.campaignAct);
       if(pack){
@@ -317,7 +352,7 @@
     button.append(words,make('b',print?'Manage':loose?'Choose':'Review'));
     return button;
   }
-  const binderHash=deck=>'#binder/'+encodeURIComponent(WikiDeckGallery.keyOf(deck));
+  const binderHash=deck=>deck.campaign?'#binder/campaign':'#binder/'+encodeURIComponent(WikiDeckGallery.keyOf(deck));
   // Capture the launch stack once. A trade refresh can redraw this dialog
   // underneath checkout. Never close the receipt or a new reward as a parent.
   function binderOrigin(dialog){
@@ -345,7 +380,7 @@
     b.setAttribute('aria-label','Open binder · '+origin.deck.title);
     return b;
   }
-  function showCardRoutes(card,api,choosePack=window.WikiOpenShop,deck,returnToBinder) {
+  function showCardRoutes(card,api,choosePack=window.WikiOpenShop,deck,returnToBinder,source) {
     const dialog=make('dialog',undefined,'guide-dlg atlas-browser card-finder');
     dialog.setAttribute('aria-label','Find '+card.title);
     const head=make('header',undefined,'finder-head');
@@ -355,12 +390,22 @@
     close.setAttribute('aria-label','Close card finder');
     close.className='finder-close';
     close.autofocus=true;
-    const origin=binderOrigin(dialog)(deck,card,returnToBinder);
+    // A notebook refreshes in place after filing. Trading may have closed it.
+    const resume=returnToBinder || (source && deck ? ()=>{
+      if(!source.open)location.hash=binderHash(deck);
+    } : undefined);
+    const origin=binderOrigin(dialog)(deck,card,resume);
     function afterFiling(){
       origin.closeFinder();
       origin.returnToBinder();
     }
     const body=make('div',undefined,'finder-body');
+    function visitPack(id,preview=false){
+      dialog.close();
+      source?.close();
+      if(preview)window.OddSelectPack(id,{preview:true});
+      else choosePack(id);
+    }
     function render(){
       const filing=deck ? window.WikiFiling.index(api.state) : null;
       const print=filing?.slot(deck,card);
@@ -381,7 +426,7 @@
       const hunt=!!window.WikiFinalHunt?.final(deck,card,filing);
       dialog.classList.toggle('fh-dialog',hunt);
       title.firstChild.textContent=hunt?'Final Card Hunt':'Card finder';
-      body.replaceChildren(routeList([card],api,id=>{dialog.close();choosePack(id);},origin,owned,hunt));
+      body.replaceChildren(routeList([card],api,visitPack,origin,owned,hunt,id=>visitPack(id,true)));
       if(hunt)WikiFinalHunt.decorate(body,deck,card,filing,api);
     }
     refreshFinder(dialog,render);render();
@@ -461,6 +506,8 @@
     const body=make('section',undefined,'guide-inner');dialog.append(head,body);document.body.append(dialog);
     dialog.addEventListener('close',()=>{
       dialog.remove();
+      // Market and Challenges pass the engine, without binder UI actions.
+      if(dialog.returnValue==='navigate'||!api.toast)return;
       if(document.querySelector('#main .binder-library'))window.OddBinder.render(document.querySelector('#main'),api);
     },{once:true});
     const printsBySubject=new Map();
@@ -500,7 +547,9 @@
       const info=make('p',[...new Set([card.atlas.shelf,card.atlas.category])].filter(Boolean).join(' · ')+' · Tier '+card.atlas.tier+' · '+status);
       const article=make('a','Read on Wikipedia','btn btn-line');article.href=card.url;article.target='_blank';article.rel='noopener noreferrer';
       const credit=make('a','Wikidata','btn btn-line');credit.hidden=!card.atlas.qid; if(card.atlas.qid)credit.href='https://www.wikidata.org/wiki/'+card.atlas.qid;credit.target='_blank';credit.rel='noopener noreferrer';
-      body.replaceChildren(back,title,info,make('p',card.desc||''),article,credit,make('h3','Binders'),make('p',(world.decksById.get(card.id)||[]).join(' · ')));
+      body.replaceChildren(back,title,info,make('p',card.desc||''),article,credit);
+      const binders=binderLinks(card,api);
+      if(binders.childElementCount)body.append(make('h3','Binders'),binders);
       if(!print && deck && filing.candidates(deck,card).length){
         info.after(action('Choose a copy you own',()=>window.WikiFilingDialog.open({deck,card})));
       }
@@ -618,6 +667,6 @@
     shelf.onchange=()=>{fill();onSelect(packSelect.value);};
     packSelect.onchange=()=>onSelect(packSelect.value);
   }
-  window.OddCatalogBrowser={revisedCards,open,bindPicker,findDeckPacks,collectingDecks,showCardRoutes,routeLabel,routeOptions,retailOptions,huntRoutes,earnedHow,earnedOnly,earnRoute,controls:'<div class="atlas-controls atlas-wrapper-controls"><label>Store category<select data-atlas-shelf></select></label><label>Wrapper<select data-atlas-pack></select></label></div>'};
+  window.OddCatalogBrowser={revisedCards,open,bindPicker,findDeckPacks,collectingDecks,binderLinks,showCardRoutes,routeLabel,routeOptions,retailOptions,huntRoutes,earnedHow,earnedOnly,earnRoute,controls:'<div class="atlas-controls atlas-wrapper-controls"><label>Store category<select data-atlas-shelf></select></label><label>Wrapper<select data-atlas-pack></select></label></div>'};
 })();
 

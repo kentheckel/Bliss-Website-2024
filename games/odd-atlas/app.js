@@ -163,6 +163,7 @@
   const api = {
     state, save:engine.save, grant:engine.grant, owned:engine.owned, finish:engine.finish,
     earnReward:engine.earnReward, showRewards, toast,
+    finishingPull:deck=>summary && window.WikiPackProgress.finisher(filedRun,deck),
     inspect:(id,finish)=>binder.inspect(id,api,finish), signal:chime, openPacks:()=>navigate('packs')
   };
   window.addEventListener('wiki:open-hunt',({detail})=>WikiFinalHunt.open(detail.deck,detail.card,api));
@@ -176,6 +177,9 @@
     if(!(engine.stock().stock[id]>0))return openShop(engine.gear.pack(id)?.collectorBase||id);
     rememberWrapper(id);
     if(preview){
+      // Empty My Cards offers a first pack. Carry the original task through
+      // the preview so closing the wrapper still offers a way back.
+      if(visit?.path==='binder/my-cards')visit.path='packs';
       if(location.hash!=='#packs')history.pushState(history.state,'','#packs');
       render();
       return startPack(id);
@@ -188,7 +192,44 @@
     if(location.hash===`#${name}`) render();
     else location.hash=name;
   }
-  window.addEventListener('atlas:challenge',event=>navigate('story/'+event.detail));
+  // A shortcut keeps its return action only for this visit, including
+  // redraws after a pack opening or an inventory sync. Never put it in a save.
+  let visit;
+  function visitPage(path,options={}) {
+    // The shop, counter and profile can each have opened the next dialog.
+    for(const d of [...document.querySelectorAll('dialog[open]')].reverse())d.close('navigate');
+    const owner=window.OddAccount.storageKey;
+    // A second shortcut can open on top of a first one (trade → cards → sell
+    // → cards). Restore the older return action underneath the reopened dialog.
+    const previous=visit?.owner===owner && visit?.path===path && visit.options.returnLabel!==options.returnLabel ? visit : null;
+    visit=path==='packs'||path==='binder/my-cards'?{path,owner,options,initial:options,previous}:null;
+    navigate(path);
+    main.scrollTop=0;
+    window.scrollTo({top:0,behavior:'instant'});
+  }
+  binder.openCards=options=>visitPage('binder/my-cards',options);
+  binder.openBook=path=>visitPage(path.replace(/^#/,''));
+  room.open=options=>visitPage('packs',options);
+  function showReturn(heading) {
+    main.querySelector('[data-visit-return]')?.remove();
+    if(!visit || !heading)return;
+    const {returnLabel,onReturn}=visit.options;
+    if(!returnLabel || !onReturn)return;
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='btn btn-line';
+    button.dataset.visitReturn='';
+    button.textContent='← '+returnLabel;
+    button.onclick=()=>{
+      if(!button.isConnected || !visit || visit.owner!==window.OddAccount.storageKey)return;
+      visit=visit.previous;
+      showReturn(heading);
+      onReturn();
+    };
+    heading.before(button);
+  }
+
+  window.addEventListener('atlas:challenge',event=>visitPage('story/'+event.detail));
   function nextPackId(preferred) {
     const stock=engine.stock().stock;
     return stock[preferred]>0 ? preferred : Object.keys(stock).find(id=>stock[id]>0);
@@ -288,6 +329,7 @@
         </div>
       </div>
       <div class="home-foot"><button type="button" data-sell-cards>Sell cards</button><button type="button" id="odds">How pulls work</button><button type="button" id="backup">Save &amp; backup</button></div>`;
+    showReturn(main.querySelector('.desk-head'));
     if(fresh){
       // The first decision is which seal to open. Keep the machine accessible
       // after the pack instead of making it the first thing a guest sees.
@@ -389,6 +431,7 @@
     }
     const route=location.hash==='#binder/my-cards'?'binder/my-cards':location.hash.slice(1).split('/')[0];
     const page=pages.some(p=>p[0]===route)?route:'packs';
+    if(visit && (location.hash!=='#'+visit.path || visit.owner!==window.OddAccount.storageKey))visit=null;
     document.querySelectorAll('[data-page]').forEach(a=>{
       if(a.dataset.page===page) a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
@@ -410,7 +453,11 @@
     else if(page==='friends'){main.onclick=null;window.WikiFriends.render(main);}
     else if(page==='binder' || page==='binder/my-cards') {
       main.onclick=null;
-      binder.render(main,api);
+      binder.render(main,api,visit?.initial);
+      if(visit){
+        visit.initial=null;
+        showReturn(main.querySelector('.copy-head'));
+      }
     }
     else {
       const original = location.hash.match(/^#story\/original\/([123])$/);
@@ -534,10 +581,9 @@
       <button type="button" class="icon-btn" data-sound aria-label="Turn sound on"></button>
       <button type="button" class="close-icon" data-close aria-label="Close pack opening">${icon('close')}</button></div></div>`;
   }
-  function offerNextHunt(pack) {
+  function offerNextHunt(pack,filing) {
     if (state.story.finalHunt || state.hunt && !engine.owned(state.hunt)) return;
     const atlas = window.OddWorldAtlas;
-    const filing=window.WikiFiling.index(state);
     const related = new Set(pack.cards.flatMap(pull => atlas.decksById.get(pull.id) || []));
     let best = null;
     for (const deck of atlas.decks) {
@@ -606,12 +652,39 @@
       <div class="desk-receipt-tools"><button type="button" data-show-values aria-pressed="false">Show prices &amp; float</button></div>
       <div class="summary-list"></div>
       <div class="reveal-actions"><button class="btn btn-line" data-viewbinder>View binder</button><button class="btn btn-light" data-another>${nextLabel}</button></div></div>`;
-    const {rows:advanced}=window.WikiPackProgress.changes(pulls,api);
-    const gains=window.WikiPackProgress.receipt(filedRun,api,hidePack,advanced,firstPack);
+    const progress=window.WikiPackProgress;
     const list=packBody.querySelector('.summary-list');
     const tools=packBody.querySelector('.desk-receipt-tools'),values=tools.querySelector('button');
-    if(gains)tools.before(gains);
-    let visiblePack=pack;
+    const view=packBody.querySelector('[data-viewbinder]'),next=packBody.querySelector('[data-another]');
+    let visiblePack=pack,filing,lead;
+    function showChoices(){
+      list.querySelectorAll('.wp-summary-choice,.wp-error').forEach(node=>node.remove());
+      list.querySelectorAll('.summary-row').forEach((row,index)=>{
+        progress.summaryChoice(visiblePack,index,filing,api,row,refreshProgress);
+      });
+    }
+    function refreshProgress(anchor){
+      const top=anchor?.getBoundingClientRect().top;
+      filing=window.WikiFiling.index(state);
+      const {rows}=progress.changes(pulls,api,filing);
+      const prior=packBody.querySelector('.wp-gains');
+      const gains=progress.receipt(filedRun,api,hidePack,rows,firstPack,!!prior?.querySelector('.wp-rest[open]'));
+      prior?.remove();
+      packBody.querySelector('.summary-hunt')?.remove();
+      if(gains)tools.before(gains);
+      else offerNextHunt(pack,filing);
+      lead=rows[0]?.deck;
+      if(lead)recentBinder=lead.rewardKey;
+      const guided=firstPack && lead && !lead.campaign;
+      view.textContent=guided?'View '+lead.title:lead?'View binder':'View My Cards';
+      view.className=guided?'btn btn-light':'btn btn-line';
+      next.className=guided?'btn btn-line':'btn btn-light';
+      view.parentElement.classList.toggle('desk-first-actions',!!guided);
+      if(lead)view.setAttribute('aria-label',guided?view.textContent+' binder':'View binder · '+lead.title);
+      else view.removeAttribute('aria-label');
+      showChoices();
+      if(anchor)packDialog.scrollTop+=anchor.getBoundingClientRect().top-top;
+    }
     function showPrints(){
       const details=values.getAttribute('aria-pressed')==='true';
       list.innerHTML=rowsFor(visiblePack);
@@ -633,6 +706,7 @@
           row.after(window.WikiMarketHistory.prices(card,pull.finish,pull.serial));
         }
       });
+      showChoices();
     }
     if(filedRun.length>1){
       const choose=document.createElement('select');
@@ -640,7 +714,13 @@
       for(let i=filedRun.length-1;i>=0;i--){
         choose.add(new Option((i+1)+' · '+room.get(filedRun[i].packType).title,String(i)));
       }
-      choose.onchange=()=>{visiblePack=filedRun[Number(choose.value)];showPrints();};
+      choose.onchange=()=>{
+        visiblePack=filedRun[Number(choose.value)];
+        showPrints();
+        // Switching at the bottom of another receipt starts on card one.
+        const offset=list.getBoundingClientRect().top-tools.getBoundingClientRect().bottom;
+        if(offset<0)packDialog.scrollTop+=offset-8;
+      };
       tools.prepend(choose);
     }
     values.onclick=()=>{
@@ -649,36 +729,33 @@
       values.textContent=show?'Hide prices & float':'Show prices & float';
       showPrints();
     };
+    refreshProgress();
     showPrints();
-    if (!gains) offerNextHunt(pack);
     bindPackClose();
-    const view=packBody.querySelector('[data-viewbinder]');
-    const lead=advanced[0]?.deck;
-    view.textContent=lead?'View binder':'View My Cards';
-    if(lead){
-      recentBinder=lead.rewardKey;
-      if(firstPack&&!lead.campaign){
-        view.textContent='View '+lead.title;
-        view.className='btn btn-light';
-        packBody.querySelector('[data-another]').className='btn btn-line';
-        packBody.querySelector('.reveal-actions').classList.add('desk-first-actions');
-      }
-      view.setAttribute('aria-label',firstPack&&!lead.campaign?view.textContent+' binder':'View binder · '+lead.title);
-    }
     view.onclick=()=>{
       hidePack();
+      if(!lead && visit?.path==='packs')visit.path='binder/my-cards';
       navigate(!lead?'binder/my-cards':lead.campaign?'binder/campaign':'binder/'+encodeURIComponent(WikiDeckGallery.keyOf(lead)));
     };
-    packBody.querySelector('[data-another]').onclick=()=>{
+    next.onclick=()=>{
       const id=nextPackId(pack.packType);
       if(id) startPack(id);
       else hidePack();
     };
-    if (nextId) {
-      const next=packBody.querySelector('[data-another]');
-      next.setAttribute('aria-keyshortcuts','ArrowRight');
-      cleanupOpening=window.OddTear.bindOpeningKeys(packBody,()=>next.click());
-    }
+    if(nextId)next.setAttribute('aria-keyshortcuts','ArrowRight');
+    const unbind=nextId && window.OddTear.bindOpeningKeys(packBody,()=>next.click());
+    const events=new AbortController();
+    packDialog.addEventListener('cancel',event=>{
+      const close=list.querySelector('.wp-close');
+      if(close){event.preventDefault();close.click();}
+    },{signal:events.signal});
+    // The copy inspector can also change a pocket. Inline moves refresh
+    // synchronously once filePrint returns, after recording the final card.
+    window.addEventListener('atlas:filing',()=>{
+      const before=filing;
+      queueMicrotask(()=>{if(!events.signal.aborted && before===filing)refreshProgress();});
+    },{signal:events.signal});
+    cleanupOpening=()=>{events.abort();unbind?.();};
     packBody.querySelector('[data-pocket-upgrade]')?.addEventListener('click', () => {
       hidePack();
       workshop();
@@ -789,7 +866,12 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-31-sorting-room',title:'The Sorting Room',date:'December 31, 2026',
+  const releases=[{id:'2026-12-31-word-prints',title:'512 new Full Art editions',date:'December 31, 2026',
+    action:'See the new prints',visit:()=>window.WikiDeckGallery.fullArtGallery(api),notes:[
+    ['From the article','Frank Lloyd Wright can appear as a portrait, his Home and Studio, or the Walter Gale House. Search 412 prints for another view from the same Wikipedia page. Look for Alan Turing’s teddy bear or Halley’s Comet in the Bayeux Tapestry. When an article has no usable image, read the entry on the card.'],
+    ['From a hundred words','Find a telegram in Paper Trail, a hardwood veneer in Handcrafted, a reef in Into the Wild or a pinball table in After Hours. Each series has 25 prints.'],
+    ['Try them on','Open My Binders → Tools → Full Art gallery. Compare a photo with the standard card, or choose a subject beneath a themed print. Open Estimated pack odds to see which boosters can drop that exact print.']
+  ]},{id:'2026-12-31-sorting-room',title:'The Sorting Room',date:'December 31, 2026',
     action:'View challenges',visit:()=>window.OddCounter.open('daily',()=>{if(active==='packs')home();}),notes:[
     ['One minute at the desk','Find a misplaced card, rescue a caption, replace the missing vowels or guess what Wikipedia readers loved. Play for free.'],
     ['A month of puzzles','Sort four drawers of six puzzles. Every correct answer saves your place.'],
@@ -994,7 +1076,7 @@
     <details ${tab==='save'?'open':''}><summary>Save or transfer your collection</summary><div data-account-panel></div>
       <p><strong>${engine.storageAvailable?'Device saving is on.':'Saving is limited to this session.'}</strong> Your binder holds ${window.OACampaignCollection.subjectCount(cards,engine.owned)} of ${window.OACampaignCollection.subjectCount(cards)} articles. ${state.packsOpened} ${state.packsOpened===1?'pack':'packs'} filed.</p>
       <p>Every print you pull goes to My Cards. Each can fill one binder slot. Pin a binder in Discover to auto-file available copies. Your account keeps your binders, sealed packs and story together. Open this address with the same account on another device.</p>
-      <p>Signed-in progress syncs automatically.</p>
+      <p>Signed-in progress syncs automatically. To continue a puzzle on another device, wait for <strong>Saved to account</strong>, then open <strong>Archives → Resume</strong> there. Guest puzzles follow your collection if you create a new account.</p>
       <details><summary>Optional backups and restore</summary><div data-backup-actions></div><label for="save-file">Choose a WikiTCG backup (.txt)</label><input type="file" id="save-file" accept=".txt,text/plain">
       <label for="save-code">Save code</label><textarea id="save-code" class="save-area" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Create a code or paste a saved one"></textarea>
       <div class="small-btns"><button class="btn btn-line" id="export-code">Copy device save</button><button class="btn btn-line" id="download-code">Download device save</button><button class="btn btn-line" id="restore-code">Restore a save</button></div>
@@ -1002,7 +1084,7 @@
     <details><summary>How discovery is measured</summary>
       <p>To balance hidden clues, the game counts first visits using a random code saved with your collection. It records the timing of your first week, pack milestones, invitation delivery and opening, and the route and recent clue when you find a secret. No names, friend lists, cards or search text are included.</p>
       <p>New reports clear measurements older than 90 days. Global Privacy Control and Do Not Track turn reporting off.</p></details>
-    <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Founding cards feature original illustrations and alternate prints. World atlas entries link to Wikipedia and Wikidata. Available Commons images carry a file credit and license in the card reader. Article extracts, Open Stacks descriptions and adapted <a href="https://en.wikipedia.org/wiki/Wikipedia:Vital_articles/Level_5" target="_blank" rel="noopener noreferrer">Vital Articles lists</a> are by Wikipedia contributors under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Wikidata provides identifiers under CC0. Additional subject groupings follow the WikiVitals hierarchy. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open an owned card in your binder to read the original article.</p></details>
+    <details><summary>About WikiTCG</summary><p>An independent collecting game based on real Wikipedia articles. Founding cards feature original illustrations and alternate prints. World atlas entries link to Wikipedia and Wikidata. Available Commons images carry a file credit and license in the card reader. Article extracts, Open Stacks descriptions and adapted <a href="https://en.wikipedia.org/wiki/Wikipedia:Vital_articles/Level_5" target="_blank" rel="noopener noreferrer">Vital Articles lists</a> are by Wikipedia contributors under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Wikidata provides identifiers under CC0. Additional subject groupings follow the WikiVitals hierarchy. Wikipedia and the Wikimedia Foundation are unaffiliated with the game.</p><p>Open a card’s Wikipedia link to read the article and choose View history to see its contributors.</p></details>
     <div class="guide-foot"><p>WikiTCG 1.0 · Collector’s field guide</p></div></div>`;
     body.querySelector('[data-close]').onclick=()=>guideDialog.close();
     for(const link of body.querySelectorAll('.guide-steps a'))link.onclick=()=>guideDialog.close();
@@ -1096,7 +1178,7 @@
     syncNotice.hidden=!a.paused || !['conflict','offline','switched','guest','error'].includes(a.phase);
     syncNotice.textContent=a.expired?'Sign in again to continue your collection':a.phase==='conflict'?'Play paused · Compare saves':a.phase==='offline'?'Play paused · Reconnecting…':'Play paused · Check save';
     balance.disabled=a.paused;
-    pill.querySelector('span').textContent=a.phase==='checking'?'Checking…':['conflict','switched','error'].includes(a.phase)?'Check save':a.phase==='guest'?'Sign in':a.phase==='ready'?'Account connected':a.phase==='saved'?'Saved to account':a.phase==='offline'?'On device':'Saving…';
+    pill.querySelector('span').textContent=a.phase==='checking'?'Checking…':['conflict','switched','error'].includes(a.phase)?'Check save':a.phase==='guest'?'Sign in':a.phase==='ready'?'Account connected':a.phase==='saved'?'Saved to account':['offline','draft-local'].includes(a.phase)?'On device':'Saving…';
     pill.setAttribute('aria-label',a.phase==='guest'?'Sign in':'Account and saves · '+pill.querySelector('span').textContent);
     if(!target) return;
     $('#restore-code').disabled=a.paused;
@@ -1169,7 +1251,7 @@
     } else if(a.phase==='offline') {const p=document.createElement('p');p.textContent='Your device keeps any unsynced progress. Stay on this page until it says Saved to account.';target.append(p);}
     else if(a.phase==='switched') button('Reload account',()=>location.reload());
     else if(a.phase==='error') button('Reload and retry',()=>location.reload());
-    else if(a.signedIn && ['ready','saved'].includes(a.phase)){
+    else if(a.signedIn && ['ready','saved','draft-local'].includes(a.phase)){
       button('My collector profile',()=>{guideDialog.close();location.hash='friends/me';});
       button('Profile settings',()=>window.WikiMarket.settings());
       if(a.hasPassword===false){
@@ -1225,6 +1307,13 @@
       window.OddCelebration.showRewards(api,{overMarket:true,after:()=>render()});
     }
     render();
+  });
+  window.addEventListener('atlas:drafts',({detail:slots})=>{
+    // An incoming puzzle alone must never close a pack or another screen.
+    const [,room,part]=location.hash.split('/');
+    if(active!=='story' || !main.querySelector('.ar-index,.ar-room'))return;
+    const slot=room==='tour'?'tour-'+part:room==='duel'&&part?'invite':room;
+    if(!room || slots.includes(slot) || (room==='trails' && slots.some(s=>s.startsWith('trail-'))))render();
   });
   window.addEventListener('atlas:restored',()=>{hidePack();if(guideDialog.open)guideDialog.close();render();});
   $('#settings').onclick=()=>openGuide();
