@@ -4,6 +4,10 @@
 
 Reopen a case file to pick up where you left off. The Archives shows a Resume shortcut for your latest unfinished puzzle. Moves, radio stations, partial answers and race routes save automatically in this browser. You can leave several puzzles unfinished at once. Daily challenges still reset on schedule, and replaying a solved case keeps the original reward.
 
+## 2026-12-31 · Daily Wiki Race with friends
+
+Finish today’s route from a friend’s link and the Archives records your daily result, win or lose. Your first finish earns the usual prize based on your own clicks. Rematches and solo replays keep that first score and pay no extra prize. The daily detour checks your own route and can still be completed on a rematch.
+
 ## 2026-12-31 · The owl’s ledger
 
 Open the ledger on a Night print to see recorded copies, current listings and auctions, the last sale and the catalog estimate. Only completed trades contribute to the sales history. A copy listed or traded keeps its original serial.
