@@ -107,6 +107,42 @@ test('One binder library keeps existing pins and freely discovers new sets', asy
       await page.locator('.binder-cover').waitFor();
       assert.deepEqual(await page.evaluate(() => [OddEngine.state.pinnedSets,OddEngine.state.wallet.cents]),
         [fixture.keys,0]);
+
+      // A finished pin belongs on Completed, even when sorting or searching Discover.
+      const total=await page.evaluate(() => {
+        const decks=OddCatalogBrowser.collectingDecks();
+        const done=decks.find(d=>d.id==='after-dark');
+        for(const card of done.cards)if(card.id!=='luna')OddEngine.grant(card.id);
+        OddEngine.grant('ammonite');
+        const state=OddEngine.state;
+        if(WikiFiling.index(state).count(done)!==done.cards.length)throw Error('Expected a full binder');
+        Object.values(state.wallet.deckHonors).forEach(h=>h.seen=true);
+        Object.values(state.rewards).forEach(r=>r.seen=true);
+        OddEngine.save();
+        return decks.length;
+      });
+      await discover.tap();
+      const sort=page.getByLabel('Sort binders');
+      const finished=page.locator('.binder-tile[data-ob-set="after-dark"]');
+      for(const order of ['percent','closest','reward','value','name']){
+        await sort.selectOption(order);
+        assert.equal(await finished.count(),0,order);
+        assert.equal(await page.locator('.binder-count').textContent(),(total-1)+' binders');
+        if(order==='percent'){
+          const progress=await tiles.locator('progress').evaluateAll(rows=>rows.map(row=>row.position));
+          assert.ok(progress[0]>0&&progress[0]<1);
+          assert.deepEqual(progress,[...progress].sort((a,b)=>b-a));
+        }
+        await search.fill('After Dark');
+        assert.equal(await finished.count(),0,order+' search');
+        await search.clear();
+      }
+      await page.locator('.binder-tabs a[href="#binder"]').tap();
+      await page.getByLabel('Sort pinned binders').selectOption('percent');
+      await pins(fixture.keys.slice(1));
+      await page.locator('.binder-tabs a[href="#binder/completed"]').tap();
+      await page.locator('.nb-pick[data-notebook="set:after-dark"]').waitFor();
+      assert.deepEqual(await page.evaluate(()=>OddEngine.state.pinnedSets),fixture.keys);
     });
   }
 });

@@ -130,3 +130,22 @@ test('search matches accented titles, blocks same endpoints, and fallback offers
   assert.ok(field.selected && field.readOnly && !field.hidden);
   assert.match(field.value,/#story\/duel\//);
 });
+
+test('daily courses preserve the old rotation then deal 1,024 different pairs', () => {
+  const {g}=player(),start=Date.UTC(2027,0,1)/86400000;
+  assert.equal(g.WikiDuel.daily(start-1).join(' → '),'Penguin → Australia');
+  const pairs=new Set();
+  for(let pass=0;pass<32;pass++){
+    const from=new Set(),to=new Set();
+    for(let i=0;i<32;i++){
+      const date=start+pass*32+i;
+      const [a,b]=g.WikiDuel.daily(date);
+      assert.notEqual(a,b);
+      from.add(a);to.add(b);pairs.add(a+' → '+b);
+      assert.equal(g.WikiDuel.daily(date+1024).join(' → '),a+' → '+b);
+    }
+    assert.equal(from.size,32);
+    assert.equal(to.size,32);
+  }
+  assert.equal(pairs.size,1024);
+});

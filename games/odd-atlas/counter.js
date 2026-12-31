@@ -4,7 +4,7 @@
   const action=(label,fn,cls='btn btn-line')=>{const b=el('button',label,cls);b.type='button';b.onclick=fn;return b;};
   function open(mode,onClose) {
     const e=window.OddEngine, ex=window.OddExchange;
-    const art={stunt:'labyrinth',lostFound:'cardcatalog',doubleBill:'camera',readingList:'letterlocking',
+    const art={sorting:'curiositycabinet',quick:'paperclip',stunt:'labyrinth',lostFound:'cardcatalog',doubleBill:'camera',readingList:'letterlocking',
       tour:'hotair',caseChain:'pneumatictube',returns:'deadletter',remixRun:'pennyblack',nightShift:'luna'};
     const caseArt={1:'greatwave',2:'theremin',4:'camera',5:'bubblewrap',6:'cube',7:'ammonite'};
     const dialog=el('dialog',undefined,'guide-dlg counter-dlg');dialog.setAttribute('aria-label','Collector’s counter');document.body.append(dialog);
@@ -34,9 +34,81 @@
       if(mode!=='sale')body.append(nav);status.textContent=notice;body.append(status);
     }
     let displayedPeriod=null,displayedDay=null;
+    function sortingRoom(scope,start) {
+      const period=e.fieldwork(scope), index=period.sorting?.length||0;
+      const goal=WikiSortingRoom.goal(scope,start);
+      if(period.day!==start || index>=goal.n)return paint();
+      const ticket=WikiSortingRoom.ticket(scope,start,index);
+      const daily=scope==='daily', number=index+1;
+      const overline=daily?'Daily · One question':'Monthly · Drawer '+(1+Math.floor(index/6))+' of 4 · '+number+'/24';
+      const room=el('section',null,'sorting-room');
+      const back=action('‹ Challenges',()=>{paint();dialog.scrollTop=0;});
+      const label=el('div',overline,'sort-meta');
+      const title=el('h2',ticket.title);
+      title.tabIndex=-1;
+      const clue=el('div',null,'sort-clue');
+      clue.append(el('strong',ticket.prompt),el('p',ticket.clue));
+      const options=el('div',null,'sort-options');
+      const response=el('p','Try any answer. A miss costs nothing.','sort-feedback');
+      response.setAttribute('role','status');
+      room.append(back,label,title);
+      if(!daily){
+        const drawers=el('div',null,'sort-drawers');
+        drawers.setAttribute('aria-hidden','true');
+        for(let i=0;i<4;i++){
+          const drawer=el('progress');drawer.max=6;drawer.value=Math.min(6,Math.max(0,index-6*i));
+          drawers.append(drawer);
+        }
+        room.append(drawers);
+      }
+      room.append(clue,options,response);
+      for(const card of ticket.choices){
+        const pick=action(card.article,()=>{
+          if(period.day!==e.fieldwork(scope).day || (e.state.wallet[scope].sorting?.length||0)!==index)return paint();
+          if(card!==ticket.answer){
+            pick.disabled=true;
+            response.textContent='Try again. '+ticket.explain(card);
+            return;
+          }
+          if(!WikiSortingRoom.solve(e,scope,start,index,card.id)){
+            response.textContent='Could not save. Pick the card again to retry.';
+            return;
+          }
+          const solved=el('div',null,'sort-solved');
+          const heading=el('strong',card.article);
+          heading.tabIndex=-1;
+          const article=el('a','Read on Wikipedia ↗');
+          article.href=card.url;article.target='_blank';article.rel='noopener noreferrer';
+          solved.append(el('small','✓ Filed · '+card.atlas.shelf),heading,el('p',card.desc),article);
+          if(ticket.ranking){
+            const ranking=el('ol');
+            for(const c of [...ticket.choices].sort((a,b)=>b.readership-a.readership))ranking.append(el('li',ticket.explain(c)));
+            solved.append(ranking);
+          }
+          if(!daily)room.querySelectorAll('progress')[Math.floor(index/6)].value=1+index%6;
+          const done=number===goal.n;
+          const next=action(done?'View reward':number%6?'Next puzzle ›':'Open next drawer ›',()=>{
+            if(done){paint();dialog.scrollTop=0;}
+            else sortingRoom(scope,start);
+          },'btn btn-light');
+          options.replaceWith(solved);
+          response.textContent=done?'Complete · '+ex.cash(goal.cash)+' ready to claim.':number+' of '+goal.n+' saved. You can come back anytime.';
+          room.append(next);
+          heading.focus({preventScroll:true});
+          next.scrollIntoView({block:'nearest'});
+        });
+        options.append(pick);
+      }
+      body.replaceChildren(room);
+      dialog.scrollTop=0;title.focus({preventScroll:true});
+    }
     function brief(goal,period,copy,value){
       const step=WikiChallenges.next(period,goal);
       copy.append(el('span',goal.detail,'job-detail'));
+      if(WikiChallenges.tooLate(e.state.wallet,goal,period)){
+        copy.append(el('span','Too few days left for this reward. You can still play for today’s prizes.','job-next'));
+        return;
+      }
       if(goal.key==='nightShift' && !WikiChallenges.waiting(e.state.wallet,goal,period)){
         const daily=e.state.wallet.daily;
         const next=daily.lostFound?.length?'Mystery card':daily.mysterySolved?.length?'Lost & Found':'Lost & Found → Mystery card';
@@ -62,6 +134,12 @@
     }
     function play(goal,scope,period) {
       if(e.fieldwork().day!==displayedDay || e.fieldwork(scope).day!==period.day)return paint();
+      if(goal.key==='sorting')return sortingRoom(scope,period.day);
+      if(goal.path==='packs'){
+        dialog.close();
+        location.hash='packs';
+        return;
+      }
       if(goal.deck){
         window.OddCatalogBrowser.open(e,id=>{dialog.close();window.OddSelectPack(id);},'decks',goal.deck,{scope,day:period.day,goal});
         return;
@@ -122,7 +200,7 @@
         else if(value>=goal.n)row.append(claim);
         else if(WikiChallenges.waiting(e.state.wallet,goal,period))row.append(el('small','✓ Done today','claim-state'));
         else {
-          const label=goal.deck?'Find cards':goal.kind==='Wiki Race'?'Race':value?'Continue':'Play';
+          const label=goal.path==='packs'?'Pack room':goal.deck?'Find cards':goal.kind==='Wiki Race'?'Race':value?'Continue':'Play';
           const start=action(label+' ›',()=>play(goal,scope,period),'btn btn-line job-play');
           start.setAttribute('aria-label',label+' · '+goal.title);
           row.append(start);

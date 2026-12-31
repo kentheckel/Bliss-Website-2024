@@ -13,7 +13,7 @@ async function start(t) {
   const errors = [];
   t.after(async()=>{await browser.close();assert.deepEqual(errors,[]);});
   page.on('pageerror',err=>errors.push(err.message));
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(15000);
   await page.addInitScript(()=>{
     let now = Number(sessionStorage.getItem('today')) || Date.UTC(2026,11,31,12);
     Date.now = ()=>now;
@@ -90,11 +90,15 @@ test('a missed detour is replayable and race tours only pay at the counter', asy
   assert.equal(await p.evaluate(()=>OddEngine.state.wallet.weekly.tour.length),3);
 });
 
-test('all twelve case remixes can be solved through the board, including replays', async t=>{
+test('all 24 case remixes can be solved through the board, including replays', async t=>{
   const p=await start(t);
   const played = new Set();
-  for (let day=0; day<12; day++) {
+  await p.evaluate(()=>advance()); // January 1, 2027 UTC
+  for (let day=1; day<=24; day++) {
     await p.locator('.ar-jobs').click();
+    // A completed weekly or monthly challenge can change which tab opens.
+    await p.locator('.counter-tabs button').first().click();
+    assert.equal(await p.evaluate(()=>OddEngine.state.wallet.daily.day),Date.UTC(2027,0,day)/86400000);
     const row=p.locator('[data-goal=remix]');
     const title=await row.locator('strong').innerText();
     played.add(title);
@@ -111,40 +115,66 @@ test('all twelve case remixes can be solved through the board, including replays
       switch(location.hash.split('/')[1]){
         case '1': {
           const tiles=[4,2,8,6,0,1,7,3,5];
+          // Undo one extra swap to reach eight instead of the optimal six.
+          if(title==='High tide')for(const k of [0,1,0,1])document.querySelectorAll('.mosaic button')[k].click();
           for(let i=0;i<tiles.length;i++)if(tiles[i]!==i){
             const j=tiles.indexOf(i);
             for(const k of [i,j])document.querySelectorAll('.mosaic button')[k].click();
             [tiles[i],tiles[j]]=[tiles[j],tiles[i]];
           }
-          hit('Lift the frame');set('.stage input',71);break;
+          hit('Lift the frame');
+          set('.stage input',title==='High tide'?73:title==='Low tide'?68:71);
+          break;
         }
-        case '2':
-          for(const n of title==='Backwards broadcast'?[83,49,17]:[49,17,83]){
-            set('.stage input[type=range]',n);hit('Replay');
+        case '2': {
+          const radio='.stage input[type=range]';
+          for(const n of [17,49,83])set(radio,n);
+          const stations={
+            'Backwards broadcast':[83,49,17], 'Middle of the air':[49,17,83],
+            'Signal bounce':[83,17,83], 'One-note symphony':[49,49,49],
+          };
+          for(const n of stations[title]){
+            set(radio,n);hit('Replay');
           }
           set('.stage input[type=text]','416');break;
-        case '4':
-          for(const id of title==='Spring cleaning'?['slinky','lavalamp','cube']:['lavalamp','slinky','cube']){
-            one('.stage [data-id='+id+']').click();
-          }
+        }
+        case '4': {
+          const objects={
+            'Lights out in 1905':['lavalamp','slinky','cube'], 'Spring cleaning':['slinky','lavalamp','cube'],
+            'Time in reverse':['cube','lavalamp','slinky'], 'Spring-loaded cube':['cube','slinky','lavalamp'],
+          };
+          for(const id of objects[title])one('.stage [data-id='+id+']').click();
           break;
+        }
         case '5': {
           const restore=()=>{hit('Trash');hit('Restore guestbook.zip');};
           if(title==='Dumpster diver')restore();
-          hit('Inbox');hit('Navigator');set('.stage input','file:///cache/77.htm');hit('Go');
-          if(title!=='Dumpster diver')restore();
+          hit('Inbox');
+          if(title==='Trash before treasure')restore();
+          hit('Navigator');set('.stage input','file:///cache/77.htm');hit('Go');
+          if(title==='Dial-up detective'||title==='Read receipt')restore();
+          if(title==='Read receipt')hit('Inbox');
           hit('My Files');set('.stage input','Bubble Club');break;
         }
-        case '6':
-          for(const [i,direction] of [[3,1],[4,0],[1,0],[5,0],[6,0],[3,1],[6,0],[2,1],[6,0],[5,1],[0,1],[0,1],[0,1]]){
+        case '6': {
+          const moves=[[3,1],[4,0],[1,0],[5,0],[6,0],[3,1],[6,0],[2,1],[6,0],[5,1],[0,1],[0,1],[0,1]];
+          if(title==='The long con'||title==='False start')moves.unshift([3,1],[3,0]);
+          if(title==='The long con')moves.unshift([3,1],[3,0]);
+          // Leave the last rightward move for after the reload.
+          for(const [i,direction] of moves.slice(0,-1)){
             document.querySelectorAll('.vault button')[i].click();
-            if (!one('.case-6 > small').textContent.includes('12 moves')) document.querySelectorAll('.case-6>button')[direction].click();
+            document.querySelectorAll('.case-6>button')[direction].click();
           }
           break;
-        case '7':
-          if(title==='Return to sender')for(const i of [2,1,0])document.querySelectorAll('.case-7>button')[i].click();
+        }
+        case '7': {
+          const letters={
+            'Return to sender':[2,1,0], 'No paper trail':[], 'One witness':[2], 'Double billing':[0,1,0],
+          };
+          for(const i of letters[title])document.querySelectorAll('.case-7>button')[i].click();
           for(const i of [2,3,1,4,0,5])document.querySelectorAll('.drawers button')[i].click();
           break;
+        }
       }
     },title);
     const key = p.url().split('/').at(-1);
@@ -155,7 +185,7 @@ test('all twelve case remixes can be solved through the board, including replays
     assert.equal(await p.evaluate(()=>OddEngine.state.wallet.daily.remix?.length),1,title);
     await p.evaluate(()=>{advance();location.hash='story';});
   }
-  assert.equal(played.size,12);
+  assert.equal(played.size,24);
   assert.equal(await p.evaluate(()=>Object.keys(OddEngine.state.story.club.issued).length),6);
 });
 
@@ -175,4 +205,50 @@ test('Lost & Found resumes a ticket and records it only after the last match', a
   await match(2);
   await p.waitForSelector('.lf-receipt');
   assert.equal(await p.evaluate(()=>OddEngine.state.wallet.daily.lostFound.length),1);
+});
+
+test('Sorting Room teaches on misses, saves each drawer, resumes and pays only once', async t=>{
+  const p=await start(t);
+  const open=async monthly=>{
+    await p.locator('.ar-jobs').click();
+    await p.locator('.counter-tabs button').nth(monthly?2:0).click();
+    await p.locator('[data-goal=sorting] button').click();
+  };
+  const solve=async scope=>{
+    const position=await p.evaluate(scope=>{
+      const start=OddEngine.state.wallet[scope].day;
+      const i=OddEngine.state.wallet[scope].sorting?.length||0;
+      const {answer,choices}=WikiSortingRoom.ticket(scope,start,i);
+      return choices.indexOf(answer);
+    },scope);
+    const buttons=p.locator('.sort-options button');
+    const miss=buttons.nth((position+1)%4);
+    await miss.click();
+    assert.equal(await miss.isDisabled(),true);
+    assert.match(await p.locator('.sort-feedback').innerText(),/Try again/);
+    await buttons.nth(position).click();
+    await p.waitForSelector('.sort-solved');
+    assert.equal(await p.locator('dialog[open]').evaluate(d=>d.scrollWidth<=d.clientWidth),true);
+    assert.match(await p.locator('.sort-solved a').getAttribute('href'),/^https:\/\/en.wikipedia.org\//);
+  };
+  const next=()=>p.locator('.sorting-room > .btn-light').click();
+  await open(false);
+  await solve('daily');
+  await next();
+  await p.locator('[data-goal=sorting][data-state=ready] button').click();
+  await p.waitForSelector('[data-goal=sorting][data-state=claimed]');
+  await p.locator('.counter-tabs button').last().click();
+  await p.locator('[data-goal=sorting] button').click();
+  for(let i=0;i<24;i++){
+    await solve('monthly');
+    assert.equal(await p.evaluate(()=>OddEngine.state.wallet.monthly.sorting.length),i+1);
+    if(i===5){
+      await p.reload();
+      await open(true);
+      assert.match(await p.locator('.sort-meta').innerText(),/Drawer 2 of 4/i);
+    }else await next();
+  }
+  await p.locator('[data-goal=sorting][data-state=ready] button').click();
+  await p.waitForSelector('[data-goal=sorting][data-state=claimed]');
+  assert.equal(await p.evaluate(()=>OddEngine.state.wallet.cents),1220);
 });

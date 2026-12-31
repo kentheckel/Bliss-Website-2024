@@ -60,6 +60,12 @@ export async function exchange(req, res, save, env) {
   const signedIn = typeof session === 'string' && /^[A-Za-z0-9_-]{43}$/.test(session);
   if ((save || !read) && !signedIn) return res.status(401).json({error:'Sign in to sync or trade.'});
   let message = {action:save ? 'read' : 'browse'};
+  if(read&&!save&&req.query?.op==='twelveStatus'){
+    if(env.preview)return res.status(403).end();
+    const issue=req.query.issue;
+    if(issue!==undefined&&(typeof issue!=='string'||!/^[1-9][0-9]{0,5}$/.test(issue)))return res.status(400).end();
+    message={action:'twelveStatus',input:issue===undefined?{}:{issue:Number(issue)}};
+  }
   if(read&&!save&&req.query?.op==='owlLedger'){
     if(env.preview)return res.status(403).end();
     const {subject,edition}=req.query;
@@ -75,7 +81,8 @@ export async function exchange(req, res, save, env) {
       const body = JSON.parse(raw);
       if (save) message = {action:'write', data:translateSnapshot(body,true)};
       else {
-        if (!['friendOffers','friendTrade','social','browse','swap','population','postOffer','withdrawOffer','fillOffer','collectOffer','bounty','auction','relist','bid','deliver','seen','interest','batchList','bulk','buy','list','claim','cancel','showcase','profile'].includes(body?.action)) return res.status(400).json({error:'Unknown trade.'});
+        if(env.preview&&['twelveEnter','twelveBuy'].includes(body?.action))return res.status(403).end();
+        if (!['twelveEnter','twelveBuy','friendOffers','friendTrade','social','browse','swap','population','postOffer','withdrawOffer','fillOffer','collectOffer','bounty','auction','relist','bid','deliver','seen','interest','batchList','bulk','buy','list','claim','cancel','showcase','profile'].includes(body?.action)) return res.status(400).json({error:'Unknown trade.'});
         message = {action:body.action, input:body.input, revision:body.revision};
       }
     } catch { return res.status(400).json({error:'Invalid request.'}); }

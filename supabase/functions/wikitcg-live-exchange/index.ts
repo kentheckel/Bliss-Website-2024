@@ -1,4 +1,4 @@
-import {ledgerQuery,registeredCopies,nightSerials} from './owl.js';
+import {impressions,pressRequest,ledgerQuery,registeredCopies,nightSerials} from './owl.js';
 import {prepareFriendTrade} from './friend-trades.ts';
 import {project,socialCommand,profileReply,socialWireRequest,socialWireResult} from './social.js';
 import {publicMuseum} from './museum.js';
@@ -31,7 +31,8 @@ async function sign(s:string){return toHex(await crypto.subtle.sign('HMAC',await
 const collectorEnabled=(action:string)=>Deno.env.get('WIKITCG_STANDING_OFFERS')==='true'&&collectorActions.has(action);
 async function sql(actor:string|null,operation:string,token:string|null,command:Fields){
  const packs=isPackAction(operation);
- const rpc=operation==='owlLedger'?'wikitcg_owl_ledger':['friendTrade','friendOffers'].includes(operation)?'wikitcg_friend_trades':packs?'wikitcg_pack_exchange':['register','population'].includes(operation)?'wikitcg_live_registry':collectorEnabled(operation)&&(operation!=='showcase'||command.caseSize!=null)?'wikitcg_live_collector':'wikitcg_live_exchange';
+ const rpc=['twelveStatus','twelveEnter','twelveBuy'].includes(operation)?'wikitcg_twelve':
+   operation==='owlLedger'?'wikitcg_owl_ledger':['friendTrade','friendOffers'].includes(operation)?'wikitcg_friend_trades':packs?'wikitcg_pack_exchange':['register','population'].includes(operation)?'wikitcg_live_registry':collectorEnabled(operation)&&(operation!=='showcase'||command.caseSize!=null)?'wikitcg_live_collector':'wikitcg_live_exchange';
  const payload=packs?{realm:'live',actor,operation,token,command}:{actor,operation,token,command};
  const r=await fetch(db+'/rest/v1/rpc/'+rpc,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(payload)});
  if(!r.ok)throw Error('Exchange ledger unavailable');return r.json();
@@ -52,6 +53,7 @@ function reject(msg:string):never{throw new RangeError(msg);}
 function validate(save:Fields,action:string,input:Fields):Fields{
  const cash=save.wallet?.cents;
  if(!Number.isSafeInteger(cash)||cash<0)reject('Check your binder and game balance.');
+ if(action==='twelveBuy')return pressRequest(action,input,cash);
  if(action==='friendTrade')return prepareFriendTrade(save,input,validate);
  if(action==='swap')return prepareSwap(input);
  if(action==='bounty'){
@@ -171,6 +173,10 @@ Deno.serve(async req=>{
 export async function exchangePacket(packet:Fields,session:string){
  try{
   const action=packet.action;
+  if(action==='twelveStatus'&&!session){
+    const status=await sql(null,action,null,pressRequest(action,packet.input));
+    return json(status,status.error?400:200);
+  }
   if(action==='owlLedger'){
     const query=ledgerQuery(packet.input);
     if(!query)return json({error:'Choose a Night edition.'},400);
@@ -203,6 +209,11 @@ export async function exchangePacket(packet:Fields,session:string){
    return effect;
   }
   if(save?.wallet?.marketHold)await resolveHold();
+  if(action==='twelveStatus'||action==='twelveEnter'){
+    if(action==='twelveEnter'&&!save?.story?.redLink?.found)return json({error:'Sync your visit to the counter first.'},409);
+    const status=await sql(actor,action,null,pressRequest(action,packet.input));
+    return json(status,status.error?409:200);
+  }
   if(action==='friendOffers')return json(await sql(actor,action,null,{}));
   if(action==='social'){
    const {operation,command}=socialCommand(packet.input,save,remote.revision||0);
@@ -233,6 +244,7 @@ export async function exchangePacket(packet:Fields,session:string){
      return json({error:'Unreadable collection. The previous save was kept.'},400);
    }
    if(save?.version===10 && next.version<10)return json({error:'Update WikiTCG before replacing this collection.'},409);
+   if(impressions(next)!==impressions(save))return json({error:'A numbered print changed. Restore the current account copy.'},409);
    if(next.wallet?.marketHold||(next.wallet?.marketStamp||null)!==(save?.wallet?.marketStamp||null))return json({error:'Restore the current traded binder.'},409);
    const r=await fetch(upstream,{method:'PUT',headers,body});
    const saved=await r.json();
@@ -264,7 +276,7 @@ export async function exchangePacket(packet:Fields,session:string){
  }
   if(!save||packet.revision!==remote.revision)return json({error:'Sync your binder and review the trade again.'},409);
   const command=collectorEnabled(action)?collectorCommand(save,action,packet.input||{},base,validate):validate(save,action,packet.input||{}),id=crypto.randomUUID(),body=JSON.stringify({id,action,command});
-  if(action==='collectOffer'||action==='buy'||action==='cancel'||action==='deliver'||['swap','friendTrade'].includes(action)&&command.verb==='collect'){
+  if(action==='twelveBuy'||action==='collectOffer'||action==='buy'||action==='cancel'||action==='deliver'||['swap','friendTrade'].includes(action)&&command.verb==='collect'){
     saveBody(remote,50_000);
   }
   save.wallet.marketHold={body,mac:await sign(actor+body)};

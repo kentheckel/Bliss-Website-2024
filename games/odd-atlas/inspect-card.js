@@ -48,6 +48,11 @@
     const reverse = layer('reverse'), mirror = layer('mirror');
     const back = window.OddStack?.back?.(finish) || layer('fallback');
     if (back.classList.contains('wi-fallback')) back.textContent = 'WikiTCG';
+    if(press==='twelve'){
+      const plate=layer('numbered');
+      plate.textContent=face.dataset.numbered||'PROOF';
+      back.append(plate);
+    }
     if(press==='wrongback'){
       const earth=face.dataset.subject==='q405',other=window.WikiNight?.reverseName?.(face.dataset.subject);
       back.className='nr-wrong';back.dataset.planet=other?'proof':earth?'earth':'moon';

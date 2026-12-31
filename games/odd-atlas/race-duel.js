@@ -15,7 +15,38 @@ window.WikiDuel = (() => {
     ['Bee', 'Sunflower'],
     ['Bicycle', 'Paris'],
   ];
-  const daily = (day = Math.floor(Date.now() / 86400000)) => [...routes[day % routes.length]];
+  const newYear = Date.UTC(2027,0,1)/86400000;
+  const circuit = [
+    ['Rubber duck', 'International Space Station'],
+    ['Accordion', 'Iceland'],
+    ['Avocado', 'Great Pyramid of Giza'],
+    ['Typewriter', 'Marie Curie'],
+    ['Jelly bean', 'Amazon rainforest'],
+    ['Traffic light', 'Antarctic Circle'],
+    ['Hedgehog', 'Tokyo'],
+    ['Trampoline', 'Isaac Newton'],
+    ['Velvet', 'Saturn'],
+    ['Paper clip', 'Machu Picchu'],
+    ['Capybara', 'Berlin Wall'],
+    ['Toaster', 'Red Sea'],
+    ['Bonsai', 'Cinema'],
+    ['Yo-yo', 'Suez Canal'],
+    ['Bagel', 'Arctic Ocean'],
+    ['Chameleon', 'Eiffel Tower'],
+    ['Lemon', 'Hubble Space Telescope'],
+    ['Carousel', 'Galileo Galilei'],
+    ['Saxophone', 'Great Barrier Reef'],
+    ['Dragonfly', 'Mexico City'],
+    ['Snow globe', 'Mediterranean Sea'],
+    ...routes
+  ];
+  function daily(day = Math.floor(Date.now() / 86400000)) {
+    if (day < newYear) return [...routes[day % routes.length]];
+    // Keep daily links consistent for both players. Seven is coprime to 32,
+    // so each start gets every destination before a pair repeats.
+    const n=day-newYear, pass=Math.floor(n/circuit.length);
+    return [circuit[n%circuit.length][0],circuit[(n+pass*7)%circuit.length][1]];
+  }
   const edge = run => [run.trail[0], run.trail.at(-1)];
   const clicks = run => (run.trail.length - 1) + (run.trail.length === 2 ? ' click' : ' clicks');
   const prefix = '#story/duel/';
