@@ -686,8 +686,18 @@
   }
   window.OddAccount={trade,cloudBackup,syncNow,draftChanged,get draftsPending(){return draftsPending;},binderRewardSaved,get paused(){return paused();},get expired(){return expired;},get checkedAt(){return checkedAt;},get cloudMounts(){return cloudMounts?.slice()||null;},get cloudRevision(){return cloudRevision;},get deviceSnapshot(){return read(key);},get storageKey(){return key;},get phase(){return phase;}, get message(){return message;},
     get conflict(){return conflict;}, get recovery(){return read(key+'.recovery');}, changed:schedule,choice, retry:syncNow, signingOut(){enabled=false;timer=undefined;clearRetry();remove(lastOwner);}, get hasPassword(){return hasPassword;}, get signedIn(){return Boolean(owner);}};
+  // Keep the cover through the last extension and a complete layout frame.
+  const cover=document.getElementById('atlas-launch');
+  if(cover) document.body.classList.add('atlas-booting');
+  function revealGame(){
+    if(!cover)return;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      cover.remove();
+      document.body.classList.remove('atlas-booting');
+    }));
+  }
   start().catch(()=>{const target=document.querySelector('#main');target.replaceChildren();const p=document.createElement('p');
-    p.textContent='The game could not finish opening.'; const b=document.createElement('button'); b.type='button'; b.className='btn btn-light'; b.textContent='Try again'; b.onclick=()=>location.reload();target.append(p,b);});
+    p.textContent='The game could not finish opening.'; const b=document.createElement('button'); b.type='button'; b.className='btn btn-light'; b.textContent='Try again'; b.onclick=()=>location.reload();target.append(p,b);}).finally(revealGame);
 })();
 
 
