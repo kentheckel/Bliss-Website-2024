@@ -536,3 +536,109 @@ test('Only a loaded inbox marks alerts, including More → Market alerts',async 
   assert.equal(await market.locator('[data-sale-id="5"] .sr-only').count(),1);
   assert.deepEqual(trades,[]);
 });
+
+test('Calendar totals, charts and receipt filters agree on local seller earnings',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:710},hasTouch:true,timezoneId:'America/New_York',locale:'en-US',serviceWorkers:'block'});
+  page.setDefaultTimeout(6000);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  // Monday after the spring clock change. Midnight today was at 04:00 UTC.
+  await page.clock.setFixedTime(new Date('2027-03-15T16:00:00Z'));
+  const sold=(id,price,sold_at)=>({...sale(id),price,sold_at});
+  const book={profile:'me',profiles:{me:{name:'My Shop'},other:{name:'Alex'}},listings:[],notices:[],auctions:[],sales:[
+    {...sold(9,50000,'2027-03-15T15:00:00Z'),seller:'other',buyer:'me'},
+    {...sold(8,900,'2027-03-15T14:00:00Z'),subject:'opal',buyer:'other',game_trade:false},
+    sold(7,75,'2027-03-15T04:00:00Z'),
+    sold(6,100,'2027-03-15T03:59:59.999Z'),
+    sold(5,150,'2027-03-14T05:00:00Z'),
+    sold(4,300,'2027-03-14T04:59:59.999Z'),
+    sold(3,400,'2027-03-01T05:00:00Z'),
+    sold(2,800,'2027-03-01T04:59:59.999Z'),
+    sold(1,1600,'2027-01-01T04:59:59.999Z')
+  ]};
+  const trades=[];
+  await open(page,book,{owner:'test',revision:0,snapshot:null},trades);
+  const dialog=page.locator('dialog.collector-market-room');
+  const period=dialog.getByRole('combobox',{name:'Period',exact:true});
+  const click=name=>dialog.getByRole('button',{name,exact:true}).tap();
+  const rows=dialog.locator('[data-sale-id]');
+  const checkWidth=async()=>assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth));
+  const amount=async(n,value)=>{
+    assert.equal(await rows.count(),n);
+    assert.equal(await dialog.locator('.mx-sale-totals [role=status]').first().locator('span').textContent(),value+' earned');
+  };
+  await page.locator('#auction-bell').tap();
+  await dialog.locator('.mx-quick-periods').waitFor();
+  assert.deepEqual(await dialog.locator('.mx-quick-periods b').allTextContents(),['$9.75','$9.75','$19.25']);
+  await dialog.getByRole('button',{name:/Today.*9\.75/}).tap();
+  assert.equal(await period.inputValue(),'today');
+  await amount(2,'$9.75');
+  await checkWidth();
+  for(const [key,n,value] of [['yesterday',2,'$2.50'],['day',3,'$10.75'],['thisWeek',2,'$9.75'],
+      ['lastWeek',3,'$5.50'],['thisMonth',6,'$19.25'],['lastMonth',1,'$8.00'],['thisYear',7,'$27.25'],['lastYear',1,'$16.00']]){
+    await period.selectOption(key);
+    await amount(n,value);
+  }
+  await dialog.getByRole('button',{name:/This month/}).tap();
+  await dialog.getByLabel('Sort sales').selectOption('high');
+  assert.equal(await rows.first().getAttribute('data-sale-id'),'8');
+  await dialog.getByRole('searchbox').fill('Alex');
+  await amount(1,'$9.00');
+  await period.selectOption('lastWeek');
+  await amount(0,'$0.00');
+  await click('Clear filters');
+  assert.equal(await period.inputValue(),'all');
+  assert.equal(await rows.count(),8);
+  await period.selectOption('lastWeek');
+  await rows.first().tap();
+  await click('← Back');
+  assert.equal(await period.inputValue(),'lastWeek');
+  await dialog.getByRole('checkbox',{name:/Since last visit/}).check();
+  await click('My sales');
+  assert.equal(await period.inputValue(),'lastWeek');
+  await checkWidth();
+  const facts=dialog.locator('.mx-report-totals dd'),bars=dialog.locator('.mx-trend-bar');
+  assert.deepEqual(await facts.allTextContents(),['3','$5.50','$1.83']);
+  assert.equal(await bars.count(),7);
+  const value=dialog.locator('.mx-trend-value');
+  assert.equal(await value.locator('b').innerText(),'$3.00 · 1 sold');
+  await click('Cards sold');
+  assert.equal(await value.locator('b').innerText(),'$2.50 · 2 sold');
+  await bars.first().tap();
+  assert.equal(await value.locator('b').innerText(),'$0.00 · 0 sold');
+  await bars.nth(5).focus();
+  assert.equal(await value.locator('b').innerText(),'$3.00 · 1 sold');
+  await click('Remove Since last visit filter');
+  await period.selectOption('day');
+  assert.equal(await bars.count(),8);
+  assert.deepEqual(await facts.allTextContents(),['3','$10.75','$3.58']);
+  await dialog.getByLabel('Buyer',{exact:true}).selectOption('player');
+  assert.deepEqual(await facts.allTextContents(),['1','$9.00','$9.00']);
+  assert.equal(await value.locator('b').innerText(),'$9.00 · 1 sold');
+  await period.selectOption('yesterday');
+  assert.equal(await bars.count(),0);
+  assert.deepEqual(await facts.allTextContents(),['0','$0.00','$0.00']);
+  await checkWidth();
+  await click('← Notifications');
+  assert.equal(await period.inputValue(),'lastWeek');
+  await amount(3,'$5.50');
+  // A live sale adjusts both views without consuming the new notification.
+  await period.selectOption('today');
+  await click('My sales');
+  await period.focus();
+  book.sales.unshift(sold(10,25,'2027-03-15T15:59:00Z'));
+  await page.evaluate(()=>WikiMarket.book());
+  assert.equal(await period.evaluate(el=>el===document.activeElement),true);
+  assert.deepEqual(await facts.allTextContents(),['3','$10.00','$3.33']);
+  assert.equal(await page.locator('#auction-bell span').textContent(),'1');
+  await click('← Notifications');
+  await amount(3,'$10.00');
+  await page.clock.setFixedTime(new Date('2027-03-16T04:00:00Z'));
+  await page.evaluate(()=>WikiMarket.book());
+  await amount(0,'$0.00');
+  assert.equal(await page.locator('#auction-bell span').textContent(),'1');
+  assert.deepEqual(trades,[]);
+  assert.deepEqual(errors,[]);
+});

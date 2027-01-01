@@ -330,13 +330,15 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    };
  }
  let alertPane='sales',saleLimit=24,loadNext=null,salesBack='mine';
- const inboxFilters={order:'new',q:'',recent:false};
- let visitAlerts;
+ const inboxFilters={order:'new',q:'',recent:false,days:'all'};
+ let visitAlerts,salesDay;
  const readStatus=node('div',null,'mx-read-status');
  readStatus.setAttribute('role','status');
- const report={group:'card',rank:'count',order:'new',days:'all',buyer:'all',q:'',limit:24,detail:null};
+ const report={group:'card',rank:'count',order:'new',days:'all',buyer:'all',q:'',recent:false,limit:24,detail:null,metric:'earned'};
  function openSales(from){
    salesBack=from;
+   if(from==='alerts')Object.assign(report,inboxFilters,{buyer:'all',limit:24});
+   else report.recent=false;
    report.detail=null;
    navigate('sales');
  }
@@ -1362,21 +1364,38 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const panel=node('section',null,'mx-sales');
    panel.setAttribute('aria-label','Card sales');
    const totals=node('div',null,'mx-sale-totals'),copy=node('div');
-   const amount=items=>ex().cash(items.reduce((sum,s)=>sum+s.price,0));
-   copy.append(node('strong',sales.length.toLocaleString()+(sales.length===1?' card sold':' cards sold')),
-     node('span',amount(sales)+' in total sales'));
-   const side=node('div',null,'mx-sale-side');
-   side.append(btn('My sales',()=>openSales('alerts')));
-   totals.append(copy,side,depositLabel());
+   const {periods,summarize}=window.WikiSaleTrends;
+   salesDay=new Date().toDateString();
+   copy.setAttribute('role','status');
+   const period=selectField('Period',Object.entries(periods),inboxFilters.days,setPeriod);
+   period.className='mx-inbox-period';
+   const quick=node('div',null,'mx-quick-periods');
+   for(const key of ['today','thisWeek','thisMonth']){
+     const button=btn('',()=>setPeriod(inboxFilters.days===key?'all':key));
+     button.value=key;
+     button.append(node('span',periods[key]),node('b'));
+     quick.append(button);
+   }
+   function setPeriod(key){
+     inboxFilters.days=key;
+     period.querySelector('select').value=key;
+     resetList();
+   }
+   const side=node('div',null,'mx-sale-side'),more=btn('My sales',()=>openSales('alerts'));
+   const icon=node('i',null,'mx-trend-icon');
+   icon.setAttribute('aria-hidden','true');
+   more.prepend(icon);
+   side.append(depositLabel(),more);
+   totals.append(copy,period,quick,side);
    panel.append(totals);
    const unread=new Set(fresh);
    for(const sale of fresh)visitAlerts.sales.add(sale.id);
-   const recent=sales.filter(s=>visitAlerts.sales.has(s.id));
-   if(recent.length){
+   const recentTotal=node('strong');
+   if(visitAlerts.sales.size){
      const filter=node('label',null,'mx-since'),check=node('input');
      check.type='checkbox';check.checked=inboxFilters.recent;
      check.onchange=()=>{inboxFilters.recent=check.checked;resetList();};
-     filter.append(check,'Since last visit',node('strong',recent.length.toLocaleString()+' sold · '+amount(recent)));
+     filter.append(check,'Since last visit',recentTotal);
      panel.append(filter);
    }
    const tools=node('div',null,'mx-inbox-tools'),query=node('input');
@@ -1389,25 +1408,34 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      resetList();
    });
    tools.append(query,sort);
-   const results=node('div',null,'mx-inbox-results'),count=node('small',null,'mx-sale-count');
-   count.setAttribute('role','status');
-   panel.append(tools,count,results);section.append(panel);
+   const results=node('div',null,'mx-inbox-results');
+   panel.append(tools,results);section.append(panel);
    const rows=receiptRows(sales);
    function resetList(){saleLimit=24;draw();}
    function draw(){
      loadNext=null;results.replaceChildren();
      const q=inboxFilters.q.trim().toLowerCase();
-     const selected=rows.filter(r=>r.search.includes(q)&&(!inboxFilters.recent||visitAlerts.sales.has(r.sale.id)));
-     count.textContent='';
+     const matches=rows.filter(r=>r.search.includes(q)&&(!inboxFilters.recent||visitAlerts.sales.has(r.sale.id)));
+     const {selected,sum,quick:amounts}=summarize(matches,inboxFilters.days);
+     const n=selected.length;
+     if(recentTotal.isConnected){
+       const recent=selected.filter(r=>visitAlerts.sales.has(r.sale.id));
+       recentTotal.textContent=recent.length.toLocaleString()+' sold · '+ex().cash(recent.reduce((a,r)=>a+r.sale.price,0));
+     }
+     copy.replaceChildren(node('strong',n.toLocaleString()+(n===1?' card sold':' cards sold')),
+       node('span',ex().cash(sum)+(inboxFilters.days==='all'&&!q&&!inboxFilters.recent?' in total sales':' earned')));
+     for(const button of quick.children){
+       button.setAttribute('aria-pressed',String(inboxFilters.days===button.value));
+       button.lastChild.textContent=ex().cash(amounts[button.value]);
+     }
      if(!selected.length){
        const empty=node('div',null,'mx-empty');
        empty.append(node('p','No sales match these filters.'),btn('Clear filters',()=>{
-         inboxFilters.q='';inboxFilters.recent=false;saleLimit=24;
+         inboxFilters.q='';inboxFilters.recent=false;inboxFilters.days='all';saleLimit=24;
          paint();section.querySelector('.mx-inbox-tools input').focus();
        }));
        results.append(empty);return;
      }
-     if(q||inboxFilters.recent)count.textContent=selected.length.toLocaleString()+(selected.length===1?' sale':' sales')+' · '+amount(selected.map(r=>r.sale));
      sortReceipts(selected,inboxFilters.order);
      const list=node('ul',null,'mx-notices mx-receipts');
      results.append(list);
@@ -1417,6 +1445,8 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  }
  function salesReport(){
    const sales=sellerReceipts(data);
+   salesDay=new Date().toDateString();
+   if(report.recent)for(const sale of inboxFor(data).fresh)visitAlerts.sales.add(sale.id);
    const back=btn('← '+({profile:'Seller profile',alerts:'Notifications',mine:'My listings'}[salesBack]),()=>navigate(salesBack));
    const title=node('div',null,'mx-report-title');
    title.append(node('h2','My sales'),back);
@@ -1444,7 +1474,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      tab.setAttribute('aria-pressed',String(key===report.group));tabs.append(tab);
    }
    const groupSort={count:'Most copies sold',total:'Most earned',average:'Highest average',high:'Highest sale',last:'Most recent'};
-   const periods={all:'All time',day:'Last 24 hours',week:'Last 7 days',month:'Last 30 days'};
+   const {periods,summarize,chart}=window.WikiSaleTrends;
    const buyers={all:'All buyers',game:'Game dealers',player:'Players'};
    if(detail){
      const up=btn('← '+names[report.group],()=>{
@@ -1453,6 +1483,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      });
      title.replaceChildren(node('h2',detail.name),up);
      const filters=[periods[report.days],buyers[report.buyer]];
+     if(report.recent)filters.push('Since last visit');
      if(report.q.trim())filters.push('“'+report.q.trim()+'”');
      panel.append(node('p',filters.join(' · '),'mx-detail-filters'));
    }else{
@@ -1460,6 +1491,14 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      const filters=node('div',null,'mx-sale-filters');
      filters.append(select('Period','days',periods),select('Buyer','buyer',buyers));
      panel.append(filters);
+     if(report.recent){
+       const clear=btn('Since last visit ×',()=>{
+         report.recent=false;report.limit=24;salesReport();
+         section.querySelector('.mx-sale-filters select').focus({preventScroll:true});
+       });
+       clear.setAttribute('aria-label','Remove Since last visit filter');
+       panel.append(clear);
+     }
    }
    panel.append(totals);
    if(!detail)tools.append(query);
@@ -1471,16 +1510,19 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    }
    function draw(){
      loadNext=null;results.replaceChildren();
-     const span={day:1,week:7,month:30}[report.days];
-     const since=span?Date.now()-span*86400000:0,q=report.q.trim().toLowerCase();
-     const selected=rows.filter(({sale:s,time,search})=>time>=since && search.includes(q) &&
+     const q=report.q.trim().toLowerCase();
+     const matches=rows.filter(({sale:s,search})=>search.includes(q) &&
+       (!report.recent||visitAlerts.sales.has(s.id)) &&
        (report.buyer==='all'||Boolean(s.game_trade)===(report.buyer==='game')) &&
        (!detail||s[detail.field]===detail.key));
-     const n=selected.length,sum=selected.reduce((a,r)=>a+r.sale.price,0);
+     const summary=summarize(matches,report.days);
+     const {selected,sum}=summary,n=selected.length;
      const game=selected.filter(r=>r.sale.game_trade).length;
      totals.replaceChildren(facts([['Copies sold',n.toLocaleString()],['Earned',ex().cash(sum)],['Avg. sale',ex().cash(n?Math.round(sum/n):0)]]),
        node('small',game.toLocaleString()+' bought by dealers · '+(n-game).toLocaleString()+' by players'));
      if(!n){results.append(node('p','No sales match these filters.','mx-empty'));return;}
+     const trend=chart(summary,report);
+     if(trend)totals.append(trend);
      if(individual){
        sortReceipts(selected,report.order);
        const list=node('ul',null,'mx-notices mx-receipts');
@@ -2034,25 +2076,33 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
  const ticker=setInterval(()=>updateShelf?.(),60000);
  function onMarket({detail:next}){
    // Never replace an open receipt, a confirmation, or a different player's inbox.
-   if(working||mode!=='alerts'||!data||data.profile!==next.profile||!readStatus.isConnected)return;
+   if(working||!data||data.profile!==next.profile)return;
+   const inbox=mode==='alerts'&&readStatus.isConnected;
+   if(!inbox&&!(mode==='sales'&&section.querySelector('.mx-report')))return;
    const latest=book=>(book.sales||[]).reduce((id,s)=>s.seller===book.profile?Math.max(id,s.id):id,0);
    const ready=book=>auctionPickups(book).map(l=>l.id).sort().join(',');
    const updates=book=>{
      const {wishes,targets}=listingAlerts(book);
      return JSON.stringify([book.notices,wishes,targets]);
    };
-   if(latest(data)===latest(next)&&ready(data)===ready(next)&&updates(data)===updates(next))return;
+   const newDay=salesDay!==new Date().toDateString()&&section.querySelector('.mx-sales,.mx-report');
+   if(!newDay&&latest(data)===latest(next)&&(!inbox||ready(data)===ready(next)&&updates(data)===updates(next)))return;
    const scroll=d.scrollTop;
    const field=document.activeElement;
-   const focused=field.closest('.mx-inbox-tools')?field.localName:null;
+   const focused=field.closest('.mx-inbox-tools,.mx-inbox-period,.mx-sale-tools,.mx-sale-filters')?
+     field.getAttribute('aria-label'):null;
    const anchor=scroll>0 && [...section.querySelectorAll('[data-sale-id]')].find(b=>b.getBoundingClientRect().bottom>head.getBoundingClientRect().bottom);
    const top=anchor && anchor.getBoundingClientRect().top;
-   if(anchor)saleLimit+=Math.max(0,sellerReceipts(next).length-sellerReceipts(data).length);
+   if(anchor){
+     const added=Math.max(0,sellerReceipts(next).length-sellerReceipts(data).length);
+     if(inbox)saleLimit+=added;
+     else report.limit+=added;
+   }
    data=next;paint();d.scrollTop=scroll;
    if(focused){
-     const nextField=section.querySelector('.mx-inbox-tools '+focused);
+     const nextField=section.querySelector(field.localName+'[aria-label="'+CSS.escape(focused)+'"]');
      nextField?.focus({preventScroll:true});
-     if(focused==='input')nextField?.setSelectionRange(field.selectionStart,field.selectionEnd);
+     if(field.localName==='input')nextField?.setSelectionRange(field.selectionStart,field.selectionEnd);
    }
    const moved=anchor && section.querySelector('[data-sale-id="'+anchor.dataset.saleId+'"]');
    if(moved)d.scrollTop+=moved.getBoundingClientRect().top-top;
