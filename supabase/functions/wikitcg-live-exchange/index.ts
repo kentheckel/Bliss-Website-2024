@@ -31,8 +31,8 @@ async function sign(s:string){return toHex(await crypto.subtle.sign('HMAC',await
 const collectorEnabled=(action:string)=>Deno.env.get('WIKITCG_STANDING_OFFERS')==='true'&&collectorActions.has(action);
 async function sql(actor:string|null,operation:string,token:string|null,command:Fields){
  const packs=isPackAction(operation);
- const rpc=['twelveStatus','twelveEnter','twelveBuy'].includes(operation)?'wikitcg_twelve':
-   operation==='owlLedger'?'wikitcg_owl_ledger':['friendTrade','friendOffers'].includes(operation)?'wikitcg_friend_trades':packs?'wikitcg_pack_exchange':['register','population'].includes(operation)?'wikitcg_live_registry':collectorEnabled(operation)&&(operation!=='showcase'||command.caseSize!=null)?'wikitcg_live_collector':'wikitcg_live_exchange';
+ const rpc=['pullBook','recordPulls'].includes(operation)?'wikitcg_pull_book':['twelveStatus','twelveEnter','twelveBuy'].includes(operation)?'wikitcg_twelve':
+   operation==='registry'?'wikitcg_registry':operation==='owlLedger'?'wikitcg_owl_ledger':['friendTrade','friendOffers'].includes(operation)?'wikitcg_friend_trades':packs?'wikitcg_pack_exchange':['register','population'].includes(operation)?'wikitcg_live_registry':collectorEnabled(operation)&&(operation!=='showcase'||command.caseSize!=null)?'wikitcg_live_collector':'wikitcg_live_exchange';
  const payload=packs?{realm:'live',actor,operation,token,command}:{actor,operation,token,command};
  const r=await fetch(db+'/rest/v1/rpc/'+rpc,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(payload)});
  if(!r.ok)throw Error('Exchange ledger unavailable');return r.json();
@@ -180,6 +180,7 @@ Deno.serve(async req=>{
 export async function exchangePacket(packet:Fields,session:string){
  try{
   const action=packet.action;
+  if(action==='recordPulls')return json({error:'Unknown action.'},400);
   if(action==='twelveStatus'&&!session){
     const status=await sql(null,action,null,pressRequest(action,packet.input));
     return json(status,status.error?400:200);
@@ -204,6 +205,16 @@ export async function exchangePacket(packet:Fields,session:string){
   let remote=await response.json();if(typeof remote.owner!=='string'||!remote.owner||remote.owner.startsWith('~preview~'))return json({error:'A production collector account is required.'},403);
   const actor=await sign('live/account/'+remote.owner);
   const save=remote.snapshot?readSnapshot(remote.snapshot):null;
+  // Keep Registry independent of the trading/receipt path. Only a
+  // server-loaded collection may refresh the existing population index.
+  if(action==='registry'||action==='pullBook'){
+    const subject=packet.input?.subject;
+    if(subject!=null&&(typeof subject!=='string'||!/^[a-z0-9-]{1,64}$/.test(subject)))
+      return json({error:'Choose a card.'},400);
+    if(action==='pullBook')return json(await sql(actor,'pullBook',null,{subject}));
+    if(save?.collection&&!save.wallet?.marketHold)await sql(actor,'register',null,registeredCopies(save));
+    return json(await sql(actor,'registry',null,{subject}));
+  }
   async function resolveHold(){
    const hold=save.wallet.marketHold;
    if(!hold||typeof hold.body!=='string'||hold.mac!==await sign(actor+hold.body))throw Error('Invalid trade receipt');
@@ -260,6 +271,16 @@ export async function exchangePacket(packet:Fields,session:string){
    const saved=await r.json();
    if(r.ok){
      refreshSocial(actor,next,saved.revision,save);
+     // The archive is best effort after a successful save. Only new prints
+     // in the game's original-pull list qualify. Never import an old binder.
+     if(save&&next.packsOpened>save.packsOpened&&Array.isArray(next.story?.myPackPrints)){
+       EdgeRuntime.waitUntil(Promise.resolve().then(()=>{
+         const previous=new Set(save.story?.myPackPrints||[]);
+         const pulled=new Set(next.story.myPackPrints.filter((s:string)=>!previous.has(s)));
+         const copies=registeredCopies(next).copies.filter(([serial])=>pulled.has(serial));
+         if(copies.length)return sql(actor,'recordPulls',null,{copies});
+       }).catch(()=>console.warn('Could not archive this pack.')));
+     }
      EdgeRuntime.waitUntil(Promise.resolve().then(()=>{
        if(nightSerials(next)!==nightSerials(save))return sql(actor,'register',null,registeredCopies(next));
      }).catch(()=>console.warn('Night prints will register at the next market visit.')));

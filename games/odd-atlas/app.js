@@ -451,6 +451,7 @@
       }
     }
     else if(location.hash==='#binder/campaign') { main.onclick=null; window.OACampaignCollection.render(main,api); }
+    else if(/^#story\/registry(?:\/|$)/.test(location.hash)){main.onclick=null;window.WikiRegistry.render(main,api);}
     else if(page==='friends'){main.onclick=null;window.WikiFriends.render(main);}
     else if(page==='binder' || page==='binder/my-cards') {
       main.onclick=null;
@@ -469,7 +470,7 @@
     if(page==='friends'||page==='packs')window.WikiFriends.badge();
     syncSound();
     if(active && active!==page)chime('browse');
-    document.title=`${pages.find(p=>p[0]===page)[2]} · WikiTCG`;
+    document.title=main.querySelector('.rg-page')?'The Registry · WikiTCG':`${pages.find(p=>p[0]===page)[2]} · WikiTCG`;
     if(active && (active!==page || (page==='binder' && lastBinderRoute!==location.hash))) {main.scrollTop=0;window.scrollTo({top:0,behavior:'instant'});main.focus({preventScroll:true});}
     if(page==='story' && lastStoryRoute!==location.hash) {
       if(location.hash==='#story/chapters') {
@@ -690,6 +691,7 @@
       const details=values.getAttribute('aria-pressed')==='true';
       list.innerHTML=rowsFor(visiblePack);
       const buttons=list.querySelectorAll('.summary-row');
+      window.WikiRegistry?.highlight(list,visiblePack.cards);
       visiblePack.cards.forEach((pull,index)=>{
         const row=buttons[index],card=byId.get(pull.id);
         row.onclick=()=>binder.inspect(card.id,api,pull.finish,{serial:pull.serial});
@@ -867,7 +869,12 @@
     });
   }
   // Keep this release list append-only; the first entry is the newest edition.
-  const releases=[{id:'2026-12-31-friend-introductions',title:'Meet the collectors',date:'December 31, 2026',
+  const releases=[{id:'2027-01-01-registry',title:'The Registry',date:'January 1, 2027',
+    action:'Explore the Registry',visit:()=>navigate('story/registry'),notes:[
+    ['How rare is yours?','Open a print in My Cards to see its float rank and how many copies share its edition.'],
+    ['Both ends of the scale','Sort by lowest or highest float. Tap a print to turn it over, or its title to see every registered edition.'],
+    ['Collect the set','Browse the edition gallery to find prints missing from your collection.']
+  ]},{id:'2026-12-31-friend-introductions',title:'Meet the collectors',date:'December 31, 2026',
     action:'Open my profile',visit:()=>navigate('friends/me'),notes:[
     ['Introduce yourself','Choose a public name and picture friends recognize. Older accounts have temporary names until their owners choose one.'],
     ['Recognize friends','Check their eight-character code and add a private nickname from People.'],

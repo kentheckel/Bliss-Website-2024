@@ -11,7 +11,7 @@ const views={
   // Packs, ordinary binders, copy selection, readers and 3D controls
   'app.js':3, 'binder.js':4, 'campaign-collection.js':1, 'celebration.js':1,
   'filing-dialog.js':3, 'inspect-card.js':1, 'notebooks.js':1, 'pack-room.js':1,
-  'pack-stack.js':1, 'print-viewer.js':1,
+  'pack-stack.js':1, 'print-viewer.js':1, 'registry-viewer.js':2,
   // Finder, galleries, profiles, trades, sale drafts and purchases
   'bulk-list.js':1, 'catalog-browser.js':4, 'club.js':6, 'collector-market.js':7,
   'compare.js':1, 'counter.js':2, 'decks.js':2, 'friend-trades.js':2, 'friends.js':3,

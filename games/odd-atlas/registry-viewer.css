@@ -1,0 +1,28 @@
+dialog.registry-viewer {
+  width:min(96vw,540px); max-width:none; max-height:94dvh; padding:0; overflow:hidden;
+  background:#101f2d; border:1px solid #a78f61; border-radius:18px;
+  color:#fff4df; box-shadow:0 24px 84px #020810aa;
+}
+.registry-viewer[open] {display:flex; flex-direction:column}
+.registry-viewer::backdrop {background:#040e19da}
+.registry-viewer>header {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:15px 18px; border-bottom:1px solid #cbac7345; overflow-wrap:anywhere;
+}
+.registry-viewer small {color:#ebc98b; font:600 11px/1.4 var(--mono,monospace); letter-spacing:.08em; text-transform:uppercase}
+.registry-viewer h2 {font:500 clamp(22px,5vw,30px)/1.08 var(--serif,Georgia,serif); letter-spacing:-.025em; margin:4px 0 0}
+.registry-viewer .wi-stage {
+  overflow:auto; overscroll-behavior:contain; padding:22px 12px max(18px,env(safe-area-inset-bottom));
+  text-align:center; background:radial-gradient(ellipse at 50% 35%,#405464,#101f2d 75%);
+}
+.registry-viewer .wi-frame {width:min(83%,38dvh,362px)}
+.registry-viewer .wi-edition {margin:18px 0 0; font:500 13px/1.45 var(--mono,monospace); color:#f1d7a4; overflow-wrap:anywhere}
+.registry-viewer button {background:#243b4e; border-color:#dbbf8955; flex-shrink:0}
+.registry-viewer .wi-tools button {padding-inline:24px}
+.registry-viewer button:hover:not(:disabled) {background:#344f63; border-color:#ebc98b}
+.registry-viewer :is(.wi-hint,.wi-credit) {color:#bdced9}
+.registry-viewer .wi-credit:not(:empty) {margin-top:8px; overflow-wrap:anywhere}
+.registry-viewer .wi-credit a {color:inherit}
+@media(prefers-reduced-motion:no-preference) {
+  .registry-viewer .wi-frame {animation:wi-lift .36s cubic-bezier(.2,.8,.28,1)}
+}

@@ -28,6 +28,7 @@ window.WikiArchives = (() => {
     mystery:'M8 7a4 4 0 1 1 6 3.5Q12 12 12 14M12 17v.5M3 2h18v20H3z',
     press:'M5 9H2v10a2 2 0 0 0 4 0V3h16v16a2 2 0 0 1-2 2H4M10 7h8m-8 4h8m-8 4h3m3 0h2',
     weekly:'M3 6h18v15H3zM8 6l4-4 4 4M6 18l4-4 3 3 2-2 3 3M8 10h1',
+    registry:'M4 3h16v18H4zM8 3v18M11 8h6m-6 4h4',
     museum:'M2 8l10-6 10 6H2zM5 11v7m5-7v7m4-7v7m5-7v7M2 21h20',
     gallery:'M2 3h8v10H2zM14 3h8v6h-8zM2 17h8v4H2zM14 13h8v8h-8z',
     watch:'M5 3h14v18l-7-5-7 5zM9 8h6m-6 4h4',
@@ -413,7 +414,8 @@ window.WikiArchives = (() => {
     const tools = el('div','ar-rows ar-tools');
     const books = club.books?.length || 0;
     const wishes = club.wishes?.length || 0;
-    tools.append(row('museum','Personal museum',story.museum?.published ? 'Public · Manage rooms' : 'Private · Hang prints and notebooks in three rooms.'),
+    tools.append(row('registry','The Registry','Explore print counts, special editions and float records.'),
+      row('museum','Personal museum',story.museum?.published ? 'Public · Manage rooms' : 'Private · Hang prints and notebooks in three rooms.'),
       row('gallery','My exhibits',books ? books+' saved exhibit'+(books===1?'':'s') : 'Make a page of up to 12 prints for the weekly theme.'),
       row('watch','Wishlist',wishes ? wishes+' subject'+(wishes===1?'':'s')+' on watch' : 'Get alerts for new listings.'));
     studio.append(tools);

@@ -1800,10 +1800,9 @@ window.AtlasClub = (() => {
         node('p', first ? 'First recorded owner · ' + name(first) : 'Original owner unknown'),
         node(
           'strong',
-          (registry ? 'Registered' : 'Visible') +
-            ' copies · ' +
+          (registry ? 'Copies incl. dealers · ' : 'Visible copies · ') +
             grades.length +
-            '   /   Float rank #' +
+            '   /   Edition rank #' +
             (1 + grades.filter((n) => n < grade).length),
         ),
         node(
@@ -1816,7 +1815,7 @@ window.AtlasClub = (() => {
         node(
           'small',
           registry
-            ? 'Synced binders and active ledger entries only.'
+            ? 'This comparison includes game dealers. The Registry counts collector prints only.'
             : 'This binder and visible market records only.',
         ),
         node(

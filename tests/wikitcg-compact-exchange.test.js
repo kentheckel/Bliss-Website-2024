@@ -243,3 +243,38 @@ test('only a capable Friends profile reader gets a compressed large response, wi
   await browser.WikiSocial.call('summary');
   assert.deepEqual(requests.at(-1).packet.input,{op:'summary'});
 });
+
+test('registry reads the account snapshot and ignores client-supplied copies and actor',async t=>{
+  const db=cloud(t,fixture());
+  const forged={actor:'fake',copies:[['forged','cube','Standard',0]]};
+  assert.equal((await exchangePacket({action:'registry'},'')).status,401);
+  assert.equal((await db.call({action:'registry',input:{subject:'invalid!'}})).status,400);
+  assert.equal(db.ledger.length,0);
+  assert.equal((await db.call({action:'registry',input:{subject:'luna',...forged}})).status,200);
+  assert.deepEqual(db.ledger.map(x=>x.operation),['register','registry']);
+  assert.equal(db.ledger[0].command.copies.length,3);
+  assert.deepEqual(db.ledger[1].command,{subject:'luna'});
+  assert.equal(db.ledger[1].actor,db.ledger[0].actor);
+  assert.notEqual(db.ledger[1].actor,forged.actor);
+  assert.equal(db.writes.length,0);
+});
+
+test('pack history only sees new original prints on acknowledged saves',async t=>{
+  const state=fixture(),db=cloud(t,state);
+  state.packsOpened++;
+  const id='p'+'1'.repeat(19);
+  state.story.myPackPrints.push(id);
+  state.collection.luna.serials.Standard.push(id);
+  state.collection.luna.prints.Standard.push(18);
+  state.collection.luna.Standard++;
+  const data={owner,revision:1,snapshot:writeSnapshot(state)};
+  assert.equal((await db.call({action:'recordPulls',input:{copies:[]}})).status,400);
+  assert.equal((await db.call({action:'write',data:{...data,revision:0}})).status,409);
+  assert.equal(db.ledger.length,0);
+  assert.equal((await db.call({action:'write',data})).status,200);
+  assert.deepEqual(db.ledger.filter(x=>x.operation==='recordPulls').map(x=>x.command),
+    [{copies:[[id,'luna','Standard',18]]}]);
+  await db.call({action:'pullBook',input:{subject:'luna',copies:['ignored']}});
+  assert.equal(db.ledger.at(-1).operation,'pullBook');
+  assert.deepEqual(db.ledger.at(-1).command,{subject:'luna'});
+});

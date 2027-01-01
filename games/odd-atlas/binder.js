@@ -953,7 +953,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     const back=el('a','btn btn-line','My Binders');back.href='#binder';
     const sell=el('button','btn btn-line','Sell cards');sell.type='button';
     sell.onclick=()=>window.OddCounter.open('sale',()=>{if(location.hash==='#binder/my-cards')myCards(container,api);});
-    const actions=el('div','gallery-nav');actions.append(back,sell);
+    const registry=el('a','btn btn-line','Registry');registry.href='#story/registry';
+    const actions=el('div','gallery-nav');actions.append(registry,back,sell);
     top.append(el('h1','ob-page-title','My cards'),actions);
     const controls=el('div','copy-controls');
     const search=el('input','');search.type='search';search.placeholder='Card, edition, binder or print ID';
@@ -1697,6 +1698,8 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       info.replaceChildren(identity);
       if(!options.fromPack){showAssignment(copy);info.append(assignment);}
       info.append(prices);
+      if(!options.fromPack&&window.WikiRegistry)
+        info.append(window.WikiRegistry.summary({id,finish,grade,serial},dismiss));
       const breakdown=el('details','mc-breakdown');
       breakdown.append(el('summary','','How this estimate works'),explain);
       pricing.replaceChildren();

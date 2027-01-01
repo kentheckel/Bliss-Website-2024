@@ -96,8 +96,8 @@ export async function exchange(req, res, save, env) {
       const body = JSON.parse(raw);
       if (save) message = {action:'write', data:translateSnapshot(body,true)};
       else {
-        if(env.preview&&['twelveEnter','twelveBuy'].includes(body?.action))return res.status(403).end();
-        if (!['twelveEnter','twelveBuy','friendOffers','friendTrade','social','browse','swap','population','postOffer','withdrawOffer','fillOffer','collectOffer','bounty','auction','relist','bid','deliver','seen','interest','batchList','bulk','buy','list','claim','cancel','showcase','profile'].includes(body?.action)) return res.status(400).json({error:'Unknown trade.'});
+        if(env.preview&&['registry','pullBook','twelveEnter','twelveBuy'].includes(body?.action))return res.status(403).end();
+        if (!['registry','pullBook','twelveEnter','twelveBuy','friendOffers','friendTrade','social','browse','swap','population','postOffer','withdrawOffer','fillOffer','collectOffer','bounty','auction','relist','bid','deliver','seen','interest','batchList','bulk','buy','list','claim','cancel','showcase','profile'].includes(body?.action)) return res.status(400).json({error:'Unknown trade.'});
         if (tradesMonthlyTrophy(body.action,body.input))
           return res.status(400).json({error:'Monthly trophies stay in your collection. Choose another print.'});
         message = {action:body.action, input:body.input, revision:body.revision};
@@ -117,10 +117,10 @@ export async function exchange(req, res, save, env) {
     const op=message.action==='social'?message.input?.op:null;
     // Older browsers can decode HTTP gzip transparently even when they lack
     // DecompressionStream. Keep the existing JSON envelope for opted-in apps.
-    const legacy=op==='profile' && message.input.profileEncoding!=='gzip-v1';
+    const legacy=message.action==='registry'||(op==='profile' && message.input.profileEncoding!=='gzip-v1');
     if(legacy)res.setHeader('Vary','Accept-Encoding');
     const httpGzip=legacy && acceptsGzip(req.headers['accept-encoding']);
-    if(httpGzip)message.input={...message.input,profileEncoding:'gzip-v1'};
+    if(httpGzip&&op==='profile')message.input={...message.input,profileEncoding:'gzip-v1'};
     if(message.action==='profile'){
       const name=displayName(message.input?.name);
       if(!name)return res.status(400).json({error:'Choose a recognizable public name without links or contact details.'});
