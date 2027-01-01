@@ -112,9 +112,37 @@
   function button(text,action,cls='wf-btn'){
     const b=el('button',text,cls);b.type='button';b.onclick=action;return b;
   }
+  function findLabel(copy){
+    if(window.WikiMonthly?.isSerial(copy.serial))return 'Monthly challenges';
+    return OddCatalogBrowser.earnedOnly(cards.get(copy.subject))?'How to earn':'Find this edition';
+  }
+  // Match the edition without passing anyone's identity or exact serial to
+  // the market. Some treatments, including Black & White, have no stamp.
+  function findPrint(copy,backLabel='Back to comparison'){
+    const {subject,finish,grade,serial}=copy,card=cards.get(subject);
+    if(!card)return;
+    if(window.WikiMonthly?.isSerial(serial))return OddCounter.open('monthly',null,null,backLabel);
+    const rule=OddBinder.editionLabel({card,kind:finish,grade,serial}).replace(/Misprint № [a-zA-Z0-9]+$/,'Misprint');
+    const request={label:'Shared collection',rule,grade,back:'‹ '+backLabel};
+    if(serial[20]==='z')request.stamp=serial.slice(21);
+    else request.treatment=WikiPrintTreatment(subject,finish,grade,serial);
+    const target={...card,finish,request};
+    const edition=finish==='Full Art'&&WikiSpecialPrints.edition(serial);
+    if(edition){
+      target.editionKeys=[edition.key];
+      target.editionLabel=edition.name;
+    }
+    return OddCatalogBrowser.showCardRoutes(target,OddEngine,id=>{
+      // A collector can also be visited through a seller over the shop.
+      // Reopen that shared dialog on top of the comparison.
+      document.querySelector('#guide-dialog[open]')?.close();
+      WikiOpenShop(id);
+    });
+  }
   function open(profile){
     let groups=compare(profile);
     if(!groups)return;
+    const owner=window.OddAccount?.storageKey;
     const dialog=el('dialog',null,'wf-room wc-room');
     const header=el('header',null,'wf-head'),close=button('×',()=>dialog.close(),'wf-btn wf-close');
     const identity=el('div',null,'wc-identity');
@@ -152,21 +180,34 @@
       b.dataset.id=id;b.append(el('b'),el('span',title));nav.append(b);
     }
 
-    function inspect(item){
-      if(active==='wanted'){WikiShare.open(item.copy);return;}
-      WikiFriends.inspect(profile,item.copy,next=>{
-        profile=next;groups=compare(profile);
-        if(!groups){dialog.close();return;}
-        const y=body.scrollTop;
-        render();
-        body.scrollTop=y;
-      });
+    function update(next=profile){
+      if(!dialog.open)return;
+      if(window.OddAccount?.storageKey!==owner){dialog.close();return;}
+      profile=next;groups=compare(profile);
+      if(!groups){dialog.close();return;}
+      const y=body.scrollTop;
+      render();
+      body.scrollTop=y;
+    }
+    function manage(copy){
+      // The inspector normally falls back to another copy of a subject.
+      // A match must always open the specific print the player chose.
+      const group=OddEngine.state.collection[copy.subject];
+      const i=group?.serials?.[copy.finish]?.indexOf(copy.serial)??-1;
+      if(i<0||group.prints?.[copy.finish]?.[i]!==copy.grade){update();return;}
+      OddBinder.inspect(copy.subject,OddEngine,copy.finish,{serial:copy.serial,onDismiss(){
+        update();
+        if(dialog.open)grid.querySelector('[data-manage-print="'+CSS.escape(copy.serial)+'"]')?.focus({preventScroll:true});
+      }});
     }
     function row(group,matches){
       const cell=el('article',null,'wc-row'),spec=el('div',null,'wc-spec');
       const details=el('div',null,'wc-details');
       const pick=el('select',null,'wc-pick');
-      const slot=JSON.stringify([active,group.deck?.rewardKey||group.deck?.title||group.matches[0].copy.serial]);
+      // Filing and protection changes can reorder copies within a group.
+      const first=group.matches[0];
+      const slot=JSON.stringify([active,group.deck?.rewardKey||group.deck?.title||
+        (active==='wanted'||active==='missing'?key(first.card):[first.card.id,first.copy.finish,first.style])]);
       if(matches.length>1){
         pick.setAttribute('aria-label','Choose exact print');
         for(const [i,m] of matches.entries())pick.append(new Option((m.trade?'For trade · ':'')+
@@ -181,7 +222,12 @@
       }
       function draw(item){
         const {card,copy,label}=item;
-        const art=button('',()=>inspect(item),'wc-art');
+        function inspect(){
+          selection.set(slot,copy.serial);
+          if(active==='wanted')manage(copy);
+          else WikiFriends.inspect(profile,copy,update);
+        }
+        const art=button('',inspect,'wc-art');
         art.setAttribute('aria-label','Inspect '+card.title+' · '+label+' · '+float(copy.grade));
         const face=OddBinder.cardFace(copy.subject,copy.finish,{condition:copy.grade,serial:copy.serial,compact:true,interactive:false});
         art.append(face);
@@ -190,7 +236,7 @@
         if(!group.deck&&item.binders?.length)text.append(el('span','Finishes '+item.binders[0],'wc-tag'));
         if(group.novel)text.append(el('span','New style','wc-tag'));
         if(group.deck)text.append(el('span','Finishes '+group.deck.title,'wc-tag'));
-        text.append(button(card.title,()=>inspect(item),'wc-title'),el('span',label,'wf-sub'),
+        text.append(button(card.title,inspect,'wc-title'),el('span',label,'wf-sub'),
           el('span',(group.best?'Theirs ':'Float ')+float(copy.grade),'wc-grade'));
         if(group.best){
           const mine=group.best.copy;
@@ -203,7 +249,11 @@
           if(window.WikiPrivateTrades)action.append(button('Offer a trade',()=>WikiPrivateTrades.open(profile,copy),'wf-btn wf-key'));
           else action.append(el('span','For trade','wc-tag'));
         }
-        if(active==='wanted')action.append(button('Share my print',()=>WikiShare.open(copy),'wf-btn'));
+        if(active==='wanted'){
+          const managePrint=button('Manage my print',inspect,'wf-btn wf-key');
+          managePrint.dataset.managePrint=copy.serial;
+          action.append(managePrint,button('Share my print',()=>WikiShare.open(copy)));
+        }else action.append(button(findLabel(copy),()=>findPrint(copy)));
         details.replaceChildren(text,action);
         spec.replaceChildren(art,details);
       }
@@ -270,9 +320,13 @@
       page(false);
     }
     query.oninput=refresh;render();
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    const life=new AbortController();
+    for(const name of ['atlas:trade','atlas:restored','atlas:filing']){
+      window.addEventListener(name,()=>update(),{signal:life.signal});
+    }
+    dialog.addEventListener('close',()=>{life.abort();dialog.remove();},{once:true});
     document.body.append(dialog);dialog.showModal();
     return dialog;
   }
-  window.WikiCompare={open,compare};
+  window.WikiCompare={open,compare,findLabel,findPrint};
 })();

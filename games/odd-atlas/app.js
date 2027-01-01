@@ -85,9 +85,10 @@
   // Pointer activation inside a disclosure should return focus to its trigger on dialog close.
   document.addEventListener('focusin',event=>{
     for(const menu of document.querySelectorAll('details.game-menu[open]')){
-      // WebKit can focus the main region between touch and click on a Tools
-      // button. Let the click above handle dismissal without hiding its target.
+      // WebKit can focus the main region or the containing market dialog
+      // between press and click. Let the click handler dismiss these menus.
       if(event.target===main && menu.classList.contains('binder-more'))continue;
+      if(menu.classList.contains('mx-more') && event.target===menu.closest('.collector-market-room'))continue;
       if(!menu.contains(event.target))menu.open=false;
     }
   });

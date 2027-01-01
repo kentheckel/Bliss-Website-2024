@@ -37,8 +37,12 @@
       const samples=card.editionKeys.map(key=>({subject:card.id,finish:'Full Art',preview:true,previewEdition:window.WikiSpecialPrints.byKey(key)}));
       return action('Preview '+card.editionLabel+' in 3D',()=>window.WikiInspectCard.open(samples,samples[0],'Edition preview'));
     }
-    if(!card.bounty&&api.owned(card.id))return action('Inspect your copy',()=>window.OddBinder.inspect(card.id,api));
+    if(!card.bounty&&!card.request&&api.owned(card.id))return action('Inspect your copy',()=>window.OddBinder.inspect(card.id,api));
     const sample={subject:card.id,finish:card.finish||'Standard',preview:true};
+    if(card.request){
+      sample.grade=card.request.grade;
+      if(card.request.stamp)sample.serial='0'.repeat(20)+'z'+card.request.stamp;
+    }
     return action('Preview in 3D',()=>window.WikiInspectCard.open([sample],sample,'Card finder'));
   }
   function pick(options,selected){const el=make('select');for(const value of options)el.append(new Option(value,value));el.value=selected;return el;}
@@ -266,13 +270,17 @@
     const options=routeOptions(cards,api);
     if(cards.length===1){
       const routes=make('div',undefined,'finder-routes'), single=make('section',undefined,'finder-single');
-      const bounty=cards[0].bounty;
-      single.append(make('h3',bounty?bounty.dealer:'Single card'));
+      const {bounty,request}=cards[0];
+      single.append(make('h3',bounty?bounty.dealer:request?.label||'Single card'));
       if(bounty){
         single.append(make('p','Required print · '+bounty.rule,'edition-need'));
         const source=bounty.originalOnly?'Pull this print yourself. Bought or traded copies cannot qualify.':
           'Check matching listings or pull a copy from a pack.';
         single.append(make('p',source+(bounty.maxGrade<1000000?' Pack odds exclude the float requirement.':'')));
+      }else if(request){
+        single.append(make('p','Required print · '+request.rule,'edition-need'));
+        if(!cards[0].editionKeys&&!protectedReward(cards[0]))
+          single.append(make('p','Market results match this print. Pack odds include all finishes.'));
       }else if(cards[0].editionKeys)single.append(make('p','Required print · Full Art · '+cards[0].editionLabel,'edition-need'));
       if(owned)single.append(owned);
       if(protectedReward(cards[0]))single.firstChild.remove();
@@ -422,13 +430,14 @@
       art.setAttribute('aria-label',art.textContent);
       art.setAttribute('aria-haspopup','dialog');
       const previewEdition=!print && card.editionKeys ? window.WikiSpecialPrints.byKey(card.editionKeys[0]) : undefined;
+      const sampleSerial=card.request?.stamp?'0'.repeat(20)+'z'+card.request.stamp:undefined;
       const face=window.OddBinder.cardFace(print?.subject||card.id,print?.finish||(previewEdition?'Full Art':card.finish||'Standard'),
-        {interactive:false,compact:true,serial:print?.serial,condition:print?.grade,previewEdition});
+        {interactive:false,compact:true,serial:print?.serial||sampleSerial,condition:print?.grade??card.request?.grade,previewEdition});
       art.replaceChildren(face,make('span','3D'));
       head.replaceChildren(art,title,close);
       status.textContent=deck ? deck.title+' · '+filing.count(deck)+'/'+deck.cards.length+' filed' : api.owned(card.id)?'Collected':'Missing';
-      if(card.bounty){
-        const back=action('‹ Back to bounty',()=>dialog.close());
+      if(card.bounty||card.request?.back){
+        const back=action(card.request?.back||'‹ Back to bounty',()=>dialog.close());
         back.className='finder-binder';
         status.replaceChildren(back);
       }

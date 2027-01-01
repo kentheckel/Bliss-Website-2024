@@ -3,7 +3,7 @@ import {readWikipedia} from './helpers/card-wikipedia.cjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 
 const {chromium}=createRequire(import.meta.url)('playwright');
 const file=name=>fileURLToPath(new URL('../games/odd-atlas/'+name,import.meta.url));
@@ -100,4 +100,120 @@ test('real catalog comparison uses exact prints, physical pockets, substitutes a
   await tap('Clear filters');
   assert.equal(await p.locator('.wc-row').count(),2);
   await fits();assert.deepEqual(errors,[]);
+});
+
+test('Shared comparisons keep the edition, selected print, filters and return route through the shop and binder',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+  t.after(()=>browser.close());
+  const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,
+    reducedMotion:'reduce',serviceWorkers:'block'});
+  p.setDefaultTimeout(6000);
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const root='https://game.example/games/odd-atlas/';
+  const copy=(digit,grade)=>({subject:'orrery',serial:digit.repeat(20),finish:'Holographic',grade});
+  const plain=copy('1',2),mono=copy('2',23);
+  const cube={subject:'cube',serial:'3'.repeat(20)+'zwood',grade:100,finish:'Full Art'};
+  const profile={id:'a'.repeat(32),relation:'friend',name:'Test collector',pins:[],books:[],reactions:{},
+    collection:[mono,plain,cube],forTrade:[plain],wishlist:['luna']};
+  const market={profile:'test',profiles:{},listings:[copy('4',23),copy('5',2),{...copy('6',23),finish:'Standard'}]
+    .map(c=>({...c,seller:'local',dealer:'Local dealer',ask:125})),sales:[],auctions:[],notices:[]};
+  let save={revision:0,owner:'test',snapshot:null};
+  await p.route('**/*',r=>{
+    const req=r.request(),url=new URL(req.url());
+    if(url.origin!=='https://game.example')return r.abort();
+    if(url.pathname==='/api/odd-market'){
+      if(url.searchParams.get('op')==='save'){
+        if(req.method()==='PUT')save={...save,snapshot:req.postDataJSON().snapshot,revision:save.revision+1};
+        return r.fulfill({json:save});
+      }
+      if(req.method()==='GET')return r.fulfill({json:market});
+      const {action,input}=req.postDataJSON();
+      if(action==='social')return r.fulfill({json:input.op==='profile'?profile:{incoming:0,unread:0}});
+      return r.abort();
+    }
+    if(!url.href.startsWith(root))return r.abort();
+    const path=file(url.pathname.slice('/games/odd-atlas/'.length)||'index.html');
+    return path.startsWith(file(''))&&existsSync(path)?r.fulfill({path}):r.abort();
+  });
+  await p.goto(root+'#friends/'+profile.id);
+  await p.getByRole('button',{name:'Compare collections'}).waitFor();
+  const serial=await p.evaluate(()=>{
+    OddEngine.grant('luna');OddEngine.grant('luna');
+    const state=OddEngine.state;
+    return state.collection.luna.serials.Standard.find(s=>WikiFiling.index(state).bySerial.has(s));
+  });
+  assert.ok(serial);
+  await p.getByRole('button',{name:'Compare collections'}).tap();
+  const room=p.locator('.wc-room[open]'),finder=p.locator('.card-finder[open]');
+  const tap=name=>room.getByRole('button',{name,exact:true}).tap();
+  const search=room.getByRole('searchbox'),pick=room.getByRole('combobox');
+  await search.fill('Orrery');
+  await room.getByRole('button',{name:'Offer a trade'}).waitFor();
+  await pick.selectOption('1');
+  assert.equal(await room.getByRole('button',{name:'Offer a trade'}).count(),0);
+  await tap('Find this edition');
+  await finder.getByText('Required print · Holographic · Black & White').waitFor();
+  assert.equal(await finder.locator('.finder-head .ob-card').getAttribute('data-treatment'),'Black & White');
+  await finder.getByText('View listings').tap();
+  const board=p.locator('.collector-market-room[open]');
+  await board.getByText('1 copy · Holographic · Black & White').waitFor();
+  await board.locator('.mx-cover').tap();
+  await board.locator('.mx-detail').waitFor();
+  await p.keyboard.press('Escape');
+  await finder.getByRole('button',{name:/Back to comparison/}).tap();
+  assert.equal(await search.inputValue(),'Orrery');
+  assert.equal(await pick.inputValue(),'1');
+  await tap('Find this edition');
+  await finder.locator('[data-route-pack]').first().tap();
+  await p.locator('#guide-dialog[open] [data-close]').tap();
+  assert.equal(await pick.inputValue(),'1');
+  await room.locator('[data-id=full]').tap();
+  await tap('Find this edition');
+  await finder.getByText(/Required print · Full Art ·/).waitFor();
+  await finder.getByText('Check market').tap();
+  await board.getByText(/0 copies · Full Art ·/).waitFor();
+  await p.keyboard.press('Escape');
+  await finder.getByRole('button',{name:/Back to comparison/}).tap();
+  await room.locator('[data-id=wanted]').tap();
+  await tap('Wishlist only');
+  await search.fill('Luna');
+  const options=await pick.locator('option').allTextContents();
+  await pick.selectOption({index:options.findIndex(option=>option.endsWith(serial.slice(-8)))});
+  await tap('Manage my print');
+  const mine=p.locator('.ob-inspector[open] .mc-book-link');
+  assert.equal(await mine.getAttribute('data-serial'),serial);
+  await mine.tap();
+  await p.locator('.fd-remove').tap();
+  await p.locator('.fd-apply').tap();
+  await p.getByRole('button',{name:'Close card details'}).tap();
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.managePrint),serial);
+  assert.equal(await search.inputValue(),'Luna');
+  assert.equal(await room.getByRole('button',{name:'Wishlist only'}).getAttribute('aria-pressed'),'true');
+  assert.equal(await room.getByText(/Filed in/).count(),0);
+  await tap('Manage my print');
+  assert.equal(await mine.getAttribute('data-serial'),serial);
+  await p.getByRole('button',{name:'Close card details'}).tap();
+  // A changed print cannot silently fall through to another copy.
+  await p.evaluate(serial=>{
+    const row=OddEngine.state.collection.luna;
+    row.serials.Standard[row.serials.Standard.indexOf(serial)]='7'.repeat(20);
+  },serial);
+  await tap('Manage my print');
+  assert.equal(await p.locator('.ob-inspector[open]').count(),0);
+  await room.locator('[data-id=missing]').tap();
+  await search.fill('Orrery');
+  await tap('Find this edition');
+  // Installing an acquired copy while a child is open refreshes the comparison.
+  await p.evaluate(()=>{
+    OddEngine.grant('orrery');
+    window.dispatchEvent(new CustomEvent('atlas:trade',{detail:{action:'buy'}}));
+  });
+  await finder.getByRole('button',{name:/Back to comparison/}).tap();
+  assert.equal(await search.inputValue(),'Orrery');
+  assert.equal(await room.locator('.wc-row').count(),0);
+  await tap('Clear filters');
+  assert.equal(await room.locator('.wc-row').count(),1);
+  await tap('Close');
+  assert.equal(new URL(p.url()).hash,'#friends/'+profile.id);
+  assert.deepEqual(errors,[]);
 });

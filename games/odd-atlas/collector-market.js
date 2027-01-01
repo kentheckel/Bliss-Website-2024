@@ -263,8 +263,23 @@ function revealBounty(pull){
 // still carries the pocket requirements, including the allowed print stamps.
 function fitsFinder(card,copy){
  if(card?.bounty)return !card.bounty.originalOnly&&matchesBounty(card.bounty,copy,{});
+ if(card?.request){
+   const {stamp,treatment}=card.request;
+   return card.id===copy.subject && card.finish===copy.finish &&
+     (!stamp||copy.serial.slice(20)==='z'+stamp) &&
+     (treatment===undefined||window.WikiPrintTreatment(copy.subject,copy.finish,copy.grade,copy.serial)===treatment);
+ }
  return card?.id===copy.subject && (!card.editionKeys||
    window.WikiFiling.accepts({edition:true},card,copy));
+}
+function requestable(card){
+ return card && !card.bounty && !card.request && !card.campaignFinish && !card.campaignCompanion &&
+   !['story','mastery'].includes(card.source) && (!card.editionKeys ||
+     window.WikiSpecialPrints.pool(card).some(opt=>card.editionKeys.includes(opt.key)));
+}
+function canPost(book){
+ return window.OddAccount?.signedIn && Array.isArray(book.offers) &&
+   book.offers.filter(o=>o.mine&&!o.ready).length<e().gear.offerSlots(e().state.packsOpened);
 }
 function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenShop(id),initialPrint=null,startMode=null,{onListed,origin,visit={},resumeSell}={}){
  // Finder, seller, and notification dialogs keep their own return paths.
@@ -375,8 +390,12 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    inboxFilters.recent=false;
    navigate('alerts');
  });
- const offersButton=btn('Standing offers',()=>navigate('offers')),tradesButton=btn('Trades',()=>navigate('trades'));
- offersButton.hidden=tradesButton.hidden=bounty.hidden=true;
+ const offersButton=btn('Standing offers',()=>{
+   // A filtered market opened from an offer is already above that board.
+   if(initialCard?.request?.returnToOffer){d.close();initialCard.request.returnToOffer();}
+   else navigate('offers');
+ }),tradesButton=btn('Trades',()=>navigate('trades'));
+ tradesButton.hidden=bounty.hidden=true;
  sheet.append(tradesButton,offersButton,bounty,alerts,btn('Bulk sell',()=>window.OddCounter.open('sale',()=>refresh())),
    node('hr'),btn('Find packs for a binder',()=>window.OddCatalogBrowser.findDeckPacks(e(),goPack)),
    btn('Find a specific card',()=>window.OddCatalogBrowser.open(e(),goPack,'index')),
@@ -395,7 +414,6 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    const turn=++generation;
    if(mode==='alerts'&&!window.OddAccount?.signedIn){status.textContent='';paint();return;}
    try{const next=await book(useCached);if(turn!==generation||!d.open)return;data=next;status.textContent=message||'';
-     offersButton.hidden=!Array.isArray(data.offers);
      tradesButton.hidden=!Array.isArray(data.swaps);
      bounty.hidden=!Array.isArray(data.bounties);
      const avatar=data.profiles?.[data.profile]?.avatar;
@@ -1136,7 +1154,8 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      if(!mine && initialCard && search===initialCard.title){
        // Already looking at one subject. Compare the actual prints directly.
        count.textContent=shown.length+(shown.length===1?' copy':' copies');
-       if(initialCard.editionLabel)count.textContent+=' · '+initialCard.editionLabel;
+       const required=initialCard.request?.rule||initialCard.editionLabel;
+       if(required)count.textContent+=' · '+required;
      }else if(!mine){
        const groups=new Map();
        for(const copy of shown){
@@ -1656,21 +1675,60 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
 
  }
  function offerForm(prefill){
-   const back=btn('← Standing offers',paint),title=node('h2','Request a print');
+   const back=btn('← Standing offers',()=>navigate('offers')),title=node('h2','Request a print');
    section.replaceChildren(back,title);
    const form=node('form',null,'mx-offer'),query=node('input'),subject=node('select'),printing=node('select'),price=node('input');
    const field=(label,control)=>{const f=node('label',label);f.append(control);return f;};
    const submit=btn('Review funded offer',null);submit.type='submit';
    query.type='search';query.placeholder='Article title';price.type='number';price.min='.01';price.step='.01';price.required=true;
-   price.max=String(Math.min(100000,e().state.wallet.cents/100));
+   price.max='100000';
+   const owner=data.profile;
+   const funding=node('div',null,'mx-funding');
+   const shortfall=node('small');
+   shortfall.setAttribute('role','status');
+   function updatePrice(){
+     const cash=e().state.wallet.cents;
+     const gap=Math.max(1,Math.round(Number(price.value)*100))-cash;
+     balance.textContent=ex().cash(cash);
+     funding.hidden=gap<=0;
+     shortfall.textContent=gap>0?'You need '+ex().cash(gap)+' more in game cash.':'';
+     submit.disabled=!printing.value||gap>0;
+   }
+   // Leave the draft mounted under the counter. Recheck the owner and free slot on return.
+   async function resumeOffer(){
+     if(!d.open||!form.isConnected)return;
+     const turn=++generation;
+     const valid=()=>turn===generation&&d.open&&form.isConnected;
+     form.inert=true;
+     status.textContent='Checking your offer slots…';
+     let next;
+     try{next=await book();}
+     catch{
+       if(valid()){
+         const retry=btn('Try again',resumeOffer);
+         status.replaceChildren('Could not check your offer slots. ',retry);
+         retry.focus();
+       }
+       return;
+     }
+     if(!valid())return;
+     status.textContent='';form.inert=false;
+     if(!window.OddAccount?.signedIn||next.profile!==owner){d.close();return;}
+     data=next;
+     if(!canPost(data)){paint();focusPanel();return;}
+     updatePrice();price.focus();
+   }
+   const earn=(label,tab)=>btn(label,()=>window.OddCounter.open(tab,resumeOffer,undefined,'Back to offer'));
+   funding.append(shortfall,earn('View challenges','daily'),earn('Sell extra cards','sale'));
+   price.oninput=updatePrice;
    function choose(){
-     const card=cards.get(subject.value);printing.replaceChildren();submit.disabled=!card;if(!card)return;
+     const card=cards.get(subject.value);printing.replaceChildren();
+     if(!requestable(card))return updatePrice();
      if(prefill?.editionKeys){
        for(const opt of window.WikiSpecialPrints.pool(card)){
          if(prefill.editionKeys.includes(opt.key))printing.add(new Option('Full Art · '+opt.name,'Full Art/'+opt.key));
        }
-       submit.disabled=!printing.length;
-       return;
+       return updatePrice();
      }
      for(const finish of ['Standard','Holographic'])printing.add(new Option(finish+' · Any printing',finish));
      printing.add(new Option('Collector Foil','Holographic/collectorfoil'));
@@ -1679,11 +1737,12 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
        if(!card.featurePrint)for(const opt of window.WikiSpecialPrints.pool(card))printing.add(new Option(opt.name,'Full Art/'+opt.key));
      }
      if(['luna','aurora','nautilus','orrery',...window.WikiEditions.illustrators].includes(card.id))printing.add(new Option('Illustrator','Illustrator'));
+     updatePrice();
    }
    query.oninput=()=>{
      const q=query.value.trim().toLowerCase();subject.replaceChildren();
      if(q)for(const card of cards.values()){
-       if(['story','mastery'].includes(card.source)||!card.title.toLowerCase().includes(q))continue;
+       if(!requestable(card)||!card.title.toLowerCase().includes(q))continue;
        subject.add(new Option(card.title,card.id));if(subject.length>=60)break;
      }
      choose();
@@ -1699,36 +1758,88 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      if(!printing.length)form.append(node('p','This edition is unavailable for offers.'));
    }else form.append(field('Search articles',query),field('Subject',subject));
    form.append(field('Edition',printing),field('Offer in game dollars',price),
-     node('p','The exchange holds your offer in game cash. If a dealer sells below your price, you collect the difference with the print.'),submit);
+     node('p','The exchange holds your offer in game cash. If a dealer sells below your price, you collect the difference with the print.'),funding,submit);
    form.onsubmit=ev=>{
-     ev.preventDefault();if(!price.reportValidity()||!subject.value||!printing.value)return;
+     ev.preventDefault();updatePrice();
+     if(submit.disabled||!price.reportValidity()||!subject.value||!printing.value)return;
      const ask=Math.round(Number(price.value)*100),[finish,stamp='']=printing.value.split('/');
      confirmTrade('Fund '+ex().cash(ask),'Reserve '+ex().cash(ask)+' for '+subject.selectedOptions[0].text+' · '+printing.selectedOptions[0].text+'.',
-       'postOffer',{subject:subject.value,finish,stamp,ask},null,()=>section.replaceChildren(back,title,form));
+       'postOffer',{subject:subject.value,finish,stamp,ask},null,()=>{
+         section.replaceChildren(back,title,form);updatePrice();price.focus();
+       });
    };
    section.append(form);
    if(prefill?.id)price.focus();else query.focus();
  }
+ function inspectProtected(matches){
+   return btn('Inspect protected '+(matches.length===1?'print':'prints'),
+     ()=>window.WikiInspectCard.open(matches,matches[0],'Protected prints'));
+ }
  function offerBoard(){
-   const signed=window.OddAccount?.signedIn,slots=e().gear.offerSlots(e().state.packsOpened);
-   if(!Array.isArray(data.offers)){section.append(node('p','Standing offers are unavailable.'));return;}
-   const used=data.offers.filter(o=>o.mine&&!o.ready).length;
-   section.append(node('p',signed?'Your standing offers · '+used+' / '+slots+' slots. Unlock slots at 20, 75 and 200 packs filed.':'Funded offers from other collectors.'));
-   if(signed&&used<slots)section.append(btn('Post a standing offer',offerForm));
-   if(!signed)section.append(signIn());
+   // Service availability and the collector's posting limit are independent.
+   // A missing board must never look like an enabled, empty marketplace.
+   const active=Array.isArray(data.offers),signed=window.OddAccount?.signedIn;
+   const overview=node('div',null,'mx-offer mx-standing'),actions=node('div',null,'mx-funding');
+   section.append(overview);
+   if(!active)overview.append(node('h3','Standing offers are not open yet.'),
+     node('p','Posting and selling to standing offers are unavailable. You can still browse current listings.'));
+   else overview.append(node('p','Collectors reserve game cash to request a print. Sell a matching loose copy or post your own request.'));
+   if(signed){
+     const opened=e().state.packsOpened||0,slots=e().gear.offerSlots(opened);
+     const next=[20,75,200].find(n=>opened<n);
+     if(active){
+       const used=data.offers.filter(o=>o.mine&&!o.ready).length;
+       overview.append(node('strong','Your offers · '+used+' of '+slots+' slots used'));
+       if(used<slots)actions.append(btn('Post a standing offer',()=>offerForm()));
+       else if(used)overview.append(node('p','Withdraw an open offer to free a slot.'));
+     }
+     if(next){
+       overview.append(node('p',(active?'Posting slots unlock':'When the board opens, posting slots unlock')+
+         ' at 20, 75 and 200 packs opened. '+opened+' / '+next+' toward your next slot.'));
+       actions.append(btn('Go to Pack Room',()=>window.OddPackRoom.open({
+         returnLabel:'Back to Standing offers',onReturn:()=>open(null,null,false,undefined,null,'offers')
+       })));
+     }
+   }else if(active)actions.append(signIn());
+   if(!active||!data.offers.length){
+     actions.append(btn('Browse listings',()=>navigate('buy')));
+     if(Array.isArray(data.bounties))actions.append(btn('View collector bounties',()=>navigate('bounties')));
+   }
+   actions.append(btn(active?'Refresh offers':'Check availability',async()=>{
+     status.textContent='Checking standing offers…';
+     const turn=generation+1;
+     await refresh();
+     if(turn===generation&&d.open&&mode==='offers'&&data){
+       status.textContent=Array.isArray(data.offers)?'Standing offers refreshed.':'Checked just now. The board is still closed.';
+       focusPanel();
+     }
+   }));
+   overview.append(actions);
+   if(!active)return;
    const board=node('div',null,'mx-gallery');section.append(board);
    const guard=protection.locks();
    for(const o of [...data.offers].sort((a,b)=>Number(b.mine)-Number(a.mine)||Number(b.ready)-Number(a.ready))){
      const copy={subject:o.subject,finish:o.finish,grade:0,serial:o.stamp?'0'.repeat(20)+'z'+o.stamp:''};
      const cell=node('article',null,'mx-tile'),caption=node('div',null,'mx-caption');
+     cell.dataset.standingOffer=o.id;
      cell.append(inspectFace({...copy,preview:true}),caption);board.append(cell);
      caption.append(node('small',o.mine?'Your offer':sellerName(o.buyer)),node('h3',titleOf(copy)),node('span',o.stamp?edition(copy):o.finish+' · Any printing'),node('strong',ex().cash(o.amount),'mx-price'));
      if(o.ready)caption.append(btn('Collect print',()=>confirmTrade('Collect print','Add this print to your collection and return '+ex().cash(o.amount-o.paid)+' in change.','collectOffer',{offer:o.id})));
      else if(o.mine)caption.append(btn('Withdraw offer',()=>confirmTrade('Withdraw','Return '+ex().cash(o.amount)+' to your wallet.','withdrawOffer',{offer:o.id})));
      else if(signed){
-       const owned=e().state.collection[o.subject],items=(owned?.serials?.[o.finish]||[]).map((serial,i)=>({...copy,serial,grade:owned.prints[o.finish][i]}))
-         .filter(c=>(!o.stamp||c.serial.slice(20)==='z'+o.stamp)&&!guard.blocks(c.subject,c.serial)&&!window.WikiFavorites.protected(c.serial)).sort((a,b)=>b.grade-a.grade);
-       if(!items.length){caption.append(node('small','No matching loose print available.'));continue;}
+       const owned=e().state.collection[o.subject],matches=(owned?.serials?.[o.finish]||[]).map((serial,i)=>({...copy,serial,grade:owned.prints[o.finish][i]}))
+         .filter(c=>!o.stamp||c.serial.slice(20)==='z'+o.stamp);
+       const items=matches.filter(c=>!guard.blocks(c.subject,c.serial,c.finish)&&!window.WikiFavorites.protected(c.serial)).sort((a,b)=>b.grade-a.grade);
+       if(!items.length){
+         caption.append(node('small','No matching loose print available.'));
+         if(matches.length)caption.append(inspectProtected(matches));
+         if(cards.has(o.subject)){
+           const rule=o.finish+' · '+(o.stamp?edition(copy):'Any printing');
+           const find=btn('Find this print',()=>findRequestedPrint(o,rule,cell,true));
+           find.dataset.findOffer=o.id;caption.append(find);
+         }
+         continue;
+       }
        const select=node('select');select.setAttribute('aria-label','Select exact print');
        for(const c of items)select.add(new Option(fmt(c.grade)+' · '+edition(c)+' · …'+c.serial.slice(-6),c.serial));
        previewSelection(cell,select,items);
@@ -1736,12 +1847,13 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
          confirmTrade('Sell for '+ex().cash(o.amount),'Sell this exact print for '+ex().cash(o.amount)+' in funded game cash.','fillOffer',{offer:o.id,ask:o.amount,copies:[c]},c);}));
      }
    }
-   if(!board.childElementCount)board.append(node('p','No standing offers yet.'));
-   section.append(btn('Refresh offers',()=>refresh()));
+   if(!board.childElementCount)board.append(node('p','No standing offers yet.','mx-empty'));
  }
- function findBountyPrint(b,rule,article){
-   const card={...cards.get(b.subject),finish:b.finish,bounty:{...b,rule}};
-   if(b.stamp){
+ function findRequestedPrint(b,rule,article,standing=false){
+   const card={...cards.get(b.subject),finish:b.finish};
+   if(standing)card.request={stamp:b.stamp,label:'Standing offer',rule,back:'‹ Back to offer',returnToOffer:()=>finder.close()};
+   else card.bounty={...b,rule};
+   if(b.stamp&&b.finish==='Full Art'){
      card.editionKeys=[b.stamp];
      card.editionLabel=window.WikiSpecialPrints.byKey(b.stamp)?.name||b.stamp;
    }
@@ -1754,24 +1866,25 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
      choosePack(id);
    });
    const resume=()=>queueMicrotask(async()=>{
-     if(!d.open||mode!=='bounties'||!article.isConnected)return;
+     if(!d.open||mode!==(standing?'offers':'bounties')||!article.isConnected)return;
      const child=[...document.querySelectorAll('dialog[open]')].find(dialog=>!behind.has(dialog));
      if(child){child.addEventListener('close',resume,{once:true});return;}
      // A purchase, pull or changed filing can make a new copy eligible.
      // Don't interrupt a new review or a manual refresh while waiting.
      const turn=generation;
      let next;
-     try{next=await book(true);}catch{
-       if(article.isConnected&&turn===generation)status.textContent='Could not check bounties. Refresh offers to try again.';
+     try{next=await book(!standing);}catch{
+       if(article.isConnected&&turn===generation)status.textContent='Could not check '+(standing?'standing offers':'bounties')+'. Refresh offers to try again.';
        return;
      }
      if(!d.open||working||turn!==generation||!article.isConnected)return;
      const top=article.getBoundingClientRect().top;
      data=next;status.textContent='';paint();
-     const row=[...section.querySelectorAll('[data-bounty]')].find(el=>el.dataset.bounty===b.id);
-     if(!row){status.textContent='This bounty is no longer available.';focusPanel();return;}
+     const row=[...section.querySelectorAll(standing?'[data-standing-offer]':'[data-bounty]')].find(el=>
+       (standing?el.dataset.standingOffer:el.dataset.bounty)===b.id);
+     if(!row){status.textContent='This '+(standing?'offer':'bounty')+' is no longer available.';focusPanel();return;}
      d.scrollTop+=row.getBoundingClientRect().top-top;
-     const target=row.querySelector('select,[data-find-bounty]')||row;
+     const target=row.querySelector(standing?'select,[data-find-offer]':'select,[data-find-bounty]')||row;
      if(target===row)row.tabIndex=-1;
      target.focus({preventScroll:true});
    });
@@ -1810,11 +1923,10 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
          caption.append(node('small','No eligible loose print or listing.'));
          if(matches.length){
            const home=guard.filed.get(matches[0].serial)?.deck?.title;
-           caption.append(node('small',home?'Filed in '+home+' · Protected': 'Matching prints are protected.'),
-             btn('Inspect protected '+(matches.length===1?'print':'prints'),()=>window.WikiInspectCard.open(matches,matches[0],'Protected prints')));
+           caption.append(node('small',home?'Filed in '+home+' · Protected': 'Matching prints are protected.'),inspectProtected(matches));
          }
          if(cards.has(b.subject)){
-           const find=btn('Find this print',()=>findBountyPrint(b,rule,article));
+           const find=btn('Find this print',()=>findRequestedPrint(b,rule,article));
            find.dataset.findBounty=b.id;
            caption.append(find);
          }
@@ -1900,8 +2012,7 @@ function open(onClose,initialCard,settings=false,choosePack=id=>window.WikiOpenS
    if(mode==='sales'){salesReport();return;}
    if(mode==='bulkList'){bulkList();return;}
    if(mode==='offers'){
-     if (initialCard && startMode==='offers' && Array.isArray(data.offers) &&
-         data.offers.filter(o=>o.mine&&!o.ready).length<e().gear.offerSlots(e().state.packsOpened) && window.OddAccount?.signedIn) {
+     if (initialCard && startMode==='offers' && requestable(initialCard) && canPost(data)) {
        const target=initialCard; initialCard=null; offerForm(target);
      } else offerBoard();
      return;
@@ -1972,12 +2083,10 @@ async function cardLink(parent,card,origin){
    open(refocus,target,false,undefined,null,null,{origin});
  });
  link.className='finder-market-link';
- row.append(copy,link);parent.append(row,window.WikiMarketHistory.prices(card,card.bounty?.finish||(card.editionKeys?'Full Art':card.campaignFinish?'Archive':'Standard')));
+ row.append(copy,link);parent.append(row,window.WikiMarketHistory.prices(card,card.bounty?.finish||(card.request?card.finish:card.editionKeys?'Full Art':card.campaignFinish?'Archive':'Standard')));
  try{
    const data=await book(true);
-   if (window.OddAccount?.signedIn && Array.isArray(data.offers) && !card.bounty &&
-       !card.campaignFinish && !card.campaignCompanion && !['story','mastery'].includes(card.source) &&
-       data.offers.filter(o=>o.mine&&!o.ready).length<e().gear.offerSlots(e().state.packsOpened)) {
+   if (canPost(data) && requestable(card)) {
      const post=btn('Make an offer',()=>open(null,card,false,undefined,null,'offers',{origin}));
      post.setAttribute('aria-label','Make an offer for '+card.title);
      post.classList.add('wp-offer');
@@ -1993,7 +2102,7 @@ async function cardLink(parent,card,origin){
      row.classList.add('has-listings');
    }else if(listed.length){
      status.textContent='Only your listings';link.textContent='View listings';
-   }else if(card.editionKeys||card.bounty){
+   }else if(card.editionKeys||card.bounty||card.request){
      status.textContent='No matching editions listed';link.textContent='Check market';
    }else{
      status.textContent='No copies listed';link.textContent='Browse market';target=null;

@@ -411,5 +411,11 @@ dialog.card-finder {
 .mx-pickup b {white-space:nowrap;color:#ffda91;font:650 13px/1.4 system-ui}
 
 .mx-funding {display:flex;align-items:stretch;flex-wrap:wrap;gap:8px;min-width:0}
+.mx-funding[hidden] {display:none}
+.mx-standing {margin-bottom:16px}
+.mx-standing p,.mx-standing strong {font:500 15px/1.5 system-ui;color:var(--mx-muted)}
+.mx-standing strong {font-weight:700;color:var(--mx-ink)}
+.collector-market-room .mx-standing .btn:last-child {background:none;color:var(--mx-green);border-color:var(--mx-line)}
+.collector-market-room form.mx-offer>label {display:grid;gap:6px;font:650 14px/1.35 system-ui;min-width:0}
 .mx-funding small {flex-basis:100%;color:var(--mx-muted);font:500 13px/1.45 system-ui}
 .collector-market-room .mx-funding .btn {flex:1 1 128px;line-height:1.25;min-height:44px;white-space:normal}

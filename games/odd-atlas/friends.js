@@ -223,8 +223,12 @@
       if(friend && window.WikiPrivateTrades && marked) {
         actions.append(button('Offer a trade',()=>window.WikiPrivateTrades.open(p,copy),'wf-btn wf-key'));
       }
+      const shared=friend && p.collection?.some(c=>c.serial===copy.serial);
+      if(shared && catalog.has(copy.subject) && window.WikiCompare?.findPrint){
+        actions.append(button(WikiCompare.findLabel(copy),()=>WikiCompare.findPrint(copy,'Back to print')));
+      }
       const reactions=p.reactions?.[copy.serial]||[];
-      const canReact=friend && (marked || p.pins.some(x=>x.serial===copy.serial) || p.collection?.some(x=>x.serial===copy.serial));
+      const canReact=friend && (marked || p.pins.some(x=>x.serial===copy.serial) || shared);
       if(canReact||reactions.length) {
         const line=box('actions');
         for(const emoji of ['🔥','❤️','😂','👀']) {
@@ -751,6 +755,9 @@
         paint();
       },'wf-btn wf-plain');
       summary.append(total);
+      if(p.relation==='friend' && Array.isArray(p.collection) && window.WikiCompare){
+        summary.append(button('Compare collections',()=>WikiCompare.open(p),'wf-btn wf-plain'));
+      }
       if(picker){
         const line=node('label');hide.type='checkbox';
         line.append(hide,'Hide pinned');summary.append(line);

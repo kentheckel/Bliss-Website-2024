@@ -61,6 +61,38 @@ async function fixture(t,{standalone=false,signedIn=true,failProfile=false,profi
   return {page,signIn:()=>{signedIn=true;}};
 }
 
+test('Shared browse keeps its filter through comparison and an unmarked print search',async t=>{
+  const {page}=await fixture(t,{profile:{...friend,pins:[],forTrade:[]}});
+  await page.goto(origin+'#friends/'+friend.id);
+  const tap=name=>page.getByRole('button',{name,exact:true}).tap();
+  await tap('Browse collection');
+  const search=page.locator('#main input[type=search]');
+  await search.fill(copy.serial);
+  await tap('Compare collections');
+  await page.locator('.wc-room .wc-row').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await search.inputValue(),copy.serial);
+  await page.locator('#main .wf-card').tap();
+  const inspector=page.locator('.wf-inspector');
+  assert.equal(await inspector.getByText('Offer a trade').count(),0);
+  await inspector.getByRole('button',{name:/Find this edition/}).tap();
+  await page.locator('.card-finder').getByRole('button',{name:/Back to print/}).tap();
+  assert.equal(await inspector.locator('.wf-serial').innerText(),'#'+copy.serial);
+  await page.keyboard.press('Escape');
+  assert.equal(await search.inputValue(),copy.serial);
+  assert.equal(await page.locator('#main .wf-card').count(),1);
+});
+
+test('A pin alone never enables shared browse, comparison or shared-print controls',async t=>{
+  const {page}=await fixture(t,{profile:{...friend,collection:null,forTrade:[]}});
+  await page.goto(origin+'#friends/'+friend.id);
+  await page.getByText(/keeps their full collection private/).waitFor();
+  assert.equal(await page.getByRole('button',{name:/Compare collections|Browse collection/}).count(),0);
+  await page.locator('#main .wi-pin').first().tap();
+  await page.locator('.wf-inspector .wf-serial').waitFor();
+  assert.equal(await page.locator('.wf-inspector').getByRole('button',{name:/Find this edition|Offer a trade/}).count(),0);
+});
+
 test('Empty private trades return to marking or the same offer and recheck inventory',async t=>{
   const {page}=await fixture(t);
   await page.goto(origin+'#friends');

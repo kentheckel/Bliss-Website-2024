@@ -50,7 +50,7 @@
 .wc-tag{display:block;margin-bottom:6px;color:#edcb8d;font:600 12px/1.4 system-ui}
 .wc-grade,.wc-best{display:block;font:12px/1.4 var(--mono);margin-top:5px;color:#b4e6c6}
 .wc-best{text-decoration:underline;text-underline-offset:4px;margin-top:0;min-height:44px;color:#e8d7b8}
-.wc-foot:not(:empty){margin-top:10px}
+.wc-foot:not(:empty){display:grid;gap:6px;margin-top:10px}
 .wc-foot button{width:100%;font-size:13px}
 .wc-pick{display:block;min-height:44px;margin-top:12px;width:100%;border-radius:10px;border:1px solid #4f6258;background:#132019;color:#f7f2e7;padding:6px;font:16px system-ui}
 @media(max-width:380px){.wc-tools .wf-btn{padding-inline:10px}.wc-filter{letter-spacing:-.02em}.wc-room .wf-head{gap:8px}.wc-avatar{width:35px}}

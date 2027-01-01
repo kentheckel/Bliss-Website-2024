@@ -1,5 +1,12 @@
 # Odd Atlas release log
 
+## 2027-01-01 · Shared collections and Standing offers
+
+- In a friend's shared collection, open **Compare collections** without losing your search. Choose **Find this edition** on a missing print or in its details to see sources and matching listings. Return to the same comparison or print afterward. Only marked prints can receive a private trade offer.
+- In **Matches**, choose **Manage my print** to check the exact copy, including where it is filed. Return to see updated availability. Sharing settings are unchanged.
+- **Card Market → More → Standing offers** now shows availability and your progress toward posting slots. Funded offers are still closed. You can check again, browse listings, visit collector bounties or open the Pack Room and return.
+- The **More** menu now stays open long enough for Safari to register the selected action.
+
 ## 2026-12-31 · Return to a listing, auction or trade
 
 - **Notifications** now opens the current private trade desk. Collect outstanding prints there. If nothing is waiting, recent trade history opens instead.
