@@ -15,7 +15,13 @@ for(const path of [
   "supabase/migrations/20261230035626_wikitcg_friend_directory.sql",
   "supabase/migrations/20261230042924_wikitcg_friend_actions.sql",
   "supabase/migrations/20261230043037_wikitcg_friend_service.sql",
-  "supabase/migrations/20261231203439_wikitcg_collector_identity.sql"
+  "supabase/migrations/20261231214151_wikitcg_collector_identity_fields.sql",
+  "supabase/migrations/20261231224245_wikitcg_collector_public_identity.sql",
+  "supabase/migrations/20261231224252_wikitcg_collector_pin.sql",
+  "supabase/migrations/20261231224302_wikitcg_collector_inbox_display.sql",
+  "supabase/migrations/20270101004545_wikitcg_collector_directory_actions.sql",
+  "supabase/migrations/20270101004548_wikitcg_collector_profile_views.sql",
+  "supabase/migrations/20270101004647_wikitcg_collector_sharing_revision.sql"
 ])await db.exec(readFileSync(path,'utf8'));
 const a='a'.repeat(64), b='b'.repeat(64), c='c'.repeat(64);
 const copy={subject:'luna',serial:'testserial123456',grade:1123,finish:'Standard'};
@@ -71,14 +77,14 @@ const d='d'.repeat(64), e='e'.repeat(64);
 const D=(await run(d,'home')).me, E=(await run(e,'home')).me;
 const expected=p=>({name:p.name,avatar:p.avatar,about:p.about,theme:p.theme});
 const update={id:D.id,name:'River',avatar:'',about:'Ice collector',theme:'Ocean',expected:expected(D)};
-assert.equal((await run(d,'summary')).needsName,true);
+assert.equal((await run(d,'inbox')).needsName,true);
 assert.ok((await run(e,'identity',update)).error);
 assert.equal((await run(d,'identity',update)).about,update.about);
 assert.ok((await run(d,'identity',update)).error);
-assert.equal((await run(d,'summary')).needsName,false);
+assert.equal((await run(d,'inbox')).needsName,false);
 assert.ok((await run(d,'askName',{id:E.id})).error);
 await run(d,'request',{id:E.id});
-assert.equal((await run(e,'summary')).sender.name,'River');
+assert.equal((await run(e,'inbox')).sender.name,'River');
 const invitation=(await run(e,'home')).incoming[0];
 assert.ok(invitation.connectedAt);
 assert.equal(invitation.requestedByMe,false);
@@ -112,12 +118,12 @@ for(const who of [e,c]){
 assert.equal((await run(e,'home')).friends[0].featured,held[0]);
 assert.ok((await pin(held[1],false)).ok);
 assert.ok((await pin(held[1],false)).ok);
-assert.ok((await run(d,'refresh',{snapshot:{...snapshot,revision:3,inventory:inventory.slice(2),held:held.slice(2),exhibits:[]}})).ok);
+assert.ok((await run(d,'display',{snapshot:{...snapshot,revision:3,inventory:inventory.slice(2),held:held.slice(2),exhibits:[]}})).ok);
 const remaining=await run(e,'profile',{id:D.id});
 assert.equal(remaining.featured,held[2]);
 assert.equal(remaining.pins.length,1);
 assert.deepEqual(remaining.exhibits,[]);
-assert.ok((await run(d,'privacy',{sharing:true,activity:true})).error);
+assert.ok((await run(d,'sharing',{sharing:true,activity:true})).error);
 assert.equal((await run(e,'profile',{id:D.id})).sharing,false);
 await db.exec("set role authenticated");
 await assert.rejects(()=>run(a,'home'),/permission denied/);

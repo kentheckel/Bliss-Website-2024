@@ -9,7 +9,7 @@
 
 ## 2026-12-31 · Meet the collectors
 
-Choose a public name and portrait in **Friends → My profile**. Your friend code stays the same when you rename yourself. Older accounts get recognizable temporary labels. Give a friend a private nickname on the People tab.
+Choose a public name, portrait, color and a short introduction in **Friends → My profile**. Your friend code stays the same when you rename yourself. Older accounts get recognizable temporary labels. Give a friend a private nickname on the People tab or ask them to pick a public name once a week. Requests include the sender’s code. Tap a pinned card to feature it beside your name.
 
 **Create from pins** starts a separate private exhibit with those exact prints. Keep editing from your profile, then publish when you’re ready. Use **Privacy** to share your full collection with confirmed friends and **Preview** to see both views. Published exhibits and pins are public. Your drafts stay private.
 

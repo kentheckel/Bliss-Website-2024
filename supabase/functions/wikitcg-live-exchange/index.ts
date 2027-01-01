@@ -46,7 +46,14 @@ async function social(actor:string,operation:string,command:Fields){
 // Social updates are secondary to saving. Out-of-order jobs are ignored in SQL.
 function refreshSocial(actor:string,save:Fields,revision:number,previous:Fields|null=null){
  if(!Number.isSafeInteger(revision))return;
- EdgeRuntime.waitUntil(Promise.resolve().then(()=>social(actor,'refresh',{snapshot:project(save,revision,previous)}))
+ // Only collectors with a published exhibit need the extra display update.
+ // Avoid enrolling other players in Friends on every ordinary save.
+ EdgeRuntime.waitUntil(Promise.resolve().then(()=>{
+   const snapshot=project(save,revision,previous);
+   const before=previous?.story?.club?.books;
+   const publishing=snapshot.exhibits?.length||(Array.isArray(before)&&before.some(b=>b?.public===true));
+   return social(actor,publishing?'display':'refresh',{snapshot});
+ })
   .catch(()=>console.warn('Could not refresh collector profile.')));
 }
 function reject(msg:string):never{throw new RangeError(msg);}
@@ -217,7 +224,10 @@ export async function exchangePacket(packet:Fields,session:string){
   if(action==='friendOffers')return json(await sql(actor,action,null,{}));
   if(action==='social'){
    const {operation,command}=socialCommand(packet.input,save,remote.revision||0);
-   const result=await social(actor,operation,command);
+   // Check the snapshot revision under the account lock before changing access.
+   let result=await social(actor,operation==='privacy'?'sharing':operation,command);
+   // Keep the lightweight summary path for players with no invitations.
+   if(operation==='summary'&&result.incoming>0)result=await social(actor,'inbox',{});
    if(operation==='profile'&&!result.error)return json(await profileReply(result,packet.input.profileEncoding));
    return json(result,result.error?400:200);
   }
