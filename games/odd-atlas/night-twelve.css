@@ -77,22 +77,7 @@
   .nt-proof:is(:hover,:focus-visible) .ob-card{transform:rotate(0)}
 }
 
-/* A limited issue gets a printer's title strip and a numbered seal on both faces. */
-.nr-room[data-page=home] .nr-shelf[data-shelf=twelve]{
-  --wash:#173746;grid-column:1/-1;order:-1;flex-direction:row;min-height:0;align-items:center;
-  text-align:left;justify-content:center;padding:10px 16px;gap:15px;
-  background:repeating-linear-gradient(116deg,#d7b36c06 0 1px,transparent 1px 4px),linear-gradient(120deg,#10232b,#193c42 40%,#0d242d);
-}
-.nr-shelf[data-shelf=twelve] .nr-caption{flex:0 1 auto}
-.nr-shelf[data-shelf=twelve] .nr-arrow{display:block;position:static;margin-left:10px}
-.nr-room .nr-shelf[data-shelf=twelve] .nr-object{
-  position:relative;display:grid;place-items:center;width:46px;height:54px;background:none;
-}
-.nr-shelf[data-shelf=twelve] .nr-object:before{
-  content:'Ⅻ';display:grid;place-items:center;width:31px;height:43px;transform:rotate(-8deg);border:3px double #e9ba74;
-  color:#ffe59d;background:radial-gradient(ellipse,#28605b,#132527);box-shadow:3px 2px #ab7b46,5px 3px #09212b,7px 4px #e2bf76;
-  font:700 18px/1 Georgia,serif;
-}
+/* The limited edition's foil is part of the collectible. */
 .ob-card[data-night=twelve]{
   --stock:#0c222a;--paper:#ffefca;
   --texture:repeating-linear-gradient(32deg,#ffe6a611 0 .21cqw,transparent .22cqw 1.1cqw),linear-gradient(#082027,#143e40 62%,#0e222b);

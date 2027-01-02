@@ -16,85 +16,53 @@ dialog.collector-market-room[open]:has(.shop-mast) {--shop-accent:#733b47;--shop
 .shop-mast .mx-wallet span {font-weight:500;letter-spacing:.04em}
 .shop-mast .store-close {border:1px solid #ffffff38;background:#0b171244}
 .shop-mast .store-close:hover {background:#ffffff18}
-/* Department tickets share the same outline on both sides of the counter. */
-.shop-switch {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+/* Two catalog tabs. Keep illustrations out of the navigation. */
+.shop-switch {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}
 .shop-switch button {
-  --panel:#15483f;--line:#8caf87;
-  position:relative;isolation:isolate;display:flex;align-items:center;gap:clamp(10px,1.3vw,18px);
-  width:100%;min-width:0;min-height:80px;padding:8px 12px 8px clamp(16px,2.2vw,28px);
-  border:1px solid var(--line);border-radius:5px;color:#fff6dc;overflow:hidden;
-  font:600 clamp(20px,2.25vw,27px)/1.05 var(--serif);letter-spacing:-.03em;text-align:left;
-  background:linear-gradient(100deg,#0001,transparent 60%),var(--panel);
+  display:flex;align-items:center;gap:clamp(10px,1.3vw,18px);
+  width:100%;min-width:0;min-height:74px;padding:8px 12px 8px clamp(16px,2.2vw,28px);
+  border:1px solid #85938e;border-radius:2px;color:#f3eddd;background:transparent;
+  font:500 clamp(20px,2.25vw,27px)/1.05 var(--serif);letter-spacing:-.03em;text-align:left;
 }
-.shop-switch [data-store-market] {--panel:#763c32;--line:#d99867}
-.shop-switch button::before {
-  content:"";position:absolute;z-index:-1;inset:3px;pointer-events:none;border:1px solid var(--line);
-  background:repeating-radial-gradient(ellipse at 12% 130%,transparent 0 4px,#f8de9b20 4.5px 5px,transparent 5.5px 8px);
-  opacity:.7;
-}
-.shop-switch button[aria-pressed=true] {
-  color:var(--panel);border-color:#ffe3a0;--line:#ac793d;background:#f9e9c3;
-  box-shadow:0 2px 0 #b38042,inset 0 0 14px #bd7f4133;
-}
-.shop-switch button[aria-pressed=true]::before {
-  background:repeating-radial-gradient(ellipse at 12% 130%,transparent 0 5px,#ac793d24 5.5px 6px,transparent 6.5px 9px);
-}
-.shop-switch button::after {content:"";position:absolute;right:8px;top:8px;background:var(--line);width:5px;height:5px;transform:rotate(45deg)}
-.shop-switch small {display:block;font:550 12px/1.25 system-ui;letter-spacing:0;margin-top:5px}
+.shop-switch button[aria-pressed=true] {color:#1a2420;border-color:#f7f1df;background:#f7f1df}
+.shop-dept {font:500 clamp(12px,1.6vw,16px) var(--mono);color:#ff9b83;letter-spacing:-.05em}
+.shop-switch [aria-pressed=true] .shop-dept {color:#ae3423}
+.shop-switch small {display:block;font:500 12px/1.25 system-ui;letter-spacing:0;margin-top:5px}
 .shop-switch button:focus-visible,.shop-mast .store-close:focus-visible {outline:3px solid white;outline-offset:2px}
-.shop-fan {position:relative;width:clamp(58px,6.6vw,78px);height:60px;flex:none;pointer-events:none}
-.shop-switch svg.shop-fan {filter:drop-shadow(1px 2px 1px #180d0944)}
-.shop-fan img {
-  position:absolute;height:94%;left:50%;top:2%;width:53%;object-fit:contain;transform-origin:50% 95%;
-  transform:translateX(-50%) rotate(-3deg);filter:drop-shadow(1px 2px 1px #100d1266);
-}
-.shop-fan img:first-child {transform:translate(-70%,6%) rotate(-17deg)}
-.shop-fan img:nth-child(2) {transform:translate(-30%,6%) rotate(17deg)}
-
-/* A three-print specimen drawer. Each item is a link to a real shop listing. */
+.cover-credit {grid-column:1/-1;min-width:0;font:400 13px/1.4 system-ui;color:#314940;overflow-wrap:anywhere}
+.cover-credit summary {cursor:pointer;min-height:35px;align-content:center;text-decoration:underline;text-underline-offset:.18em}
+.cover-credit a {color:#165241;text-decoration:underline}
+.cover-credit p {margin:4px 0}
+.cover-credit[open] {padding-bottom:8px}
+.cover-credit img {display:block;width:min(76%,236px);height:auto;margin:6px auto 14px;box-shadow:1px 4px 10px #201e182e}
 .proof-shelf {margin-top:8px}
 .proof-shelf summary {
   display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;
   min-height:44px;font:600 clamp(20px,2.3vw,25px)/1.1 var(--serif);letter-spacing:-.025em;color:#233f36;
 }
 .proof-shelf summary::-webkit-details-marker {display:none}
-.proof-shelf summary i {flex:1;border-block:1px solid #ac9162;height:4px}
+.proof-shelf summary i {flex:1;border-top:1px solid #b2b3a5}
 .proof-shelf summary::after {content:"";width:8px;height:8px;transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0;margin:-3px 9px 0 0}
 .proof-shelf[open] summary::after {transform:rotate(-135deg);margin-top:4px}
 .proof-shelf>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1.6vw,16px);padding:1px 0 6px}
 .market .proof-shelf button {
-  --stock:#c9d9bf;--press:#20503c;--skew:-7deg;
-  align-items:center;border-radius:6px;border:1px solid color-mix(in srgb,var(--press),transparent 62%);
-  color:#202f28;background:#fffdf4;text-align:center;box-shadow:0 2px 0 #45331a17;
+  align-items:center;border:0;border-radius:0;box-shadow:none;color:#192b23;background:transparent;text-align:center;
 }
-.market .proof-shelf button:nth-child(2){--stock:#f4d3ad;--press:#983f25;--skew:1deg}
-.market .proof-shelf button:nth-child(3){--stock:#b8d8da;--press:#244c61;--skew:7deg}
 .proof-print {
-  position:relative;display:grid;place-items:center;isolation:isolate;width:100%;height:clamp(124px,30vw,204px);
-  overflow:hidden;box-shadow:inset 0 -1px 0 #19261424;
-  background:radial-gradient(ellipse at 50% 40%,#ffffff89,transparent 70%),var(--stock)
-}
-.proof-print::before {
-  position:absolute;content:"";inset:5px;z-index:-1;border:1px solid var(--press);opacity:.26;
-  background:repeating-radial-gradient(ellipse at 50% 75%,transparent 0 4px,var(--press) 4.5px,transparent 5.2px 7px);
-}
-.proof-print::after {
-  position:absolute;content:"";z-index:-1;height:92%;width:70%;background:var(--stock);
-  border:1px solid #fff7e9c4;border-radius:50%;box-shadow:0 0 0 3px var(--stock),0 0 0 4px #fff9;
+  position:relative;display:grid;place-items:center;width:100%;height:clamp(145px,29vw,226px);
+  overflow:hidden;background:#e8e4d9;
 }
 .proof-print .market-wrapper {
-  position:absolute;inset:7% 8%;width:84%;height:86%;object-fit:contain;
-  transform:rotate(var(--skew));filter:drop-shadow(2px 5px 3px #33271255);
+  position:absolute;width:90%;height:90%;object-fit:contain;transform:none;
+  filter:drop-shadow(1px 3px 2px #33271245);
 }
-.market .proof-shelf strong {font:600 clamp(14px,2.4vw,23px)/1.08 var(--serif);letter-spacing:-.02em;text-wrap:balance;padding:10px 4px 5px;overflow-wrap:anywhere}
-.market .proof-shelf small {font:650 clamp(13px,1.6vw,16px)/1.2 var(--mono);padding:2px 4px 9px;color:var(--press);margin-top:auto}
-@media(max-width:560px){.proof-shelf{margin-top:3px}.proof-print{height:clamp(120px,34vw,160px)}.market .proof-shelf strong{font-size:clamp(14px,4.15vw,19px)}}
+.market .proof-shelf strong {font:600 clamp(14px,2.4vw,23px)/1.08 var(--serif);letter-spacing:-.02em;text-wrap:balance;padding:10px 2px 5px;overflow-wrap:anywhere}
+.market .proof-shelf small {font:600 clamp(13px,1.6vw,16px)/1.2 var(--mono);padding:2px 4px 9px;color:#175039;margin-top:auto}
+@media(max-width:560px){.proof-shelf{margin-top:3px}.proof-print{height:clamp(126px,39vw,189px)}.market .proof-shelf strong{font-size:clamp(14px,4.15vw,19px)}}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
-  .market .proof-shelf button:hover img {transform:rotate(0) scale(1.055)}
-  .shop-switch button:hover svg.shop-fan {transform:rotate(6deg)}
-  .shop-switch svg.shop-fan {transition:transform .2s}
+  .market .proof-shelf button:hover img {transform:translateY(-3px)}
 }
-@media(prefers-reduced-motion:reduce){.market .proof-shelf button:hover img {transform:rotate(var(--skew))}}
+@media(prefers-reduced-motion:reduce){.market .proof-shelf button:hover img {transform:none}}
 
 /* The secondary rail always belongs to the selected department. */
 .market .market-aisle,.collector-market-room .mx-rail {border-color:#d7cdbb}
@@ -178,10 +146,9 @@ dialog.collector-market-room[open]:has(.shop-mast) {--shop-accent:#733b47;--shop
 .market .daily-offer small {color:#70441e;font-weight:550}
 .market .daily-offer button:disabled {background:#f1d9a4;color:#583911}
 .market .daily-offer button {font-variant-numeric:tabular-nums}
-.market .market-plate::before,.market .market-showcase::before {border-radius:6px;border-color:#fff9d960}
-.market .market-plate,.market .market-showcase {background:
-  repeating-radial-gradient(ellipse at 50% 100%,transparent 0 11px,#fff6dd30 11.5px 12px,transparent 12.5px 17px),
-  radial-gradient(ellipse at 50% 22%,#fff5,transparent 72%),var(--shop-paper)}
+.market .market-plate::before,.market .market-showcase::before {display:none}
+.market .market-plate,.market .market-showcase {border:0;border-radius:0;background:#e8e4d9}
+.market .market-showcase:not(.is-box) .market-wrapper {transform:none}
 .market .market-rate {font:650 11px system-ui;padding:4px 7px;border-radius:4px}
 .market .market-caption>progress {
   appearance:none;display:block;height:5px;width:100%;border:0;border-radius:5px;overflow:hidden;
@@ -268,7 +235,6 @@ dialog.collector-market-room[open]:has(.shop-mast) {--shop-accent:#733b47;--shop
   .shop-mast .mx-wallet {display:flex;align-items:center;gap:7px}
   .shop-switch {grid-column:1/-1;grid-row:2}
   .shop-switch button {min-height:66px;gap:15px;padding:4px 14px;font-size:23px}
-  .shop-fan {height:50px;width:60px}
   .market .travel-wares span {grid-template-columns:1fr;grid-template-rows:1fr auto;justify-items:center;text-align:center}
   .market .travel-wares b,.market .travel-wares em {grid-area:auto;justify-self:center}
   .market .travel-wares small {grid-area:2/1;align-self:start}
@@ -289,8 +255,6 @@ dialog.collector-market-room[open]:has(.shop-mast) {--shop-accent:#733b47;--shop
 @media (max-width:560px) {
   .shop-switch {gap:8px}
   .shop-switch button {padding:6px 9px;gap:7px;min-height:61px;font-size:clamp(16px,4.7vw,21px)}
-  .shop-fan {height:42px;width:40px}
-  .shop-fan img {width:60%}
   .shop-mast .mx-wallet span {letter-spacing:0}
   .market .market-search {margin-top:10px}
   .market .market-section {display:grid;grid-template-columns:1fr auto;gap:2px 4px;margin-block:12px}
@@ -328,7 +292,6 @@ dialog.collector-market-room[open]:has(.shop-mast) {--shop-accent:#733b47;--shop
   .store-head.shop-mast,.collector-market-room .mx-mast.shop-mast {padding-bottom:6px;row-gap:1px}
   .shop-switch {gap:6px}
   .shop-switch button {gap:6px;padding-inline:6px;min-height:50px}
-  .shop-fan {width:32px;height:34px}
   .shop-capacity {font-size:11px}
   .market .market-search {margin-top:6px}
   .market .travel-merchant {padding:8px 7px;margin-top:7px}
@@ -345,21 +308,17 @@ dialog.collector-market-room[open]:has(.shop-mast) {--shop-accent:#733b47;--shop
 @media (max-height:570px) {
   .shop-mast .mx-wallet span,.shop-mast .shop-switch small {display:none}
   .shop-switch button {min-height:46px}
-  .shop-fan {height:32px;width:32px}
   .store-head.shop-mast,.collector-market-room .mx-mast.shop-mast {position:relative}
   :is(#guide-dialog,dialog.collector-market-room)[open]:has(.shop-mast) {scroll-padding-top:10px}
 }
 @media (prefers-reduced-motion:no-preference) {
-  .shop-fan img,.mx-tile .mx-cover .ob-card,.travel-wares .market-wrapper {transition:transform .22s ease-out}
-  .shop-switch button[aria-pressed=true] .shop-fan {animation:shop-deal .3s ease-out}
+  .mx-tile .mx-cover .ob-card,.travel-wares .market-wrapper {transition:transform .22s ease-out}
   .market .travel-merchant>.travel-wares img {animation:shop-deal .3s ease-out both}
   .market .travel-merchant>.travel-wares button:nth-child(2) img {animation-delay:50ms}
   .market .travel-merchant>.travel-wares button:nth-child(3) img {animation-delay:100ms}
-  .shop-switch button:active .shop-fan,.travel-wares button:active img {scale:.94}
+  .travel-wares button:active img {scale:.94}
   .market .market-purchase-result:has([data-open-purchase]) {animation:shop-deal .25s ease-out}
   @media (hover:hover) {
-    .shop-switch button:hover .shop-fan img:first-child {transform:translate(-74%,4%) rotate(-21deg)}
-    .shop-switch button:hover .shop-fan img:nth-child(2) {transform:translate(-26%,4%) rotate(21deg)}
     .market .travel-wares button:hover img {transform:translateY(-9px) rotate(0)}
     .mx-tile .mx-cover:hover .ob-card {transform:translateY(-3px) rotate(-2deg)}
     [data-lucky]:hover svg {animation:shop-roll .4s ease-out}

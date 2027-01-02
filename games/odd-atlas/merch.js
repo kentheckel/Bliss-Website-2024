@@ -27,6 +27,7 @@
   }
   function keep(edition, topic, title) {
     edition.title = title;
+    edition.art = 'assets/packs/photos/'+edition.id+'.svg';
     edition.merchTopic = topic;
     edition.merchKey = slug(title);
     editionFor.set(edition, edition);
@@ -41,7 +42,7 @@
     if (!edition) {
       const offer = offerFor(cards, possibleOffers);
       edition = {id:'merch-' + slug(title), family:topic, sets:[], atlas:true, price:offer.price,
-        cost:offer.cost, seconds:offer.seconds, articles:cards, art:offer.art,
+        cost:offer.cost, seconds:offer.seconds, articles:cards,
         description:cards.length + ' eligible articles. Seven different subjects per pack.'};
       physical.push(edition);
       allPacks.set(edition.id, edition);
@@ -187,7 +188,7 @@
     }
   }
   // Register article identities before resolving the fixed retail pools and their cross-pack decks.
-  function registerSeries(series, shelf, setId, archive, prefix, extension) {
+  function registerSeries(series, shelf, setId, archive, prefix) {
     window.ODD_SETS.push({id:setId, title:archive});
     for (const [qid, article, summary, filename, tier, views, label] of series.subjects) {
       const id = qid.toLowerCase();
@@ -210,7 +211,7 @@
     for (const {slug, title, description, cost, seconds, ids} of series.packs) {
       const articles = ids.map(id => atlas.byId.get(id));
       const pack = {id:prefix + '-' + slug, family:shelf, sets:[], atlas:true, fixedPool:true,
-        title, description, price:cost, cost, seconds, articles, art:'assets/packs/press/' + prefix + '-' + slug + extension};
+        title, description, price:cost, cost, seconds, articles};
       physical.push(pack);
       allPacks.set(pack.id,pack);
       keep(pack,shelf,title);
@@ -232,8 +233,8 @@
       }
     }
   }
-  registerSeries(window.WikiCabinet, 'Cabinet Editions', 'cabinet-accessions', 'The Complete Cabinet Archive', 'cabinet', '.webp');
-  registerSeries(window.WikiWeirdDesk, 'The Weird Desk', 'weird-desk-accessions', 'The Entire Incident File', 'weird', '.svg');
+  registerSeries(window.WikiCabinet, 'Cabinet Editions', 'cabinet-accessions', 'The Complete Cabinet Archive', 'cabinet');
+  registerSeries(window.WikiWeirdDesk, 'The Weird Desk', 'weird-desk-accessions', 'The Entire Incident File', 'weird');
   // Preserve the pre-curation roster only to validate unfinished reveals.
   const shelfName='Women in History', archive='portrait-archive';
   const portraits=[], byName=new Map(editions.map(p=>[p.title,p]));
@@ -547,7 +548,7 @@
       pack={id:'portrait-'+i,sets:[],family:shelfName,atlas:true,price:557,cost:557,seconds:600};
       physical.push(pack);allPacks.set(pack.id,pack);keep(pack,shelfName,title);byName.set(title,pack);
     }
-    Object.assign(pack,{fixedPool:true,art:'assets/packs/press/her-'+i+'.webp',description,articles:[]});
+    Object.assign(pack,{fixedPool:true,description,articles:[]});
     for(const name of names)include(pack,subject(name,title));
     portraits.push(pack);window.WikiPortraitCovers.set(title,pack.art);
   }
@@ -597,8 +598,7 @@
   ]) {
     const articles=names.map(name=>lookup.get(name));
     if(articles.some(c=>!c)||new Set(articles).size!==names.length)throw Error('Invalid weekly booster: '+id);
-    const pack={id,title,family:topic,sets:[],atlas:true,fixedPool:true,weeklyIssue:true,price:cost,cost,seconds,description,articles,
-      art:'assets/packs/press/'+id+'.svg'};
+    const pack={id,title,family:topic,sets:[],atlas:true,fixedPool:true,weeklyIssue:true,price:cost,cost,seconds,description,articles};
     physical.push(pack);allPacks.set(id,pack);keep(pack,topic,title);
     for(const card of articles)include(pack,card);
   }

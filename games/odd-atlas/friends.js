@@ -270,7 +270,7 @@
         ()=>window.WikiNight.open('home',undefined,'friend'),'wf-btn');
       slip.append(node('small','BOX 404   /   CLOSED TO THE PUBLIC'),
         node('p','“Ask the Booster Shop for 404. If they tell you there’s nothing left, ask what they removed. Turn it over.”'),
-        node('em','— The night clerk'),visit);
+        node('em','— The Red Link'),visit);
       packet.replaceChildren(slip);
       visit.focus({preventScroll:true});
     }
@@ -312,7 +312,7 @@
     });
     copy.prepend(glyph('copy'));actions.append(copy);
     post.append(node('summary','Slip a friend a sealed envelope'),
-      note('The night clerk left a clue. Choose who gets the link. It contains no profile or card details.'),actions,message);
+      note('An after-hours clue. Choose who gets the link. It contains no profile or card details.'),actions,message);
     body.append(post);
   }
   let previous;

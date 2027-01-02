@@ -32,7 +32,7 @@
       });
       const id='folio-'+slug;
       const pack={id,title,description,family:volume.title,sets:[],atlas:true,fixedPool:true,folio:true,
-        price:149,cost:149,seconds:600,articles,art:'assets/packs/press/'+id+'.svg'};
+        price:149,cost:149,seconds:600,articles};
       window.OddMerch.addFolio(pack,topic);
       world.shelves.get(topic).push(pack);
       packs.push(pack);

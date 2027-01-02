@@ -29,31 +29,25 @@
     else window.WikiOpenShop();
   }
   const proofIds=merch.featuredWrappers;
-  // The market sign is a miniature letterpress auction ticket. It never requests a card image.
-  const marketMark=`<svg class="shop-fan" aria-hidden="true" viewBox="0 0 86 72" fill="none" stroke="#1c3935" stroke-linejoin="round">
-    <g transform="rotate(-18 44 53)" stroke-width="1.5">
-      <rect x="17" y="7" width="40" height="56" rx="3" fill="#d09249"/><path d="M21 11h32v48H21z" fill="#933e32" stroke="#f7d58d"/>
-    </g>
-    <g transform="rotate(17 44 53)" stroke-width="1.5">
-      <rect x="30" y="7" width="40" height="56" rx="3" fill="#edcd85"/><path d="M34 11h32v48H34z" fill="#23665e"/>
-    </g>
-    <rect x="22" y="5" width="42" height="59" rx="3" fill="#f6e5bb" stroke-width="2"/>
-    <path d="M25 8h36v53H25z M27 50h32M27 57h32"/><path d="M30 54h17m3 0h6" stroke-width="2.4"/>
-    <circle cx="43" cy="29" r="15" fill="#a33f30"/><circle cx="43" cy="29" r="12" stroke="#e6b86a"/>
-    <path fill="#ffedb6" stroke-width="1.5" d="m31 38 13-12 3 3-13 12q-3 2-3-3ZM38 22l4-4 12 12-4 4zM36 22l6-6 2 2-6 6zM48 34l6-6 2 2-6 6z"/>
-    <g transform="translate(62 51)"><circle r="13" fill="#e4a747" stroke-width="2"/><circle r="10" stroke="#855025"/>
-      <path d="M4-5Q-4-8-4-3C-4 1 4-1 4 3Q4 8-5 5M0-9V9" stroke-width="2.2" stroke-linecap="round"/></g>
-  </svg>`;
+  function photoCredit(pack){
+    const c=window.WikiWrappers.credit(pack.id);
+    if(!c)return '';
+    return `<details class="cover-credit">
+      <summary>View cover &amp; photo credit</summary>
+      <img src="./${esc(pack.art)}" alt="${esc(pack.title)} pack" loading="lazy">
+      <p><a target="_blank" rel="noopener noreferrer" href="${esc(c.url)}">${esc(c.name)}</a> · ${esc(c.credit)}
+      · <a target="_blank" rel="noopener noreferrer" href="${esc(c.licenseUrl)}">${esc(c.license)}</a> · Cropped to fit</p>
+      ${c.caption?'<p>'+esc(c.caption)+'</p>':''}
+    </details>`;
+  }
   function switcher(cards){
-    const fan=[...proofIds.slice(1,3),proofIds[0]].map(id=>merch.canonical(id)).filter(Boolean)
-      .map(pack=>wrap(pack,'eager')).join('');
     return `<div class="shop-switch" role="group" aria-label="Shop departments">
       <button type="button" data-store-boosters aria-pressed="${!cards}" aria-label="Booster Shop">
-        <span class="shop-fan" aria-hidden="true">${fan}</span>
+        <span class="shop-dept" aria-hidden="true">01</span>
         <span>Booster Shop<small>Packs, boxes &amp; upgrades</small></span>
       </button>
       <button type="button" data-store-market aria-pressed="${cards}" aria-label="Card Market">
-        ${marketMark}
+        <span class="shop-dept" aria-hidden="true">02</span>
         <span>Card Market<small>Buy, sell &amp; bid</small></span>
       </button>
     </div>`;
@@ -251,7 +245,7 @@
 
     function earnedPacks(rewards){
       if(!rewards.length)return '';
-      const rows=rewards.map(d=>`<div class="gear-row"><img src="./assets/packs/collector-edition.svg" alt=""><span><strong>${esc(gear.booster(d).title)}</strong><small>Earned from ${esc(d.title)} · 1 guaranteed Collector Foil</small></span><button type="button" data-earned="${esc(d.rewardKey)}">Collect</button></div>`).join('');
+      const rows=rewards.map(d=>`<div class="gear-row"><img src="./${esc(gear.booster(d).art)}" alt=""><span><strong>${esc(gear.booster(d).title)}</strong><small>Earned from ${esc(d.title)} · 1 guaranteed Collector Foil</small></span><button type="button" data-earned="${esc(d.rewardKey)}">Collect</button></div>`).join('');
       return `<div class="upgrade-desk reward-desk"><details class="earned">
         <summary>Claim ${rewards.length} earned ${rewards.length===1?'booster':'boosters'}</summary>
         ${rewards.length>1?`<div class="gear-row"><span>All binder rewards</span><button type="button" data-collect-all>Collect all ${rewards.length}</button></div>`:''}
@@ -465,7 +459,7 @@
       let expanded=true;
       try{expanded=localStorage.getItem(shopKey()+'.wrappers')!=='closed';}catch{}
       return `<details class="proof-shelf" ${expanded?'open':''}>
-        <summary><span>New wrappers</span><i aria-hidden="true"></i></summary>
+        <summary><span>Featured packs</span><i aria-hidden="true"></i></summary>
         <div>${rows.map(({pack,available,level})=>`
           <button class="market-tile" type="button" data-product="${esc(pack.id)}">
             <span class="proof-print">${wrap(pack,'eager')}</span>
@@ -638,6 +632,7 @@
         <p><strong>${row.missing} of ${row.pool.length}</strong> subjects uncollected</p>
         <p class="market-samples">${pack.focusSet ? esc("Four cards from "+window.ODD_SETS.find(s=>s.id===pack.focusSet).title+" per booster.") : evidence(pack)||esc(row.samples.join(" · "))}</p>
         ${matchDetails(row)}
+        ${photoCredit(pack)}
         <button type="button" class="market-text" data-store-pool>View possible pulls</button>
         ${(v.stock[pack.id]||0)>0?'<button type="button" class="btn btn-line" data-held-pack>View sealed pack · '+v.stock[pack.id]+' owned</button>':''}
         <div class="market-mount"><span><strong>Base refill</strong>One pack every ${esc(time(pack))}</span><div class="mount-options">${mountPicker(pack,locked)}</div></div>
@@ -671,7 +666,7 @@
       });
       if(justBought&&!window.WikiNight?.entered()){
         const clue=document.createElement('small');
-        clue.className='nr-receipt';clue.textContent='Clerk’s copy · For unlisted stock, search 404.';
+        clue.className='nr-receipt';clue.textContent='Desk copy · For unlisted stock, search 404.';
         const result=body.querySelector('.market-purchase-result');
         if(result){
           result.append(clue);

@@ -7,7 +7,20 @@ node scripts/wikitcg-art-inventory.mjs > /tmp/wikitcg-art.json
 node --test tests/wikitcg-art-inventory.test.js tests/odd-atlas-night-{books,fourth,packs,room}.cjs
 ```
 
-## Step 2 · Shop and Night Clerk pilot
+## Current direction · Photographs and a numbered counter
+
+Every booster uses a real photograph. The 343 retail covers, six forbidden covers, three story covers and shared Collector’s Edition cover use 353 distinct photographs from the credited local collection. The 762 catalog records include historical variants. They resolve to the corresponding retail cover. A photo can represent the subject or its setting. It does not promise a particular pull.
+
+The shop’s **View cover & photo credit** control expands the cover and links to the photographer’s source and terms. Every print also carries credit, a source URL, the license and crop information in its SVG description. The image is a cropped JPEG. The wrapper file adds type and a seal. The release excludes the previous illustrated wrappers. The Red Link uses a dated catalog, numbered rows and Desk Notes. The owl and the illustrated trays are retired.
+
+### Adding a booster
+
+1. Choose an actual photograph. Inspect the image and source. A file extension or credit alone does not establish how an image was made. Use a reviewed entry in `data/article-photos.js`.
+2. Append the pack ID, photograph path relative to `assets` and exact title to `data/pack-photos.js`. The order controls the printed number. Keep issued IDs and earlier positions stable.
+3. Run `node scripts/photo-wrappers.mjs` with Sharp 0.35.6 available. The optional arguments are IDs to regenerate. Commit the register, generated covers and updated install list. Bump the edition in `sw.js`.
+4. Inspect crops, measure titles at shelf size and check both tear edges. Run `node --test tests/wikitcg-art-inventory.test.js tests/odd-atlas-wrappers.cjs tests/odd-atlas-shop.cjs`. The build checks credited sources, matching hashes, correct titles, unique images and offline availability.
+
+## Superseded pilot · Shop and Night Clerk
 
 The tables and findings below are the original baseline. The pilot changes the following surfaces.
 

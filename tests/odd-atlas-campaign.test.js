@@ -607,13 +607,13 @@ test('a Desk Treasures booster files the exact Cube printing that was revealed',
   assert.fail('The seeded pack sequence never drew a stamped Cube');
 });
 
-test('Cabinet wrappers keep their illustrated draw pools from the shelf through filing',async()=>{
+test('Photographic Cabinet wrappers keep their draw pools from the shelf through filing',async()=>{
   const game=open(), engine=game.OddEngine;
   const packs=game.OddMerch.editions.filter(pack=>pack.family==='Cabinet Editions' && pack.fixedPool);
   assert.equal(packs.length,12);
   assert.equal(new Set(packs.map(pack=>pack.art)).size,packs.length);
   for(const pack of packs){
-    assert.match(readFileSync(new URL('../games/odd-atlas/'+pack.art,import.meta.url)).subarray(0,12).toString('ascii'),/^RIFF....WEBP$/s);
+    assert.match(read(pack.art),/<image [^>]*data:image\/jpeg;base64,/);
     assert.deepEqual(engine.poolFor(pack.id),pack.articles);
     assert.equal(new Set(pack.articles).size,pack.articles.length);
     assert.ok(pack.articles.length>=25);

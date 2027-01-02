@@ -34,3 +34,6 @@ if(process.env.VERCEL_ENV==='preview'){
     if(/^# (?:\{"subjects"|(?:tests|pass|fail|skipped) \d+)/.test(line))console.log('WikiTCG',line);
   }
 }
+
+const {verifyPackPhotos}=await import('./verify-pack-photos.mjs');
+console.log('WikiTCG credited cover photographs',verifyPackPhotos(root,assets));

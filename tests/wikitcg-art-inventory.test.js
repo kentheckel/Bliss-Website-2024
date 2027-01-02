@@ -1,3 +1,5 @@
+import { game } from '../scripts/art-catalog.mjs';
+import { verifyPackPhotos } from '../scripts/verify-pack-photos.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { audit, inspectSVG } from '../scripts/wikitcg-art-inventory.mjs';
@@ -20,23 +22,17 @@ test('actual pack mappings and offline image references resolve without any play
   assert.deepEqual(missing,[]);
   assert.ok(items.length && retailCount && catalogCount && inline.length && subjects.length);
   assert.equal(new Set(items.map(i=>i.path)).size,items.length);
-  const featured = new Map([
-    ['assets/packs/pilot-midnight.svg','midnight'],
-    ['assets/packs/pilot-flight.svg','merch-flight-hardware'],
-    ['assets/packs/pilot-sea.svg','merch-deep-sea-encounters']
-  ]);
-  const byPath=new Map(items.map(item=>[item.path,item]));
-  for(const path of ['assets/night/relics.svg','assets/night/counter.svg','assets/pack-wikitcg.svg',...featured.keys()]){
-    const image=byPath.get(path);
-    assert.equal(image?.status,'Vector only',path);
-    assert.equal(image.cache,'Install',path);
-    if(featured.has(path)){
-      assert.deepEqual(image.editions.map(p=>p.id),[featured.get(path)]);
-      assert.ok(image.ui.includes('Shop entrance'));
-    }
+  const featured=items.filter(i=>i.ui?.includes('Shop entrance'));
+  assert.deepEqual(featured.flatMap(i=>i.editions.map(e=>e.id)).sort(),['merch-deep-sea-encounters','merch-flight-hardware','midnight']);
+  const covers=items.filter(i=>i.path.startsWith('assets/packs/photos/'));
+  assert.equal(covers.length,retailCount+10);
+  assert.equal(verifyPackPhotos(game,new Set(items.filter(i=>i.cache==='Install').map(i=>i.path))),covers.length);
+  for(const item of covers){
+    assert.ok(item.credit.photograph && item.status==='Source recorded');
+    assert.deepEqual(item.svg.embedded.map(img=>img.type),['jpeg']);
+    assert.deepEqual(item.svg.links,[]);
   }
-  const featuredIds=new Set(featured.values());
-  assert.ok(byPath.get('assets/pack-wikitcg.svg').editions.every(p=>!featuredIds.has(p.id)));
+  assert.ok(items.filter(i=>i.editions).every(i=>covers.includes(i)));
   for(const [key,expected] of [['editions',retailCount],['catalog',catalogCount]]) {
     const linked=items.flatMap(i=>i[key]||[]);
     assert.equal(linked.length,expected);

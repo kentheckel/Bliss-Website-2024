@@ -254,7 +254,7 @@ window.createCollectorGear=function({state,pocket,packs,pools,editionChance,edit
   const rewards=()=>Object.keys(state.wallet.deckHonors||{}).map(k=>decks.get(k)).filter(d=>qualifies(d)&&!state.wallet.deckHonors[d.rewardKey].booster);
   for(const p of editions){
     const id='ce-'+p.id;
-    packs.set(id,{...p,id,collectorBase:p.id,title:p.title+' · Collector’s Edition',art:'assets/packs/collector-edition.svg',description:'Seven regular subject pulls. One guaranteed Collector Foil.'});
+    packs.set(id,{...p,id,collectorBase:p.id,title:p.title+' · Collector’s Edition',art:window.WikiWrappers.cover('collector-edition'),description:'Seven regular subject pulls. One guaranteed Collector Foil.'});
     pools.set(id,pools.get(p.id));pocket.unlockAt[id]=0;
   }
   const matches=new Map();

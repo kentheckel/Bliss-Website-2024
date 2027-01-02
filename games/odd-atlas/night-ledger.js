@@ -16,7 +16,7 @@
   function add(host,c){
     const subject=c.subject||c.id,stamp=window.WikiSpecialPrints?.edition(c.serial);
     if(!stamp?.night||c.finish!=='Full Art'||!subject)return;
-    const book=node('details'),tab=node('summary','Owl’s ledger'),page=node('div');
+    const book=node('details'),tab=node('summary','Print ledger'),page=node('div');
     book.className='owl-ledger';
     page.setAttribute('role','status');
     book.append(tab,page);host.append(book);

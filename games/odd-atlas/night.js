@@ -125,16 +125,13 @@
         speech.textContent='“'+words+'”';
         clerk?.cue(action);return;
       }
-      const aside=el('aside','nr-response'),portrait=el('div','nr-portrait');
-      const painting=el('div','nr-painting');
-      portrait.setAttribute('aria-hidden','true');
-      portrait.append(painting);
-      const text=el('div','nr-words');
-      text.append(el('small','nr-speaker','The Night Clerk'),el('span','nr-line','“'+words+'”'));
+      const aside=el('aside','nr-response');
       aside.setAttribute('role','status');
-      aside.append(portrait,text);
+      const line=el('span','nr-line','“'+words+'”');
+      aside.append(el('small','nr-speaker','Receipt  /  Nº 404'),line);
       content.prepend(aside);
-      clerk=window.WikiNightClerk.mount(painting,room,action);
+      clerk?.dispose();
+      clerk=window.WikiNightClerk.mount(line,room,action);
     }
     const over=document.querySelector('#pack-dialog[open],dialog.wi-gallery[open]');
     if(over)over.addEventListener('close',deliver,{once:true});
@@ -147,18 +144,14 @@
     n.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
     return n;
   };
-  const emblem='<svg viewBox="0 0 144 40" fill="none" stroke="currentColor" aria-hidden="true">'+
-    '<path d="M0 20h42m-30-4h21m-21 8h21m69-4h42m-33-4h21m-21 8h21M72 1v5m-8-3 2 5m14-5-2 5M56 6l4 5m28-5-4 5M72 39v-5m-8 3 2-5m14 5-2-5m-22 2 4-5m28 5-4-5"/>'+
-    '<path d="M46 20l4-4 4 4-4 4zm44 0 4-4 4 4-4 4z" fill="currentColor"/>'+
-    '<g class="nr-eye"><path d="M55 20Q72 0 89 20Q72 40 55 20Z" stroke-width="1.6"/><circle cx="72" cy="20" r="7"/><circle fill="currentColor" cx="72" cy="20" r="3"/></g></svg>';
   function roomShell(after){
     const d=room=el('dialog','nr-room');
     returnTo=null;fromBook=false;page='';voice=0;receipt=null;
     d.setAttribute('aria-label','The Red Link');
     const nav=el('header','nr-nav');
     back=button('‹ Counter',()=>{sound('slide');render(fromBook?'books':'home');},'nr-back');
-    const mark=el('span','nr-mark','Nº 404');
-    const eye=el('span','nr-sign');eye.innerHTML=emblem;
+    const mark=el('span','nr-mark','Night market');
+    mark.append(el('small','','Nº 404'));
     balance=el('strong','nr-cash',cash(state.wallet.cents));
     balance.setAttribute('aria-live','polite');
     const wallet=el('span','nr-wallet');
@@ -166,7 +159,7 @@
     const close=button('',()=>d.close(),'nr-close');
     close.append(el('span','','Leave'),glyph('<path d="M10 4H5v16h5M9 12h12m-5-5 5 5-5 5"/>'));
     close.setAttribute('aria-label','Leave the night market');
-    nav.append(back,mark,eye,wallet,close);
+    nav.append(back,mark,wallet,close);
     status=el('p','nr-status');status.setAttribute('role','status');
     content=el('section','nr-body');
     d.append(nav,content,status);document.body.append(d);
@@ -307,47 +300,38 @@
     'I change the window at midnight. Greenwich time.'
   ];
   function changeLine(line,first,away,spoken=false){
-    const start=first?'Oh, good. You brought the bad stuff.':away?'The lamp is cold. Someone left a letter.':whispers[today()%whispers.length];
+    const start=first?'Oh, good. You brought the bad stuff.':away?'The desk is closed. Someone left a letter.':whispers[today()%whispers.length];
     const words=receipt&&!away?receipt:voice?whispers[(today()+voice)%whispers.length]:start;
     line.textContent='“'+words+'”';
-    if(spoken){
-      sound('paper');
-      if(!window.matchMedia?.('(prefers-reduced-motion:reduce)').matches){
-        line.animate?.([{opacity:.1,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:250});
-      }
-    }
+    if(spoken)sound('paper');
   }
   function scene(r,away){
     const banner=el('div','nr-banner');
-    if(away)banner.classList.add('nr-away');
-    const painting=el('div','nr-painting');
-    painting.setAttribute('aria-hidden','true');
-    painting.innerHTML='<i class="nr-glow"></i><i class="nr-rain"></i>';
-    const dust=el('div','nr-dust');dust.setAttribute('aria-hidden','true');
-    for(let i=0;i<14;i++)dust.append(el('i'));
     const title=el('h2','nr-wordmark');
-    title.innerHTML='<small>The</small> <em>Red</em> Link';
+    title.innerHTML='The <em>Red</em> Link';
+    const issue=el('time','nr-issue',new Date().toLocaleDateString('en-GB',{
+      timeZone:'UTC',day:'2-digit',month:'short',year:'numeric'
+    }));
+    issue.dateTime=date(today());
+    issue.title='Market date in UTC';
     const line=el('span','nr-line');line.setAttribute('aria-live','polite');
-    const talk=button('',event=>{
+    const talk=button('',()=>{
       receipt=null;voice=voice%whispers.length+1;
       changeLine(line,!r.welcome,away,true);
-      // The same tap also asks for a tip. Aim at his hand to cut the deck.
-      const box=event.detail&&painting.getBoundingClientRect?.();
-      const x=box&&(event.clientX-box.left)/box.width,y=box&&(event.clientY-box.top)/box.height;
-      const cards=x>.35&&x<.62&&y>.39&&y<.69;
-      clerk?.cue(cards?'shuffle':['wink','shuffle','study','delight'][(voice-1)%4]);
+      clerk?.cue('shuffle');
     },'nr-talk');
-    const label=el('span','nr-speaker',away?'Out for the evening':'The Night Clerk');
-    if(!away)label.append(glyph('<path d="M5 6h14q2 0 2 2v7q0 2-2 2h-7l-5 4v-4H5q-2 0-2-2V8q0-2 2-2Z"/><path d="M8 11.5h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.2"/>'));
     talk.disabled=!!away;
-    if(!away)talk.title='Ask the Night Clerk for another tip';
-    talk.append(label,line);banner.append(painting,dust,title,talk);
-    if(away)voice=0;
+    talk.append(el('span','nr-speaker',away?'Desk closed':'Desk notes'),line);
+    if(!away){
+      talk.title='Ask for another tip';
+      talk.append(el('span','nr-next','Next tip ↻'));
+    }else voice=0;
     changeLine(line,!r.welcome,away);
+    banner.append(title,issue,talk);
     content.append(banner);
     if(!away){
       speech=line;
-      clerk=window.WikiNightClerk?.mount(painting,room,content.dataset.arrival==='first'?'greet':'blink');
+      clerk=window.WikiNightClerk?.mount(line,room,content.dataset.arrival==='first'?'greet':'blink');
     }
   }
   function visit(id,selector='[data-shelf="'+id+'"]'){
@@ -360,7 +344,7 @@
   function rankStrip(level){
     const progress=button('',()=>visit('drawer','.nr-trust'),'nr-trust');
     const current=trust(),n=stamps(state.story.redLink).length,next=ranks[level+1];
-    progress.append(glyph('<path d="m12 2 2.9 6.1L22 9l-5 4.8 1.2 7L12 17.6l-6.2 3.2 1.2-7L2 9l7.1-.9Z"/>'),el('b','',ranks[level].name));
+    progress.append(el('b','',ranks[level].name));
     const p=el('progress');p.max=1;
     p.value=next?Math.min(current/next.trust,next.stamps?n/next.stamps:1):1;
     p.setAttribute('aria-label',next?'Progress to '+next.name:'Highest rank');
@@ -386,14 +370,18 @@
       drawer:level===last?(r.drawer?'Master key filed':'Claim the key'):goal.trust+' trust + '+goal.stamps+' stamps'
     };
     const options=[...sections,['drawer',{title:level===last?'Bottom drawer':'Locked drawer'}]];
+    // Keep the limited draw separate and first in both reading and tab order.
+    options.sort(([a],[b])=>Number(b==='twelve')-Number(a==='twelve'));
+    let number=0;
     for(const [id,section] of options){
       const b=button('',()=>visit(id),id==='drawer'?'nr-shelf nr-drawer':'nr-shelf');
       b.dataset.shelf=id;
-      const object=el('i','nr-object');object.setAttribute('aria-hidden','true');
+      const index=el('span','nr-index',id==='twelve'?'XII':String(++number).padStart(2,'0'));
+      index.setAttribute('aria-hidden','true');
       const copy=el('span','nr-caption');
       copy.append(el('strong','',section.title),el('span','',hints[id]||section.description));
-      const arrow=el('b','nr-arrow','›');arrow.setAttribute('aria-hidden','true');
-      b.append(object,copy,arrow);
+      const arrow=el('b','nr-arrow','→');arrow.setAttribute('aria-hidden','true');
+      b.append(index,copy,arrow);
       shelves.append(b);
     }
     if(away&&r.passed!==week){
@@ -445,7 +433,7 @@
   }
   function drawer(){
     const level=rank();
-    content.append(el('i','nr-object'),el('h2','nr-title','The bottom drawer'));
+    content.append(el('h2','nr-title','The bottom drawer'));
     if(level<last)stampLedger(level);
     else if(state.story.redLink.drawer)content.append(el('p','nr-muted','Accomplice · Your master key has already been issued.'));
     else content.append(el('p','nr-note','A tiny brass drawer holds the key to the entire archive. The clerk has crossed out the price.'),button('Take the master key',()=>{

@@ -107,7 +107,7 @@
       state.wallet.cents-=lot.price;
       ctx.creditPack({packType:'night-'+lot.id,purchased:true,cards:pulls});
       if(!old)WikiNight.awardTrust(red,1);
-      book[lot.id]={week:w,cards:pulls,art:lot.issue?.art||'assets/packs/night-'+lot.id+'.svg'};
+      book[lot.id]={week:w,cards:pulls,art:lot.issue?.art||window.WikiWrappers.cover('night-'+lot.id)};
       return true;
     });
   }
@@ -126,7 +126,7 @@
   }
   function wrap(lot) {
     const img=el('img','np-wrapper');
-    img.alt='';img.src='./'+(lot.issue?.art||'assets/packs/night-'+lot.id+'.svg');
+    img.alt='';img.src='./'+(lot.issue?.art||window.WikiWrappers.cover('night-'+lot.id));
     return img;
   }
   const asCopy=p=>({subject:p.id,finish:p.finish,grade:p.condition,serial:p.serial});
@@ -228,7 +228,11 @@
     }
 
     function showWrapper(lot,slip,replay){
-      const art=lot.id==='stock'?window.ODD_PACKS.find(p=>p.art===slip.art)?.art||lot.issue?.art:'assets/packs/night-'+lot.id+'.svg';
+      // Pre-photography receipts store the old file name. Recover that week's
+      // rotation instead of rendering an old illustration or trusting a saved URL.
+      const art=lot.id==='stock'
+        ? window.ODD_PACKS.find(p=>p.art===slip.art)?.art || lotsFor(slip.week).find(l=>l.id==='stock').issue?.art || lot.issue?.art
+        : window.WikiWrappers.cover('night-'+lot.id);
       if(window.WikiOpenNightPack?.(lot.id,art,slip,replay)===false){
         ctx.refresh();ctx.notice('Reopen the latest receipt to view this pack. Nothing else was charged.');
       }

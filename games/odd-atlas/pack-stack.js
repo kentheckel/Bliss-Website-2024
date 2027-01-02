@@ -82,7 +82,7 @@
     anchor.append(deck);
     const sleeve = el('div', 'os-sleeve');
     const wrapper = el('img', 'os-wrapper');
-    wrapper.src = './' + (options.art || 'assets/packs/pilot-midnight.svg');
+    wrapper.src = './' + (options.art || 'assets/packs/photos/midnight.svg');
     wrapper.alt = '';
     wrapper.draggable = false;
     wrapper.style.clipPath = tornOutline(pack.ticket, pack.edge === 'bottom' ? 'bottom' : 'top');
@@ -309,7 +309,7 @@
         title.textContent='Card 8 of 7';
         if(progress.children.length===expectedCount)progress.append(el('i',''));
         hint.classList.remove('wp-hit');
-        hint.textContent=turned?(window.WikiNight?.entered()?'A note from the Night Clerk.':'A note from the Night Clerk. Find it again in the Pack room.'):'Someone slipped you an extra card.';
+        hint.textContent=turned?(window.WikiNight?.entered()?'A note from the Red Link.':'A note from the Red Link. Find it again in the Pack room.'):'Someone slipped you an extra card.';
         primary.textContent=turned?finishLabel():'Flip invitation';
       } else {
         const item = pack.cards[viewedIndex];

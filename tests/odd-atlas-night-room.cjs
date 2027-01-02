@@ -135,7 +135,7 @@ test('every counter destination reuses one modal, starts at the top and restores
   assert.equal(f.count(),1);assert.equal(JSON.stringify(f.state),initial);
 });
 
-test('the clerk can offer another tip without movement, new rewards or navigation',()=>{
+test('desk notes cycle without movement, new rewards or navigation',()=>{
   const f=fixture(),initial=JSON.stringify(f.state);
   f.night.open();
   const line=f.find('.nr-line'),first=line.textContent;
@@ -302,56 +302,66 @@ test('a deal is specific to the trade and its room, even when an old viewer clos
   assert.ok(!f.find('.nr-response'));
 });
 
-test('letter, key, all the lots, six trades and five binders have distinct lines and playable gestures',()=>{
+test('letter, key, all the lots, six trades and five binders have distinct receipt notes and cues',()=>{
   const {reply}=fixture().g.WikiNightClerk,lines=new Set();
   const families={pack:'evidence rejects links wreck sheet regret stock',trade:'wood stack dots ice creases photos',
     single:'salt invisible struck splinter deleted wrongback',binder:'estate twins errors redacted black',letter:'_',key:'_',auction:'_'};
   for(const [kind,choices] of Object.entries(families))for(const id of choices.split(' ')){
     const [motion,line]=reply({kind,id,key:id,title:'Plywood',grade:900001,count:47,given:'Paper',first:true,bound:11,cost:253},String);
     assert.match(motion,/^(shuffle|nod|study|delight|shiver|wink)$/);
-    assert.doesNotMatch(line,/undefined|NaN/);
+    assert.doesNotMatch(line,/undefined|NaN|owl|talons|wing|feathers|claws/i);
     assert.ok(!lines.has(line));lines.add(line);
   }
   assert.notEqual(reply({kind:'trade',id:'wood',grade:999990})[0],reply({kind:'trade',id:'wood',grade:900001})[0]);
 });
 
-test('the clerk shuffles, rests between beats and stops when hidden, reduced or off the counter',()=>{
-  const f=fixture(),{g}=f,motion=new EventTarget(),clock=new Map(),positions=[];
-  let seq=0,art;
-  const queue=fn=>{clock.set(++seq,fn);return seq;};
-  const step=t=>{
-    assert.equal(clock.size,1);
-    const [id,fn]=clock.entries().next().value;
-    clock.delete(id);fn(t);
-  };
-  const ctx=new Proxy({translate:(x,y)=>positions.push([x,y])},{get:(obj,k)=>obj[k]||(()=>({addColorStop(){}}))});
+test('the index puts the limited draw first and keeps the six regular departments numbered',()=>{
+  const f=fixture();
+  f.night.register('twelve',{title:'Last twelve off the press',description:'Free draw'});
+  f.night.open();
+  const rows=f.find('.nr-shelves').children;
+  assert.deepEqual(rows.map(n=>n.dataset.shelf),['twelve','singles','bounties','packs','books','club','drawer']);
+  assert.deepEqual(rows.map(n=>n.querySelector('.nr-index').textContent),['XII','01','02','03','04','05','06']);
+  assert.ok(!f.find('.nr-owl')&&!f.find('.nr-painting'));
+});
+
+test('a note moves only on a cue and stops on reduced motion, tab hide, navigation or leaving',()=>{
+  const f=fixture(),{g}=f,motion=new EventTarget(),active=new Set();
   const create=g.document.createElement;
-  Object.assign(g,{
-    Image:class{constructor(){art=this;}},Path2D:class{},matchMedia:()=>motion,
-    setTimeout:queue,requestAnimationFrame:queue,clearTimeout:id=>clock.delete(id),cancelAnimationFrame:id=>clock.delete(id)
-  });
+  let plays=0;
+  g.matchMedia=()=>motion;
   g.document=Object.assign(new EventTarget(),g.document,{createElement(tag){
     const node=create(tag);
-    if(tag==='canvas')node.getContext=()=>ctx;
+    node.animate=()=>{
+      assert.equal(node.className,'nr-line');
+      const id=++plays;
+      active.add(id);
+      return {cancel:()=>active.delete(id)};
+    };
     return node;
   }});
-  f.night.open();art.onload();
-  assert.ok(f.find('.nr-owl'));
-  const rest=positions.splice(0);
-  step(461);step(478);positions.length=0;
-  step(1230);assert.notDeepEqual(positions.splice(0),rest);
-  step(2350);assert.equal(clock.size,1);
+  f.night.open();
+  assert.equal(active.size,1);
+  f.find('.nr-talk').click();
+  assert.deepEqual([...active],[2]);
   g.document.hidden=true;g.document.dispatchEvent(new Event('visibilitychange'));
-  assert.equal(clock.size,0);
+  assert.equal(active.size,0);
+  f.find('.nr-talk').click();
+  assert.equal(plays,2);
   g.document.hidden=false;g.document.dispatchEvent(new Event('visibilitychange'));
+  f.find('.nr-talk').click();
+  assert.equal(active.size,1);
   motion.matches=true;motion.dispatchEvent(new Event('change'));
-  assert.ok(f.find('.nr-owl').hidden);assert.equal(clock.size,0);
+  assert.equal(active.size,0);
+  const before=f.find('.nr-line').textContent;
+  f.find('.nr-talk').click();
+  assert.notEqual(f.find('.nr-line').textContent,before);
+  assert.equal(plays,3);
   motion.matches=false;motion.dispatchEvent(new Event('change'));
-  assert.equal(clock.size,1);
+  f.find('.nr-talk').click();
+  assert.equal(active.size,1);
   f.find('.nr-drawer').click();
-  assert.equal(clock.size,0);
+  assert.equal(active.size,0);
   f.back().click();f.room().close();
-  assert.equal(art.onload,null);
-  motion.dispatchEvent(new Event('change'));
-  assert.equal(clock.size,0);
+  assert.equal(active.size,0);
 });

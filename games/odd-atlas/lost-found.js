@@ -325,7 +325,7 @@ window.WikiLostFound = (() => {
     'Left in the observatory’s coat check', 'Dropped by a nervous courier',
     'Found in the orchestra’s largest tuba', 'Spotted at the counter by a short giraffe',
     'Slipped under a locked door', 'Left on a weather balloon',
-    'Recovered from a magician’s spare sleeve', 'Returned by tomorrow’s night clerk',
+    'Recovered from a magician’s spare sleeve', 'Returned at midnight tomorrow',
     'Rescued from a sunken post office', 'Delivered to a house made of stamps',
     'Found in the lion’s suggestion box', 'Abandoned in a borrowed hot tub',
     'Packed in a pirate’s carry-on', 'Left at the wrong end of a rainbow',
@@ -437,7 +437,7 @@ window.WikiLostFound = (() => {
     function choose(id, piece) {
       if (window.OddExchange.day() !== day) {
         progress.textContent = 'Expired';
-        clue.textContent = 'The night clerk has changed the locks.';
+        clue.textContent = 'The locks have changed at the night market.';
         note.textContent = 'A new ticket arrived while you were searching.';
         tray.replaceWith(button('Start today’s ticket', () => window.AtlasClub.render(document.getElementById('main'), api)), back);
         clue.focus();

@@ -970,7 +970,7 @@
   ]},{id:'2026-12-30-red-link',title:'A strange classified ad',date:'December 30, 2026',
     action:'Visit the traveling merchant',visit:()=>openShop(),notes:[
     ['The Atlas Gazette','Someone is looking for damaged goods. Check the classifieds or the small print on a booster receipt.'],
-    ['After hours','A collector who finds the night clerk can return using a red bookmark. The counter fills the screen. Tap the clerk for a tip or your rank to see what opens next. The first letter is free.']
+    ['After hours','Use the red bookmark to return to the night market. Tap Desk Notes for a tip or your rank to see what opens next. The first letter is free.']
   ]},{id:'2026-12-30-merchant-matches',title:'Bring your binder to the shop',date:'December 30, 2026',
     action:'Visit the traveling merchant',visit:()=>openShop(),notes:[
     ['Shop → Boosters','Compare the weekly shelf with your pins or a featured binder. Tap a pack to see matches and odds per booster.'],

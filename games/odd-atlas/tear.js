@@ -93,7 +93,7 @@
     return {step:settle,dispose(){events.abort();cancelAnimationFrame(animation);}};
   }
 
-  function mount(container, { onTear, onBrowse, wrappers=[], selectedId, sound, seed, art = 'assets/packs/pilot-midnight.svg', title = 'Midnight Edition' } = {}) {
+  function mount(container, { onTear, onBrowse, wrappers=[], selectedId, sound, seed, art = 'assets/packs/photos/midnight.svg', title = 'Midnight Edition' } = {}) {
     const root = document.createElement('div');
     root.className = 'ot-tear';
     root.innerHTML = `<div class="ot-stage">

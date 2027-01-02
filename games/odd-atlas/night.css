@@ -10,10 +10,7 @@ dialog.nr-room {
   padding:0;border:0;border-radius:0;isolation:isolate;color:#fbefda;color-scheme:dark;
   scroll-padding-block:calc(80px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-bottom));
   scrollbar-color:#795533 #0b1211;scrollbar-width:thin;
-  background:
-    radial-gradient(ellipse at top,#34514866,transparent 75vh),
-    repeating-linear-gradient(46deg,#efe4c603 0 1px,transparent 1px 4px),
-    repeating-linear-gradient(-46deg,#efe4c603 0 1px,transparent 1px 4px),#091310;
+  background:#171516;
 }
 .nr-room::backdrop{background:#070e0d}
 .nr-room :is(h2,h3,p){margin:0}
@@ -21,16 +18,13 @@ dialog.nr-room {
 .nr-room .nr-nav {
   position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:16px;
   padding:calc(6px + env(safe-area-inset-top)) var(--nr-right) 6px var(--nr-left);
-  background:linear-gradient(#111b18,#0b100efc);box-shadow:0 1px #050907,0 2px #c495462d,0 2px 12px #05040052;
-  border-bottom:1px solid var(--nr-rule);
+  background:#171516;border-bottom:1px solid #fbefda36;
 }
 .nr-mark,.nr-label,.nr-cash,.nr-speaker{font:600 11px/1.4 var(--mono);letter-spacing:.145em;color:var(--nr-gold)}
-.nr-mark{display:flex;align-items:center;gap:12px;font-size:13px}
-.nr-mark:before{content:'';border-radius:50%;height:8px;width:8px;background:#ee6348;box-shadow:0 0 7px #fe472f9c,0 0 16px #fa452c8c,inset 0 1px 2px #ffc7a5}
+.nr-mark{display:flex;align-items:center;gap:12px;font-size:12px;color:#f3eedf;text-transform:uppercase}
+.nr-mark small{font:inherit;color:#ff786d;letter-spacing:.04em}
 .nr-nav .nr-back:not([hidden])+.nr-mark{display:none}
 .nr-nav .nr-back{padding-inline:0 12px;font:18px var(--serif)}
-.nr-sign{position:absolute;left:50%;transform:translateX(-50%);width:132px;pointer-events:none;color:#dfb874}
-.nr-sign svg{display:block;width:100%}
 .nr-wallet,.nr-close{display:flex;align-items:center;gap:9px;color:var(--nr-gold)}
 .nr-wallet{margin-left:auto}
 .nr-wallet i,.nr-close i,.nr-trust i{display:flex}
@@ -38,155 +32,149 @@ dialog.nr-room {
 .nr-back,.nr-close{background:transparent;border:0;color:#f0d29c;min-height:44px;min-width:44px;padding:6px 8px;font-size:14px}
 .nr-close{position:relative;justify-content:flex-end;color:#eeddbf;padding:0 1px 0 18px;font:16px var(--serif)}
 .nr-close:before{content:'';position:absolute;left:0;top:23%;bottom:23%;width:1px;background:var(--nr-rule)}
-.nr-nav button:hover,.nr-talk:hover .nr-speaker,.nr-trust:hover b{color:#ffefb5}
+.nr-nav button:hover{color:#fff}
 .nr-body{outline:none;padding:clamp(22px,4vh,56px) var(--nr-right) calc(42px + env(safe-area-inset-bottom)) var(--nr-left)}
 .nr-room .nr-status:not(:empty){position:sticky;bottom:0;z-index:8;background:#f6ddad;color:#271b14;font-weight:650;font-size:14px;padding:13px 20px calc(13px + env(safe-area-inset-bottom));border-top:2px solid #956140;text-align:center}
 .nr-room .nr-muted{margin:10px 0 20px;color:#e1d8c5;font:14px/1.55 system-ui}
 .nr-room .nr-note{font:italic 19px/1.45 var(--serif);color:#f8dfbe}
 .nr-room .nr-btn {
-  display:block;min-height:44px;padding:11px 16px;color:var(--nr-ink);background:linear-gradient(165deg,#f4dca6,#deb571);
-  font:650 14px system-ui;border-radius:5px;border:1px solid #f5daa3;box-shadow:inset 0 0 0 2px #e6bd77,inset 0 0 0 3px #6e4d2544,0 3px 7px #0004;
+  display:block;min-height:44px;padding:11px 16px;color:var(--nr-ink);background:#f3eedf;
+  font:650 14px system-ui;border-radius:2px;border:1px solid #c6ae97;
 }
 .nr-btn:not(:disabled):hover,.nr-letter:hover{filter:brightness(1.1)}
 .nr-btn:not(:disabled):active{transform:translateY(1px)}
-/* The painted shop window. Effects live on top of the illustration, with a
-   separate pool of warm light at the desk and rain confined to the window. */
-.nr-room[data-page="home"] .nr-body{padding:0 0 calc(26px + env(safe-area-inset-bottom))}
-.nr-banner {
-  position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;
-  justify-content:center;gap:clamp(24px,2.3vw,40px);min-height:clamp(314px,26vw,462px);
-  padding:25px var(--nr-right) 28px var(--nr-left);background:radial-gradient(ellipse at 20% 70%,#162c25,#050c0a 80%);
+/* The night market is printed as one catalogue, with a dated masthead,
+   a note from the desk and one index of departments. */
+.nr-room[data-page="home"]{
+  --nr-bound:1020px;
+  --nr-stock:#f3eedf;--nr-red:#90243a;--nr-bright:#ff786d;
+  --nr-print:#231c1b;--nr-border:#faf2dc55;
 }
-.nr-painting {
-  z-index:-3;pointer-events:none;position:absolute;right:max(0px,(100% - 1710px)/2);
-  top:4%;transform:translateY(-4%);width:clamp(708px,78%,1440px);aspect-ratio:2;
-  background:url('./assets/night/counter.svg') top center/100% auto no-repeat;
-  -webkit-mask-image:linear-gradient(90deg,transparent,#000 28%,#000 96%,transparent 106%);
-  mask-image:linear-gradient(90deg,transparent,#000 28%,#000 96%,transparent 106%);
+.nr-room[data-page="home"] .nr-body{
+  padding-block:0 calc(24px + env(safe-area-inset-bottom));
 }
-.nr-banner:before,.nr-banner:after{content:'';pointer-events:none;position:absolute;inset:0;z-index:-1}
-.nr-banner:before{background:linear-gradient(90deg,#07120fe0 11%,#07120fa1 30%,transparent 53%),linear-gradient(0deg,#08110fec,#08110f40 14%,transparent 38%,transparent 83%,#040a0833)}
-.nr-banner:after{box-shadow:inset 0 0 45px #0004}
-.nr-glow,.nr-rain{position:absolute;pointer-events:none}
-.nr-glow{inset:21% -3% 20% 78%;background:radial-gradient(ellipse 54% 45% at 42% 38%,#ffe57148,#ffbc3033 24%,transparent 92%);mix-blend-mode:screen}
-.nr-rain{inset:0 0 69% 84%;background:repeating-linear-gradient(100deg,transparent 0 9px,#91eada35 10px,transparent 11px 23px);mask-image:linear-gradient(0deg,transparent,#000);clip-path:polygon(8% 0,100% 0,100% 90%,67% 66%,41% 84%,18% 100%)}
-.nr-room .nr-wordmark {
-  font:normal clamp(76px,7.9vw,134px)/.98 var(--serif);letter-spacing:-.065em;color:#ffebc2;
-  text-shadow:0 2px 0 #724620,0 5px 12px #0008;white-space:nowrap;
+.nr-banner{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  column-gap:10px;padding-top:clamp(16px,3.2vh,36px);
 }
-.nr-wordmark small{display:flex;align-items:center;justify-content:center;gap:12px;text-transform:uppercase;color:#eac27e;font:600 clamp(13px,1.15vw,18px) var(--mono);letter-spacing:.28em;margin-bottom:.4em;text-shadow:0 1px 4px #000}
-.nr-wordmark small:before,.nr-wordmark small:after{content:'';height:7px;width:30%;background:linear-gradient(90deg,transparent,#e1ae5d) left center/100% 1px no-repeat;clip-path:polygon(0 44%,90% 44%,95% 0,100% 50%,95% 100%,90% 56%,0 56%);background-size:100% 100%}
-.nr-wordmark small:after{transform:scaleX(-1)}
-.nr-wordmark em{font-style:italic;color:#f36d51}
-.nr-talk{color:#fff0d3;min-height:86px;display:flex;flex-direction:column;gap:6px;padding:0;border:0;text-align:left;background:none;max-width:min(43%,430px);text-shadow:0 1px 5px #000}
-.nr-talk:not(:disabled):after{content:'';position:absolute;inset:0}
-.nr-talk:disabled{opacity:1}
-.nr-speaker{display:inline-flex;gap:10px;align-items:center;text-transform:uppercase;color:#e6b569}
-.nr-speaker i{display:inline-flex}
-.nr-line{font:italic clamp(18px,1.7vw,26px)/1.22 var(--serif);text-wrap:pretty}
-.nr-away .nr-painting{filter:brightness(.42) saturate(.6)}
-.nr-away .nr-glow{display:none}
-/* Keep the moving part registered to the printed illustration at every
-   breakpoint, including in the smaller portrait on a receipt. */
-.nr-painting .nr-owl {
-  position:absolute;top:0;left:31.1161%;width:50.5073%;height:auto;
-  pointer-events:none;
+.nr-room .nr-wordmark{
+  font:normal clamp(48px,10.3vw,116px)/.94 "Times New Roman",serif;
+  letter-spacing:-.065em;color:var(--nr-stock);white-space:nowrap;
 }
-.nr-room .nr-response {
-  display:flex;align-items:center;isolation:isolate;overflow:hidden;gap:clamp(10px,2vw,20px);
-  max-width:660px;margin:0 auto clamp(16px,3vh,32px);padding-right:clamp(12px,3vw,28px);
-  border:1px solid #cea86b70;border-radius:7px;box-shadow:0 5px 14px #0005,inset 0 0 0 3px #17130f;
-  background:radial-gradient(ellipse at 20% 30%,#46311c,transparent 68%),linear-gradient(165deg,#212b23,#101813);
+.nr-wordmark em{font-style:italic;color:var(--nr-bright)}
+.nr-issue {
+  display:grid;gap:5px;align-items:center;text-align:center;
+  font:500 clamp(10px,1.22vw,14px)/1.1 var(--mono);letter-spacing:.04em;
+  color:var(--nr-stock);text-transform:uppercase;
 }
-.nr-portrait {
-  position:relative;flex:0 0 32%;aspect-ratio:1.19;overflow:hidden;
-  mask-image:linear-gradient(90deg,#000 85%,transparent);
+.nr-issue:before{
+  content:'';height:clamp(16px,3.5vw,38px);
+  background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,
+      transparent 5px 7px,currentColor 7px 11px,transparent 11px 13px,currentColor 13px 14px,
+      transparent 14px 18px,currentColor 18px 20px,transparent 20px 21px,currentColor 21px 22px,transparent 22px 24px);
 }
-.nr-portrait .nr-painting {
-  width:217%;right:auto;top:0;left:-74%;transform:none;mask-image:none;
+/* Notes and receipts share the same ink and rule. */
+.nr-talk,.nr-response {
+  display:grid;align-items:center;grid-template-columns: auto 1fr auto;
+  gap:7px clamp(12px,2vw,24px);text-align:left;
 }
-.nr-response .nr-words{min-width:0;display:grid;gap:5px;text-align:left;padding-block:14px;overflow-wrap:anywhere}
-.nr-response .nr-line{font-size:clamp(16px,3.8vw,23px);line-height:1.23}
-.nr-response .nr-speaker{font-size:clamp(9px,2.4vw,11px)}
-@media(prefers-reduced-motion:reduce){.nr-owl{display:none}}
-.nr-dust{position:absolute;z-index:-1;inset:0;pointer-events:none;overflow:hidden}
-.nr-dust i{position:absolute;width:3px;aspect-ratio:1;border-radius:50%;background:#ffde99;box-shadow:0 0 6px 2px #ffd47788;opacity:0}
-.nr-dust i:nth-child(1){left:7%;top:46%}
-.nr-dust i:nth-child(2){left:42%;top:49%}
-.nr-dust i:nth-child(3){left:96%;top:58%}
-.nr-dust i:nth-child(4){left:81%;top:75%}
-.nr-dust i:nth-child(5){left:29%;top:23%}
-.nr-dust i:nth-child(6){left:54%;top:75%}
-.nr-dust i:nth-child(7){left:75%;top:80%}
-.nr-dust i:nth-child(8){left:65%;top:61%}
-.nr-dust i:nth-child(9){left:90%;top:90%}
-.nr-dust i:nth-child(10){left:47%;top:94%}
-.nr-dust i:nth-child(11){left:9%;top:88%}
-.nr-dust i:nth-child(12){left:78%;top:44%}
-.nr-dust i:nth-child(13){left:70%;top:27%}
-.nr-dust i:nth-child(14){left:37%;top:70%}
-/* Brass rule between the clerk and the trays. */
-.nr-trust {
-  display:flex;align-items:center;justify-content:center;gap:13px;background:linear-gradient(#1f2c22,#141f18);
-  border:0;border-block:1px solid #a0804d94;color:var(--nr-gold);width:100%;min-height:52px;
-  padding:8px var(--nr-right) 8px var(--nr-left);box-shadow:0 4px 15px #0003,inset 0 1px 0 #fff1;
+.nr-talk{
+  grid-column:1/-1;position:relative;margin-top:clamp(14px,2.8vh,28px);
+  border:0;border-top:3px double var(--nr-border);border-bottom:1px solid var(--nr-border);
+  background:none;color:var(--nr-stock);padding:14px 0;min-height:76px;
 }
-.nr-trust progress{display:block;appearance:none;-webkit-appearance:none;min-width:24px;width:50px;height:6px;flex:1;max-width:345px;background:#070e0b;border:0;border-radius:6px;overflow:hidden;box-shadow:0 1px #e6c18544;accent-color:#ecc480}
-.nr-trust progress::-webkit-progress-bar{background:#070e0b}
-.nr-trust progress::-webkit-progress-value{background:linear-gradient(90deg,#a36631,#ffda82);border-radius:5px}
-.nr-trust progress::-moz-progress-bar{background:#e6b667}
-.nr-trust b{font:600 19px var(--serif);color:#f7d491}
-.nr-trust span,.nr-trust small{font:12px/1.2 var(--mono);letter-spacing:.02em}
-.nr-trust span{color:#fff1d2}
-.nr-trust small{color:#dcc7a1}
-.nr-trust i:last-child{font:20px/1 var(--serif)}
-.nr-trust>i:first-child svg{fill:#bc8b48;stroke:#ffd786}
-/* Six illustrated trays. The icon is one cell in a single transparent atlas. */
-.nr-room[data-page="home"] .nr-shelves {
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.4vw,21px);
-  padding:clamp(18px,2.6vh,32px) var(--nr-right) 0 var(--nr-left);
+.nr-talk:disabled{opacity:1;cursor:default}
+.nr-speaker,.nr-next{
+  font:600 11px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.09em;
 }
-.nr-shelf {
-  --wash:#633628;--nr-a:.12s;
-  position:relative;isolation:isolate;display:flex;align-items:center;justify-content:flex-start;
-  gap:clamp(9px,1vw,17px);text-align:left;min-width:0;min-height:125px;
-  padding:clamp(14px,1.25vw,20px);border:1px solid #967347;border-radius:8px;
-  color:#fff3d1;background:radial-gradient(ellipse at 7% 40%,var(--wash),transparent 83%),#171b15;
-  box-shadow:inset 0 0 28px #07070593,inset 0 1px #fff2,0 4px 0 #050a07,0 8px 16px #0003;
+.nr-talk .nr-speaker{color:var(--nr-bright)}
+.nr-next{color:#f0e7d8;white-space:nowrap;padding:7px 10px;border:1px solid var(--nr-border);letter-spacing:.04em}
+.nr-talk:is(:hover,:focus-visible) .nr-next{color:var(--nr-print);background:var(--nr-stock)}
+.nr-line{display:block;min-width:0;font:italic clamp(18px,1.9vw,23px)/1.2 var(--serif);text-wrap:pretty}
+.nr-room .nr-response{
+  max-width:760px;margin:0 auto clamp(16px,3vh,32px);padding:16px clamp(14px,3vw,27px);
+  background:#f3eedf;color:#231c1b;border-left:5px solid #90243a;
+  grid-template-columns:auto 1fr;overflow-wrap:anywhere;
 }
-.nr-shelf:before,.nr-shelf:after{content:'';position:absolute;pointer-events:none;z-index:-1}
-.nr-shelf:before {
-  inset:4px;border:1px solid #dab97347;border-radius:4px;
-  background:linear-gradient(150deg,#fff1,transparent 25%),repeating-linear-gradient(115deg,#fff1 0,transparent .5px,transparent 4px);
-  background-blend-mode:soft-light;opacity:.82;
+.nr-response .nr-speaker{color:#90243a}
+.nr-response .nr-line{font-size:clamp(17px,2vw,22px)}
+.nr-trust{
+  display:flex;align-items:center;gap:clamp(9px,2vw,18px);background:none;
+  border:0;color:var(--nr-stock);width:100%;min-height:54px;padding:10px 0;
 }
-.nr-shelf:after {
-  inset:7px;--stud:radial-gradient(circle at 50% 50%,#fff1ac,#c28c42 53%,transparent 62%);
-  background:var(--stud) top left,var(--stud) top right,var(--stud) bottom right,var(--stud) bottom left;
-  background-size:5px 5px;background-repeat:no-repeat;
+.nr-trust progress{
+  display:block;appearance:none;-webkit-appearance:none;min-width:20px;
+  width:50px;height:4px;flex:1;background:#534747;border:0;overflow:hidden;accent-color:var(--nr-bright);
 }
-.nr-shelf[data-shelf=bounties]{--wash:#674829;--nr-a:.16s}
-.nr-shelf[data-shelf=packs]{--wash:#15434a;--nr-a:.2s}
-.nr-shelf[data-shelf=books]{--wash:#235142;--nr-a:.24s}
-.nr-shelf[data-shelf=club]{--wash:#483452;--nr-a:.28s}
-.nr-shelf[data-shelf=drawer]{--wash:#523325;--nr-a:.32s}
-.nr-object {
-  flex:none;display:block;width:clamp(82px,7.3vw,114px);aspect-ratio:1;
-  background:url('./assets/night/relics.svg') 0 0/300% 200% no-repeat;
-  filter:drop-shadow(2px 5px 4px #050601b3);
+.nr-trust progress::-webkit-progress-bar{background:#534747}
+.nr-trust progress::-webkit-progress-value{background:var(--nr-bright)}
+.nr-trust progress::-moz-progress-bar{background:var(--nr-bright)}
+.nr-trust b{font:normal 20px var(--serif)}
+.nr-trust span,.nr-trust small{font:13px/1.2 var(--mono)}
+.nr-trust small{color:#d4c8b5}
+.nr-trust i:last-child{font:23px/1 var(--serif)}
+.nr-trust:hover b{text-decoration:underline;text-underline-offset:3px}
+.nr-room[data-page="home"] .nr-shelves{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--nr-stock);color:var(--nr-print);
+  border-bottom:4px double var(--nr-print);text-align:left;box-shadow:0 4px 0 #b2a992;
 }
-[data-shelf="bounties"] .nr-object{background-position:50% 0}
-[data-shelf="packs"] .nr-object{background-position:100% 0}
-[data-shelf="books"] .nr-object{background-position:0 100%}
-[data-shelf="club"] .nr-object{background-position:50% 100%}
-.nr-drawer .nr-object,.nr-room[data-page="drawer"] .nr-object{background-position:100% 100%}
-.nr-caption{display:grid;gap:7px}
-.nr-caption strong{font:600 clamp(21px,1.77vw,27px)/1.05 var(--serif);letter-spacing:-.025em;text-wrap:balance}
-.nr-caption span{color:#e3d4bb;font:14px/1.3 system-ui,sans-serif}
-.nr-arrow{font:normal 24px var(--serif);margin-left:auto;color:var(--nr-gold)}
+.nr-shelf{
+  display:grid;grid-template-columns:clamp(40px,5.6vw,64px) 1fr auto;
+  min-width:0;min-height:clamp(88px,11vh,111px);align-items:center;
+  text-align:left;padding:10px clamp(18px,2vw,25px);gap:clamp(12px,1.5vw,24px);
+  color:var(--nr-print);border:0;border-top:1px solid #2d201d55;
+  border-radius:0;background:none;
+}
+.nr-index{
+  display:grid;align-items:center;align-self:stretch;border-right:1px solid #90243a54;
+  color:var(--nr-red);font:italic clamp(22px,2.6vw,32px)/1 var(--serif);
+  font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.035em;
+}
+.nr-room .nr-shelf:focus-visible{outline:3px solid var(--nr-red);outline-offset:-4px}
+.nr-room .nr-shelf[data-shelf=twelve]{
+  grid-column:1/-1;background:var(--nr-red);color:var(--nr-stock);border:0;
+}
+.nr-shelf[data-shelf=twelve] .nr-index{border-color:#fff3e477;color:inherit;font-style:normal}
+.nr-shelf[data-shelf=twelve] .nr-caption span,.nr-shelf[data-shelf=twelve] .nr-arrow{color:inherit}
+.nr-room .nr-shelf[data-shelf=twelve]:focus-visible{outline-color:var(--nr-stock)}
+.nr-caption{display:grid;gap:5px;min-width:0}
+.nr-caption strong{font:normal clamp(22px,2.8vw,33px)/1.04 var(--serif);letter-spacing:-.03em;text-wrap:balance}
+.nr-caption span{color:#675954;font:14px/1.25 system-ui,sans-serif}
+.nr-arrow{font:normal 24px/1 var(--serif);color:var(--nr-red)}
+@media(min-width:761px){
+  .nr-shelf:nth-child(odd):not([data-shelf=twelve]){border-left:1px solid #2d201d55}
+}
+@media(max-width:760px){
+  .nr-room[data-page="home"] .nr-shelves{grid-template-columns:minmax(0,1fr)}
+  .nr-shelf{
+    padding:9px clamp(12px,3.65vw,23px);min-height:clamp(58px,7.75vh,75px);
+    grid-template-columns:clamp(34px,8vw,52px) 1fr auto;
+  }
+  .nr-caption{gap:3px}
+  .nr-caption strong{font-size:clamp(20px,5.5vw,26px)}
+  .nr-caption span{font-size:clamp(12px,3.3vw,14px)}
+  .nr-index{font-size:clamp(20px,4.4vw,25px)}
+  .nr-trust{min-height:46px;gap:9px}
+  .nr-trust b{font-size:17px}
+  .nr-trust span,.nr-trust small{font-size:clamp(10px,2.9vw,13px)}
+  .nr-room .nr-wordmark{font-size:13.7vw}
+  .nr-issue{font-size:clamp(9px,2.5vw,13px);letter-spacing:0}
+  .nr-talk{grid-template-columns:1fr auto;gap:6px;padding-block:10px;min-height:0}
+  .nr-talk .nr-line{grid-column:1/-1;min-height:2.4em;font-size:clamp(17px,4vw,20px)}
+  .nr-next{grid-area:1/2;padding:0;border:0;font-size:10px}
+  .nr-talk:is(:hover,:focus-visible) .nr-next{background:none;color:var(--nr-bright)}
+  .nr-room .nr-response{grid-template-columns:1fr}
+}
+@media(max-width:360px){
+  .nr-trust progress{min-width:12px}
+  .nr-trust{gap:6px}
+  .nr-trust b{font-size:15px}
+  .nr-shelf{gap:9px}
+}
+.nr-room[data-page="home"] .ns-receiver{width:min(520px,100%);margin:0 auto 16px}
 .nr-letter,.nr-pass {
   display:grid;grid-template-columns:auto 1fr auto;align-items:center;text-align:left;
-  margin:18px auto 0;width:min(520px,100% - var(--nr-left) - var(--nr-right));min-height:76px;
+  margin:0 auto 16px;width:min(520px,100%);min-height:76px;
   border-radius:4px;gap:2px 16px;padding:10px 20px;border:1px solid #ad8959;color:#452211;
   background:linear-gradient(30deg,transparent 49%,#84552930 49.5%,transparent 50%) left/30% 100% no-repeat,
     linear-gradient(-30deg,transparent 49%,#84552930 49.5%,transparent 50%) right/30% 100% no-repeat,
@@ -201,10 +189,10 @@ dialog.nr-room {
 .nr-letter strong{font:600 21px/1.08 var(--serif);align-self:end}
 .nr-letter span{font-size:13px;align-self:start}
 .nr-letter b{grid-column:3;grid-row:1/3;font:25px var(--serif)}
-.nr-postscript{margin:17px var(--nr-right) 0 var(--nr-left);text-align:center;color:#ddcca7}
+.nr-postscript{margin:21px 0 0;text-align:center;color:#ddcca7}
 .nr-postscript small{display:block;font:12px/1.5 var(--mono)}
 .nr-postscript button{text-decoration:underline dotted;text-underline-offset:4px}
-.nr-room .nr-riddle{margin:20px auto 0;width:min(470px,100% - var(--nr-left) - var(--nr-right))}
+.nr-room .nr-riddle{margin:0 auto 16px;width:min(470px,100%)}
 .nr-room .nr-pass{display:block;text-align:center;min-height:48px}
 /* The back of the print still opens the same door. */
 .nr-room[data-page="door"]{background:radial-gradient(ellipse at center,#54351f,#191c15 55%,#070e0d)}
@@ -335,19 +323,11 @@ dialog.nr-room {
 .wi-mirror>.nr-wrong[data-planet=proof]:before{background:repeating-conic-gradient(#dbba7f 0 2deg,#072128 2deg 10deg);border:2cqw double #dfc790;box-shadow:inset 0 0 0 10cqw #0d262d66}
 @media(max-width:565px){.nr-lot .nr-scribble,.nr-lot .nr-copycount{grid-column:2}.nr-lot .nr-print{grid-row:1/6}.nr-lot .nr-scribble{font-size:15px;padding:6px 8px}.nr-lot{grid-template-rows:auto}}
 
-/* The deeper rooms share a reading lamp and a brass lintel, with wider
-   aisles for the cards. Keep individual receipts and trading forms compact. */
-.nr-room:not([data-page="home"],[data-page="door"]):before {
-  content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.3;
-  background:linear-gradient(#09171300,#08110ffe 68vh),linear-gradient(90deg,#08110f66,#091612d9 30% 66%,#08110f44),
-    url('./assets/night/counter.svg') center top/max(100%, 200vh) auto no-repeat;
-}
 .nr-room .nr-title,.nr-room .nr-dept{font:normal clamp(36px,5vw,66px)/1.06 var(--serif);letter-spacing:-.04em;margin:4px auto 10px;color:var(--nr-pearl);text-align:center;text-wrap:balance}
 .nr-room .nr-dept{margin:4px auto clamp(24px,3.3vh,40px)}
 .nr-room .nr-title+.nr-muted{max-width:640px;text-align:center;margin-inline:auto}
 .nr-room .nr-body>.nr-btn{margin:14px auto}
 .nr-room[data-page=drawer]{--nr-bound:640px}
-.nr-room[data-page=drawer] .nr-object{margin:auto;width:clamp(86px,13vh,144px)}
 .nr-ledger{
   display:grid;justify-items:center;gap:6px;text-align:center;margin:20px auto 0;max-width:494px;
   padding:20px 16px;border-block:2px solid #ca9c5d;border-radius:6px;
@@ -373,9 +353,7 @@ dialog.nr-room {
 .nr-lots{max-width:1060px}
 .nr-lot{
   min-width:0;display:flex;flex-direction:column;gap:10px;position:relative;
-  background:radial-gradient(ellipse at 50% 20%,#41645490,transparent 65%),#111c19;
-  border:1px solid var(--nr-rule);padding:clamp(14px,1.6vw,24px);border-radius:8px;
-  box-shadow:0 8px 22px #0003,inset 0 0 0 4px #0a100e,inset 0 0 0 5px #e4b46833;
+  background:#242022;border-top:3px double #f3eedf77;padding:clamp(14px,1.6vw,24px);
 }
 .nr-lot:before{content:attr(data-lot);color:var(--nr-gold);font:600 11px/1.3 var(--mono);letter-spacing:.18em;text-align:center;text-transform:uppercase}
 .nr-print{display:block;width:100%;max-width:245px;background:transparent;border:0;padding:0;margin:2px auto 7px;aspect-ratio:5/7}
@@ -399,15 +377,15 @@ dialog.nr-room {
 .nr-room .nr-wanted h3{color:#722716;font-size:clamp(26px,2.4vw,34px)}
 .nr-room .np-cabinet:has(.np-stock){width:100%}
 .nr-room .np-cabinet .np-stock{gap:clamp(12px,1.5vw,24px)}
-.nr-room .np-cabinet .np-row,.nr-room .nk-books .nk-offer,.nr-room .ncl-club>.ncl-pane{border-color:#af8a526e;border-radius:7px}
-.nr-room .np-cabinet .np-row,.nr-room .nk-books .nk-offer{background:radial-gradient(ellipse at 30% 20%,#74523788,transparent 74%),linear-gradient(135deg,#28291b,#171914)}
+.nr-room .np-cabinet .np-row,.nr-room .nk-books .nk-offer,.nr-room .ncl-club>.ncl-pane{border-color:#f3eedf42;border-radius:2px}
+.nr-room .np-cabinet .np-row,.nr-room .nk-books .nk-offer{background:#242022}
 .nr-room .nk-books:has(.nk-shelf),.nr-room .nk-books:has(.nk-checklist){width:100%}
 .nr-room .nk-books .nk-preview{max-width:730px;margin:auto}
 .nr-room .nk-books .nk-preview+.nk-checklist{margin-top:18px}
 .nr-room .nk-books .nk-offer .nk-title{font-size:clamp(21px,2.25vw,29px)}
 .nr-room .nk-books .nk-offer .nk-sub{font-size:14px}
 .nr-room .ncl-club{width:min(100%,685px)}
-.nr-room .ncl-club .ncl-tab[aria-pressed=true],.nr-room .nk-books .nk-primary,.nr-room .np-cabinet .np-buy{background:linear-gradient(165deg,#f3d7a0,#dcb36c);border-radius:5px}
+.nr-room .ncl-club .ncl-tab[aria-pressed=true],.nr-room .nk-books .nk-primary,.nr-room .np-cabinet .np-buy{background:#f3eedf;border-radius:2px}
 @media(min-width:800px) {
   .nr-room .nk-shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
   .nr-room .nk-books .nk-offer{padding:20px;gap:20px}
@@ -420,74 +398,26 @@ dialog.nr-room {
   .nr-room .np-row .np-word span{font-size:15px}
 }
 
-/* The phone composition keeps the clerk's face and the fan of cards in
-   frame. Dialogue sits below the painting, never over his eyes. */
-@media(min-width:1710px) {
-  .nr-painting{mask-image:linear-gradient(90deg,transparent,#000 28% 87%,transparent)}
-}
-@media(max-width:1030px){
-  .nr-banner{min-height:290px;gap:22px}
-  .nr-talk{max-width:44%;min-height:96px}
-  .nr-caption strong{font-size:21px}
-  .nr-shelf{gap:8px;padding-inline:12px}
-  .nr-arrow{display:none}
-  .nr-caption span{font-size:13px}
-}
-@media(min-width:651px) and (max-width:900px){
-  .nr-room[data-page="home"] .nr-shelves{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-  .nr-shelf{padding-inline:18px;gap:16px}
-  .nr-shelf .nr-object{width:92px}
-  .nr-arrow{display:block}
-  .nr-banner{min-height:284px}
-  .nr-painting{right:-3%;width:95%}
-  .nr-room .nr-wordmark{font-size:9vw}
-  .nr-talk{max-width:41%}
-}
 @media(max-width:740px){
   .nr-room[data-page=bounties] .nr-shelves{grid-template-columns:minmax(0,1fr)}
-  .nr-trust{gap:9px}
   .nr-room .nr-nav{gap:11px}
   .nr-lots{grid-template-columns:minmax(0,1fr);max-width:520px}
   .nr-lot{display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr);grid-template-rows:auto;align-items:center;gap:8px 14px}
   .nr-lot:before{text-align:left}
   .nr-lot>span,.nr-lot>strong,.nr-lot>.nr-btn,.nr-bill,.nr-lot .nr-scribble,.nr-lot .nr-copycount,.nr-lot:before{grid-column:2}
   .nr-lot .nr-print{grid-row:1/7;grid-column:1;margin:auto}
-  .nr-sign{width:88px}
   .nr-close span{display:none}
 }
 @media(max-width:650px){
   .nr-room .nr-nav{padding-block:calc(2px + env(safe-area-inset-top)) 2px}
-  .nr-room .nr-shelves{gap:12px}
-  .nr-room[data-page="home"] .nr-shelves{grid-template-columns:repeat(2,minmax(0,1fr));padding-top:15px}
-  .nr-shelf{min-height:0;flex-direction:column;text-align:center;padding:12px 6px 15px;gap:6px}
-  .nr-shelf .nr-object{width:clamp(70px,20vw,100px)}
-  .nr-caption{gap:4px}
-  .nr-caption strong{font-size:clamp(17px,4.65vw,22px);line-height:1.1}
-  .nr-caption span{font-size:clamp(12px,3.2vw,14px)}
-  .nr-banner{display:grid;grid-template-rows:1fr auto;align-items:center;gap:0;padding:0 var(--nr-right) 0 var(--nr-left);min-height:0}
-  .nr-painting{width:115%;top:0;right:-11.5%;transform:none}
-  .nr-banner:before{background:linear-gradient(90deg,#030b0abf 15%,#030b0a80 30%,transparent 52%),linear-gradient(0deg,#07120f 0,#07120f 14%,#07120fbc 28%,transparent 48%)}
-  .nr-room .nr-wordmark{font-size:12vw;justify-self:start;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:.86;min-height:43vw;padding-top:3vw;letter-spacing:-.05em}
-  .nr-wordmark small{align-self:stretch;font-size:11px;gap:6px;margin-bottom:7px}
-  .nr-wordmark em{font-size:1.14em}
-  .nr-talk{max-width:none;align-self:stretch;padding:5px 0 13px;min-height:84px;gap:4px;justify-content:center}
-  .nr-line{font-size:clamp(17px,4.4vw,20px);max-width:100%;line-height:1.22}
-  .nr-speaker{font-size:10px;line-height:1}
-  .nr-speaker svg{height:16px;width:16px}
-  .nr-trust{min-height:46px;gap:7px}
-  .nr-trust b{font-size:16px}
-  .nr-trust span,.nr-trust small{font:11px system-ui;letter-spacing:0}
-  .nr-trust>i:first-child svg{width:15px}
-  .nr-letter{min-height:68px;padding:11px 15px;gap:2px 12px;margin-top:14px}
+  .nr-letter{min-height:68px;padding:11px 15px;gap:2px 12px}
   .nr-letter strong{font-size:18px}
   .nr-letter i{min-width:36px;height:36px;font-size:23px}
   .nr-letter span{font-size:12px}
-  .nr-mark{gap:8px;font-size:12px}
+  .nr-mark{gap:8px;font-size:11px}
   .nr-cash{font-size:13px}
   .nr-wallet{gap:6px}
-  .nr-sign{width:68px}
   .nr-close{padding-left:11px;justify-content:center}
-  .nr-sign svg{height:28px}
   .nr-rank{padding:16px 6px;gap:9px;font-size:14px}
   .nr-rank b{font-size:16px}
   .nr-room .nr-dept,.nr-room .nr-title{font-size:clamp(32px,8vw,44px)}
@@ -497,83 +427,45 @@ dialog.nr-room {
 }
 @media(max-width:420px){
   .nr-room .nr-nav{gap:8px}
-  .nr-sign{position:static;transform:none;width:54px;margin:auto}
-  .nr-wallet{margin:0}
   .nr-nav .nr-back{padding-right:0;font-size:16px}
-  .nr-room[data-page="home"] .nr-shelves{gap:11px}
-  .nr-shelf{padding-inline:4px}
-  .nr-caption strong{font-size:clamp(15px,4.4vw,19px)}
   .nr-wallet svg{width:17px}
   .nr-entry .nr-title{font-size:31px}
   .nr-lot .nr-scribble{font-size:15px}
 }
 @media(max-width:360px){
-  .nr-trust>i:first-child{display:none}
-  .nr-trust progress{min-width:10px}
   .nr-lot{gap:7px 11px}
-  .nr-shelf .nr-caption strong{max-width:12ch}
-  .nr-caption span{font-size:11px}
-  .nr-caption{justify-items:center}
   .nr-letter{padding:12px}
   .nr-letter strong{font-size:16px}
   .nr-cash{font-size:12px}
-  .nr-wallet svg{display:none}
+  .nr-wallet svg,.nr-mark small{display:none}
 }
 @media(max-height:520px) and (orientation:landscape){
   .nr-entry{grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,auto);max-width:630px;margin:auto;gap:10px}
   .nr-entry .nr-surface{grid-column:1;grid-row:1/-1}
   .nr-entry .nr-title{font-size:28px}
-  .nr-banner{min-height:245px;gap:14px;padding-block:14px}
-  .nr-talk{min-height:74px}
 }
 
-/* A first visit gets the folding doors. Navigation and checkout never wait
-   for an animation, and a restored scroll position is never animated. */
-@keyframes nr-unlock {
-  0%,10%{transform:perspective(1100px) rotateY(0);opacity:1}
-  82%{opacity:.95}
-  100%{transform:perspective(1100px) rotateY(var(--swing));opacity:0;visibility:hidden}
-}
 @keyframes nr-seat{from{opacity:0;transform:translateY(10px)}}
 @keyframes nr-lift{from{opacity:.05;transform:translateY(14px) rotateX(-8deg)}}
 @keyframes nr-tilt-letter{from{opacity:0;transform:translateY(-12px) rotate(-2deg)}}
-@keyframes nr-pulse{0%,100%{opacity:.62}50%{opacity:1}}
-@keyframes nr-mote{0%{opacity:0;transform:translate(0,12px)}32%{opacity:.7}100%{opacity:0;transform:translate(26px,-68px)}}
-@keyframes nr-blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
-@keyframes nr-drops{to{background-position:0 134px}}
 @keyframes nr-knock{0%,75%,100%{box-shadow:0 0 1cqw #edba61}88%{box-shadow:0 0 9cqw #e6a035}}
 @keyframes nr-seal{from{opacity:0;transform:scale(1.05) rotate(-2deg)}}
 @media(prefers-reduced-motion:no-preference) {
-  .nr-room[data-page="home"] .nr-body[data-arrival=first]:before,
-  .nr-room[data-page="home"] .nr-body[data-arrival=first]:after {
-    --swing:-95deg;content:'';position:fixed;top:0;bottom:0;left:0;width:50.2%;z-index:12;
-    background:radial-gradient(ellipse at right,#c9532e25,transparent 70%),
-      repeating-linear-gradient(90deg,#280c0b,#511910 2px,#3d100b 55px,#220906 58px);
-    transform-origin:left;box-shadow:inset 0 0 0 4px #260b0b,inset 0 0 0 6px #995735,inset 0 0 0 15px #350c0a,inset 0 0 0 17px #9b613c,inset 0 0 90px #0009;
-    pointer-events:none;animation:nr-unlock .58s cubic-bezier(.3,.6,.36,1) both;
-  }
-  .nr-room[data-page="home"] .nr-body[data-arrival=first]:after{left:auto;right:0;transform-origin:right;--swing:95deg}
   .nr-room .nr-body[data-arrival=forward],.nr-entry,.np-cabinet .np-row,.nk-books .nk-offer,.nr-lot{animation:nr-seat .24s ease-out backwards}
   .nr-wanted{animation:nr-seal .29s ease-out backwards}
   .nr-response{animation:nr-seat .28s ease-out backwards}
-  .nr-room .nr-body[data-arrival=first] .nr-shelf{animation:nr-lift .4s ease-out var(--nr-a) backwards}
+  .nr-room .nr-body[data-arrival=first] .nr-shelf{animation:nr-lift .28s ease-out backwards}
   .nr-room .nr-body[data-arrival=first] .nr-letter{animation:nr-tilt-letter .44s .25s ease-out backwards}
-  .nr-eye{transform-origin:72px 20px;animation:nr-blink 7s infinite}
-  .nr-glow{animation:nr-pulse 3.7s ease-in-out infinite}
-  .nr-rain{animation:nr-drops 1.45s linear infinite}
-  .nr-mark:before{animation:nr-pulse 2s ease infinite}
-  .nr-dust i{animation:nr-mote 6s ease-in infinite}
-  .nr-dust i:nth-child(2n){animation-duration:8s;animation-delay:-2s}
-  .nr-dust i:nth-child(3n){animation-delay:-5s;width:2px}
-  .nr-dust i:nth-child(5n){animation-delay:-3s;animation-duration:5s}
-  .nr-dust i:nth-child(7n){animation-delay:-4s}
   .nr-entry[data-side=back] .nr-door i{animation:nr-knock 2.3s ease-in-out infinite}
-  .nr-shelf,.nr-letter,.nr-arrow,.nr-print,.nr-object,.nr-close i{transition:transform .25s cubic-bezier(.2,.7,.35,1),border-color .25s}
-  .nr-shelf:active,.nr-letter:active{transform:scale(.975)}
+  .nr-issue{animation:nr-seal .32s ease-out backwards}
+  .nr-shelf,.nr-letter,.nr-arrow,.nr-print,.nr-close i{transition:transform .2s ease-out,background-color .2s}
+  .nr-shelf:active{background-color:#e8dac1}
+  .nr-room .nr-shelf[data-shelf=twelve]:active{background-color:#702134}
+  .nr-letter:active{transform:scale(.985)}
 }
 @media(hover:hover) and (prefers-reduced-motion:no-preference) {
-  .nr-shelf:hover{border-color:#ffcf84;transform:translateY(-2px)}
-  .nr-shelf:hover .nr-object,.nr-shelf:focus-visible .nr-object{transform:translateY(-4px) scale(1.075) rotate(-4deg)}
+  .nr-shelf:hover{background-color:#e8dac1}
+  .nr-room .nr-shelf[data-shelf=twelve]:hover{background-color:#702134}
   .nr-shelf:hover .nr-arrow,.nr-close:hover i{transform:translateX(3px)}
   .nr-print:hover{transform:rotate(-1.25deg) translateY(-3px)}
   .nr-letter:hover{transform:rotate(-.7deg)}

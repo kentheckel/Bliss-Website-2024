@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {once}=require('node:events');
 const {chromium}=require('playwright');
 
-test('the offline counter, menu, shelf and both tear edges use the new vector files',async t=>{
+test('the offline counter, menu, shelf and both tear edges use photographs and the numbered desk',async t=>{
   const {guestPreview}=await import('../scripts/art-preview.mjs');
   const server=guestPreview().listen(0,'127.0.0.1');
   t.after(()=>{server.close();server.closeAllConnections();});
@@ -24,35 +24,37 @@ test('the offline counter, menu, shelf and both tear edges use the new vector fi
   await p.reload({waitUntil:'domcontentloaded'});
   await p.locator('.shop-header').waitFor();
   const loaded=await p.evaluate(async()=>{
-    const images=['night/counter','night/relics','pack-wikitcg',...['midnight','flight','sea'].map(name=>'packs/pilot-'+name)];
-    return Promise.all(images.map(async name=>{
+    const files=Object.keys(WikiPackPhotos).map(WikiWrappers.cover);
+    const seen=new Set();
+    for(let i=0;i<files.length;i+=12)await Promise.all(files.slice(i,i+12).map(async path=>{
       const img=new Image();
-      img.src='./assets/'+name+'.svg';
+      img.src='./'+path;
       await img.decode();
-      return img.naturalWidth;
+      if(img.naturalWidth!==480 || img.naturalHeight!==840)throw Error('Unexpected size '+path);
+      seen.add(path);
     }));
+    return [files.length,seen.size];
   });
-  assert.deepEqual(loaded,[1774,1152,480,480,480,480]);
+  assert.ok(loaded[0]>=353);
+  assert.equal(loaded[1],loaded[0]);
   await p.evaluate(()=>{
     OddEngine.state.story.redLink={found:true,trust:1,welcome:true,letter:99999};
     WikiNight.open();
   });
-  const owl=p.locator('.nr-owl');
-  await owl.waitFor();
-  // The separate XII seal is text. The other six buttons use six distinct cells.
-  const icons=await p.locator('.nr-shelf:not([data-shelf=twelve]) .nr-object').evaluateAll(nodes=>
-    nodes.map(node=>[getComputedStyle(node).backgroundImage,getComputedStyle(node).backgroundPosition]));
-  assert.equal(new Set(icons.map(icon=>icon[1])).size,6);
-  assert.ok(icons.every(icon=>icon[0].includes('/assets/night/relics.svg')));
+  await p.locator('.nr-talk').waitFor();
+  assert.equal(await p.locator('.nr-owl,.nr-object,.nr-painting').count(),0);
+  const numbers=await p.locator('.nr-shelf:not([data-shelf=twelve]) .nr-index').allTextContents();
+  assert.deepEqual(numbers,['01','02','03','04','05','06']);
   await p.evaluate(()=>Promise.allSettled(document.getAnimations()
     .filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished)));
   if(process.env.SHOP_SHOTS)await p.screenshot({path:process.env.SHOP_SHOTS+'/night.png',animations:'disabled'});
   const tip=p.locator('.nr-line'),first=await tip.textContent();
-  const box=await p.locator('.nr-painting').boundingBox();
-  await p.touchscreen.tap(box.x+box.width*.5,box.y+box.height*.55);
-  assert.notEqual(await tip.textContent(),first);
+  await p.locator('.nr-talk').tap();
+  const second=await tip.textContent();
+  assert.notEqual(second,first);
   await p.emulateMedia({reducedMotion:'reduce'});
-  await owl.waitFor({state:'hidden'});
+  await p.locator('.nr-talk').press('Enter');
+  assert.notEqual(await tip.textContent(),second);
   await p.locator('.nr-room .nr-close').click();
   await p.locator('.nr-room').waitFor({state:'hidden'});
   const tears=await p.evaluate(async()=>{

@@ -74,10 +74,21 @@ test('Shop switches departments without stacking dialogs or buying previews',asy
     const shelf=shop.locator('.proof-shelf');
     assert.equal(await shelf.locator('[data-product]').count(),3);
     if(width===375 || width===820){
-      for(const [id,art] of [['midnight','midnight'],['merch-flight-hardware','flight'],['merch-deep-sea-encounters','sea']]){
+      for(const id of ['midnight','merch-flight-hardware','merch-deep-sea-encounters']){
         const item=shelf.locator('[data-product="'+id+'"]');
         await press(item);
-        assert.equal(await shop.locator('.market-showcase > img').getAttribute('src'),'./assets/packs/pilot-'+art+'.svg');
+        assert.equal(await shop.locator('.market-showcase > img').getAttribute('src'),'./assets/packs/photos/'+id+'.svg');
+        const source=shop.locator('.cover-credit a').first();
+        assert.ok((await source.getAttribute('href')).startsWith('https://commons.wikimedia.org/wiki/File:'));
+        if(id==='midnight'){
+          await capture('midnight');
+          const credit=shop.locator('.cover-credit');
+          await press(credit.locator('summary'));
+          assert.ok(await credit.locator('img').isVisible());
+          assert.ok(await credit.evaluate(el=>el.scrollWidth<=el.clientWidth));
+          await capture('credit');
+          await press(credit.locator('summary'));
+        }
         assert.equal(await shop.locator('[data-buy]').getAttribute('data-buy'),id);
         await press(shop.locator('[data-back]'));
         assert.ok(await item.evaluate(el=>document.activeElement===el));

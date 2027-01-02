@@ -3,7 +3,6 @@
 import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import volumes from './atlas-volumes.mjs';
-import {wrapper} from './folio-wrapper.mjs';
 import {loadAtlas} from './atlas-fixture.mjs';
 
 const here=new URL('./atlas-source/',import.meta.url);
@@ -207,18 +206,16 @@ function run(){
   const files=[[selected,ordered.map(r=>JSON.stringify(r)).join('\n')+'\n'],[output,generated]];
   const slugs=[];
   const names=new Set(g.OddMerch.editions.map(p=>p.title));
-  for(const [i,b] of manifest.entries())for(const pack of b.packs){
+  for(const b of manifest)for(const pack of b.packs){
     if(names.has(pack.title)||slugs.includes(pack.slug))throw Error('Duplicate wrapper '+pack.title);
     names.add(pack.title);
     slugs.push(pack.slug);
-    const topic=i?volumes[i-1][0]:'Animals';
-    files.push([new URL('assets/packs/press/folio-'+pack.slug+'.svg',game),wrapper({...pack,topic})]);
+    // A catalog refresh must never restore the retired illustrated covers.
+    const id='folio-'+pack.slug;
+    if(g.WikiPackPhotos[id]?.[1]!==pack.title||!g.WikiWrappers.credit(id))
+      throw Error('Select a credited cover photograph for '+id+' in data/pack-photos.js');
+    if(!existsSync(new URL(g.WikiWrappers.cover(id),game)))throw Error('Run node scripts/photo-wrappers.mjs '+id);
   }
-  const worker=new URL('sw.js',game);
-  const entry='files.push(...'+JSON.stringify(slugs)+".map(slug=>'assets/packs/press/folio-'+slug+'.svg')); // Open Stacks";
-  const sw=read(worker).replace(/^files.push.*\/\/ Open Stacks$/m,entry);
-  if(!sw.includes(entry))throw Error('Missing offline manifest');
-  files.push([worker,sw]);
   for(const [file,text] of files){
     if(existsSync(file)&&read(file)===text)continue;
     if(check)throw Error('Regenerate '+file.pathname);

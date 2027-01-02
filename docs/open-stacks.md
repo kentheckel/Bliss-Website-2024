@@ -51,7 +51,7 @@ node scripts/atlas-commerce.mjs --check
 python3 -B scripts/atlas-source/test_fetch.py
 ```
 
-Omit `--check` to regenerate the catalog, wrappers, offline asset list, prices, sealed pack metadata and additive market SQL. With the acquisition cache next to the checkout, verify the selection against the original candidate pool.
+Omit `--check` to regenerate the catalog, prices, sealed pack metadata and additive market SQL. Select and register [cover photographs](wikitcg-art-inventory.md) before adding new editions. Run `node scripts/photo-wrappers.mjs` for the covers and offline asset list. With the acquisition cache next to the checkout, verify the selection against the original candidate pool.
 
 ```sh
 python3 -B scripts/atlas-source/verify.py ../atlas-sources

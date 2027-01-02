@@ -155,13 +155,12 @@
     }
     if(mode==='held')return show(ctx.red.fourth,false);
     const slip=button('nf-slip','',reveal);
-    const portrait=el('span','nr-portrait'),back=el('span','nf-back','IV');
-    portrait.setAttribute('aria-hidden','true');back.setAttribute('aria-hidden','true');
-    portrait.append(el('span','nr-painting'));
+    const back=el('span','nf-back','IV');
+    back.setAttribute('aria-hidden','true');
     const words=el('span','nf-copy');
     words.append(el('span','nr-label','THE FOURTH CARD'),el('span','nf-line','“I’ve been holding this one for you.”'),
       el('span','', 'Turn it over for free. I’ll hold it for 24 hours.'));
-    slip.append(portrait,back,words,el('span','nr-btn','Turn over'));
+    slip.append(back,words,el('span','nr-btn','Turn over'));
     panel.append(slip);
   }
   window.WikiNightFourth={render,hint};

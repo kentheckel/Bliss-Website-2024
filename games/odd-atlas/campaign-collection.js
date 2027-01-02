@@ -386,7 +386,7 @@
     if(!pack){render(host);return;}
     const wrap=el('section','oc-collection oc-wrapper'),heading=el('h1','','Act '+act+' pack');
     wrap.append(button('← Story collection',()=>render(host)),heading);
-    const art='campaign-art/wrapper-'+act+'.svg';
+    const art=window.WikiWrappers.cover('campaign-'+act);
     if(pack.filed){
       wrap.append(el('p','oc-note','Seven cards filed. The finale printing was already in your binder.'));
       const list=el('div','oc-list');

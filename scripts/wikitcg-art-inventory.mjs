@@ -116,6 +116,10 @@ function photoCredits(ctx) {
       source:'campaign-collection.js',author:row.artist, license:row.lic, url:row.creditUrl
     });
   }
+  for(const [id,[path]] of Object.entries(ctx.WikiPackPhotos)) {
+    const record=credits.get('assets/'+path);
+    if(record) credits.set(ctx.WikiWrappers.cover(id),{...record,source:'data/pack-photos.js',photograph:'assets/'+path});
+  }
   // Superseded thumbnail credits retained in docs/card-art.md.
   credits.set('assets/atlas/q355.webp',{source:'docs/card-art.md',author:'ALFAA',
     license:'Public domain',url:'https://commons.wikimedia.org/wiki/File:Facebook_icon.svg'});

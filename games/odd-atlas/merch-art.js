@@ -1,25 +1,23 @@
-(function () {
+// Apply once, after every retail edition has registered and before any shelf opens.
+// Save data retains its original pack IDs. Historical aliases keep their original pools.
+(() => {
   'use strict';
-  const merch = window.OddMerch;
-  const wrappers = new Map([
-    ['midnight', 'pilot-midnight'],
-    ['merch-flight-hardware', 'pilot-flight'],
-    ['merch-deep-sea-encounters', 'pilot-sea']
-  ]);
-  merch.featuredWrappers = [...wrappers.keys()];
-  const original = new Set(['midnight','transit','workshop','nightglass','detour']);
-  for (const pack of merch.editions) {
-    if (wrappers.has(pack.id)) {
-      pack.art = 'assets/packs/' + wrappers.get(pack.id) + '.svg';
-      continue;
-    }
-    if (pack.fixedPool && pack.art) continue;
-    if (pack.pocketSeries) pack.art = "assets/pack-wikitcg.svg";
-    else if (!original.has(pack.id)) pack.art = 'assets/packs/press/' + (pack.reviewCoverId||pack.id) + '.webp';
+  const merch=window.OddMerch, photos=window.WikiPackPhotos;
+  const images=new Map(window.WikiArticlePhotos.map(p=>[p.path||'atlas/'+p.asset,p]));
+  const photoFor=id=>images.get(photos[id]?.[0]);
+  const cover=id=>'assets/packs/photos/'+(photoFor(id)?id:'midnight')+'.svg';
+  merch.featuredWrappers=['midnight','merch-flight-hardware','merch-deep-sea-encounters'];
+  for(const p of merch.editions){
+    p.art=cover(p.id);
+    if(window.WikiPortraitCovers.has(p.title))window.WikiPortraitCovers.set(p.title,p.art);
   }
-  for (const historic of window.ODD_PACKS) {
-    const edition = merch.canonical(historic);
-    if (edition) historic.art = edition.art;
+  for(const p of window.ODD_PACKS){
+    const edition=merch.canonical(p);
+    p.art=edition?.art||cover(p.id);
   }
+  window.WikiWrappers={cover,credit(id){
+    const photo=photoFor(id);
+    if(!photo)return null;
+    return {...window.OddWorldAtlas.localArt({id:photo.id},{photo}),name:photo.name||photo.file.replaceAll('_',' ')};
+  }};
 })();
-

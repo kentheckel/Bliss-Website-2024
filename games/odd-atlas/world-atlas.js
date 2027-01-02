@@ -49,7 +49,7 @@
   const shelves = new Map();
   for (const [id,title,shelf,indices,cost,seconds] of window.OddPackIndex) {
     const group = {id,title,family:shelf,atlas:true,sets:[],price:cost,cost,seconds,
-      articles:indices.map(index=>cards[index]),art:'assets/pack-wikitcg.svg',
+      articles:indices.map(index=>cards[index]),art:'assets/packs/photos/midnight.svg',
       description:indices.length + ' eligible articles. Seven different subjects per pack.'};
     if (!shelves.has(shelf)) shelves.set(shelf,[]);
     shelves.get(shelf).push(group);
