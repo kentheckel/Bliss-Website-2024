@@ -207,10 +207,17 @@
       background:#121a18 radial-gradient(ellipse at 50% 43%,#25473e,#121a18 68%); color:#fff3d7;
       text-align:center; font:normal clamp(32px,7vmin,54px)/1.1 Georgia,serif;
     }
-    #atlas-launch svg { display:block; width:min(58vw,36vh,246px); height:auto; aspect-ratio:240/190; margin:0 auto .32em }
+    #atlas-launch svg { display:block; width:min(58vw,36vh,246px); height:auto; aspect-ratio:240/200; margin:0 auto .32em }
     #atlas-launch small { display:block; margin-top:1.35em; color:#ebcd91;
       font:600 10px/1.5 system-ui,sans-serif; letter-spacing:.19em; text-transform:uppercase }
     @media (prefers-reduced-motion:no-preference) {
+      #atlas-launch .fan-wing {
+        transform-box:view-box;
+        transform-origin:120px 165px;
+        transform:rotate(var(--spread));
+        animation:atlas-deal .48s cubic-bezier(.2,.8,.2,1) both;
+      }
+      @keyframes atlas-deal { from { transform:rotate(0deg) } to { transform:rotate(var(--spread)) } }
       #atlas-launch circle { animation:atlas-glint 1.45s ease-in-out infinite alternate }
       @keyframes atlas-glint { from { opacity:.25 } }
     }
@@ -220,12 +227,12 @@
 <body>
   <div id="atlas-launch" role="status">
     <div>
-      <svg viewBox="0 0 240 190" aria-hidden="true" fill="none" stroke="#edce8c">
-        <g transform="rotate(-23 120 165)">
+      <svg viewBox="0 0 240 200" aria-hidden="true" fill="none" stroke="#edce8c">
+        <g class="fan-wing" style="--spread:-23deg" transform="rotate(-23 120 165)">
           <rect x="67" y="26" width="106" height="148" rx="9" fill="#a14e35"/>
           <rect x="73" y="32" width="94" height="136" rx="5"/>
         </g>
-        <g transform="rotate(23 120 165)">
+        <g class="fan-wing" style="--spread:23deg" transform="rotate(23 120 165)">
           <rect x="67" y="26" width="106" height="148" rx="9" fill="#335c56"/>
           <rect x="73" y="32" width="94" height="136" rx="5"/>
         </g>
