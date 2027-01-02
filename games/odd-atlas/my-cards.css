@@ -168,7 +168,8 @@
 /* Print viewer */
 .mc-viewer.ob-inspector {
   --rim:#3b5148;--cream:#fff8e8;--brass:#ebca8d;--quiet:#b4c6bd;
-  padding:16px;overflow:hidden;background:#08110fc7;backdrop-filter:blur(7px);
+  /* Blurring the full viewport slows card rotation even behind the opaque panel. */
+  padding:16px;overflow:hidden;background:#08110fc7;
 }
 .mc-viewer [hidden] {display:none!important}
 .mc-panel.ob-inspector-panel {
