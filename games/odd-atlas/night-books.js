@@ -4,8 +4,8 @@
   'use strict';
   const cards=new Map(window.ODD_CARDS.map(c=>[c.id,c]));
   const estate={
-    id:'estate', title:'The Estate Sale', owner:'M. Bell  ·  Lot 07', art:'aurora',
-    price:450, prize:5000, trust:0, cover:'Northern lights',
+    id:'estate', title:'The Estate Sale', owner:'M. Bell  ·  Lot 07',
+    price:450, prize:5000, trust:0, cover:'Pacific sunset',
     blurb:'A retired dealer’s road diary. Eleven prints are glued in permanently. Find the missing thirteen.',
     slots:[
       'camera','aurora','lighthouse','firefly',
@@ -26,14 +26,14 @@
     ]
   };
   const twins={
-    id:'twins',title:'Double Life',owner:'Records  ·  Before & after',art:'opal',
+    id:'twins',title:'Double Life',owner:'Records  ·  Before & after',
     price:1200,prize:20000,trust:5,cover:'Patina',
     blurb:'Twelve subjects, two lives each. Pair one pristine copy below 0.050000 with another at 0.900000 or above.',
     slots:'paperclip firefly slinky chladni bubblewrap origami funicular ammonite lighthouse cyanotype opal cube'.split(' ')
       .flatMap(subject=>[{subject,wear:'Pristine'},{subject,wear:'Ruined'}])
   };
   const redacted={
-    id:'redacted',title:'The Redacted Files',owner:'Special archive  ·  File 20',art:'letterlocking',
+    id:'redacted',title:'The Redacted Files',owner:'Special archive  ·  File 20',
     price:800,prize:10000,trust:5,cover:'Declassified',
     blurb:'Three clues survived the censor. Find each card in your collection and file a print to uncover the next clue.',
     slots:[
@@ -61,13 +61,13 @@
   };
   const run=(key,n)=>Array.from({length:n},()=>({key}));
   const errors={
-    id:'errors',title:'The Counterfeit Collection',owner:'Print room  ·  Rejects',art:'pennyblack',
+    id:'errors',title:'The Counterfeit Collection',owner:'Print room  ·  Rejects',
     price:1500,prize:25000,trust:5,cover:'Off register',
     blurb:'Five of each printing error. Check Factory Rejects and the clerk’s loose prints for all four kinds.',
     slots:Array.from({length:5},()=>['misprint','double','struck','wrongback'].map(key=>({key}))).flat()
   };
   const black={
-    id:'black',title:'The Black Book',owner:'Private ledger  ·  No. 404',art:'deadletter',
+    id:'black',title:'The Black Book',owner:'Private ledger  ·  No. 404',
     price:5000,prize:60000,trust:12,cover:'Gilt edges',
     blurb:'Forty-eight Red Link originals. Find four of each signature edition, then choose twenty-four more. Torn halves need to be reunited first.',
     slots:['wrongback','struck','salt','deleted','invisible','splinter'].flatMap(key=>run(key,4)).concat(run('night',24))
@@ -76,7 +76,7 @@
   // First printings are immutable. Resolve the checklist from the individual
   // purchase, including during startup, offline validation and account switches.
   const reprints={
-    estate:{...estate,owner:'M. Bell  ·  Polar archive',art:'q132868',cover:'Midnight sun',
+    estate:{...estate,owner:'M. Bell  ·  Polar archive',cover:'Midnight sun',
       blurb:'The last expedition of a polar photographer. Eleven prints are bound into the diary. Track down the missing thirteen.',
       slots:'q25322 q33609 q788 q47568 q25231 q45776 q72751 q26685 q223 q1542432 q132868 q26800 q797 q104437 q28997 q181388 q44725 q40994 q25587 q43262 q5428 q39624 q58767 q69564'.split(' ').map(subject=>({subject})),
       notes:[
@@ -87,10 +87,10 @@
         'One set of tusks, two dark eyes. The only sitter who ever slept through my flash.',
         'The railway was warm enough to thaw the shutter. By then the reindeer had gone.'
       ]},
-    twins:{...twins,owner:'Materials  ·  Before & after',art:'q34095',
+    twins:{...twins,owner:'Materials  ·  Before & after',
       blurb:'From polished copper to chipped porcelain. Pair twelve materials in pristine condition below 0.050000 and in ruins at 0.900000 or higher.',
       slots:'q753 q34095 q39782 q483269 q860451 q11427 q744 q758 q130693 q11469 q40861 q13085'.split(' ').flatMap(subject=>[{subject,wear:'Pristine'},{subject,wear:'Ruined'}])},
-    redacted:{...redacted,owner:'Restricted archive  ·  File 20',art:'q127418',
+    redacted:{...redacted,owner:'Restricted archive  ·  File 20',
       blurb:'A spy left twenty leads. Only three are legible. Solve a clue and file the matching print from My Cards to uncover the next lead.',
       slots:[
         ['q46335','A crooked E gave away the machine that struck each letter through a ribbon.'],
@@ -114,8 +114,8 @@
         ['q6293','The courier hid a light-sensitive strip of 35 mm negatives in his coat lining.'],
         ['q601413','The last print developed under a dim red lamp in this room.']
       ].map(([subject,clue])=>({subject,clue}))},
-    errors:{...errors,art:'q856'},
-    black:{...black,art:'q276548'}
+    errors:{...errors},
+    black:{...black}
   };
   function volume(id,state){
     const original=volumes.find(book=>book.id===id);
@@ -295,18 +295,21 @@
     }
     return false;
   }
+  const coverKey=(book,earned)=>'night:'+book.id+(earned?':paid':'');
   function cover(book,earned){
     const wrap=el('span','cover');
     wrap.dataset.volume=book.id;
     wrap.setAttribute('aria-hidden','true');
     if(earned)wrap.classList.add('nk-earned');
     const print=el('img','photo');
-    if(book===reprints[book.id]){
-      wrap.dataset.print='2';
-      OddWorldAtlas.attachImage(print,cards.get(book.art));
-    }else print.src='./assets/'+(earned&&book===estate?'illustrator':'cards')+'/'+book.art+'.webp';
+    const edition=book===reprints[book.id]?2:1;
+    wrap.dataset.print=String(edition);
+    print.src=window.WikiJackets.photo(coverKey(book,earned));
     print.alt='';
-    wrap.append(el('span','spine'),print,el('span','emboss',book.title),el('span','imprint',earned?book.cover:book.owner));
+    const series=el('span','series','Red Link');
+    series.append(el('span','folio','№ '+number(volumes.findIndex(v=>v.id===book.id)+1)));
+    wrap.append(series,print,el('span','emboss',book.title.replace(/ (\S+)$/,'\n$1')),
+      el('span','imprint',earned?book.cover:edition===1?'First printing':'Second printing'));
     return wrap;
   }
 
@@ -688,7 +691,8 @@
       const receipt=el('div','receipt');
       receipt.setAttribute('role','status');
       receipt.append(cover(book,true),el('strong','title','Binder complete'),el('p','pay',view.receipt),
-        button('Open completed book',()=>{view.receipt='';ctx.refresh();},'primary'));
+        button('Open completed book',()=>{view.receipt='';ctx.refresh();},'primary'),
+        window.WikiJackets.credit(coverKey(book,true)));
       root.append(receipt);return;
     }
     if(view.slot!==null){pocket(ctx,book,contents,root,!!page);return;}
@@ -703,6 +707,7 @@
         view.flip=!view.flip;ctx.refresh();
       }));
     }
+    root.append(window.WikiJackets.credit(coverKey(book,paid)));
     if(view.flip&&page)spread(ctx,book,page,root);
     else grid(ctx,book,contents,root,!!page);
   }

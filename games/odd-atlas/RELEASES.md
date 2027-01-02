@@ -1,5 +1,11 @@
 # Odd Atlas release log
 
+## 2027-01-02 · Binder photography
+
+- **Binders → Discover** shows numbered covers with real photographs. Your binder keeps its photo on the pack room shelf, in search, and when you finish it. You can still choose a binding for a completed notebook.
+- Open **Cover photograph** for the source, photographer and license. Completed notebooks carry the credit on the last page.
+- Each of the five Night binders gets a new photograph and a gold spine on completion. The first printing of The Estate Sale now calls its finished cover **Pacific sunset**. Both printings keep their existing cards and rewards.
+
 ## 2027-01-01 · Shared collections and Standing offers
 
 - In a friend's shared collection, open **Compare collections** without losing your search. Choose **Find this edition** on a missing print or in its details to see sources and matching listings. Return to the same comparison or print afterward. Only marked prints can receive a private trade offer.

@@ -188,4 +188,16 @@ test('article layouts and photographs, slow or broken images, reconnect, thumbna
   await page.locator('.shop-header').waitFor();
   const result=await page.evaluate(verify);
   assert.equal(result.length,32);
+  // A thumbnail should be available even on a first visit to a binder offline.
+  await page.context().setOffline(true);
+  const jackets=await page.evaluate(async()=>{
+    const keys=['set:after-dark','edition:wood','campaign:0','night:estate','night:estate:paid'];
+    return Promise.all(keys.map(async key=>{
+      const img=new Image();
+      img.src=WikiJackets.photo(key);
+      await img.decode();
+      return img.naturalWidth>0;
+    }));
+  });
+  assert.ok(jackets.every(Boolean));
 });

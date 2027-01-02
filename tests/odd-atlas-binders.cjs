@@ -76,9 +76,18 @@ test('One binder library keeps existing pins and freely discovers new sets', asy
       await pins(fixture.keys);
       await discover.tap();
       await search.fill(fixture.title);
+      const plate=await page.locator('.binder-tile[data-ob-set="'+fixture.id+'"] .binder-photo img').evaluate(async img=>{
+        img.loading='eager';await img.decode();return img.getAttribute('src');
+      });
+      assert.match(plate,/^assets\/jackets\//);
       await fits();
       await open(fixture.id);
       const preview = await detail(fixture.title,false);
+      const detailPhoto=page.locator('.binder-cover .binder-photo img');
+      assert.equal(await detailPhoto.getAttribute('src'),plate);
+      await page.locator('.binder-cover .jacket-credit summary').tap();
+      assert.match(await page.locator('.binder-cover .jacket-credit a').first().getAttribute('href'),/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+      await fits();
       await page.goBack();
       assert.equal(await search.inputValue(),fixture.title);
       await open(fixture.id);
@@ -88,6 +97,7 @@ test('One binder library keeps existing pins and freely discovers new sets', asy
       await page.locator('.binder-tabs a[href="#binder/completed"]').waitFor();
       await page.reload();
       await pins([...fixture.keys,fixture.id]);
+      assert.equal(await page.locator('.binder-tile[data-ob-set="'+fixture.id+'"] .binder-photo img').getAttribute('src'),plate);
       await open(fixture.id);
       assert.deepEqual(await detail(fixture.title,true),preview);
       await pin.tap();

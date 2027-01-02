@@ -476,7 +476,7 @@
       if(!current){
         const list=make('div',undefined,'atlas-results');results.append(make('p',visible.length?visible.length+' matching binders':'No matching binders or cards.'),list);
         for(const deck of visible.slice(0,limit)){
-          const b=action(deck.title,()=>{decks.value=String(all.indexOf(deck));select();});b.prepend(finderCover(deck.cards[0],deck.title,deck.shelf));b.append(make('small',deck.cards.length+' cards · '+deck.shelf));list.classList.add('finder-tiles');list.append(b);
+          const b=action(deck.title,()=>{decks.value=String(all.indexOf(deck));select();});b.prepend(window.WikiDeckGallery.jacket(deck));b.append(make('small',deck.cards.length+' cards · '+deck.shelf));list.classList.add('finder-tiles');list.append(b);
         }
         if(limit<visible.length)results.append(action('Show more binders',()=>{limit+=24;show();}));
         return;

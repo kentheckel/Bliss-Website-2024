@@ -6,9 +6,9 @@
     linen: 'Composition', voyage: 'Travel journal', deco: 'Art deco'
   };
   const classics = {
-    'after-dark': ['moon','luna'], 'natural-history': ['fern','ammonite'],
-    'human-ingenuity': ['plan','astrolabe'], 'desk-drawer': ['linen','slinky'],
-    'field-trip': ['voyage','hotair'], 'side-quests': ['deco','theremin']
+    'after-dark': 'moon', 'natural-history': 'fern',
+    'human-ingenuity': 'plan', 'desk-drawer': 'linen',
+    'field-trip': 'voyage', 'side-quests': 'deco'
   };
   const node = (tag, cls, text) => {
     const item = document.createElement(tag);
@@ -39,7 +39,7 @@
     const saved = read(deck,'binding');
     if (Object.hasOwn(bindings,saved) || window.WikiMastery.ownedAwards(deck).includes(saved)) return saved;
     if (deck.second) return ({'after-dark-ii':'moon','natural-history-ii':'fern','human-ingenuity-ii':'plan','desk-drawer-ii':'linen','field-trip-ii':'voyage','side-quests-ii':'deco'})[deck.id] || 'fern';
-    if (classics[deck.id]) return classics[deck.id][0];
+    if (classics[deck.id]) return classics[deck.id];
     const subject = deck.title+' '+(deck.shelf || '');
     if (/night|sky|space|astro|cosmos|moon/i.test(subject)) return 'moon';
     if (/plant|animal|living world|ocean|nature|biolog/i.test(subject)) return 'fern';
@@ -50,22 +50,21 @@
     return Object.keys(bindings)[seed % Object.keys(bindings).length];
   }
 
-  // The covers use the same licensed subject art and offline fallback as Decks.
+  // Keep the original binder photograph when the collector changes the binding.
   function cover(deck,style=binding(deck)) {
     const book = node('span','nb-cover');
     book.dataset.binding = style;
     if (deck.second) book.classList.add('nb-second');
     book.setAttribute('aria-hidden','true');
-    const subject = deck.cards.find(c=>c.id===classics[deck.id]?.[1]) ||
-      deck.cards.find(c=>c.image && !c.source) ||
-      deck.cards.find(c=>c.atlas?.filename) || deck.cards[0];
-    const art = window.WikiDeckGallery.cover(subject,deck.title,subject.atlas?.shelf || deck.shelf || 'WikiTCG');
+    const art = window.WikiDeckGallery.jacket(deck);
+    const issue = window.WikiJackets.number(deck.rewardKey);
     const frame = node('span','nb-frame');
     frame.append(art);
     const title = node('span','nb-title',deck.title);
     if (deck.title.length>17) title.classList.add('nb-long');
-    if (deck.title.length>34) title.classList.add('nb-longer');
-    book.append(node('span','nb-spine'),node('span','nb-imprint','✦  WikiTCG  ✦'),frame,title,
+    if (deck.title.length>32) title.classList.add('nb-longer');
+    if (deck.title.length>56) title.classList.add('nb-longest');
+    book.append(node('span','nb-spine'),node('span','nb-imprint','WikiTCG'+(issue?'   № '+issue:'')),frame,title,
       node('span','nb-edition',(deck.second?'Vol. II · ':'')+deck.cards.length+' cards'),node('span','nb-ribbon'));
     return book;
   }
@@ -171,6 +170,7 @@
     if (mark) end.append(node('span','nb-earned',window.OddExchange.cash(mark.cents)+' earned'));
     end.append(node('span','nb-total',count+' of '+group.length+' currently held'));
     if (count<group.length) end.append(node('small',null,'Reference images mark pockets without a filed copy.'));
+    end.append(window.WikiJackets.credit(deck.rewardKey));
     return end;
   }
 

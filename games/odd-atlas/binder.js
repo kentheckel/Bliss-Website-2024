@@ -1504,22 +1504,14 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
     if(!features.length)return;
     const strip=el('section','year-end-spotlight');
     strip.setAttribute('aria-label','2026 in Review');
-    strip.style.cssText='margin:12px 0;padding:14px;border:1px solid #c99c52;border-radius:16px;background:radial-gradient(ellipse at top right,#714027,transparent 60%),linear-gradient(115deg,#152b36,#211c32);color:#fff4d9;text-align:left';
-    const label=el('div','','✦  HAPPY NEW YEAR  ✦');
-    label.style.cssText='font:700 10px/1.4 system-ui;letter-spacing:2px;color:#ffda84';
-    const title=el('h2','','2026 in Review');
-    title.style.cssText='margin:3px 0 10px;font:500 27px/1.1 var(--ob-serif);color:inherit';
-    const grid=el('div','');
-    grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:5px';
-    strip.append(label,title,grid);
+    const grid=el('div','year-end-volumes');
+    strip.append(el('h2','','2026 in Review'),el('small','','Happy New Year'),grid);
     for(const deck of features){
       const link=el('a','');
       link.href=(discover?'#binder/discover/':'#binder/')+encodeURIComponent(deck.rewardKey);
-      link.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;padding:5px 10px;box-sizing:border-box;background:#ffffff10;border:1px solid #ffda843d;border-radius:9px;color:#fff6df;text-decoration:none;font:600 13px/1.25 system-ui';
       const count=filing.count(deck);
-      const progress=el('span','',count+'/'+deck.cards.length+' ›');
-      progress.style.cssText='white-space:nowrap;color:#ffda84;font-variant-numeric:tabular-nums';
-      link.append(el('span','',deck.title.replace(/^2026 · /,'')),progress);
+      link.append(window.WikiDeckGallery.jacket(deck),el('span','',deck.title.replace(/^2026 · /,'')),
+        el('small','',count+' / '+deck.cards.length+' ›'));
       grid.append(link);
     }
     // Give the first pin priority over the seasonal shelf on an empty desk.
@@ -1888,12 +1880,17 @@ window.WikiPrintTreatment = function printTreatment(subject, finish, grade, seri
       find.type='button';find.onclick=()=>findForBinder(find,last,api,deck);
       line.append(find);copy.append(line);
     }
-    hero.append(jacket(deck),copy);
+    const plate=jacket(deck);
+    hero.style.setProperty('--paper-stock',plate.style.getPropertyValue('--paper-stock'));
+    const number=window.WikiJackets.number(deck.rewardKey);
+    if(number)plate.append(el('span','binder-plate','№ '+number));
+    hero.append(plate,copy);
     const page=el('section','ob-sheet'),rail=el('div','ob-rail');
     page.setAttribute('aria-label',deck.title);
     rail.setAttribute('aria-hidden','true');rail.append(el('i'),el('i'),el('i'));
     const description=deck.description||(deck.binder&&sets().find(s=>s.id===key)?.description);
     if(description)copy.append(el('p','binder-info',description));
+    copy.append(window.WikiJackets.credit(deck.rewardKey));
     if(deck.groups){
       const notes=el('button','deck-link','Explore checklist');
       notes.type='button';notes.onclick=()=>window.OddCatalogBrowser.open(api,window.WikiOpenShop,'decks',deck.rewardKey);

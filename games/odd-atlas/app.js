@@ -263,11 +263,7 @@
     const presses=bag.mounts.filter((m,i)=>m&&bag.workshop.limits[i]>0);
     const stalled=canDraw&&presses.length&&bag.workshop.machines.every(k=>k==='press'||k==='foil')&&
       !presses.some(m=>gaps.some(c=>engine.editionChance(m.id,c)>0));
-    const coverFor=({set,group,deck})=>{
-      if(deck.edition)return window.WikiDeckGallery.editionCover(deck);
-      const subject=group.find(card=>filing.slot(deck,card)) || group[0];
-      return window.WikiDeckGallery.cover(subject,set.title,deck.shelf||subject?.atlas?.shelf||'WikiTCG');
-    };
+    const coverFor=({deck})=>window.WikiDeckGallery.jacket(deck);
     selectedPack=nextPackId(selectedPack) || state.pocket.equipped;
     const current = room.get(selectedPack);
     const board=window.OddExchange.cadences.flatMap(cadence=>{

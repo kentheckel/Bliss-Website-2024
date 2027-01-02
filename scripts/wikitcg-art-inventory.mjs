@@ -48,7 +48,8 @@ function offlineFiles() {
 }
 
 function section(path) {
-  if (path.startsWith('assets/night/')) return 'Owl & shop';
+  if (path.startsWith('assets/jackets/')) return 'Binder jackets';
+  if (path.startsWith('assets/night/')) return 'The Red Link';
   if (/^(assets\/pack[-s.]|campaign-art\/wrapper-)/.test(path)) return 'Packs';
   if (/^assets\/[^/]+$/.test(path)) return 'Interface';
   if (path.startsWith('campaign-art/')) return 'Story prints';
@@ -65,9 +66,24 @@ function indexByArt(packs) {
   return map;
 }
 
+// Several related issues can display the same photograph. Keep the complete
+// issue list on the one file the service worker actually installs.
+function indexJackets(ctx) {
+  const map = new Map();
+  for (const [key,path] of Object.entries(ctx.WikiBinderPhotos)) {
+    const target = ctx.WikiJackets.photo(key), photograph = 'assets/'+path;
+    if (!target) throw Error('Unregistered binder photograph for '+key+': '+path);
+    if (!map.has(target)) map.set(target,{photograph,binders:[]});
+    const jacket = map.get(target);
+    if (jacket.photograph !== photograph) throw Error('Conflicting sources for '+target);
+    jacket.binders.push({key,number:ctx.WikiJackets.number(key)});
+  }
+  return map;
+}
+
 // Named decoration sites only. Actual card displays and changing collections are
 // intentionally separate. Revisit when the selectors or the catalog change.
-function borrowedArt(ctx) {
+function borrowedArt(ctx,jackets) {
   const uses = new Map();
   function add(path, label) {
     if (!uses.has(path)) uses.set(path, new Set());
@@ -78,37 +94,30 @@ function borrowedArt(ctx) {
   for (const file of ['app.js','club.css','campaign.css','archives.css']) {
     for (const [,path] of read(file).matchAll(/(assets\/cards\/[\w-]+\.webp)/g)) add(path,file);
   }
-  for (const [,id] of read('night-books.js').matchAll(/\bart:\s*'([a-z]+)'/g)) card(id,'Night binder');
-  add('assets/illustrator/aurora.webp','Completed Estate Sale');
-  for (const id of ctx.WikiEditions.illustrators) add('assets/illustrator/'+id+'.webp','Discover cover candidate');
-  for(const deck of ctx.OddWorldAtlas.decks) {
-    if (deck.edition || ctx.WikiPortraitCovers.has(deck.title)) continue;
-    const first=deck.cards.find(c=>ctx.WikiEditions.illustrators.includes(c.id));
-    if(first) add('assets/illustrator/'+first.id+'.webp','Jacket selection · '+deck.title);
-  }
-  for (const path of ctx.WikiPortraitCovers.values()) add(path,'Discover portrait');
-  for (const id of ['q130777','q171344']) add('assets/portraits/'+id+'.webp','Discover portrait');
-  for (const [file,re,label] of [
-    ['counter.js',/const (?:art|caseArt)\s*=\s*\{([^}]+)\}/g,'Challenge'],
-    ['decks.js',/const images\s*=\s*\{([^}]+)\}/g,'Discover shelf']
-  ]) {
-    for (const [,block] of read(file).matchAll(re)) {
-      for (const [,id] of block.matchAll(/:\s*'([a-z]+)'/g)) card(id,label);
+  for (const [target,{binders}] of jackets) {
+    for (const {key} of binders) {
+      const label = key.startsWith('night:') ? 'Night binder' :
+        key==='personal' ? 'Reading list' : key.startsWith('campaign:') ? 'Story notebook' : 'Binder cover';
+      add(target,label);
     }
   }
+  for (const [,block] of read('counter.js').matchAll(/const (?:art|caseArt)\s*=\s*\{([^}]+)\}/g)) {
+    for (const [,id] of block.matchAll(/:\s*'([a-z]+)'/g)) card(id,'Challenge');
+  }
   card('orrery','Challenge fallback');
-  card('cardcatalog','Discover shelf and Lost & Found');
+  card('cardcatalog','Lost & Found');
   for(const [,id] of read('club.js').split('];')[0].matchAll(/',\s*'([a-z]+)',/g)) card(id,'Archive case');
   for(const [,id] of (read('archives.js').match(/const guest\s*=\s*\[([^\]]+)/)?.[1]||'').matchAll(/'([a-z]+)'/g)) card(id,'Archive story');
   return uses;
 }
 
-function photoCredits(ctx) {
+function photoCredits(ctx,jackets) {
   const credits = new Map();
   for (const photo of ctx.WikiArticlePhotos) {
-    credits.set('assets/'+(photo.path || 'atlas/'+photo.asset),{
-      source:'data/article-photos.js', author:photo.credit, license:photo.license||'Public domain (game default)',
-      url:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(photo.file.replaceAll(' ','_'))
+    const {src,credit,license,url,licenseUrl}=ctx.OddWorldAtlas.localArt({id:photo.id},{photo});
+    credits.set(src,{
+      source:'data/article-photos.js', author:credit, license:photo.license||license+' (game default)',
+      url,licenseUrl
     });
   }
   for (const row of JSON.parse(read('campaign-collection.js').match(/const companionRows\s*=\s*(\[[\s\S]*?\]);/)[1].replace(/,\s*\]$/,']'))) {
@@ -119,6 +128,11 @@ function photoCredits(ctx) {
   for(const [id,[path]] of Object.entries(ctx.WikiPackPhotos)) {
     const record=credits.get('assets/'+path);
     if(record) credits.set(ctx.WikiWrappers.cover(id),{...record,source:'data/pack-photos.js',photograph:'assets/'+path});
+  }
+  for (const [target,{photograph}] of jackets) {
+    const record=credits.get(photograph);
+    if (!record?.author || !record.url) throw Error('Missing binder credit for '+photograph);
+    credits.set(target,{...record,source:'data/binder-photos.js',photograph});
   }
   // Superseded thumbnail credits retained in docs/card-art.md.
   credits.set('assets/atlas/q355.webp',{source:'docs/card-art.md',author:'ALFAA',
@@ -133,7 +147,8 @@ export function audit() {
   const files = readdirSync(game,{recursive:true,withFileTypes:true}).filter(f=>f.isFile())
     .map(f=>relative(fileURLToPath(game),join(f.parentPath,f.name)).replaceAll('\\','/')).sort();
   const paths = files.filter(p=>artwork.test(p));
-  const cached=offlineFiles(), uses=borrowedArt(ctx), credits=photoCredits(ctx);
+  const cached=offlineFiles(), jackets=indexJackets(ctx);
+  const uses=borrowedArt(ctx,jackets), credits=photoCredits(ctx,jackets);
   const byHash=new Map(), items=[], inline=[];
   for (const path of paths) {
     const bytes=readFileSync(new URL(path,game));
@@ -154,6 +169,7 @@ export function audit() {
     if(uses.has(path)) item.ui=[...uses.get(path)];
     if(retail.has(path)) item.editions=retail.get(path);
     if(catalog.has(path)) item.catalog=catalog.get(path);
+    if(jackets.has(path)) item.binders=jackets.get(path).binders;
     if(byHash.get(sha256).length>1) item.duplicates=byHash.get(sha256).filter(p=>p!==path);
     if(item.area==='Cards') {
       const id=basename(path,extname(path));

@@ -38,19 +38,19 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
     let n=0;
     for (const c of decks[0].cards) {
       const finish=c.id==='luna'?'Illustrator':'Standard';
-      s.collection[c.id]={[finish]:1,prints:{[finish]:[++n*200]},serials:{[finish]:[String(n).padStart(20,'0')]}};
+      s.collection[c.id]={Standard:0,Holographic:0,Illustrator:0,Archive:0,'Full Art':0,[finish]:1,prints:{[finish]:[++n*200]},serials:{[finish]:[String(n).padStart(20,'0')]}};
     }
-    OddEngine.save();
+    if(!OddEngine.save())throw Error('Could not persist notebook fixture.');
     const atlas=decks.find(d=>!d.binder && d.cards.length>30);
     const huge=decks.reduce((a,b)=>a.cards.length>b.cards.length?a:b);
     for(const d of [...decks.slice(1,6),atlas,huge,OACampaignCollection.rewardDecks[0]]) {
       s.wallet.deckHonors[d.rewardKey]={cents:OddEngine.deckPrize(d),seen:true};
     }
-    OddEngine.save();
+    if(!OddEngine.save())throw Error('Could not persist notebook fixture.');
     Object.values(s.wallet.deckHonors).forEach(h=>h.seen=true);
     Object.values(s.rewards).forEach(r=>r.seen=true);
     delete s.collection.firefly;
-    OddEngine.save();
+    if(!OddEngine.save())throw Error('Could not persist notebook fixture.');
     window.dispatchEvent(new Event('atlas:restored'));
     return {cash:s.wallet.cents,holds:JSON.stringify(s.collection),atlas:atlas.rewardKey,huge:huge.rewardKey,
       size:huge.cards.length,honors:Object.keys(s.wallet.deckHonors).length};
@@ -87,6 +87,9 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
   const search=page.locator('.nb-shelf input');
   await search.fill('after dark');
   assert.equal(await page.locator('.nb-pick').count(),1);
+  const cover=pick('set:after-dark').locator('.nb-frame .binder-photo img');
+  const photo=await page.evaluate(()=>WikiJackets.photo('set:after-dark'));
+  assert.equal(await cover.getAttribute('src'),photo);
   await pick('set:after-dark').tap();
   await waitAt(0);
   await page.locator('.nb-lift').waitFor({state:'detached'});
@@ -127,6 +130,7 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
   await waitAt(3);
   await close();
   assert.equal(await pick('set:after-dark').locator('.nb-cover').getAttribute('data-binding'),'plan');
+  assert.equal(await cover.getAttribute('src'),photo);
   await pick('set:after-dark').tap();
   await waitAt(3);
   await checkSize(320,670,1);
@@ -135,6 +139,7 @@ test('Completed notebooks keep receipts, real prints, bookmarks and page turns',
   await page.keyboard.press('ArrowRight');
   await waitAt(4);
   await page.locator('.nb-seal').waitFor();
+  assert.equal(await page.locator('.nb-end .jacket-credit a').count(),2);
   assert.equal(await page.locator('.nb-total').textContent(),'19 of 20 currently held');
   assert.equal(await page.locator('.nb-end .ob-card').getAttribute('data-subject'),'planisphere');
   await checkSize(1366,856,2);

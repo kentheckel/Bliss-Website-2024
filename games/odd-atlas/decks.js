@@ -63,7 +63,7 @@
         if(Array.isArray(lists))lists.forEach((d,j)=>{
           if(!d||typeof d.name!=='string'||!Array.isArray(d.cards))return;
           const b=btn(d.name,()=>show(j));
-          b.prepend(window.WikiDeckGallery.cover(byId.get(d.cards[0]),d.name));
+          b.prepend(window.WikiDeckGallery.jacket({rewardKey:'personal',title:d.name}));
           b.append(make('small',count(d.cards.length)));
           covers.append(b);
         });
@@ -143,7 +143,7 @@
 (() => {
   const node=(tag,content,cls)=>{const el=document.createElement(tag);if(content!=null)el.textContent=content;if(cls)el.className=cls;return el;};
   const studio=new Set(window.WikiEditions.illustrators);
-  const images={'People':'camera','Science':'astrolabe','Technology':'jacquard','History':'palimpsest','Arts & Music':'greatwave','Living World':'nautilus','World Atlas':'planisphere','Odd Atlas':'curiositycabinet','Mathematics':'spirograph','Society':'pennyblack','Geography':'planisphere','Field guides':'ammonite','Physical sciences':'orrery','Biological and health sciences':'axolotl','Philosophy and religion':'labyrinth','Arts':'greatwave','Society and social sciences':'pennyblack','Faith & Ideas':'labyrinth','Everyday Life':'origami'};
+  // One specific card (gap, picker or search result), never binder artwork.
   function cover(card,name='',shelf=''){
     const frame=node('span',null,'deck-cover');frame.setAttribute('aria-hidden','true');
     const title=card?.article||name;
@@ -155,35 +155,27 @@
     else if(studio.has(card?.id))img.src='assets/illustrator/'+card.id+'.webp';
     else if(card?.id==='q171344'||card?.id==='q130777')img.src='assets/portraits/'+card.id+'.webp';
     else if(card && card.source!=='catalog')img.src=card.image;
-    else if(shelf&&!card)img.src='assets/cards/'+(images[shelf]||'cardcatalog')+'.webp';
     img.addEventListener('load',()=>{frame.classList.add('has-image');});
     frame.append(img);
     if(!portrait&&card?.source==='catalog'&&!studio.has(card.id)&&!['q171344','q130777'].includes(card.id))window.OddWorldAtlas.attachImage(img,card);
     return frame;
   }
-  // Each volume has a small foil die on its spine. Art is independent of
-  // the card image service so the shelf stays recognizable while offline.
-  const dies={
-    wood:['#794525','#ffdb93','M31 7Q7 9 10 29T33 53Q57 52 52 28T31 7 M30 13Q13 15 16 30T33 47Q48 45 46 28T30 13 M30 20Q21 20 22 31T33 40Q42 38 40 29T30 20 M51 18 35 30'],
-    animated:['#4b345f','#ffce9c','M7 15H57V49H7Z M8 22H56M8 42H56 M27 26V38L39 32Z M16 15V22M26 15V22M38 15V22M48 15V22 M16 42V49M26 42V49M38 42V49M48 42V49'],
-    ice:['#195975','#c1f6fd','M32 6V58M10 19 54 45M10 45 54 19 M25 12 32 19 39 12 M25 52 32 45 39 52 M12 28 21 25 19 16 M12 36 21 39 19 48 M52 28 43 25 45 16 M52 36 43 39 45 48'],
-    stone:['#57504c','#ffe6bb','M10 52H54M14 47H50 M18 42V25 M25 42V25 M39 42V25 M46 42V25 M10 20 32 9 54 20Z M31 42V25'],
-    gems:['#413477','#eed5ff','M7 25 19 12H45L57 25 32 54Z M7 25H57 M32 54 21 25 32 12 43 25Z M19 12 21 25M45 12 43 25'],
-    cloth:['#653042','#ffc69d','M13 11H51V20H13Z M13 44H51V53H13Z M18 20V44 M46 20V44 M18 26 46 20 M18 32 46 26 M18 38 46 32 M18 44 46 38'],
-    garden:['#1d5141','#d6e899','M13 53 45 16 M19 46C3 19 36 18 51 8Q54 52 19 46 M26 37 27 25 M33 30 44 30'],
-    metal:['#164f55','#ffbb83','M17 17H47V47H17Z M24 24H40V40H24Z M23 9V17M32 9V17M41 9V17 M23 47V55M32 47V55M41 47V55 M9 23H17M9 32H17M9 41H17 M47 23H55M47 32H55M47 41H55'],
-    print:['#314564','#fbe5b8','M15 10H49V54H15Z M21 17H43M22 24H30V36H22Z M36 24H43M36 30H43M36 36H43M22 43H43M22 48H35'],
-    bound:['#69362d','#ffd493','M32 18Q20 11 8 14V46Q22 43 32 50Q42 43 56 46V14Q44 11 32 18V50 M15 22 25 24 M15 29 25 31 M39 24 49 22 M39 31 49 29'],
-    kiln:['#783929','#ffe9af','M31 54Q9 53 14 30L21 35Q18 21 33 7Q33 24 46 31L49 23Q60 53 31 54Z M31 54Q19 48 32 32Q46 47 31 54'],
-    charts:['#203659','#f8d989','M32 6 37 27 58 32 37 37 32 58 27 37 6 32 27 27Z M15 15 24 24M49 15 40 24 M15 49 24 40M49 49 40 40']
-  };
-  function editionCover(deck){
-    const [base,foil,path]=dies[deck.id],cover=node('span',null,'deck-cover edition-die');
-    cover.style.setProperty('--cloth',base);
-    cover.style.setProperty('--foil',foil);
-    cover.setAttribute('aria-hidden','true');
-    cover.innerHTML='<svg viewBox="0 0 80 80" fill="none" stroke="currentColor"><circle cx="40" cy="40" r="35"/><circle cx="40" cy="40" r="38" stroke-dasharray="1 3"/><path transform="translate(8 8)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="'+path+'"/></svg>';
-    return cover;
+  // Each binder has one published plate. Keep unknown issues type-only
+  // until a credited photograph has been chosen for them.
+  const stock=['#ee6845','#b6d4e3','#efc056','#c3d1ad','#e6ded0','#d5b9d8','#89c6b6','#ecb3a0'];
+  function jacket(deck){
+    const key=deck.rewardKey, number=window.WikiJackets.number(key);
+    const frame=node('span',null,'deck-cover binder-photo');
+    frame.setAttribute('aria-hidden','true');
+    frame.style.setProperty('--paper-stock',stock[((Number(number)||1)-1)%stock.length]);
+    frame.append(node('span',number||'W','deck-initial'));
+    const src=window.WikiJackets.photo(key);
+    if(src){
+      const img=node('img');img.alt='';img.loading='lazy';img.decoding='async';
+      img.addEventListener('load',()=>frame.classList.add('has-image'));
+      img.src=src;frame.append(img);
+    }
+    return frame;
   }
   function editionDoor(filing){
     const books=window.OddCatalogBrowser.collectingDecks().filter(d=>d.edition);
@@ -192,7 +184,7 @@
     const complete=books.length-remaining.length;
     const link=node('a',null,'edition-door'),fan=node('span',null,'edition-fan'),text=node('span');
     link.href='#binder/discover/editions';
-    for(const d of remaining.slice(0,3))fan.append(editionCover(d));
+    for(const d of remaining.slice(0,3))fan.append(jacket(d));
     text.append(node('strong','Edition binders'),node('small',complete+' / '+books.length+' complete · Up to $10,000'));
     link.append(fan,text,node('span','›'));
     return link;
@@ -414,12 +406,6 @@
   // Two catalogs use different capitalization for the same shelf.
   const shelfOf=deck=>deck.shelf==='Everyday life'?'Everyday Life':deck.shelf;
   const keyOf=deck=>deck.binder?deck.id:deck.rewardKey;
-  function jacket(deck){
-    if(deck.edition)return editionCover(deck);
-    const card=deck.cards.find(c=>studio.has(c.id))||deck.cards.find(c=>c.image&&!c.source)||
-      deck.cards.find(c=>c.atlas?.filename)||deck.cards[0];
-    return cover(card,deck.title,deck.shelf);
-  }
 
   const sorts=[
     ['closest','Fewest left'],['percent','Most complete'],['reward','Highest reward'],
@@ -521,9 +507,14 @@
       const open=node('a',null,'binder-open');
       open.href=(discover?'#binder/discover/':'#binder/')+encodeURIComponent(key);
       const art=node('span',null,'binder-art');
-      art.append(jacket(deck));
+      const cover=jacket(deck);
+      art.append(cover);
+      tile.style.setProperty('--paper-stock',cover.style.getPropertyValue('--paper-stock'));
       const category=deck.edition?'Full Art only':deck.shelf==='Binder sets'?'Originals':shelfOf(deck);
-      const meta=node('span',category,'binder-category');
+      const meta=node('span',null,'binder-category');
+      const number=window.WikiJackets.number(deck.rewardKey);
+      meta.append(node('span',category));
+      if(number)meta.append(node('span','№ '+number,'binder-issue'));
       const title=node('strong',deck.title);
       const progress=node('progress');progress.max=deck.cards.length;progress.value=amount;
       progress.setAttribute('aria-label',deck.title+' collected');
@@ -611,5 +602,5 @@
     };
     update();
   }
-  window.WikiDeckGallery={render,cover,fullArtGallery,jacket,keyOf,editionCover};
+  window.WikiDeckGallery={render,cover,fullArtGallery,jacket,keyOf,editionCover:jacket};
 })();

@@ -8,7 +8,7 @@ const read=name=>readFileSync(__dirname+'/../games/odd-atlas/'+name,'utf8');
 
 class Element {
   constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.style={setProperty(){}};this.classList={add(){}};}
-  append(...items){for(const item of items){item.parent=this;this.children.push(item);}}
+  append(...items){for(const item of items)if(item instanceof Element){item.parent=this;this.children.push(item);}}
   replaceWith(item){item.parent=this.parent;this.parent.children[this.parent.children.indexOf(this)]=item;}
   addEventListener(){}
   showModal(){this.open=true;}
@@ -533,15 +533,38 @@ test('The last Night purchase pays once and a refill keeps the original reward',
   assert.equal(state.story.redLink.trustStamps.length,2);
 });
 
-test('New volumes use drawable catalogue prints and unique covers. All regular slots have a real source',()=>{
+test('Both printings use five distinct photographs and five different completion jackets',()=>{
+  const {open,state,all,g}=guest();
+  const volumes=['estate','twins','redacted','errors','black'];
+  const photos=new Set();
+  for(const version of [1,2])for(const paid of [0,5000]){
+    state.story.redLink.books=Object.fromEntries(volumes.map(id=>[id,{
+      ...(version===2?{version}:{}),starters:{},slots:{},paid
+    }]));
+    open();
+    const covers=all(e=>e.className==='nk-cover');
+    assert.deepEqual(covers.map(c=>c.dataset.volume),volumes);
+    for(const cover of covers){
+      assert.equal(cover.dataset.print,String(version));
+      const img=cover.children.find(n=>n.className==='nk-photo');
+      assert.equal(img.src,g.WikiJackets.photo('night:'+cover.dataset.volume+(paid?':paid':'')));
+      assert.match(img.src,/^assets\/jackets\/.+\.svg$/);
+      assert.match(read(img.src),/<image [^>]+href="data:image\/jpeg;base64,/);
+      photos.add(img.src);
+    }
+  }
+  assert.equal(photos.size,10);
+});
+
+test('New volumes use drawable catalogue prints. All regular slots have a real source',()=>{
   const {open,state,all,find,press,engine,g}=guest();
   state.wallet.cents=20000;state.story.redLink.trust=12;
-  const subjects=new Set(),covers=new Set();
+  const subjects=new Set();
   for(const id of ['estate','twins','redacted','black','errors']){
     open(id);
-    const art=find(e=>e.className==='nk-photo').dataset.atlasArtId;
-    assert.ok(engine.drawable(art));
-    covers.add(art);
+    assert.equal(find(e=>e.className==='nk-photo').src,g.WikiJackets.photo('night:'+id));
+    const credit=find(e=>e.className==='jacket-credit');
+    assert.equal(credit.children.filter(e=>e.tag==='a'&&e.href).length,2);
     if(id==='redacted')for(const subject of restricted){
       assert.ok(engine.drawable(subject));
       assert.ok(g.OddWorldAtlas.sources.get(subject)?.length);
@@ -557,7 +580,6 @@ test('New volumes use drawable catalogue prints and unique covers. All regular s
     press(/Buy binder/);
     assert.equal(state.story.redLink.books[id].version,2);
   }
-  assert.equal(covers.size,5);
   assert.equal(subjects.size,56);
 });
 
@@ -589,9 +611,10 @@ test('An unversioned save keeps its bound prints, assignments, notes and awards 
   for(const serial of stored)assert.ok(shelf.has(serial));
   assert.deepEqual({...g.WikiNightBooks.progress(copy).get('The Estate Sale')},{total:24,filled:24});
   open();
-  assert.ok(find(e=>e.src==='./assets/illustrator/aurora.webp'));
-  assert.ok(find(e=>e.src==='./assets/cards/opal.webp'));
-  assert.ok(find(e=>e.src==='./assets/cards/letterlocking.webp'));
+  assert.ok(find(e=>e.className==='nk-imprint'&&e.textContent==='Pacific sunset'));
+  for(const key of ['night:estate:paid','night:twins','night:redacted']){
+    assert.ok(find(e=>e.src===g.WikiJackets.photo(key)));
+  }
   open('estate');press(/Flip through pages/);
   assert.ok(find(e=>e.textContent?.includes?.('Keep the Aurora')));
   open('redacted');select(1);
