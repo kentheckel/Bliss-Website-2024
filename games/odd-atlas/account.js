@@ -689,8 +689,37 @@
   // Keep the cover through the last extension and a complete layout frame.
   const cover=document.getElementById('atlas-launch');
   if(cover) document.body.classList.add('atlas-booting');
-  function revealGame(){
+  // Count visible frames so a busy startup cannot skip the entire deal.
+  function dealLaunch(){
+    const wings=cover?.querySelectorAll('.fan-wing');
+    if(wings?.length!==2)return;
+    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+    if(reduced.matches){
+      wings.forEach(wing=>wing.setAttribute('data-dealing',''));
+      return;
+    }
+    return new Promise(done=>{
+      let last,elapsed=0;
+      function frame(now){
+        if(document.hidden){last=undefined;requestAnimationFrame(frame);return;}
+        elapsed+=last===undefined?0:Math.min(50,now-last);
+        last=now;
+        const t=reduced.matches?1:Math.min(1,elapsed/620);
+        const angle=23*t*t*(3-2*t);
+        wings.forEach((wing,i)=>{
+          wing.setAttribute('data-dealing','');
+          wing.setAttribute('transform','rotate('+(i?angle:-angle)+' 120 165)');
+        });
+        if(t<1)requestAnimationFrame(frame);
+        else done();
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+  const deal=dealLaunch();
+  async function revealGame(){
     if(!cover)return;
+    await deal;
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
       cover.remove();
       document.body.classList.remove('atlas-booting');

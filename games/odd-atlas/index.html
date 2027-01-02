@@ -211,13 +211,7 @@
     #atlas-launch small { display:block; margin-top:1.35em; color:#ebcd91;
       font:600 10px/1.5 system-ui,sans-serif; letter-spacing:.19em; text-transform:uppercase }
     @media (prefers-reduced-motion:no-preference) {
-      #atlas-launch .fan-wing {
-        transform-box:view-box;
-        transform-origin:120px 165px;
-        transform:rotate(var(--spread));
-        animation:atlas-deal .48s cubic-bezier(.2,.8,.2,1) both;
-      }
-      @keyframes atlas-deal { from { transform:rotate(0deg) } to { transform:rotate(var(--spread)) } }
+      #atlas-launch .fan-wing:not([data-dealing]) { transform:rotate(0deg) }
       #atlas-launch circle { animation:atlas-glint 1.45s ease-in-out infinite alternate }
       @keyframes atlas-glint { from { opacity:.25 } }
     }
