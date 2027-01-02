@@ -218,7 +218,12 @@ button.wi-trigger,.wi-case .wi-pin {
 .wi-surface:active {cursor:grabbing}
 .wi-frame {
   position:relative; width:100%; z-index:1; aspect-ratio:5/7;
-  filter:drop-shadow(0 12px 13px #0006);
+}
+/* Keep the shadow under the frame. Filtering the rotating print redraws
+   its silhouette at every angle, including the foil and cutout layers. */
+.wi-frame::before, .mc-stage .ob-face-frame::before {
+  content:""; position:absolute; inset:94% -6% -8%; pointer-events:none;
+  background:radial-gradient(ellipse closest-side, #0007, transparent);
 }
 .wi-out {position:absolute; inset:0; pointer-events:none}
 .wi-tools {display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px; margin-top:15px}

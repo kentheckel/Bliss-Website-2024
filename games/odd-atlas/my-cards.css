@@ -209,7 +209,6 @@
 .mc-stage .ob-face-frame {
   position:relative;z-index:1;
   width:min(71cqw,calc((100cqh - 42px) / 1.4));aspect-ratio:5/7;
-  filter:drop-shadow(0 13px 14px #0006);
 }
 .mc-wing {
   position:absolute;width:min(54cqw,53cqh);pointer-events:none;
