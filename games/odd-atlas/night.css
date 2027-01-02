@@ -59,13 +59,13 @@ dialog.nr-room {
 }
 .nr-painting {
   z-index:-3;pointer-events:none;position:absolute;right:max(0px,(100% - 1710px)/2);
-  top:11%;transform:translateY(-11%);width:clamp(708px,82%,1440px);aspect-ratio:2;
-  background:url('./assets/night/counter.webp') center/100% auto no-repeat;
+  top:4%;transform:translateY(-4%);width:clamp(708px,78%,1440px);aspect-ratio:2;
+  background:url('./assets/night/counter.svg') top center/100% auto no-repeat;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 28%,#000 96%,transparent 106%);
   mask-image:linear-gradient(90deg,transparent,#000 28%,#000 96%,transparent 106%);
 }
 .nr-banner:before,.nr-banner:after{content:'';pointer-events:none;position:absolute;inset:0;z-index:-1}
-.nr-banner:before{background:linear-gradient(90deg,#07120f9c,transparent 52%),linear-gradient(0deg,#08110fec,#08110f40 14%,transparent 38%,transparent 83%,#040a0833)}
+.nr-banner:before{background:linear-gradient(90deg,#07120fe0 11%,#07120fa1 30%,transparent 53%),linear-gradient(0deg,#08110fec,#08110f40 14%,transparent 38%,transparent 83%,#040a0833)}
 .nr-banner:after{box-shadow:inset 0 0 45px #0004}
 .nr-glow,.nr-rain{position:absolute;pointer-events:none}
 .nr-glow{inset:21% -3% 20% 78%;background:radial-gradient(ellipse 54% 45% at 42% 38%,#ffe57148,#ffbc3033 24%,transparent 92%);mix-blend-mode:screen}
@@ -172,7 +172,7 @@ dialog.nr-room {
 .nr-shelf[data-shelf=drawer]{--wash:#523325;--nr-a:.32s}
 .nr-object {
   flex:none;display:block;width:clamp(82px,7.3vw,114px);aspect-ratio:1;
-  background:url('./assets/night/relics.webp') 0 0/300% 200% no-repeat;
+  background:url('./assets/night/relics.svg') 0 0/300% 200% no-repeat;
   filter:drop-shadow(2px 5px 4px #050601b3);
 }
 [data-shelf="bounties"] .nr-object{background-position:50% 0}
@@ -340,7 +340,7 @@ dialog.nr-room {
 .nr-room:not([data-page="home"],[data-page="door"]):before {
   content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.3;
   background:linear-gradient(#09171300,#08110ffe 68vh),linear-gradient(90deg,#08110f66,#091612d9 30% 66%,#08110f44),
-    url('./assets/night/counter.webp') center -9vh/cover;
+    url('./assets/night/counter.svg') center top/max(100%, 200vh) auto no-repeat;
 }
 .nr-room .nr-title,.nr-room .nr-dept{font:normal clamp(36px,5vw,66px)/1.06 var(--serif);letter-spacing:-.04em;margin:4px auto 10px;color:var(--nr-pearl);text-align:center;text-wrap:balance}
 .nr-room .nr-dept{margin:4px auto clamp(24px,3.3vh,40px)}
@@ -466,7 +466,7 @@ dialog.nr-room {
   .nr-caption span{font-size:clamp(12px,3.2vw,14px)}
   .nr-banner{display:grid;grid-template-rows:1fr auto;align-items:center;gap:0;padding:0 var(--nr-right) 0 var(--nr-left);min-height:0}
   .nr-painting{width:115%;top:0;right:-11.5%;transform:none}
-  .nr-banner:before{background:linear-gradient(90deg,#030b0a70,transparent 57%),linear-gradient(0deg,#07120f 0,#07120f 14%,#07120fbc 28%,transparent 48%)}
+  .nr-banner:before{background:linear-gradient(90deg,#030b0abf 15%,#030b0a80 30%,transparent 52%),linear-gradient(0deg,#07120f 0,#07120f 14%,#07120fbc 28%,transparent 48%)}
   .nr-room .nr-wordmark{font-size:12vw;justify-self:start;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:.86;min-height:43vw;padding-top:3vw;letter-spacing:-.05em}
   .nr-wordmark small{align-self:stretch;font-size:11px;gap:6px;margin-bottom:7px}
   .nr-wordmark em{font-size:1.14em}

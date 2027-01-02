@@ -71,7 +71,26 @@ test('Shop switches departments without stacking dialogs or buying previews',asy
     const first=shop.locator('.travel-wares [data-product], .market-tile').first();
     assert.ok((await first.boundingBox()).y<height/2,'first pack above halfway');
     await capture('boosters');
+    const shelf=shop.locator('.proof-shelf');
+    assert.equal(await shelf.locator('[data-product]').count(),3);
+    if(width===375 || width===820){
+      for(const [id,art] of [['midnight','midnight'],['merch-flight-hardware','flight'],['merch-deep-sea-encounters','sea']]){
+        const item=shelf.locator('[data-product="'+id+'"]');
+        await press(item);
+        assert.equal(await shop.locator('.market-showcase > img').getAttribute('src'),'./assets/packs/pilot-'+art+'.svg');
+        assert.equal(await shop.locator('[data-buy]').getAttribute('data-buy'),id);
+        await press(shop.locator('[data-back]'));
+        assert.ok(await item.evaluate(el=>document.activeElement===el));
+      }
+      await press(shelf.locator('summary'));
+      await press(shop.locator('[data-aisle="20"]'));
+      assert.equal(await shelf.count(),0);
+      await press(shop.locator('[data-aisle="1"]'));
+      assert.equal(await shelf.evaluate(el=>el.open),false);
+      await press(shelf.locator('summary'));
+    }
     await packs.fill('No results zzz987654');
+    assert.equal(await shelf.isVisible(),false);
     assert.equal(await shop.locator('[data-lucky]').count(),0);
     await packs.fill('Midnight Edition');
     await press(shop.locator('.market-section [data-lucky]'));

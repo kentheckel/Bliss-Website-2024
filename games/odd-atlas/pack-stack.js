@@ -82,7 +82,7 @@
     anchor.append(deck);
     const sleeve = el('div', 'os-sleeve');
     const wrapper = el('img', 'os-wrapper');
-    wrapper.src = './' + (options.art || 'assets/pack-wikitcg.svg');
+    wrapper.src = './' + (options.art || 'assets/packs/pilot-midnight.svg');
     wrapper.alt = '';
     wrapper.draggable = false;
     wrapper.style.clipPath = tornOutline(pack.ticket, pack.edge === 'bottom' ? 'bottom' : 'top');

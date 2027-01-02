@@ -7,7 +7,27 @@ node scripts/wikitcg-art-inventory.mjs > /tmp/wikitcg-art.json
 node --test tests/wikitcg-art-inventory.test.js tests/odd-atlas-night-{books,fourth,packs,room}.cjs
 ```
 
-## What the counts measure
+## Step 2 · Shop and Night Clerk pilot
+
+The tables and findings below are the original baseline. The pilot changes the following surfaces.
+
+| Surface | Change | What to verify |
+| --- | --- | --- |
+| Shop entrance | The Booster Shop shows the actual three new wrappers. The Card Market uses a gavel ticket. | Both buttons fit. Opening a preview leaves cash alone. Back returns focus to the selected wrapper. Search and Boxes hide the display. |
+| Booster shelf | Midnight Edition, Flight Hardware and Deep Sea Encounters have distinct titles and artwork. The other 28 editions on the old Midnight cover now say Pocket Series. | Verify the same wrapper in the shop, shelf, tear and reveal. Preserve the edition ID, pulls and receipt. |
+| The Red Link | Six menu objects share one SVG. The separate XII seal is unchanged. The new counter has a still portrait above the moving owl parts. | Tap the cards to shuffle. Test the tip, reduced motion, receipt, fourth card and exit. |
+
+All six replacement files are SVG code with no detected embedded or linked images. This describes the format, not human authorship. The 343 retail editions use 306 cover paths, of which 166 are vector only and 140 have unverified origins. All 2,152 local card image hashes match the baseline. The offline install list still includes 487 images, down from 23,957,272 to 21,700,855 bytes before transport compression.
+
+Run the following with Playwright Chromium installed or set `CHROMIUM_PATH` to the executable. The offline test uses the local guest server and a throwaway save.
+
+```sh
+node --test tests/odd-atlas-shop.cjs tests/odd-atlas-wrappers.cjs
+```
+
+Next, give the ten editions sharing another title’s wrapper their own labels. Four share Architecture & Landmarks, five share Business Empires and one shares Money & Power. Keep card faces separate from menu decorations.
+
+## What the baseline counts measure
 
 Each local image under `games/odd-atlas` has one entry in `items`. The report includes SHA-256, size, cache policy, recorded credits, inline images inside SVG files, pack mappings and selected UI uses. Compare paths and hashes on future runs. `inline` lists 32 code files with SVG, image-data or canvas markers. `subjects` covers 22,712 article subjects and their image lookup hints. `missing` checks the catalog and selected reference sets. It does not trace every possible interaction.
 

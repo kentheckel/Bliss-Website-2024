@@ -3,7 +3,7 @@
 
   window.ODD_PACKS = [
     {
-      id: 'midnight', title: 'Midnight Edition', price: 0, art: 'assets/pack-wikitcg.svg',
+      id: 'midnight', title: 'Midnight Edition', price: 0, art: 'assets/packs/pilot-midnight.svg',
       sets: ['after-dark', 'natural-history', 'human-ingenuity', 'desk-drawer', 'field-trip', 'side-quests'],
       description: 'Seven finds from across all six sets.'
     },

@@ -11,7 +11,7 @@
 .nf-slip{border:0;isolation:isolate;background:transparent;min-height:150px;padding-left:0}
 .nf-slip .nr-portrait,.nf-back{grid-area:1/1}
 .nf-slip .nr-portrait{z-index:-1;align-self:stretch;margin-block:-18px;aspect-ratio:auto;mask-image:linear-gradient(90deg,#000 70%,transparent)}
-.nf-slip .nr-painting{width:max(226%,350px);top:50%;left:58%;transform:translate(-64%,-43%)}
+.nf-slip .nr-painting{width:max(226%,350px);top:50%;left:43%;transform:translate(-64%,-43%)}
 .nf-back{
   display:grid;place-items:center;justify-self:end;width:clamp(55px,8vw,72px);aspect-ratio:5/7;
   transform:translate(-3%,16%) rotate(-11deg);border:1px solid #e4ad69;border-radius:5px;

@@ -2,7 +2,7 @@
 
 // Bump for every release. A new worker only activates once its whole edition
 // is available offline and the previous edition's clients have closed.
-const edition = "wikitcg-no-viewer-blur-1";
+const edition = "wikitcg-night-clerk-plates-1";
 const scope = new URL(self.registration.scope);
 const cachePrefix = "odd-atlas:" + scope.pathname + ":";
 const cacheName = cachePrefix + edition + ':art-mats';
@@ -18,7 +18,7 @@ const cardIds = [
   "pantograph", "spirograph", "cameralucida", "zoetrope", "noctilucentcloud", "harmonograph", "aerialtramway", "cardcatalog", "letterlocking","pennyblack","balloonmail","pigeonpost","stereoscope","thaumatrope","jacquard","messagebottle","palimpsest"
 ];
 const files = ["registry.js","registry.css","registry-viewer.js","registry-viewer.css","save-codec.js","lost-found.js","lost-found.css","race-pass.js","sorting-questions.js","sorting-room.js","challenges.js","challenges.css",
-  "identity.css","identity.js","collector-desk.css","assets/night/counter.webp","assets/night/relics.webp","feedback.js","final-hunt.js","final-hunt.css","archives.js","archives.css","race-duel.js","race-duel.css","night-discovery.js","night-clues.js","night-wanted.css","assets/packs/night-evidence.svg","assets/packs/night-links.svg","assets/packs/night-regret.svg","assets/packs/night-rejects.svg","assets/packs/night-sheet.svg","assets/packs/night-wreck.svg","night-club.js","night-club.css","workshop.css","machine-art.js","workshop.js","night-books.js","night-books.css","night-packs.js","night-packs.css","night-bounties.js","night-clerk.js","night.js","night.css","friend-trades.js","friend-trades.css","compare.js","compare.css","social.js","friends.js","friends.css","share-print.js","share-print.css","binder-files.js","filing-dialog.js","filing-dialog.css","collection-value.js","inspect-card.js","inspect-card.css","print-viewer.js","my-cards.css",
+  "identity.css","identity.js","collector-desk.css","assets/night/counter.svg","assets/night/relics.svg","feedback.js","final-hunt.js","final-hunt.css","archives.js","archives.css","race-duel.js","race-duel.css","night-discovery.js","night-clues.js","night-wanted.css","assets/packs/night-evidence.svg","assets/packs/night-links.svg","assets/packs/night-regret.svg","assets/packs/night-rejects.svg","assets/packs/night-sheet.svg","assets/packs/night-wreck.svg","night-club.js","night-club.css","workshop.css","machine-art.js","workshop.js","night-books.js","night-books.css","night-packs.js","night-packs.css","night-bounties.js","night-clerk.js","night.js","night.css","friend-trades.js","friend-trades.css","compare.js","compare.css","social.js","friends.js","friends.css","share-print.js","share-print.css","binder-files.js","filing-dialog.js","filing-dialog.css","collection-value.js","inspect-card.js","inspect-card.css","print-viewer.js","my-cards.css",
   "assets/packs/press/weekly-string-theory.svg","assets/packs/press/weekly-orchard.svg","collector-gear.js","assets/packs/collector-edition.svg","menus.css","marketplace.css","print-editions.js","print-editions.css","assets/illustrator/cube.webp","assets/illustrator/q74363.webp","assets/illustrator/q30535.webp","assets/illustrator/q2191516.webp","assets/packs/press/merch-jazz-players-select.webp","assets/packs/press/merch-film-directors-select.webp","assets/packs/press/merch-coastal-waters.webp","assets/packs/press/merch-raptor-watch.webp","assets/packs/press/merch-mammal-cabinet.webp","data/edition-register.js","assets/illustrator/q30178.webp","assets/illustrator/q193.webp","assets/illustrator/q243.webp",
   "rabbit-holes.js","rabbit-holes.css","mastery.js","mastery.css","trades.js","trades.css","press.js","press.css","museum.js","museum.css","club.js","club.css","card-almanac.js","market-history.js","sales-trends.js","bulk-list.js","bulk-list.css","collector-market.js","assets/portraits/q171344.webp","assets/portraits/q130777.webp",
   // Printed store wrappers
@@ -159,7 +159,7 @@ const files = ["registry.js","registry.css","registry-viewer.js","registry-viewe
   "assets/packs/nightglass-wikitcg.svg", "assets/packs/workshop-wikitcg.svg", "assets/packs/detour-wikitcg.svg", "./", "account.js", "exchange.js", "counter.js", "pocket.js", "decks.js", "expansion.css", "transit-catalog.js", "stranded-page.js", "stranded-page.css", "assets/packs/transit-wikitcg.svg", "manifest.webmanifest", "base.css", "app.js", "catalog.js", "annual-readership.js", "engine.js",
   "exclusive-catalog.js", "packs.js", "pack-room.js", "pack-room.css", "hunts.js", "hunts.css",
   "chapter-two.js", "celebration.js", "celebration.css",
-  ...["nightglass", "workshop", "detour"].map(id => "assets/packs/" + id + ".webp"),
+  ...["midnight", "flight", "sea"].map(id => "assets/packs/pilot-" + id + ".svg"),
   "notes-natural.js", "notes-inventions.js", "notes-field.js",
   "second-printings.js", "pack-progress.js", "pack-progress.css", "binder.js", "binder-sales.js", "binder.css", "notebooks.js", "notebooks.css", "living-art.js", "living-art.css", "story.js", "story.css", "assets/pack-wikitcg.svg",
   "tear.js", "tear.css", "pack-stack.js", "pack-stack.css",

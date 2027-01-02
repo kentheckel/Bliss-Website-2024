@@ -20,6 +20,23 @@ test('actual pack mappings and offline image references resolve without any play
   assert.deepEqual(missing,[]);
   assert.ok(items.length && retailCount && catalogCount && inline.length && subjects.length);
   assert.equal(new Set(items.map(i=>i.path)).size,items.length);
+  const featured = new Map([
+    ['assets/packs/pilot-midnight.svg','midnight'],
+    ['assets/packs/pilot-flight.svg','merch-flight-hardware'],
+    ['assets/packs/pilot-sea.svg','merch-deep-sea-encounters']
+  ]);
+  const byPath=new Map(items.map(item=>[item.path,item]));
+  for(const path of ['assets/night/relics.svg','assets/night/counter.svg','assets/pack-wikitcg.svg',...featured.keys()]){
+    const image=byPath.get(path);
+    assert.equal(image?.status,'Vector only',path);
+    assert.equal(image.cache,'Install',path);
+    if(featured.has(path)){
+      assert.deepEqual(image.editions.map(p=>p.id),[featured.get(path)]);
+      assert.ok(image.ui.includes('Shop entrance'));
+    }
+  }
+  const featuredIds=new Set(featured.values());
+  assert.ok(byPath.get('assets/pack-wikitcg.svg').editions.every(p=>!featuredIds.has(p.id)));
   for(const [key,expected] of [['editions',retailCount],['catalog',catalogCount]]) {
     const linked=items.flatMap(i=>i[key]||[]);
     assert.equal(linked.length,expected);

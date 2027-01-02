@@ -28,16 +28,32 @@
     if(cards)window.WikiMarket.open();
     else window.WikiOpenShop();
   }
+  const proofIds=merch.featuredWrappers;
+  // The market sign is a miniature letterpress auction ticket. It never requests a card image.
+  const marketMark=`<svg class="shop-fan" aria-hidden="true" viewBox="0 0 86 72" fill="none" stroke="#1c3935" stroke-linejoin="round">
+    <g transform="rotate(-18 44 53)" stroke-width="1.5">
+      <rect x="17" y="7" width="40" height="56" rx="3" fill="#d09249"/><path d="M21 11h32v48H21z" fill="#933e32" stroke="#f7d58d"/>
+    </g>
+    <g transform="rotate(17 44 53)" stroke-width="1.5">
+      <rect x="30" y="7" width="40" height="56" rx="3" fill="#edcd85"/><path d="M34 11h32v48H34z" fill="#23665e"/>
+    </g>
+    <rect x="22" y="5" width="42" height="59" rx="3" fill="#f6e5bb" stroke-width="2"/>
+    <path d="M25 8h36v53H25z M27 50h32M27 57h32"/><path d="M30 54h17m3 0h6" stroke-width="2.4"/>
+    <circle cx="43" cy="29" r="15" fill="#a33f30"/><circle cx="43" cy="29" r="12" stroke="#e6b86a"/>
+    <path fill="#ffedb6" stroke-width="1.5" d="m31 38 13-12 3 3-13 12q-3 2-3-3ZM38 22l4-4 12 12-4 4zM36 22l6-6 2 2-6 6zM48 34l6-6 2 2-6 6z"/>
+    <g transform="translate(62 51)"><circle r="13" fill="#e4a747" stroke-width="2"/><circle r="10" stroke="#855025"/>
+      <path d="M4-5Q-4-8-4-3C-4 1 4-1 4 3Q4 8-5 5M0-9V9" stroke-width="2.2" stroke-linecap="round"/></g>
+  </svg>`;
   function switcher(cards){
-    const fan=(left,center,right)=>`<span class="shop-fan" aria-hidden="true">
-      ${[left,right,center].map(file=>`<img alt="" draggable="false" src="./assets/${file}">`).join('')}</span>`;
+    const fan=[...proofIds.slice(1,3),proofIds[0]].map(id=>merch.canonical(id)).filter(Boolean)
+      .map(pack=>wrap(pack,'eager')).join('');
     return `<div class="shop-switch" role="group" aria-label="Shop departments">
       <button type="button" data-store-boosters aria-pressed="${!cards}" aria-label="Booster Shop">
-        ${fan('packs/detour.webp','pack-wikitcg.svg','packs/nightglass.webp')}
+        <span class="shop-fan" aria-hidden="true">${fan}</span>
         <span>Booster Shop<small>Packs, boxes &amp; upgrades</small></span>
       </button>
       <button type="button" data-store-market aria-pressed="${cards}" aria-label="Card Market">
-        ${fan('cards/opal.webp','cards/greatwave.webp','cards/aurora.webp')}
+        ${marketMark}
         <span>Card Market<small>Buy, sell &amp; bid</small></span>
       </button>
     </div>`;
@@ -227,7 +243,7 @@
     }
     function bindChoices(parent){
       parent.querySelectorAll('[data-product]').forEach(button=>button.onclick=()=>{
-        source=button.closest('.travel-wares')?(button.closest('[data-finds]')?'daily':'weekly'):'';
+        source=button.closest('.proof-shelf')?'proof':button.closest('.travel-wares')?(button.closest('[data-finds]')?'daily':'weekly'):'';
         scroll=dialog.scrollTop;product(button.dataset.product);
       });
     }
@@ -350,7 +366,7 @@
       update();
     }
     function matchDetails(row){
-      if(!source||source==='lucky')return '';
+      if(source!=='weekly'&&source!=='daily')return '';
       const hits=matches(row.pack,row.pool,visitorTargets).sort((a,b)=>b.score-a.score);
       if(!hits.length)return '<p class="travel-empty">This pack has no new matches for your selection.</p>';
       const odds=n=>n>=1?'100%':n>=.9995?'&gt;99.9%':(n*100).toLocaleString(undefined,{maximumSignificantDigits:3})+'%';
@@ -442,6 +458,21 @@
       if(!found.count) return '<span class="market-match">Matches this edition’s name or topic</span>';
       return '<span class="market-match" data-match-count="'+found.count+'"><b>'+found.count+' matching '+(found.count===1?'subject':'subjects')+'</b> · '+esc(found.matches.slice(0,3).join(' · '))+'</span>';
     }
+    // A display of existing editions. Preview and checkout use the ordinary product path.
+    function proofShelf(){
+      const rows=proofIds.map(id=>map.get(id)).filter(Boolean);
+      if(!rows.length)return '';
+      let expanded=true;
+      try{expanded=localStorage.getItem(shopKey()+'.wrappers')!=='closed';}catch{}
+      return `<details class="proof-shelf" ${expanded?'open':''}>
+        <summary><span>New wrappers</span><i aria-hidden="true"></i></summary>
+        <div>${rows.map(({pack,available,level})=>`
+          <button class="market-tile" type="button" data-product="${esc(pack.id)}">
+            <span class="proof-print">${wrap(pack,'eager')}</span>
+            <strong>${esc(pack.title)}</strong>
+            <small>${available?cash(exchange.buyPrice(pack)):'Unlock at '+level+' subjects'}</small>
+          </button>`).join('')}</div></details>`;
+    }
     function productCard(row){
       const {pack}=row;
       return `<button class="market-tile" type="button" data-product="${pack.id}" style="${ink(pack)}">
@@ -507,7 +538,7 @@
         ${upgrades?desk():`<div class="market-search">
           <input type="search" aria-label="Search the shop" data-search placeholder="Pack or subject">
           <select aria-label="Topic" data-topic><option value="">All topics</option>${topics.map(t=>'<option>'+esc(t)+'</option>').join('')}</select>
-        </div><div data-deals>${visitor.html}${daily()}</div><div data-listing></div>`}</section>`;
+        </div><div data-deals>${browseFormat===1?proofShelf():''}${visitor.html}${daily()}</div><div data-listing></div>`}</section>`;
       launchDialog();
       bindChoices(body.querySelector('[data-deals]')||document.createElement('div'));
       async function useGear(button,action,message){
@@ -552,6 +583,11 @@
         body.querySelector('.market-aisle [aria-pressed=true]').focus({preventScroll:true});
       });
       if(upgrades){dialog.scrollTop=scroll;return;}
+      const shelf=body.querySelector('.proof-shelf');
+      if(shelf)shelf.ontoggle=()=>{
+        if(!shelf.isConnected)return;
+        try{localStorage.setItem(shopKey()+'.wrappers',shelf.open?'open':'closed');}catch{}
+      };
       bindTraveler(visitor.choices);
       window.WikiNightClues?.whisper(body.querySelector('.travel-merchant'));
       window.WikiNight?.bookmark(body.querySelector('.travel-merchant'),()=>{
@@ -565,7 +601,7 @@
       if(focusId && source==='lucky'){
         body.querySelector('[data-lucky]')?.focus({preventScroll:true});
       }else if(focusId){
-        const origin=source==='daily'?'[data-finds]':source==='weekly'?'.travel-merchant > .travel-wares':'.market-grid';
+        const origin=source==='proof'?'.proof-shelf':source==='daily'?'[data-finds]':source==='weekly'?'.travel-merchant > .travel-wares':'.market-grid';
         const item=body.querySelector(origin+' [data-product="'+focusId+'"]');
         (item||body.querySelector('[data-compare]')).focus({preventScroll:true});
       }

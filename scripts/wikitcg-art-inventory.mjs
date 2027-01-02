@@ -74,7 +74,7 @@ function borrowedArt(ctx) {
     uses.get(path).add(label);
   }
   const card = (id,label) => add('assets/cards/'+id+'.webp',label);
-  for (const [,path] of read('storefront.js').matchAll(/'((?:packs|cards)\/[\w-]+\.webp|pack-wikitcg\.svg)'/g)) add('assets/'+path,'Shop entrance');
+  for (const id of ctx.OddMerch.featuredWrappers) add(ctx.OddMerch.canonical(id).art,'Shop entrance');
   for (const file of ['app.js','club.css','campaign.css','archives.css']) {
     for (const [,path] of read(file).matchAll(/(assets\/cards\/[\w-]+\.webp)/g)) add(path,file);
   }
